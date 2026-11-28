@@ -214,6 +214,54 @@ class RecorderAutoSyncTest {
         assertEquals(1, services.size)
     }
 
+    @Test fun interruptedDownloadThatMovedBytesRetriesQuicklyThenBacksOffIfGone() = runBlocking {
+        val audio = recording(10_000, seed = 9)
+        radio.device.files["REC_0001.wav"] = audio
+        radio.device.disconnectAtFrame = 3_840L
+        start()
+
+        withTimeout(TIMEOUT_MS) { while (waits.size < 1) delay(10) }
+        assertEquals(AutoSyncBackoff.RESUME_RETRY_MS, waits[0])
+
+        // If the next retry still cannot reach the recorder, normal backoff applies.
+        radio.reachable = false
+        proceed.send(Unit)
+        withTimeout(TIMEOUT_MS) { while (waits.size < 2) delay(10) }
+        assertEquals(AutoSyncBackoff.delayMs(1), waits[1])
+
+        // Once the recorder answers again, the download resumes from the .part file and completes.
+        radio.reachable = true
+        proceed.send(Unit)
+        withTimeout(TIMEOUT_MS) { while (waits.size < 3) delay(10) }
+        assertEquals(AutoSyncBackoff.INTERVAL_MS, waits[2])
+        assertEquals(listOf("REC_0001.wav"), library.titles.values.toList())
+        assertTrue(audio.contentEquals(library.imported.getValue("note-1")))
+    }
+
+    @Test fun wakeAttemptResumesAcrossMultipleMidDownloadDisconnectsWhileMakingProgress() = runBlocking {
+        val audio = recording(12_000, seed = 11)
+        radio.device.files["REC_0001.wav"] = audio
+        radio.device.disconnectAtFrame = 3_840L
+        val (sync, store) = recorderSync(folder.root, radio, library)
+        store.bound(key)
+        val runner = RecorderRunner(scope, sync) { services.add(Unit) }
+
+        var armSecondDrop = true
+        radio.device.beforeGets = {
+            if (armSecondDrop && radio.device.commands.count { it.startsWith("+XREC:GETS,3840,") } == 1) {
+                armSecondDrop = false
+                radio.device.disconnectAtFrame = 7_680L
+            }
+        }
+
+        val wake = runner.wakeAttempt(retryDelayMs = 10L, roundTripHoldMs = 0L, resumeDelayMs = 20L)
+        val outcome = withTimeout(TIMEOUT_MS) { wake.await() } as SyncOutcome.Done
+        assertEquals(1, outcome.downloaded)
+        assertTrue(audio.contentEquals(library.imported.getValue("note-1")))
+        assertEquals(1, services.size)
+        assertEquals(false, runner.serviceActive.value)
+    }
+
     private companion object {
         const val TIMEOUT_MS = 10_000L
     }

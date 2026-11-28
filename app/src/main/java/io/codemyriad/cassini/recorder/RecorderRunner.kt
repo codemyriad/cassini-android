@@ -50,6 +50,8 @@ class RecorderRunner(
     /** True while at least one run has started the foreground service and has not finished yet. */
     val serviceActive: StateFlow<Boolean> = serviceRunning
 
+    internal suspend fun progressSnapshot(): RecorderSync.SyncProgressSnapshot = sync.progressSnapshot()
+
     fun syncNow(): Deferred<SyncOutcome> = scope.async {
         var started = false
         if (sync.canSync()) {
@@ -108,6 +110,7 @@ class RecorderRunner(
     fun wakeAttempt(
         retryDelayMs: Long = POKE_RETRY_MS,
         roundTripHoldMs: Long = ROUND_TRIP_HOLD_MS,
+        resumeDelayMs: Long = RESUME_RETRY_MS,
     ): Deferred<SyncOutcome> = scope.async {
         if (!sync.canAcceptFullSync()) return@async SyncOutcome.Busy
         var started = false
@@ -116,12 +119,7 @@ class RecorderRunner(
             if (!started) Log.i(TAG, "Android refused foreground service on wakeAttempt; continuing in process")
         }
         try {
-            var outcome = sync.sync(SyncMode.FULL)
-            if (retryDelayMs > 0 && isTransientConnectRace(outcome)) {
-                Log.i(TAG, "First wake sync ended with $outcome; retrying after $retryDelayMs ms")
-                delay(retryDelayMs)
-                outcome = sync.sync(SyncMode.FULL)
-            }
+            val outcome = runWakeWithResumes(retryDelayMs, resumeDelayMs)
             Log.i(TAG, "Wake sync finished: $outcome")
             if (outcome == SyncOutcome.RebindNeeded) onRebindNeeded()
             if (started && roundTripHoldMs > 0 && outcome is SyncOutcome.Done) {
@@ -133,9 +131,27 @@ class RecorderRunner(
         }
     }
 
-    private fun isTransientConnectRace(outcome: SyncOutcome): Boolean =
-        outcome == SyncOutcome.Unreachable ||
-            (outcome is SyncOutcome.Failed && outcome.failure == XrecFailure.DISCONNECTED)
+    private suspend fun runWakeWithResumes(retryDelayMs: Long, resumeDelayMs: Long): SyncOutcome {
+        var everAdvanced = false
+        var stalledRetries = 0
+        while (true) {
+            val before = sync.progressSnapshot()
+            val outcome = sync.sync(SyncMode.FULL)
+            val advanced = sync.progressSnapshot().advancedSince(before)
+            if (advanced) everAdvanced = true
+            val delayMs = wakeRetryDelayMs(
+                outcome = outcome,
+                advanced = advanced,
+                everAdvanced = everAdvanced,
+                stalledRetries = stalledRetries,
+                retryDelayMs = retryDelayMs,
+                resumeDelayMs = resumeDelayMs,
+            ) ?: return outcome
+            stalledRetries = if (advanced) 0 else stalledRetries + 1
+            Log.i(TAG, "Wake sync ended with $outcome (advanced=$advanced); retrying after $delayMs ms")
+            delay(delayMs)
+        }
+    }
 
     private suspend fun holdForPendingRoundTrip(limitMs: Long) {
         var waited = 0L
@@ -166,13 +182,55 @@ class RecorderRunner(
     /** Returns when no sync and no binding runs. */
     suspend fun awaitIdle() = sync.awaitIdle()
 
-    private companion object {
-        const val TAG = "RecorderRunner"
-        const val POKE_RETRY_MS = 1_500L
-        const val ROUND_TRIP_HOLD_MS = 30 * 60_000L
-        const val ROUND_TRIP_POLL_MS = 500L
+    internal companion object {
+        private const val TAG = "RecorderRunner"
+        private const val POKE_RETRY_MS = 1_500L
+        private const val RESUME_RETRY_MS = 3_000L
+        private const val ROUND_TRIP_HOLD_MS = 30 * 60_000L
+        private const val ROUND_TRIP_POLL_MS = 500L
+        val RESUMABLE_LINK_FAILURES = setOf(
+            XrecFailure.DISCONNECTED,
+            XrecFailure.TIMEOUT,
+            XrecFailure.PROTOCOL,
+        )
     }
 }
+
+private const val MAX_RESUME_RETRIES_AFTER_PROGRESS = 2
+private const val POST_PROGRESS_RETRY_MULTIPLIER = 3L
+
+@Suppress("LongParameterList", "ReturnCount") // bounded wake retry delay selection
+private fun wakeRetryDelayMs(
+    outcome: SyncOutcome,
+    advanced: Boolean,
+    everAdvanced: Boolean,
+    stalledRetries: Int,
+    retryDelayMs: Long,
+    resumeDelayMs: Long,
+): Long? {
+    if (!isResumableFailure(outcome)) return null
+    if (advanced) return resumeDelayMs.takeIf { it > 0L }
+    if (!everAdvanced) {
+        return if (stalledRetries == 0 && retryDelayMs > 0 && isTransientConnectRace(outcome)) {
+            retryDelayMs
+        } else {
+            null
+        }
+    }
+    return when {
+        resumeDelayMs <= 0L || stalledRetries >= MAX_RESUME_RETRIES_AFTER_PROGRESS -> null
+        stalledRetries == 0 -> resumeDelayMs
+        else -> resumeDelayMs * POST_PROGRESS_RETRY_MULTIPLIER
+    }
+}
+
+private fun isTransientConnectRace(outcome: SyncOutcome): Boolean =
+    outcome == SyncOutcome.Unreachable ||
+        (outcome is SyncOutcome.Failed && outcome.failure == XrecFailure.DISCONNECTED)
+
+private fun isResumableFailure(outcome: SyncOutcome): Boolean =
+    outcome == SyncOutcome.Unreachable ||
+        (outcome is SyncOutcome.Failed && outcome.failure in RecorderRunner.RESUMABLE_LINK_FAILURES)
 
 /**
  * "Auto sync" (docs/recorder-sync.md): while it is on and a recorder is bound (and not waiting to be bound again), an
@@ -205,6 +263,7 @@ class RecorderAutoSync(
         var idle = 0
         var polls = 0
         while (true) {
+            val before = runner.progressSnapshot()
             val outcome = try {
                 runner.attempt().await()
             } catch (error: CancellationException) {
@@ -213,16 +272,30 @@ class RecorderAutoSync(
                 Log.e(TAG, "An automatic sync failed", error)
                 SyncOutcome.Failed(null, error.javaClass.simpleName)
             }
-            when (outcome) {
-                is SyncOutcome.Done -> {
+            val advanced = runner.progressSnapshot().advancedSince(before)
+            val resumeQuickly = outcome is SyncOutcome.Failed &&
+                outcome.failure in RecorderRunner.RESUMABLE_LINK_FAILURES &&
+                advanced
+            val delayMs = when {
+                resumeQuickly -> {
+                    failures = 0
+                    idle = 0
+                    polls = 0
+                    AutoSyncBackoff.RESUME_RETRY_MS
+                }
+                outcome is SyncOutcome.Done -> {
                     failures = 0
                     idle = if (outcome.idle) idle + 1 else 0
                     polls = if (outcome.recordingPoll) polls + 1 else 0
+                    RecordingPoll.delayMs(failures, idle, polls)
                 }
-                SyncOutcome.Busy -> Unit
-                else -> failures++
+                outcome == SyncOutcome.Busy -> RecordingPoll.delayMs(failures, idle, polls)
+                else -> {
+                    failures++
+                    RecordingPoll.delayMs(failures, idle, polls)
+                }
             }
-            wait(RecordingPoll.delayMs(failures, idle, polls))
+            wait(delayMs)
         }
     }
 

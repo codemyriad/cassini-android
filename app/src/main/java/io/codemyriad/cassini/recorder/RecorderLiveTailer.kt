@@ -294,7 +294,22 @@ internal class RecorderLiveTailer(
         if (offset < finalSize) {
             val pace = if (stream.status.recording) stream.status.paceMillis ?: 0L else 0L
             val window = if (stream.status.recording) XrecLimits.RECORDING_GETS_WINDOW else null
-            pullRange(session, RangeRequest(activeName, part, offset, finalSize, window, pace), precompute)
+            try {
+                pullRange(session, RangeRequest(activeName, part, offset, finalSize, window, pace), precompute)
+            } catch (error: XrecException) {
+                val diskBytes = diskLength(part)
+                if (diskBytes > 0L) {
+                    host.updatePartial(
+                        address,
+                        PartialDownload(activeName, finalSize, diskBytes, liveHeaderPending = needsHeaderRefresh),
+                    )
+                }
+                throw error
+            }
+            host.updatePartial(
+                address,
+                PartialDownload(activeName, finalSize, finalSize, liveHeaderPending = needsHeaderRefresh),
+            )
         }
         if (needsHeaderRefresh) {
             refreshWavHeader(session, activeName, part, finalSize, host.parts.io)

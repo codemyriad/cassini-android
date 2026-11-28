@@ -278,6 +278,33 @@ class RecorderSync(private val parts: Parts) {
         }
     }
 
+    /** How many imported notes and partial download bytes are currently stored for the bound recorder. */
+    internal data class SyncProgressSnapshot(
+        val importedCount: Int = 0,
+        val partialName: String? = null,
+        val partialBytes: Long = 0L,
+    ) {
+        fun advancedSince(before: SyncProgressSnapshot): Boolean =
+            importedCount > before.importedCount || partialAdvanced(before)
+
+        private fun partialAdvanced(before: SyncProgressSnapshot): Boolean {
+            val name = partialName ?: return false
+            val startedNewPart = name != before.partialName && partialBytes > 0L
+            val grewSamePart = name == before.partialName && partialBytes > before.partialBytes
+            return startedNewPart || grewSamePart
+        }
+    }
+
+    internal suspend fun progressSnapshot(): SyncProgressSnapshot {
+        val currentState = store.read().current ?: return SyncProgressSnapshot()
+        val partial = currentState.partial
+        return SyncProgressSnapshot(
+            importedCount = currentState.recordings.size,
+            partialName = partial?.name?.lowercase(Locale.ROOT),
+            partialBytes = partial?.bytes ?: 0L,
+        )
+    }
+
     /** True while a sync or binding runs or waits for the lock. */
     fun isBusy(): Boolean = active.value > 0
 
@@ -504,6 +531,11 @@ class RecorderSync(private val parts: Parts) {
                 plan.deviceRecording,
                 deferredUploads = sent.deferred,
             )
+        }
+        if (pong.syncStatusSupported && plan.downloads.isNotEmpty()) {
+            val initialPending = waitingForRecording + plan.downloads.size +
+                maxOf(plan.uploads.size, remainingSidecarWork(address))
+            reportSyncState(session, maxOf(1, initialPending))
         }
         val pace = Pace(
             window = XrecLimits.RECORDING_GETS_WINDOW.takeIf { status.recording },

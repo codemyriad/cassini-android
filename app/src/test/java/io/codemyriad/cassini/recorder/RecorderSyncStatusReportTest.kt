@@ -9,6 +9,7 @@ import io.codemyriad.cassini.core.recorder.XrecFailure
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -89,5 +90,20 @@ class RecorderSyncStatusReportTest {
 
         assertDone(SyncOutcome.Done(0, 0, 1, deviceRecording = true, recordingPoll = true), sync.sync(SyncMode.FULL))
         assertEquals(1, radio.device.lastSyncPending)
+    }
+
+    @Test fun fullSyncReportsPendingBeforeDownloadsSoMidFileDisconnectKeepsRecorderArmed() = runBlocking {
+        recorder.syncStatusSupported = true
+        recorder.files["REC_0001.wav"] = recording(10_000, seed = 4)
+        recorder.disconnectAtFrame = 3_840L
+        val (sync, store) = sync()
+        store.bound(key)
+
+        val outcome = sync.sync() as SyncOutcome.Failed
+        assertEquals(XrecFailure.DISCONNECTED, outcome.failure)
+        val syncIdx = recorder.commands.indexOfFirst { it.startsWith("+XREC:SYNC,") }
+        val getsIdx = recorder.commands.indexOfFirst { it.startsWith("+XREC:GETS,") }
+        assertTrue(syncIdx >= 0 && getsIdx > syncIdx)
+        assertEquals(1, recorder.lastSyncPending)
     }
 }

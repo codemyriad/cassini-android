@@ -211,10 +211,12 @@ by default and registers companion device presence observation (`REQUEST_COMPANI
   notification changes at most twice a second. The service stops when the sync ends.
 - After a successful binding: a sync starts at once.
 - "Auto sync": while it is on, a recorder is bound and the process lives, an attempt runs at once and then after a
-  wait. The wait is 3 minutes after a sync that copied or sent a file. After a sync with nothing to do, it doubles up
-  to 15 minutes. After failed attempts, it is 1 minute and doubles up to 15 minutes. An attempt starts the service
+  wait. The wait is 3 minutes after a sync that copied or sent a file, or 5 seconds when a link dropped mid-transfer
+  after moving new bytes. After a sync with nothing to do, it doubles up
+  to 15 minutes. After failed attempts without progress, it is 1 minute and doubles up to 15 minutes. An attempt starts the service
   only when the sync has files to move, so failed attempts and checks that find nothing show no notification. A
-  failure of an attempt never stops the loop.
+  failure of an attempt never stops the loop. Wake syncs triggered by companion presence or ACL connect report initial
+  `+XREC:SYNC,<pending>` before downloading and resume promptly across transient mid-file link drops while bytes keep advancing.
 - A new transcript goes to the recorder at once, also when "Auto sync" is off (`RecorderTranscriptPush`). When the
   note of a copied recording gets its finished transcript, an upload-only sync (`SyncMode.UPLOADS`) starts: it
   connects, authenticates, reads `STAT` and `LS`, and sends the sidecars that the recorder does not have. It does not
