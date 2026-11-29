@@ -52,12 +52,11 @@ class RecorderSyncService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         lastStartId = startId
-        val first = !foreground
         // Android requires startForeground on every startForegroundService delivery, even when already foregrounded.
         if (enterForeground(RecorderNotifications.build(this, sync.activity.value))) {
             foreground = true
             acquireWakeLock()
-        } else if (first) {
+        } else {
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -83,12 +82,13 @@ class RecorderSyncService : LifecycleService() {
             }
         }
         try {
-            do {
-                restarted = false
-                if (!awaitSyncStartOrIdleExit()) break
-                followActiveSync()
-                waitForRoundTripStep()
-            } while (restarted || runner.serviceActive.value)
+            if (awaitSyncStartOrIdleExit()) {
+                do {
+                    restarted = false
+                    followActiveSync()
+                    waitForRoundTripStep()
+                } while (restarted || runner.serviceActive.value)
+            }
         } finally {
             renewer.cancel()
             releaseWakeLock()

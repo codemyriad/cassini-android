@@ -2,6 +2,8 @@ package io.codemyriad.cassini.recorder
 
 import io.codemyriad.cassini.core.recorder.CwxTranscript
 import io.codemyriad.cassini.core.recorder.XrecInput
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import java.io.Closeable
 import java.io.File
 import java.io.OutputStream
@@ -44,6 +46,10 @@ enum class BondResult {
 /** Bluetooth, as the recorder sync needs it. */
 interface RecorderRadio {
     fun readiness(): RadioReadiness
+
+    /** Reactive stream of adapter readiness changes (defaults to a single snapshot for fakes). */
+    val readinessFlow: Flow<RadioReadiness>
+        get() = flowOf(readiness())
 
     /**
      * Bonds with [address] when the phone has no bond with it yet: Android shows its pairing dialog, and the recorder

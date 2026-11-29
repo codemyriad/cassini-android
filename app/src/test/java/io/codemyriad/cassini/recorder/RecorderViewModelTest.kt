@@ -176,6 +176,7 @@ class RecorderViewModelTest {
 
     @Test fun permissionAnswersAreReadOnRefreshAndEventsReachThePorts() = runTest {
         ports.readiness = RadioReadiness.NO_PERMISSION
+        ports.readinessFlow.value = RadioReadiness.NO_PERMISSION
         val viewModel = RecorderViewModel(ports)
         viewModel.state.test {
             assertEquals(RadioReadiness.NO_PERMISSION, awaitItem().readiness)
@@ -199,6 +200,44 @@ class RecorderViewModelTest {
         }
     }
 
+    @Test fun pausedTranscriptionShowsImportedCountsOnlyTranscribingAndCollectsReadinessFlow() = runTest {
+        val viewModel = RecorderViewModel(ports)
+        viewModel.state.test {
+            assertEquals(RadioReadiness.READY, awaitItem().readiness)
+            ports.settings.value = RecorderSettings(
+                binding = RecorderBinding(DEVICE, "wrapped"),
+                devices = mapOf(
+                    DEVICE.address to RecorderDeviceState(
+                        recordings = listOf(
+                            stored("REC_0001.wav", "p"),
+                            stored("REC_0002.wav", "r"),
+                            stored("REC_0003.wav", "c"),
+                        ),
+                    ),
+                ),
+            )
+            ports.notes.value = mapOf(
+                "p" to NoteSyncInfo("Paused", JobState.PAUSED, transcribed = false),
+                "r" to NoteSyncInfo("Active", JobState.RUNNING, transcribed = false),
+                "c" to NoteSyncInfo("Consent", JobState.NEEDS_CONSENT, transcribed = false),
+            )
+            val updated = expectMostRecentItem()
+            assertEquals(RecorderQueueCounts(transcribing = 1, waitingForRecorder = 0), updated.queue)
+            assertEquals(
+                listOf(
+                    RecordingRow("REC_0003.wav", "c", "Consent", RecordingStatus.WAITING_FOR_CONSENT),
+                    RecordingRow("REC_0002.wav", "r", "Active", RecordingStatus.TRANSCRIBING),
+                    RecordingRow("REC_0001.wav", "p", "Paused", RecordingStatus.IMPORTED),
+                ),
+                updated.recordings,
+            )
+            ports.readinessFlow.value = RadioReadiness.OFF
+            assertEquals(RadioReadiness.OFF, expectMostRecentItem().readiness)
+            ports.readinessFlow.value = RadioReadiness.READY
+            assertEquals(RadioReadiness.READY, expectMostRecentItem().readiness)
+        }
+    }
+
     private fun stored(
         name: String,
         noteId: String?,
@@ -212,6 +251,7 @@ class RecorderViewModelTest {
         override val activity: StateFlow<RecorderActivity> = MutableStateFlow(RecorderActivity.Idle)
         override val notes = MutableStateFlow<Map<String, NoteSyncInfo>>(emptyMap())
         override val companionSupported = true
+        override val readinessFlow = MutableStateFlow(RadioReadiness.READY)
         var readiness = RadioReadiness.READY
         var syncs = 0
         var askPin = true

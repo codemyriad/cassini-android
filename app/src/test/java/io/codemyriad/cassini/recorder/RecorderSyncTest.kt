@@ -293,9 +293,10 @@ class RecorderSyncTest {
         assertTrue(library.imported.isEmpty())
 
         assertDone(SyncOutcome.Done(1, 0, 0, false), sync.sync())
-        // The second link asks for the rest only.
-        val gets = radio.device.commands.first { it.startsWith("+XREC:GETS") }
-        assertEquals("+XREC:GETS,3840,6160,640,REC_0001.wav", gets)
+        // Verified the .part prefix on the recorder, then resumed the rest without re-fetching byte 0.
+        val resumedGets = radio.device.commands.last { it.startsWith("+XREC:GETS") }
+        assertEquals("+XREC:GETS,3840,6160,640,REC_0001.wav", resumedGets)
+        assertFalse(radio.device.commands.any { it.startsWith("+XREC:GETS,0,") })
         assertArrayEquals(audio, library.imported.getValue("note-1"))
         assertNull(store.read().current!!.partial)
     }
@@ -314,7 +315,8 @@ class RecorderSyncTest {
         part.writeBytes(audio.copyOf(5_000))
 
         assertDone(SyncOutcome.Done(1, 0, 0, false), sync.sync())
-        assertEquals("+XREC:GETS,5000,5000,640,REC_0001.wav", recorder.commands.first { it.startsWith("+XREC:GETS") })
+        assertEquals("+XREC:GETS,5000,5000,640,REC_0001.wav", recorder.commands.last { it.startsWith("+XREC:GETS") })
+        assertFalse(recorder.commands.any { it.startsWith("+XREC:GETS,0,") })
         assertArrayEquals(audio, library.imported.getValue("note-1"))
     }
 
@@ -725,7 +727,7 @@ class RecorderSyncTest {
         }
 
         assertDone(SyncOutcome.Done(downloaded = 2, uploaded = 2, skipped = 0, deviceRecording = false), sync.sync())
-        assertTrue("REC_0001.cwx" in radio.device.files)
+        assertEquals("REC_0001.cwx" in radio.device.files, true)
         assertTrue("REC_0002.cwx" in radio.device.files)
         assertEquals(0, radio.device.lastSyncPending)
     }

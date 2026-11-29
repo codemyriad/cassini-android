@@ -48,6 +48,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 /** What the recorder sync does now, for the Recorder screen and the notification. */
 sealed interface RecorderActivity {
@@ -222,6 +223,7 @@ class RecorderSync(private val parts: Parts) {
     private var running: SyncMode? = null
     private var fullQueued = false
     private var bindWaiters = 0
+    private val commitCount = AtomicLong(0L)
 
     @Volatile private var movingCallback: (() -> Unit)? = null
     private val current = MutableStateFlow<RecorderActivity>(RecorderActivity.Idle)
@@ -233,13 +235,23 @@ class RecorderSync(private val parts: Parts) {
      * sync waits for an upload-only one (a transcript push, which is short) instead: "Sync now" and the first attempt
      * of "Auto sync" are not lost to it. [onMovingFiles] runs once when this sync first downloads, imports or uploads.
      */
-    suspend fun sync(mode: SyncMode = SyncMode.FULL, onMovingFiles: (() -> Unit)? = null): SyncOutcome {
+    suspend fun sync(mode: SyncMode = SyncMode.FULL, onMovingFiles: (() -> Unit)? = null): SyncOutcome =
+        runSync(mode, queueBehindFull = false, onMovingFiles)
+
+    internal suspend fun syncWakeFull(onMovingFiles: (() -> Unit)? = null): SyncOutcome =
+        runSync(SyncMode.FULL, queueBehindFull = true, onMovingFiles)
+
+    private suspend fun runSync(
+        mode: SyncMode,
+        queueBehindFull: Boolean,
+        onMovingFiles: (() -> Unit)?,
+    ): SyncOutcome {
         val acquired = synchronized(stateLock) {
             if (lock.tryLock()) {
                 running = mode
                 active.update { it + 1 }
                 true
-            } else if (canQueueFull(mode)) {
+            } else if (canQueue(mode, queueBehindFull)) {
                 fullQueued = true
                 active.update { it + 1 }
                 false
@@ -278,14 +290,14 @@ class RecorderSync(private val parts: Parts) {
         }
     }
 
-    /** How many imported notes and partial download bytes are currently stored for the bound recorder. */
+    /** How many committed notes/sidecars and partial download bytes are currently stored for the bound recorder. */
     internal data class SyncProgressSnapshot(
-        val importedCount: Int = 0,
+        val committedCount: Long = 0L,
         val partialName: String? = null,
         val partialBytes: Long = 0L,
     ) {
         fun advancedSince(before: SyncProgressSnapshot): Boolean =
-            importedCount > before.importedCount || partialAdvanced(before)
+            committedCount > before.committedCount || partialAdvanced(before)
 
         private fun partialAdvanced(before: SyncProgressSnapshot): Boolean {
             val name = partialName ?: return false
@@ -296,10 +308,10 @@ class RecorderSync(private val parts: Parts) {
     }
 
     internal suspend fun progressSnapshot(): SyncProgressSnapshot {
-        val currentState = store.read().current ?: return SyncProgressSnapshot()
-        val partial = currentState.partial
+        val currentState = store.read().current
+        val partial = currentState?.partial
         return SyncProgressSnapshot(
-            importedCount = currentState.recordings.size,
+            committedCount = commitCount.get(),
             partialName = partial?.name?.lowercase(Locale.ROOT),
             partialBytes = partial?.bytes ?: 0L,
         )
@@ -310,7 +322,11 @@ class RecorderSync(private val parts: Parts) {
 
     /** True when a [SyncMode.FULL] sync can either start now or queue behind a running [SyncMode.UPLOADS] push. */
     fun canAcceptFullSync(): Boolean = synchronized(stateLock) {
-        !lock.isLocked || canQueueFull(SyncMode.FULL)
+        !lock.isLocked || canQueue(SyncMode.FULL, queueBehindFull = false)
+    }
+
+    internal fun canAcceptWakeSync(): Boolean = synchronized(stateLock) {
+        !lock.isLocked || canQueue(SyncMode.FULL, queueBehindFull = true)
     }
 
     /** Returns when no sync and no binding runs: at once when none does. */
@@ -404,8 +420,11 @@ class RecorderSync(private val parts: Parts) {
         }
     }
 
-    private fun canQueueFull(mode: SyncMode): Boolean =
-        mode == SyncMode.FULL && running == SyncMode.UPLOADS && !fullQueued && bindWaiters == 0
+    private fun canQueue(mode: SyncMode, queueBehindFull: Boolean): Boolean =
+        mode == SyncMode.FULL &&
+            (running == SyncMode.UPLOADS || (queueBehindFull && running == SyncMode.FULL)) &&
+            !fullQueued &&
+            bindWaiters == 0
 
     private fun releaseLock() {
         synchronized(stateLock) {
@@ -519,6 +538,11 @@ class RecorderSync(private val parts: Parts) {
         // A firmware that names the file it records refuses every card write while it records: transcripts wait.
         val holdUploads = status.recording && status.namesActiveFile
         if (mode == SyncMode.UPLOADS) {
+            if (pong.syncStatusSupported && plan.uploads.isNotEmpty()) {
+                val initialPending = waitingForRecording + plan.downloads.size +
+                    maxOf(plan.uploads.size, remainingSidecarWork(address))
+                reportSyncState(session, maxOf(1, initialPending))
+            }
             val sent = upload(session, address, pong, plan.uploads, transcripts, holdUploads, unverified)
             if (pong.syncStatusSupported) {
                 val pending = waitingForRecording + plan.downloads.size + sent.deferred + remainingSidecarWork(address)
@@ -532,48 +556,18 @@ class RecorderSync(private val parts: Parts) {
                 deferredUploads = sent.deferred,
             )
         }
-        if (pong.syncStatusSupported && plan.downloads.isNotEmpty()) {
-            val initialPending = waitingForRecording + plan.downloads.size +
-                maxOf(plan.uploads.size, remainingSidecarWork(address))
-            reportSyncState(session, maxOf(1, initialPending))
+        val initialPending = waitingForRecording + plan.downloads.size +
+            maxOf(plan.uploads.size, remainingSidecarWork(address))
+        if (pong.syncStatusSupported && initialPending > 0) {
+            reportSyncState(session, initialPending)
         }
-        val pace = Pace(
-            window = XrecLimits.RECORDING_GETS_WINDOW.takeIf { status.recording },
-            pauseMillis = if (plan.whileRecording) status.paceMillis ?: 0L else 0L,
-        )
-        // Today's rule (a recording that starts stops the downloads) holds unless the firmware protects its active file.
-        val statEachFile = !(syncWhileRecording && status.namesActiveFile)
-        var downloaded = 0
-        var failed = 0
-        var recording = plan.deviceRecording
-        var deferred = 0
-        var speed: DownloadSpeed? = null
-        var resumedLiveNoteId: String? = null
-        for ((index, download) in plan.downloads.withIndex()) {
-            // A recording can start after STAT: its file grows, so no download starts while one runs.
-            val started = index > 0 && statEachFile && session.call { stat() }.recording
-            val result = if (started) {
-                FileResult.DEFERRED
-            } else {
-                download(session, address, download, pace) { stats -> speed = (speed ?: NO_SPEED) + stats }
-            }
-            when (result) {
-                FileResult.DONE -> {
-                    downloaded++
-                    if (download.resume?.liveHeaderPending == true) {
-                        resumedLiveNoteId = importedNoteId(address, download.name)
-                    }
-                }
-                FileResult.FAILED -> failed++
-                FileResult.CHANGED -> Unit
-                FileResult.DEFERRED -> {
-                    // The recorder takes no transfer until its recording ends: the others wait the same.
-                    recording = true
-                    deferred = plan.downloads.size - index
-                    break
-                }
-            }
-        }
+        val batch = downloadBatch(session, address, plan, status, syncWhileRecording)
+        var downloaded = batch.downloaded
+        var failed = batch.failed
+        var recording = batch.recording
+        var deferred = batch.deferred
+        var speed = batch.speed
+        val resumedLiveNoteId = batch.resumedLiveNoteId
         resumedLiveNoteId?.takeIf {
             !recording && deferred == 0 && mayUploadTranscripts(address, pong)
         }?.let { noteId ->
@@ -582,6 +576,7 @@ class RecorderSync(private val parts: Parts) {
         }
         val liveCapable = pong.liveRecordingSupported && syncWhileRecording && deferred == 0
         var didLiveTail = false
+        var drainedPostStop = false
         var deferredWait = false
         var postTailDownloads = 0
         val checks = SuspectChecks(
@@ -594,6 +589,7 @@ class RecorderSync(private val parts: Parts) {
             val retryAfterHold = liveCapable && sent.sawRecordingHold
             if (pass == 0 || retryAfterHold) {
                 val tailStatus = if (liveCapable) session.call { stat() } else status
+                status = tailStatus
                 val activeTail = liveCapable && tailStatus.recording && (tailStatus.recordingIndex ?: 0L) > 0L
                 if (activeTail) {
                     didLiveTail = true
@@ -620,6 +616,18 @@ class RecorderSync(private val parts: Parts) {
                     )
                     waitingForRecording = refreshedPlan.skipped.count { it.reason in WAITING_REASONS }
                     postTailDownloads = (refreshedPlan.downloads.size - tail.failed).coerceAtLeast(0)
+                } else if (pass == 0 && shouldDrainPostStop(plan, status, didLiveTail, resumedLiveNoteId, deferred)) {
+                    drainedPostStop = true
+                    val drained = drainPostStopDownloads(session, address, pong, versions)
+                    listing = drained.listing
+                    status = drained.status
+                    downloaded += drained.batch.downloaded
+                    failed += drained.batch.failed
+                    deferred += drained.batch.deferred
+                    speed = mergeSpeed(speed, drained.batch.speed)
+                    recording = drained.batch.recording || status.recording
+                    waitingForRecording = drained.plan.skipped.count { it.reason in WAITING_REASONS }
+                    postTailDownloads = 0
                 }
                 if (pass == 0 || activeTail) {
                     val holdNow = status.recording && status.namesActiveFile
@@ -629,6 +637,7 @@ class RecorderSync(private val parts: Parts) {
             }
         }
         if (sent.sawRecordingHold) recording = true
+        clearStalePartialIfGone(address, listing, status)
         withContext(parts.io) { deleteStrayParts(address) }
         val waiting = waitingForRecording + postTailDownloads + deferred + sent.deferred
         if (pong.syncStatusSupported) {
@@ -638,16 +647,127 @@ class RecorderSync(private val parts: Parts) {
         // TODO(recorder-sync): delete synced recordings from the recorder (DEL) once the user can choose it.
         val holdPoll = syncWhileRecording && sent.sawRecordingHold
         val pollAgain = (plan.whileRecording || deferredWait || holdPoll) && waiting > 0
+        val skippedCount = if (didLiveTail || drainedPostStop) {
+            waitingForRecording + postTailDownloads + deferred
+        } else {
+            plan.skipped.size + deferred
+        }
         return SyncOutcome.Done(
             downloaded,
             totalUploaded,
-            if (didLiveTail) waitingForRecording + postTailDownloads + deferred else plan.skipped.size + deferred,
+            skippedCount,
             recording,
             failed,
             speed,
             deferredUploads = sent.deferred,
             recordingPoll = pollAgain,
         )
+    }
+
+    private data class DownloadBatch(
+        val downloaded: Int,
+        val failed: Int,
+        val deferred: Int,
+        val recording: Boolean,
+        val speed: DownloadSpeed?,
+        val resumedLiveNoteId: String?,
+    )
+
+    private data class PostStopDrain(
+        val listing: List<XrecReply.Entry>,
+        val status: XrecReply.Status,
+        val plan: SyncPlan,
+        val batch: DownloadBatch,
+    )
+
+    @Suppress("LongParameterList") // session + plan item context passed to download()
+    private suspend fun downloadPlannedItem(
+        session: Session,
+        address: String,
+        download: PlannedDownload,
+        checkRecording: Boolean,
+        pace: Pace,
+        onSpeed: (XrecDownloadStats) -> Unit,
+    ): FileResult {
+        // A recording can start after STAT: its file grows, so no download starts while one runs.
+        val started = checkRecording && session.call { stat() }.recording
+        return if (started) FileResult.DEFERRED else download(session, address, download, pace, onSpeed)
+    }
+
+    private suspend fun downloadBatch(
+        session: Session,
+        address: String,
+        plan: SyncPlan,
+        status: XrecReply.Status,
+        syncWhileRecording: Boolean,
+    ): DownloadBatch {
+        val pace = Pace(
+            window = XrecLimits.RECORDING_GETS_WINDOW.takeIf { status.recording },
+            pauseMillis = if (plan.whileRecording) status.paceMillis ?: 0L else 0L,
+        )
+        // Today's rule (a recording that starts stops the downloads) holds unless the firmware protects its active file.
+        val statEachFile = !(syncWhileRecording && status.namesActiveFile)
+        var downloaded = 0
+        var failed = 0
+        var recording = plan.deviceRecording
+        var deferred = 0
+        var speed: DownloadSpeed? = null
+        var resumedLiveNoteId: String? = null
+        for ((index, download) in plan.downloads.withIndex()) {
+            val result = downloadPlannedItem(session, address, download, index > 0 && statEachFile, pace) { stats ->
+                speed = (speed ?: NO_SPEED) + stats
+            }
+            when (result) {
+                FileResult.DONE -> {
+                    downloaded++
+                    if (download.resume?.liveHeaderPending == true) {
+                        resumedLiveNoteId = importedNoteId(address, download.name)
+                    }
+                }
+                FileResult.FAILED -> failed++
+                FileResult.CHANGED -> Unit
+                FileResult.DEFERRED -> {
+                    // The recorder takes no transfer until its recording ends: the others wait the same.
+                    recording = true
+                    deferred = plan.downloads.size - index
+                    break
+                }
+            }
+        }
+        return DownloadBatch(downloaded, failed, deferred, recording, speed, resumedLiveNoteId)
+    }
+
+    private fun shouldDrainPostStop(
+        plan: SyncPlan,
+        status: XrecReply.Status,
+        didLiveTail: Boolean,
+        resumedLiveNoteId: String?,
+        deferred: Int,
+    ): Boolean = !status.recording && (
+        didLiveTail ||
+            resumedLiveNoteId != null ||
+            (plan.deviceRecording && plan.downloads.isNotEmpty() && deferred == 0)
+        )
+
+    private suspend fun drainPostStopDownloads(
+        session: Session,
+        address: String,
+        pong: XrecReply.Pong,
+        versions: Map<String, String>,
+    ): PostStopDrain {
+        val (listing, status, steady) = steadyListing(session, pong.listTimestampsSupported)
+        if (!status.recording) setClock(session)
+        markAbsent(address, listing)
+        val syncWhile = store.read().syncWhileRecording && steady
+        val refreshedPlan = SyncPlanner.plan(listing, status, deviceState(address).syncState(), versions, syncWhile)
+        val batch = downloadBatch(session, address, refreshedPlan, status, syncWhile)
+        return PostStopDrain(listing, status, refreshedPlan, batch)
+    }
+
+    private fun mergeSpeed(first: DownloadSpeed?, second: DownloadSpeed?): DownloadSpeed? = when {
+        first == null -> second
+        second == null -> first
+        else -> DownloadSpeed(first.bytes + second.bytes, first.millis + second.millis, first.retries + second.retries)
     }
 
     /** The LS [listing] of a sync, the [status] it is planned with, and whether the recording stayed the same during LS. */
@@ -815,7 +935,8 @@ class RecorderSync(private val parts: Parts) {
         migratePreviousPart(address, planned, part)
         // The file length is the truth: after process death the stored offset can be behind it.
         val diskBytes = if (planned.resume != null && part.isFile) part.length() else 0L
-        val resume = if (planned.resume?.liveHeaderPending == true) {
+        val needsVerify = planned.resume?.liveHeaderPending == true || diskBytes < planned.size
+        val resume = if (diskBytes > 0L && needsVerify) {
             try {
                 liveTailer.verifiedLiveOffset(session, planned.name, part, diskBytes, planned.size)
             } catch (error: XrecException) {
@@ -1011,6 +1132,7 @@ class RecorderSync(private val parts: Parts) {
         store.updateDevice(address) { state ->
             state.withRecording(SyncedRecording(planned.name, planned.size, noteId, head), failure = null)
         }
+        commitCount.incrementAndGet()
         withContext(parts.io) {
             parts.library.discardLivePrecompute(part)
             part.delete()
@@ -1087,6 +1209,7 @@ class RecorderSync(private val parts: Parts) {
         store.updateDevice(address) { state ->
             state.withRecording(SyncedRecording(planned.name, planned.size, null, head), IMPORT_FAILURE + failure)
         }
+        commitCount.incrementAndGet()
         withContext(parts.io) {
             parts.library.discardLivePrecompute(part)
             part.delete()
@@ -1169,6 +1292,7 @@ class RecorderSync(private val parts: Parts) {
             }
             store.updateDevice(address) { it.withUpload(upload, failure) }
             if (failure == null) {
+                commitCount.incrementAndGet()
                 uploaded++
                 sentSidecars += fileKey(upload.sidecarName)
             }
@@ -1486,6 +1610,23 @@ class RecorderSync(private val parts: Parts) {
     private fun deviceDirectory(address: String): File = File(parts.downloads, address.filter { it.isLetterOrDigit() })
 
     private fun partFile(address: String, name: String): File = File(deviceDirectory(address), "$name$PART")
+
+    private suspend fun clearStalePartialIfGone(
+        address: String,
+        listing: List<XrecReply.Entry>,
+        status: XrecReply.Status,
+    ) {
+        val partial = deviceState(address).partial ?: return
+        val hasNonEmptyEntry = listing.any {
+            it.name.equals(partial.name, ignoreCase = true) && it.size > XrecLimits.EMPTY_WAV_BYTES
+        }
+        val activeIndex = status.recordingIndex?.takeIf { status.recording && it > 0L }
+        val isActiveRecording = activeIndex != null &&
+            RecorderLiveTailer.recordingIndexOf(partial.name) == activeIndex
+        if (!hasNonEmptyEntry && !isActiveRecording) {
+            store.updateDevice(address) { it.copy(partial = null) }
+        }
+    }
 
     /** Deletes the `.part` files of downloads that the state no longer continues. */
     private suspend fun deleteStrayParts(address: String) {

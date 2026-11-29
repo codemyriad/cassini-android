@@ -258,4 +258,23 @@ class RecorderLiveRecoveryTest {
             .map { it.substringAfter("REC,").removeSuffix(":") }
         assertEquals(listOf("REC_0002.cwx", "REC_0001.cwx"), putTargets)
     }
+
+    @Test fun sameSizeReplacementAfterInterruptedNonLiveDownloadDiscardsStalePartWithoutSplicing() = runBlocking {
+        val library = FakeLibrary()
+        val original = recording(10_000, seed = 7)
+        recorder.files["REC_0001.wav"] = original
+        recorder.disconnectAtFrame = 3_840L
+        val store = RecorderStore(File(folder.root, "recorder.json"), Dispatchers.IO).also { it.bound(key) }
+        val sync = liveSync(library, store)
+        assertEquals(SyncOutcome.Failed(XrecFailure.DISCONNECTED, "The link closed"), sync.sync())
+
+        // Card wiped / recording replaced with another 10_000-byte REC_0001.wav: prefix verification must restart at 0.
+        val replacement = recording(10_000, seed = 99)
+        recorder.files["REC_0001.wav"] = replacement
+        val second = sync.sync() as SyncOutcome.Done
+        assertEquals(1, second.downloaded)
+        assertEquals(0, second.failed)
+        assertTrue(radio.device.commands.any { it.startsWith("+XREC:GETS,0,10000,") })
+        assertArrayEquals(replacement, library.imported.getValue("note-1"))
+    }
 }

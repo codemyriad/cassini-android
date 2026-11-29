@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -321,6 +322,61 @@ class RecorderTranscriptPushTest {
         assertEquals(opens + 1, radio.opens)
         assertTrue(waits.isEmpty())
         assertFalse(uploaded())
+    }
+
+    @Test fun resumableLinkDropsBeyondSyncFailureCapKeepRetryingAndEventuallyUpload() = runBlocking {
+        start()
+        var dropsRemaining = TranscriptPushBackoff.MAX_SYNC_FAILURES
+        radio.device.beforePut = {
+            if (dropsRemaining > 0) {
+                dropsRemaining--
+                radio.device.close()
+            }
+        }
+        transcriptReady()
+
+        repeat(TranscriptPushBackoff.MAX_SYNC_FAILURES) { index ->
+            withTimeout(TIMEOUT_MS) { while (waits.size <= index) delay(10) }
+            proceed.send(Unit)
+        }
+        withTimeout(TIMEOUT_MS) { while (!uploaded()) delay(10) }
+        assertTrue(uploaded())
+    }
+
+    @Test fun pushSuspendsWhenBluetoothIsOffAndResumesWhenTurnedBackOn() = runBlocking {
+        val (localSync, localStore) = recorderSync(folder.root, radio, library)
+        this@RecorderTranscriptPushTest.store = localStore
+        this@RecorderTranscriptPushTest.sync = localSync
+        localStore.bound(key)
+        radio.device.files["REC_0001.wav"] = recording(2_000, seed = 1)
+        assertTrue(localSync.sync() is SyncOutcome.Done)
+        localStore.update { it.copy(autoSync = false) }
+        radio.readiness = RadioReadiness.OFF
+        val readiness = MutableStateFlow(RadioReadiness.OFF)
+        val runner = RecorderRunner(scope, localSync) { true }
+        val checkCount = AtomicInteger()
+        RecorderTranscriptPush(
+            scope,
+            localStore.settings,
+            runner,
+            transcribed,
+            { localSync.pendingUploads().also { checkCount.incrementAndGet() } },
+            readiness,
+        ) { delay ->
+            waits += delay
+            proceed.receive()
+        }.start()
+        withTimeout(TIMEOUT_MS) { while (checkCount.get() < 1) delay(10) }
+
+        transcriptReady()
+        withTimeout(TIMEOUT_MS) { readiness.subscriptionCount.first { it > 0 } }
+        assertTrue(waits.isEmpty())
+        assertFalse(uploaded())
+
+        radio.readiness = RadioReadiness.READY
+        readiness.value = RadioReadiness.READY
+        withTimeout(TIMEOUT_MS) { while (!uploaded()) delay(10) }
+        assertTrue(uploaded())
     }
 
     private companion object {

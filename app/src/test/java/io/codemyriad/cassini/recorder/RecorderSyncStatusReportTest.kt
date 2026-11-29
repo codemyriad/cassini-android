@@ -99,11 +99,28 @@ class RecorderSyncStatusReportTest {
         val (sync, store) = sync()
         store.bound(key)
 
-        val outcome = sync.sync() as SyncOutcome.Failed
-        assertEquals(XrecFailure.DISCONNECTED, outcome.failure)
+        val outcome = sync.sync()
+        assertEquals(SyncOutcome.Failed(XrecFailure.DISCONNECTED, "The link closed"), outcome)
         val syncIdx = recorder.commands.indexOfFirst { it.startsWith("+XREC:SYNC,") }
         val getsIdx = recorder.commands.indexOfFirst { it.startsWith("+XREC:GETS,") }
         assertTrue(syncIdx >= 0 && getsIdx > syncIdx)
         assertEquals(1, recorder.lastSyncPending)
+    }
+
+    @Test fun uploadsSyncReportsPendingBeforePutSoMidUploadDisconnectKeepsRecorderArmed() = runBlocking {
+        recorder.syncStatusSupported = true
+        recorder.files["REC_0001.wav"] = recording(3_000, seed = 5)
+        val (sync, store) = sync()
+        store.bound(key)
+        assertDone(SyncOutcome.Done(1, 0, 0, false), sync.sync())
+
+        library.ready["note-1"] = RecorderTranscript("v1", sampleTranscript("Queued"))
+        radio.device.beforePut = { radio.device.close() }
+        val outcome = sync.sync(SyncMode.UPLOADS) as SyncOutcome.Failed
+        assertEquals(XrecFailure.DISCONNECTED, outcome.failure)
+        val syncIdx = radio.device.commands.indexOfFirst { it.startsWith("+XREC:SYNC,") }
+        val putIdx = radio.device.commands.indexOfFirst { it.startsWith("+XREC:PUT,") }
+        assertTrue(syncIdx >= 0 && putIdx > syncIdx)
+        assertEquals(1, radio.device.lastSyncPending)
     }
 }

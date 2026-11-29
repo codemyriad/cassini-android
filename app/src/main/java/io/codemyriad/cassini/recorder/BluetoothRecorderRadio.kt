@@ -22,6 +22,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,6 +57,22 @@ class BluetoothRecorderRadio(context: Context, private val io: CoroutineDispatch
 
     private val adapter: BluetoothAdapter?
         get() = app.getSystemService(BluetoothManager::class.java)?.adapter
+
+    override val readinessFlow: Flow<RadioReadiness> = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                trySend(readiness())
+            }
+        }
+        ContextCompat.registerReceiver(
+            app,
+            receiver,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        trySend(readiness())
+        awaitClose { app.unregisterReceiver(receiver) }
+    }.distinctUntilChanged()
 
     override fun readiness(): RadioReadiness {
         val adapter = adapter

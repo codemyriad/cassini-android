@@ -204,6 +204,7 @@ class SyncPlannerTest {
                 SyncedRecording("REC_0005.wav", 1_000, "n5", null, transcriptUploadedVersion = "v1"), // no hash
                 SyncedRecording("REC_0006.wav", 1_000, "n6", "h6", transcriptUploadedVersion = "v1"), // other size
                 SyncedRecording("REC_0007.wav", 1_000, "n7", "h7", transcriptRefusedVersion = "v1"), // refused
+                SyncedRecording("REC_0008.wav", 1_000, null, "h8"), // failed import (no note)
             ),
         )
         val listing = listOf(
@@ -215,9 +216,10 @@ class SyncPlannerTest {
             file("REC_0005.wav", 1_000),
             file("REC_0006.wav", 2_000),
             file("REC_0007.wav", 1_000),
+            file("REC_0008.wav", 1_000),
         )
         val suspects = SyncPlanner.suspects(listing, state, mapOf("n3" to "v1", "n7" to "v1"))
-        assertEquals(listOf("REC_0001.wav", "REC_0003.wav"), suspects.map { it.name })
+        assertEquals(listOf("REC_0001.wav", "REC_0003.wav", "REC_0004.wav", "REC_0007.wav"), suspects.map { it.name })
     }
 
     @Test fun noUploadWhenTheSidecarNameIsTooLong() {

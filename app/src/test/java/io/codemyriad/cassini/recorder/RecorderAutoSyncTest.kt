@@ -5,6 +5,7 @@ import io.codemyriad.cassini.core.recorder.CwxTranscript
 import io.codemyriad.cassini.core.recorder.CwxWord
 import io.codemyriad.cassini.core.recorder.FakeRecorder
 import io.codemyriad.cassini.core.recorder.XrecAuth
+import io.codemyriad.cassini.core.recorder.XrecFailure
 import io.codemyriad.cassini.testing.NoUncaughtCoroutines
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,12 +14,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -260,6 +263,70 @@ class RecorderAutoSyncTest {
         assertTrue(audio.contentEquals(library.imported.getValue("note-1")))
         assertEquals(1, services.size)
         assertEquals(false, runner.serviceActive.value)
+    }
+
+    @Test fun wakeAttemptQueuesBehindActiveFullSyncAndHoldsServiceAcrossPostImportLinkDrop() = runBlocking {
+        radio.device.files["REC_0001.wav"] = recording(4_000, seed = 1)
+        val firstGets = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        radio.device.beforeGets = { name ->
+            if (name == "REC_0001.wav") {
+                radio.device.beforeGets = null
+                firstGets.countDown()
+                releaseFirst.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val (sync, store) = recorderSync(folder.root, radio, library)
+        store.bound(key)
+        val runner = RecorderRunner(scope, sync) { services.add(Unit) }
+
+        val activeFull = runner.attempt(SyncMode.FULL, roundTripHoldMs = 0L)
+        assertTrue(firstGets.await(5, TimeUnit.SECONDS))
+
+        // Add REC_0002.wav that disconnects after REC_0001.wav was imported, while transcription is still active.
+        val audio2 = recording(10_000, seed = 2)
+        radio.device.files["REC_0002.wav"] = audio2
+        library.activeCount = 1
+
+        val wake = runner.wakeAttempt(retryDelayMs = 0L, roundTripHoldMs = 5_000L, resumeDelayMs = 0L)
+        releaseFirst.countDown()
+        assertEquals(1, (withTimeout(TIMEOUT_MS) { activeFull.await() } as SyncOutcome.Done).downloaded)
+
+        // Note 1 finished importing & triggered active transcription before REC_0002 disconnected during wakeAttempt.
+        radio.device.disconnectAtFrame = 3_840L
+        withTimeout(TIMEOUT_MS) {
+            while (!runner.serviceActive.value || library.imported.isEmpty() || radio.opens < 2) delay(10)
+        }
+        assertTrue(runner.serviceActive.value)
+
+        library.activeCount = 0
+        val wakeOutcome = withTimeout(TIMEOUT_MS) { wake.await() }
+        assertTrue(wakeOutcome is SyncOutcome.Failed && wakeOutcome.failure == XrecFailure.DISCONNECTED)
+        assertFalse(runner.serviceActive.value)
+    }
+
+    @Test fun autoSyncWaitsForRadioOnWithoutWaitingOrIncrementingFailures() = runBlocking {
+        radio.device.files["REC_0001.wav"] = recording(2_000, seed = 12)
+        radio.readiness = RadioReadiness.OFF
+        val (sync, store) = recorderSync(folder.root, radio, library)
+        val runner = RecorderRunner(scope, sync) { services.add(Unit) }
+        val readiness = MutableStateFlow(RadioReadiness.OFF)
+        RecorderAutoSync(scope, store.settings, runner, readiness) { delay ->
+            waits += delay
+            proceed.receive()
+        }.start()
+        store.bound(key)
+        store.update { it.copy(autoSync = true) }
+
+        withTimeout(TIMEOUT_MS) { readiness.subscriptionCount.first { it > 0 } }
+        assertTrue(waits.isEmpty())
+        assertTrue(library.imported.isEmpty())
+
+        radio.readiness = RadioReadiness.READY
+        readiness.value = RadioReadiness.READY
+        withTimeout(TIMEOUT_MS) { while (waits.size < 1) delay(10) }
+        assertEquals(listOf("REC_0001.wav"), library.titles.values.toList())
+        assertEquals(AutoSyncBackoff.INTERVAL_MS, waits[0])
     }
 
     private companion object {

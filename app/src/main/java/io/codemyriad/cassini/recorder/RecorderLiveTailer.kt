@@ -241,7 +241,7 @@ internal class RecorderLiveTailer(
             window = XrecLimits.RECORDING_GETS_WINDOW,
             paceMillis = status.paceMillis ?: 0L,
         )
-        return when (val step = pullFlushedRange(session, req)) {
+        return when (val step = pullFlushedRange(session, address, req)) {
             is PullResult.Appended -> {
                 host.updatePartial(
                     address,
@@ -280,6 +280,9 @@ internal class RecorderLiveTailer(
         val listing = session.call { list(withTimestamps) }
         val finalEntry = listing.firstOrNull { it.name.equals(activeName, ignoreCase = true) }
         if (finalEntry == null || finalEntry.size <= WAV_HEADER_BYTES) {
+            precompute?.awaitStopped()
+            withContext(host.parts.io) { host.prepare(part, 0L) }
+            host.updatePartial(address, null)
             return SegmentResult(aborted = finalEntry == null, listing = listing, status = stream.status)
         }
         val finalSize = finalEntry.size
@@ -416,17 +419,28 @@ internal class RecorderLiveTailer(
         return remote.toByteArray().contentEquals(local)
     }
 
-    private suspend fun pullFlushedRange(session: RecorderSync.Session, req: RangeRequest): PullResult = try {
+    private suspend fun pullFlushedRange(
+        session: RecorderSync.Session,
+        address: String,
+        req: RangeRequest,
+    ): PullResult = try {
         pullRange(session, req)
         PullResult.Appended(diskLength(req.part))
     } catch (error: XrecException) {
+        val diskLen = diskLength(req.part)
         when (error.failure) {
-            XrecFailure.LATER -> PullResult.Deferred(diskLength(req.part))
-            XrecFailure.BUSY, XrecFailure.SIZE_CHANGED -> {
-                val diskLen = diskLength(req.part)
+            XrecFailure.LATER -> PullResult.Deferred(diskLen)
+            XrecFailure.BUSY, XrecFailure.SIZE_CHANGED ->
                 if (diskLen > req.offset) PullResult.Appended(diskLen) else PullResult.Retry
+            else -> {
+                if (diskLen > req.offset) {
+                    host.updatePartial(
+                        address,
+                        PartialDownload(req.name, maxOf(req.endOffset, diskLen), diskLen, liveHeaderPending = true),
+                    )
+                }
+                throw error
             }
-            else -> throw error
         }
     }
 
@@ -514,9 +528,6 @@ internal class RecorderLiveTailer(
         return status
     }
 
-    private fun recordingIndexOf(name: String): Long? =
-        REC_NAME_REGEX.matchEntire(name)?.groupValues?.getOrNull(1)?.toLongOrNull()
-
     private class RangeRequest(
         val name: String,
         val part: File,
@@ -603,6 +614,9 @@ internal class RecorderLiveTailer(
     }
 
     companion object {
+        internal fun recordingIndexOf(name: String): Long? =
+            REC_NAME_REGEX.matchEntire(name)?.groupValues?.getOrNull(1)?.toLongOrNull()
+
         private const val TAG = "RecorderLiveTailer"
         private val REC_NAME_REGEX = Regex("REC_([0-9]+)\\.wav", RegexOption.IGNORE_CASE)
         private const val WAV_HEADER_BYTES = 44L

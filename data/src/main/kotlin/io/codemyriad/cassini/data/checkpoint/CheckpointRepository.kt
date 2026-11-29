@@ -328,6 +328,13 @@ class CheckpointRepository(
             } else {
                 CheckpointLoad.Mismatch(MismatchReason.UNREADABLE, error.message)
             }
+        } catch (error: IOException) {
+            if (origin == CheckpointOrigin.PRECOMPUTE) {
+                discardLocked(noteId)
+                CheckpointLoad.Missing
+            } else {
+                CheckpointLoad.Mismatch(MismatchReason.UNREADABLE, error.message)
+            }
         }
     } catch (error: IOException) {
         CheckpointLoad.Mismatch(MismatchReason.UNREADABLE, error.message)

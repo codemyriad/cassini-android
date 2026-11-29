@@ -417,4 +417,23 @@ class CheckpointRepositoryTest {
         assertEquals(CheckpointLoad.Missing, load())
         assertFalse(h.paths.work(id).exists())
     }
+
+    @Test fun precomputeWithMissingWordLogDiscardsAndReturnsMissing() {
+        val capture = File(h.dir(id), "capture.opus")
+        capture.writeBytes(ByteArray(256))
+        val precompute = window(28, words(60)).copy(
+            origin = CheckpointOrigin.PRECOMPUTE,
+            committedPrefix = null,
+            encoder = null,
+        )
+        save(precompute)
+        assertTrue(wordLogFile.setReadable(false))
+        assertEquals(CheckpointLoad.Missing, load())
+        assertFalse(h.paths.work(id).exists())
+
+        save(precompute)
+        assertTrue(wordLogFile.delete())
+        assertEquals(CheckpointLoad.Missing, load())
+        assertFalse(h.paths.work(id).exists())
+    }
 }
