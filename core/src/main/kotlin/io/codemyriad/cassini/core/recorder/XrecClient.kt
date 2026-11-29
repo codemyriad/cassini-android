@@ -29,6 +29,7 @@ data class XrecDownloadStats(
     val retries: Int,
     val requests: Int,
     val window: Int,
+    /** Bytes of received XREC/XREZ frames (headers included; excludes text replies and unparsed recovery drain bytes). */
     val wireBytes: Long = bytes,
 ) {
     /** The effective uncompressed speed in bytes per second; 0 when no time was measured. */
@@ -195,6 +196,7 @@ class XrecClient(
             windowStart = clock()
             try {
                 burst(name, size, transfer, sink, progress)
+                failures = 0
             } catch (e: XrecException) {
                 if (!e.transient) throw e
                 failures = recoverDownload(name, size, transfer, before, failures, heartbeat, e)
@@ -407,7 +409,9 @@ class XrecClient(
         var stale = 0L
         while (transfer.offset < stop) {
             val frame = readFrame(deadline(timeouts.frameMillis))
-            val wrongReq = frame.isZ && frame.reqId != reqId
+            transfer.wireBytes += frame.wireBytes
+            val wrongMode = frame.isZ != transfer.useGetz
+            val wrongReq = wrongMode || (frame.isZ && frame.reqId != reqId)
             val frameEnd = frame.offset + frame.payload.size
             val recoveringMatch = transfer.recovering && !wrongReq
             val tail = recoveringMatch && frame.offset < transfer.offset && frameEnd > transfer.offset
@@ -420,14 +424,17 @@ class XrecClient(
                 continue
             }
             if (wrongReq) {
-                throw XrecException(XrecFailure.INTEGRITY, "Unexpected reqId ${frame.reqId}, expected $reqId")
+                throw XrecException(
+                    XrecFailure.INTEGRITY,
+                    "Unexpected frame (z=${frame.isZ}, reqId=${frame.reqId}), expected (z=${transfer.useGetz}, $reqId)",
+                )
             }
             check(name, size, transfer.offset, frame, tail)
             val skip = (transfer.offset - frame.offset).toInt()
             // A local storage failure is a plain IOException, not an XrecException.
             sink.write(frame.payload, skip, frame.payload.size - skip)
-            transfer.wireBytes += frame.wireBytes
-            if ((frame.isZ && frame.reqId == reqId) || frame.offset >= olderEnd) transfer.recovering = false
+            val matchedModeAndReq = transfer.useGetz || frame.offset >= olderEnd
+            if (matchedModeAndReq) transfer.recovering = false
             transfer.offset = frameEnd
             accepted = true
             progress(transfer.offset)

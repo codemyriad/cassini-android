@@ -372,6 +372,33 @@ class XrecClientScriptedTest {
         assertArrayEquals(b, next.toByteArray())
     }
 
+    @Test fun wrongModeGetsFrameDuringGetzIsRejected() {
+        val expected = ByteArray(640) { (it + 1).toByte() }
+        val staleXrec = frame(0, ByteArray(640) { 2 })
+        val validXrez = XrecZTestEncoder.packFrame(
+            reqId = 2,
+            offset = 0L,
+            rawLen = expected.size,
+            wire = expected,
+            kindHdr = XrecZCodec.KIND_RAW,
+            param = 0,
+            pcmCrc = Crc16CcittFalse.compute(expected),
+        )
+        receive("+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,getz=1\r\n")
+        client.ping()
+
+        steps.add(Step.Bytes(staleXrec)) // XREC frame in GETZ triggers INTEGRITY + GETZ,STOP recovery
+        steps.add(Step.Silence) // GETZ,STOP drain ends
+        receive("+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,getz=1\r\n") // resync after GETZ,STOP
+        steps.add(Step.Bytes(staleXrec)) // Late XREC frame while recovering is skipped instead of written
+        steps.add(Step.Bytes(validXrez))
+
+        val sink = ByteArrayOutputStream()
+        assertEquals(expected.size.toLong(), client.download("a.wav", expected.size.toLong(), sink))
+        assertArrayEquals(expected, sink.toByteArray())
+        assertEquals(1, client.lastDownload!!.retries)
+    }
+
     /**
      * Minimal model of `open_fw`'s `xrec_proto.c` + `bt_xrec_bluedroid.c` ordering: `PING` and `STAT` leave
      * `gets_active` untouched, and `drain_events` queues command replies ahead of `xrec_poll`'s remaining GETS frames.

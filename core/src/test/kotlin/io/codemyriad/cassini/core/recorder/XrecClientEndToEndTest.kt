@@ -559,6 +559,26 @@ class XrecClientEndToEndTest {
         assertTrue(gets(fake).isNotEmpty())
     }
 
+    @Test fun isolatedGetzFailuresSeparatedByHealthyWindowsStayInGetz() {
+        val wav = buildPcmWav(totalSamples = 300_000, channels = 1)
+        val fake = device(FakeRecorder(key = key, getzSupported = true)).apply {
+            files["REC_0001.wav"] = wav
+            corruptFrames += setOf(0L, XrecLimits.GETZ_WINDOW.toLong())
+        }
+        val fallbacks = mutableListOf<Triple<String, Long, Int>>()
+        val client = connect(fake).apply {
+            onFallback = { name, off, win -> fallbacks += Triple(name, off, win) }
+            ping()
+            authenticate(key)
+        }
+        val sink = ByteArrayOutputStream()
+        assertEquals(wav.size.toLong(), client.download("REC_0001.wav", wav.size.toLong(), sink))
+        assertArrayEquals(wav, sink.toByteArray())
+        assertTrue(fallbacks.isEmpty())
+        assertTrue(gets(fake).isEmpty())
+        assertEquals(2, client.lastDownload!!.retries)
+    }
+
     @Test fun truncatedGetzFileThrowsSizeChanged() {
         val wav = buildPcmWav(totalSamples = 4_000, channels = 1)
         val fake = device(FakeRecorder(key = key, getzSupported = true)).apply { files["REC_0001.wav"] = wav }
