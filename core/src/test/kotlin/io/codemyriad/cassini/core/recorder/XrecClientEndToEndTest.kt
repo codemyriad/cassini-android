@@ -91,7 +91,10 @@ class XrecClientEndToEndTest {
             ),
             gets(fake),
         )
-        assertEquals(XrecDownloadStats(200_000, client.lastDownload!!.millis, 0, 4, 65_536), client.lastDownload)
+        assertEquals(
+            XrecDownloadStats(200_000, client.lastDownload!!.millis, 0, 4, 65_536, 203_780),
+            client.lastDownload,
+        )
     }
 
     @Test fun theStockFirmwareKeepsTheSmallWindow() {
@@ -497,6 +500,111 @@ class XrecClientEndToEndTest {
         assertEquals(0L, idle.recordingIndex)
         assertEquals(0L, idle.paceMillis)
         assertEquals(3_000L, client.download("REC_0002.wav", 3_000, ByteArrayOutputStream()))
+    }
+
+    @Test fun downloadsCompressedGetzWavAcross256KiBWindows() {
+        val wav = buildPcmWav(totalSamples = 150_000, channels = 1)
+        val fake = device(FakeRecorder(key = key, getzSupported = true)).apply { files["REC_0001.wav"] = wav }
+        val client = connect(fake)
+        val pong = client.ping()
+        assertTrue(pong.getzSupported)
+        assertEquals(XrecLimits.GETZ_WINDOW, client.getsWindow)
+        client.authenticate(key)
+
+        val sink = ByteArrayOutputStream()
+        assertEquals(wav.size.toLong(), client.download("REC_0001.wav", wav.size.toLong(), sink))
+        assertArrayEquals(wav, sink.toByteArray())
+        val stats = client.lastDownload!!
+        assertEquals(wav.size.toLong(), stats.bytes)
+        assertEquals(0, stats.retries)
+        assertEquals(2, stats.requests)
+        assertEquals(XrecLimits.GETZ_WINDOW, stats.window)
+        assertTrue("Expected wire < bytes, got ${stats.wireBytes}/${stats.bytes}", stats.wireBytes < stats.bytes / 2)
+        assertTrue(fake.commands.count { it.startsWith("+XREC:GETZ,") && !it.startsWith("+XREC:GETZ,STOP,") } == 2)
+    }
+
+    @Test fun recoversMidStreamGetzWithStopAndRetries() {
+        val wav = buildPcmWav(totalSamples = 20_000, channels = 1)
+        val fake = device(FakeRecorder(key = key, getzSupported = true)).apply {
+            files["REC_0001.wav"] = wav
+            corruptFrames += 512L
+        }
+        val client = connect(fake).apply {
+            ping()
+            authenticate(key)
+        }
+        val sink = ByteArrayOutputStream()
+        assertEquals(wav.size.toLong(), client.download("REC_0001.wav", wav.size.toLong(), sink))
+        assertArrayEquals(wav, sink.toByteArray())
+        assertEquals(1, client.lastDownload!!.retries)
+        assertTrue(fake.commands.any { it.startsWith("+XREC:GETZ,STOP,") })
+    }
+
+    @Test fun fallsBackFromRepeatedGetzFailuresToGets() {
+        val wav = buildPcmWav(totalSamples = 6_000, channels = 1)
+        val fake = device(FakeRecorder(key = key, getzSupported = true)).apply {
+            files["REC_0001.wav"] = wav
+            beforeGets = { if (commands.lastOrNull()?.startsWith("+XREC:GETZ,") == true) dropFrames += 0L }
+        }
+        val fallbacks = mutableListOf<Triple<String, Long, Int>>()
+        val client = connect(fake).apply {
+            onFallback = { name, off, win -> fallbacks += Triple(name, off, win) }
+            ping()
+            authenticate(key)
+        }
+        val sink = ByteArrayOutputStream()
+        assertEquals(wav.size.toLong(), client.download("REC_0001.wav", wav.size.toLong(), sink))
+        assertArrayEquals(wav, sink.toByteArray())
+        assertEquals(listOf(Triple("REC_0001.wav", 0L, XrecLimits.GETS_WINDOW)), fallbacks)
+        assertTrue(gets(fake).isNotEmpty())
+    }
+
+    @Test fun truncatedGetzFileThrowsSizeChanged() {
+        val wav = buildPcmWav(totalSamples = 4_000, channels = 1)
+        val fake = device(FakeRecorder(key = key, getzSupported = true)).apply { files["REC_0001.wav"] = wav }
+        val client = connect(fake).apply {
+            ping()
+            authenticate(key)
+        }
+        expect(XrecFailure.SIZE_CHANGED) {
+            client.download("REC_0001.wav", wav.size + 512L, ByteArrayOutputStream())
+        }
+    }
+
+    private fun buildPcmWav(totalSamples: Int, channels: Int): ByteArray {
+        val dataBytes = totalSamples * channels * 2
+        val out = ByteArray(44 + dataBytes)
+        "RIFF".toByteArray().copyInto(out, 0)
+        putLe32(out, 4, 36 + dataBytes)
+        "WAVEfmt ".toByteArray().copyInto(out, 8)
+        putLe32(out, 16, 16)
+        putLe16(out, 20, 1)
+        putLe16(out, 22, channels)
+        putLe32(out, 24, 16_000)
+        putLe32(out, 28, 16_000 * channels * 2)
+        putLe16(out, 32, channels * 2)
+        putLe16(out, 34, 16)
+        "data".toByteArray().copyInto(out, 36)
+        putLe32(out, 40, dataBytes)
+        for (i in 0 until totalSamples) {
+            for (c in 0 until channels) {
+                val tri = kotlin.math.abs((i % 64) - 32) - 16
+                val sample = (tri * 100 + c * 150).toShort()
+                val at = 44 + (i * channels + c) * 2
+                putLe16(out, at, sample.toInt())
+            }
+        }
+        return out
+    }
+
+    private fun putLe16(b: ByteArray, at: Int, v: Int) {
+        b[at] = v.toByte()
+        b[at + 1] = (v ushr 8).toByte()
+    }
+
+    private fun putLe32(b: ByteArray, at: Int, v: Int) {
+        putLe16(b, at, v and 0xFFFF)
+        putLe16(b, at + 2, (v ushr 16) and 0xFFFF)
     }
 
     private fun expect(failure: XrecFailure, block: () -> Unit) {

@@ -1031,10 +1031,18 @@ class RecorderSync(private val parts: Parts) {
     private fun reportDownloadStats(name: String, stats: XrecDownloadStats?, measured: (XrecDownloadStats) -> Unit) {
         val s = stats ?: return
         measured(s)
+        val wireSuffix = if (s.wireBytes != s.bytes && s.wireBytes > 0) {
+            val ratio = s.bytes.toDouble() / s.wireBytes.toDouble()
+            val ratioText = "%.2f".format(Locale.US, ratio)
+            ", ${s.wireBytes} wire B (${ratioText}x, ${s.wireBytesPerSecond / BYTES_PER_KB} KB/s wire)"
+        } else {
+            ""
+        }
         Log.i(
             METRICS_TAG,
             "$name: ${s.bytes} bytes in ${s.millis} ms, " +
-                "${s.bytesPerSecond / BYTES_PER_KB} KB/s, ${s.retries} retries, ${s.requests} GETS of ${s.window} bytes",
+                "${s.bytesPerSecond / BYTES_PER_KB} KB/s, ${s.retries} retries, " +
+                "${s.requests} GETS of ${s.window} bytes$wireSuffix",
         )
     }
 

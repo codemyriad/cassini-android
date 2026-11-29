@@ -202,7 +202,7 @@ class XrecClientScriptedTest {
         assertEquals(XrecLimits.STOCK_GETS_WINDOW, client.getsWindow)
         assertEquals(listOf(Triple("a.wav", 0L, XrecLimits.STOCK_GETS_WINDOW)), fallbacks)
         // Two windows of 700 ms frame wait and 50 ms drain, then the 50 ms drain before the resync.
-        assertEquals(XrecDownloadStats(5_000, 2 * (700 + 50) + 50, 2, 4, 3_840), client.lastDownload)
+        assertEquals(XrecDownloadStats(5_000, 2 * (700 + 50) + 50, 2, 4, 3_840, 5_096), client.lastDownload)
 
         // The fallback is for that file only: the next download asks for the full window again.
         sent.reset()

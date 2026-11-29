@@ -24,6 +24,11 @@ class XrecProtocolTest {
         assertEquals("+XREC:LS", XrecCommands.list())
         assertEquals("+XREC:LS,T", XrecCommands.list(withTimestamps = true))
         assertEquals("+XREC:GETS,7680,3840,640,REC_0001.wav", XrecCommands.gets(7680, 3840, 640, "REC_0001.wav"))
+        assertEquals(
+            "+XREC:GETZ,3,7680,262144,1024,REC_0001.wav",
+            XrecCommands.getz(3, 7680, 262_144, 1024, "REC_0001.wav"),
+        )
+        assertEquals("+XREC:GETZ,STOP,3", XrecCommands.getzStop(3))
         assertEquals("+XREC:DEL,REC_0001.wav", XrecCommands.delete("REC_0001.wav"))
         assertEquals(
             "+XREC:PUT,600,600,41393,REC,REC_0001.cwx:",
@@ -48,6 +53,10 @@ class XrecProtocolTest {
         assertThrows { XrecCommands.gets(0, 3840, 641, "a.wav") }
         assertThrows { XrecCommands.gets(-1, 3840, 640, "a.wav") }
         assertThrows { XrecCommands.gets(0, 3840, 640, "../a.wav") }
+        assertThrows { XrecCommands.getz(0, 0, 1024, 1024, "a.wav") }
+        assertThrows { XrecCommands.getz(1, 0, 1024, 1025, "a.wav") }
+        assertThrows { XrecCommands.getz(1, 0, 1024, 1024, "../a.wav") }
+        assertThrows { XrecCommands.getzStop(-1) }
         assertThrows { XrecCommands.delete("a:b") }
         assertThrows { XrecCommands.putHeader(0, 0, 0, PutTarget.Record("a.cwx")) }
         assertThrows { XrecCommands.putHeader(0, 641, 0, PutTarget.Record("a.cwx")) }
@@ -103,8 +112,11 @@ class XrecProtocolTest {
                 syncStatusSupported = true,
                 liveRecordingSupported = true,
                 listTimestampsSupported = true,
+                getzSupported = true,
             ),
-            XrecReplies.parse("+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,rec=1,sync=1,live=1,lst=1,future=x"),
+            XrecReplies.parse(
+                "+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,rec=1,sync=1,live=1,lst=1,getz=1,future=x",
+            ),
         )
     }
 
