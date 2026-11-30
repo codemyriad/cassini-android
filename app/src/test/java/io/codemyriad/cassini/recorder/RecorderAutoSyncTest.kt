@@ -305,6 +305,40 @@ class RecorderAutoSyncTest {
         assertFalse(runner.serviceActive.value)
     }
 
+    @Test fun wakeAttemptDoesNotHoldServiceOnFailedOrUnreachableSyncWithOnlyPendingUploads() = runBlocking {
+        radio.device.files["REC_0001.wav"] = recording(2_000, seed = 1)
+        val (sync, store) = recorderSync(folder.root, radio, library)
+        store.bound(key)
+        assertTrue(sync.sync(SyncMode.FULL) is SyncOutcome.Done)
+
+        val transcript = CwxTranscript(
+            "One",
+            2_000,
+            listOf(CwxSpeaker("Ada", 0x679CFF)),
+            listOf(CwxWord(0, 400, 0, "Hello")),
+        )
+        library.ready["note-1"] = RecorderTranscript("v1", transcript)
+        library.activeCount = 0
+        assertEquals(setOf("note-1"), sync.pendingUploads())
+
+        val runner = RecorderRunner(scope, sync) { services.add(Unit) }
+
+        // Unreachable wake sync with only pendingUploads > 0 must release the FGS immediately instead of holding 30m.
+        radio.reachable = false
+        val unreachableWake = runner.wakeAttempt(retryDelayMs = 0L, roundTripHoldMs = 60_000L, resumeDelayMs = 0L)
+        assertEquals(SyncOutcome.Unreachable, withTimeout(TIMEOUT_MS) { unreachableWake.await() })
+        assertFalse(runner.serviceActive.value)
+
+        // Failed(DISCONNECTED) wake sync with only pendingUploads > 0 (and activeTranscriptions == 0) must not hold.
+        radio.reachable = true
+        radio.device.files["REC_0002.wav"] = recording(4_000, seed = 2)
+        radio.device.disconnectAtFrame = 0L
+        val failedWake = runner.wakeAttempt(retryDelayMs = 0L, roundTripHoldMs = 60_000L, resumeDelayMs = 0L)
+        val failedOutcome = withTimeout(TIMEOUT_MS) { failedWake.await() }
+        assertTrue(failedOutcome is SyncOutcome.Failed && failedOutcome.failure == XrecFailure.DISCONNECTED)
+        assertFalse(runner.serviceActive.value)
+    }
+
     @Test fun autoSyncWaitsForRadioOnWithoutWaitingOrIncrementingFailures() = runBlocking {
         radio.device.files["REC_0001.wav"] = recording(2_000, seed = 12)
         radio.readiness = RadioReadiness.OFF

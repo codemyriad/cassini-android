@@ -162,10 +162,13 @@ object SyncPlanner {
     fun suspects(
         listing: List<XrecReply.Entry>,
         state: RecorderSyncState,
-        @Suppress("UNUSED_PARAMETER") transcriptVersions: Map<String, String>,
+        transcriptVersions: Map<String, String>,
     ): List<SyncedRecording> = state.recordings.filter { recording ->
         val sidecar = XrecNames.sidecarFor(recording.name)
-        recording.noteId != null && recording.headSha256 != null && sidecar != null &&
+        val version = recording.noteId?.let(transcriptVersions::get)
+        val sendsOrSent = recording.transcriptUploadedVersion != null ||
+            (version != null && version != recording.transcriptRefusedVersion)
+        recording.noteId != null && recording.headSha256 != null && sidecar != null && sendsOrSent &&
             listing.has(recording.name, recording.size) &&
             listing.none { it.name.equals(sidecar, ignoreCase = true) }
     }

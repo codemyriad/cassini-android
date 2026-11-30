@@ -168,10 +168,10 @@ class RecorderFeature(
         val scope = synchronized(lifecycle) {
             running?.takeIf { it.isActive }?.let { CoroutineScope(graph.appScope.coroutineContext + it) }
         }
-        if (scope == null || !sync.canAcceptWakeSync()) return false
+        if (scope == null || !sync.canAcceptPresenceWake(address)) return false
         scope.launch(graph.dispatchers.io) {
             try {
-                if (!active || !sync.canAcceptWakeSync()) return@launch
+                if (!active || !sync.canAcceptPresenceWake(address)) return@launch
                 val settings = store.read()
                 val bound = settings.binding?.device?.address ?: return@launch
                 if (address != null && !address.equals(bound, ignoreCase = true)) return@launch
@@ -180,7 +180,7 @@ class RecorderFeature(
                     return@launch
                 }
                 val attempt = synchronized(lifecycle) {
-                    if (running?.isActive != true) return@launch
+                    if (running?.isActive != true || !sync.canAcceptPresenceWake(bound)) return@launch
                     Log.i(TAG, "Recorder $bound present ($reason); starting wake sync")
                     runner.wakeAttempt { serviceReady.complete(Unit) }
                 }
@@ -188,6 +188,8 @@ class RecorderFeature(
             } finally {
                 serviceReady.complete(Unit)
             }
+        }.invokeOnCompletion {
+            serviceReady.complete(Unit)
         }
         return true
     }

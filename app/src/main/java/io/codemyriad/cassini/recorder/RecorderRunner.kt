@@ -79,6 +79,7 @@ class RecorderRunner(
                 }
             }.also { outcome ->
                 if (outcome == SyncOutcome.RebindNeeded) onRebindNeeded()
+                val includePendingUploads = outcome is SyncOutcome.Done
                 val shouldHold = mode == SyncMode.FULL &&
                     shouldHoldRoundTrip(sync, started, roundTripHoldMs, outcome)
                 if (shouldHold) {
@@ -87,7 +88,7 @@ class RecorderRunner(
                     handedOff = true
                     scope.launch {
                         try {
-                            holdForPendingRoundTrip(roundTripHoldMs)
+                            holdForPendingRoundTrip(roundTripHoldMs, includePendingUploads)
                         } finally {
                             releaseService()
                         }
@@ -126,7 +127,7 @@ class RecorderRunner(
             Log.i(TAG, "Wake sync finished: $outcome")
             if (outcome == SyncOutcome.RebindNeeded) onRebindNeeded()
             if (shouldHoldRoundTrip(sync, started, roundTripHoldMs, outcome)) {
-                holdForPendingRoundTrip(roundTripHoldMs)
+                holdForPendingRoundTrip(roundTripHoldMs, includePendingUploads = outcome is SyncOutcome.Done)
             }
             outcome
         } finally {
@@ -156,10 +157,10 @@ class RecorderRunner(
         }
     }
 
-    private suspend fun holdForPendingRoundTrip(limitMs: Long) {
+    private suspend fun holdForPendingRoundTrip(limitMs: Long, includePendingUploads: Boolean) {
         var waited = 0L
         while (waited < limitMs) {
-            if (!hasPendingWorkForHold(sync)) return
+            if (!hasPendingWorkForHold(sync, includePendingUploads)) return
             delay(ROUND_TRIP_POLL_MS)
             waited += ROUND_TRIP_POLL_MS
         }
@@ -235,8 +236,10 @@ private fun isResumableFailure(outcome: SyncOutcome): Boolean =
     outcome == SyncOutcome.Unreachable ||
         (outcome is SyncOutcome.Failed && outcome.failure in RecorderRunner.RESUMABLE_LINK_FAILURES)
 
-private suspend fun hasPendingWorkForHold(sync: RecorderSync): Boolean =
-    sync.activeTranscriptions() > 0 || sync.pendingUploads().isNotEmpty()
+private suspend fun hasPendingWorkForHold(
+    sync: RecorderSync,
+    includePendingUploads: Boolean,
+): Boolean = sync.activeTranscriptions() > 0 || (includePendingUploads && sync.pendingUploads().isNotEmpty())
 
 private suspend fun shouldHoldRoundTrip(
     sync: RecorderSync,
@@ -247,7 +250,7 @@ private suspend fun shouldHoldRoundTrip(
     roundTripHoldMs > 0 &&
     outcome !is SyncOutcome.NotBound &&
     outcome != SyncOutcome.RebindNeeded &&
-    hasPendingWorkForHold(sync)
+    hasPendingWorkForHold(sync, includePendingUploads = outcome is SyncOutcome.Done)
 
 @Suppress("ReturnCount") // short-circuits unless readiness is OFF both on the outcome and now
 private suspend fun awaitRadioReadyIfOff(

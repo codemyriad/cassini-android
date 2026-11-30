@@ -223,6 +223,7 @@ class RecorderSync(private val parts: Parts) {
     private var running: SyncMode? = null
     private var fullQueued = false
     private var bindWaiters = 0
+    private var activeConnectionAddress: String? = null
     private val commitCount = AtomicLong(0L)
 
     @Volatile private var movingCallback: (() -> Unit)? = null
@@ -329,6 +330,20 @@ class RecorderSync(private val parts: Parts) {
         !lock.isLocked || canQueue(SyncMode.FULL, queueBehindFull = true)
     }
 
+    /**
+     * True when a Bluetooth presence event (`ACTION_ACL_CONNECTED` / companion appeared) for [address] may trigger a
+     * wake sync. Ignores events that match this sync's own in-flight [RecorderRadio.open] / active session so an
+     * app-initiated connection cannot enqueue another full sync behind itself.
+     */
+    internal fun canAcceptPresenceWake(address: String?): Boolean = synchronized(stateLock) {
+        !hasOwnConnection(address) && (!lock.isLocked || canQueue(SyncMode.FULL, queueBehindFull = true))
+    }
+
+    private fun hasOwnConnection(address: String?): Boolean {
+        val activeAddress = activeConnectionAddress ?: return false
+        return address == null || activeAddress.equals(address, ignoreCase = true)
+    }
+
     /** Returns when no sync and no binding runs: at once when none does. */
     suspend fun awaitIdle() {
         active.first { it == 0 }
@@ -429,6 +444,7 @@ class RecorderSync(private val parts: Parts) {
     private fun releaseLock() {
         synchronized(stateLock) {
             running = null
+            activeConnectionAddress = null
             lock.unlock()
         }
         active.update { it - 1 }
@@ -494,6 +510,7 @@ class RecorderSync(private val parts: Parts) {
             return SyncOutcome.RebindNeeded
         }
         current.value = RecorderActivity.Connecting
+        synchronized(stateLock) { activeConnectionAddress = binding.device.address }
         val link = try {
             parts.radio.open(binding.device.address)
         } catch (error: IOException) {

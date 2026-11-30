@@ -68,7 +68,7 @@ class BluetoothRecorderRadio(context: Context, private val io: CoroutineDispatch
             app,
             receiver,
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-            ContextCompat.RECEIVER_EXPORTED,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         trySend(readiness())
         awaitClose { app.unregisterReceiver(receiver) }
