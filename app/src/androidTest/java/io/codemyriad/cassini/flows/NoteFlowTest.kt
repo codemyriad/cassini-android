@@ -149,13 +149,16 @@ class NoteFlowTest {
         return File(graph.paths.note(noteId), row.audioFile)
     }
 
-    /** Opens the Note actions sheet, unless it is open. */
+    /**
+     * Opens the Note actions sheet on its first page, unless it is open there. Since QA 25 Nov that page has one
+     * "Export…" row; the "Export" heading is only on the export page behind it.
+     */
     private fun openActions() {
-        val section = hasText(rule.text(UiR.string.ui_export_heading))
-        if (rule.onAllNodes(section).fetchSemanticsNodes().isEmpty()) {
+        val firstPage = hasText(rule.text(UiR.string.ui_actions_export)) and hasClickAction()
+        if (rule.onAllNodes(firstPage).fetchSemanticsNodes().isEmpty()) {
             rule.onNode(hasContentDescription(rule.text(UiR.string.ui_note_more_actions))).performClick()
         }
-        rule.waitShown(section)
+        rule.waitShown(firstPage)
     }
 
     /**
@@ -172,6 +175,7 @@ class NoteFlowTest {
             // A semantics click: the sheet may still be settling, and a touch then misses the window.
             // The export rows are on the sheet's export page (QA 25 Nov), behind its one "Export…" row.
             clickOnce(hasText(rule.text(UiR.string.ui_actions_export)) and hasClickAction())
+            rule.waitShown(hasText(rule.text(UiR.string.ui_export_heading)))
             if (moreFormats) clickOnce(hasText(rule.text(UiR.string.ui_export_more_formats)) and hasClickAction())
             clickOnce(hasText(label, substring = true) and hasClickAction())
             rule.waitText(rule.text(UiR.string.ui_actions_saved_file, name))
