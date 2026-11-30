@@ -28,6 +28,9 @@ object AutoSyncBackoff {
     /** The first wait after a failed connection. */
     const val FIRST_RETRY_MS = 60_000L
 
+    /** The quick wait when a link dropped mid-transfer after advancing partial recording bytes. */
+    const val RESUME_RETRY_MS = 5_000L
+
     const val MAX_MS = 15 * 60_000L
 
     private const val MAX_DOUBLINGS = 10

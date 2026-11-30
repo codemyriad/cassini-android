@@ -182,8 +182,8 @@ class RecorderSyncWhileRecordingTest {
         val outcome = sync.sync() as SyncOutcome.Done
         assertEquals(2, outcome.downloaded)
         assertEquals(0, outcome.failed)
-        val gets = radio.device.commands.first { it.startsWith("+XREC:GETS") && "REC_0001" in it }
-        assertEquals("+XREC:GETS,1280,16384,640,REC_0001.wav", gets)
+        assertTrue("+XREC:GETS,1280,16384,640,REC_0001.wav" in radio.device.commands)
+        assertFalse(radio.device.commands.any { it.startsWith("+XREC:GETS,0,") && "REC_0001" in it })
         assertArrayEquals(recorder.files["REC_0001.wav"], library.imported.getValue("note-1"))
     }
 

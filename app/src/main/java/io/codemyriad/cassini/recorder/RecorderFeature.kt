@@ -11,6 +11,7 @@ import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.recorder.RecorderDevice
 import io.codemyriad.cassini.data.recorder.RecorderSettings
 import io.codemyriad.cassini.data.recorder.RecorderStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -93,13 +94,14 @@ class RecorderFeature(
             running = job
             activeState.value = true
             val scope = CoroutineScope(graph.appScope.coroutineContext + job)
-            RecorderAutoSync(scope, store.settings, runner).start()
+            RecorderAutoSync(scope, store.settings, runner, radio.readinessFlow).start()
             RecorderTranscriptPush(
                 scope,
                 store.settings,
                 runner,
                 notes.map(RecorderNotes::pushable),
                 sync::pendingUploads,
+                radio.readinessFlow,
             ).start()
         }
         graph.appScope.launch(graph.dispatchers.io) {
@@ -146,25 +148,48 @@ class RecorderFeature(
      * sync" is on. Never restarts a stopped feature; returns true if accepted for dispatch, false if ignored.
      */
     fun onDevicePresent(address: String?, reason: String): Boolean {
+        val ready = CompletableDeferred<Unit>()
+        return dispatchPresentWakeup(address, reason, ready)
+    }
+
+    internal fun preparePresentWakeup(address: String?, reason: String): CompletableDeferred<Unit> {
+        val ready = CompletableDeferred<Unit>()
+        if (!dispatchPresentWakeup(address, reason, ready)) {
+            ready.complete(Unit)
+        }
+        return ready
+    }
+
+    private fun dispatchPresentWakeup(
+        address: String?,
+        reason: String,
+        serviceReady: CompletableDeferred<Unit>,
+    ): Boolean {
         val scope = synchronized(lifecycle) {
             running?.takeIf { it.isActive }?.let { CoroutineScope(graph.appScope.coroutineContext + it) }
         }
-        if (scope == null || !sync.canAcceptFullSync()) return false
+        if (scope == null || !sync.canAcceptPresenceWake(address)) return false
         scope.launch(graph.dispatchers.io) {
-            if (!active || !sync.canAcceptFullSync()) return@launch
-            val settings = store.read()
-            val bound = settings.binding?.device?.address ?: return@launch
-            if (address != null && !address.equals(bound, ignoreCase = true)) return@launch
-            if (!settings.autoSync || settings.current?.rebindNeeded == true) {
-                Log.i(TAG, "Ignoring $reason for $bound (autoSync=${settings.autoSync})")
-                return@launch
+            try {
+                if (!active || !sync.canAcceptPresenceWake(address)) return@launch
+                val settings = store.read()
+                val bound = settings.binding?.device?.address ?: return@launch
+                if (address != null && !address.equals(bound, ignoreCase = true)) return@launch
+                if (!settings.autoSync || settings.current?.rebindNeeded == true) {
+                    Log.i(TAG, "Ignoring $reason for $bound (autoSync=${settings.autoSync})")
+                    return@launch
+                }
+                val attempt = synchronized(lifecycle) {
+                    if (running?.isActive != true || !sync.canAcceptPresenceWake(bound)) return@launch
+                    Log.i(TAG, "Recorder $bound present ($reason); starting wake sync")
+                    runner.wakeAttempt { serviceReady.complete(Unit) }
+                }
+                attempt.await()
+            } finally {
+                serviceReady.complete(Unit)
             }
-            val attempt = synchronized(lifecycle) {
-                if (running?.isActive != true) return@launch
-                Log.i(TAG, "Recorder $bound present ($reason); starting wake sync")
-                runner.wakeAttempt()
-            }
-            attempt.await()
+        }.invokeOnCompletion {
+            serviceReady.complete(Unit)
         }
         return true
     }
@@ -200,6 +225,8 @@ class GraphRecorderScreenPorts(context: Context, private val feature: RecorderFe
     override val activity: StateFlow<RecorderActivity> get() = feature.sync.activity
     override val notes: Flow<Map<String, NoteSyncInfo>> get() = feature.notes
     override val companionSupported: Boolean = RecorderCompanion.supported(app)
+
+    override val readinessFlow: Flow<RadioReadiness> get() = feature.radio.readinessFlow
 
     override fun readiness(): RadioReadiness = feature.radio.readiness()
 

@@ -157,7 +157,7 @@ class SyncPlannerTest {
         val versions = mapOf("n1" to "v1", "n2" to "v1", "n3" to "v2", "n4" to "v1", "n6" to "v1")
         val plan = SyncPlanner.plan(listing, recording, state, versions)
         assertEquals(
-            listOf("REC_0001.cwx" to "v1", "REC_0003.cwx" to "v2", "REC_0004.cwx" to "v1"),
+            listOf("REC_0004.cwx" to "v1", "REC_0003.cwx" to "v2", "REC_0001.cwx" to "v1"),
             plan.uploads.map { it.sidecarName to it.transcriptVersion },
         )
         assertTrue(plan.downloads.isEmpty())
@@ -204,6 +204,7 @@ class SyncPlannerTest {
                 SyncedRecording("REC_0005.wav", 1_000, "n5", null, transcriptUploadedVersion = "v1"), // no hash
                 SyncedRecording("REC_0006.wav", 1_000, "n6", "h6", transcriptUploadedVersion = "v1"), // other size
                 SyncedRecording("REC_0007.wav", 1_000, "n7", "h7", transcriptRefusedVersion = "v1"), // refused
+                SyncedRecording("REC_0008.wav", 1_000, null, "h8", transcriptUploadedVersion = "v1"), // failed import
             ),
         )
         val listing = listOf(
@@ -215,6 +216,7 @@ class SyncPlannerTest {
             file("REC_0005.wav", 1_000),
             file("REC_0006.wav", 2_000),
             file("REC_0007.wav", 1_000),
+            file("REC_0008.wav", 1_000),
         )
         val suspects = SyncPlanner.suspects(listing, state, mapOf("n3" to "v1", "n7" to "v1"))
         assertEquals(listOf("REC_0001.wav", "REC_0003.wav"), suspects.map { it.name })

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +30,10 @@ interface RecorderScreenPorts {
 
     /** The companion device chooser exists; else the screen lists the bonded recorders. */
     val companionSupported: Boolean
+
+    /** Emits Bluetooth readiness transitions when the adapter toggles in Settings / Quick Settings. */
+    val readinessFlow: Flow<RadioReadiness>
+        get() = flowOf(readiness())
 
     fun readiness(): RadioReadiness
 
@@ -180,6 +185,12 @@ class RecorderViewModel(private val ports: RecorderScreenPorts) : ViewModel() {
     private var pinAnswer: CompletableDeferred<String?>? = null
     private var binding: Job? = null
 
+    init {
+        viewModelScope.launch {
+            ports.readinessFlow.collect { readiness.value = it }
+        }
+    }
+
     val effects: Flow<RecorderEffect> = effectChannel.receiveAsFlow()
 
     val state: StateFlow<RecorderUiState> = combine(
@@ -282,7 +293,7 @@ object RecorderRows {
         }
 
     fun queue(rows: List<RecordingRow>): RecorderQueueCounts = RecorderQueueCounts(
-        transcribing = rows.count { it.status == RecordingStatus.TRANSCRIBING || it.status == RecordingStatus.IMPORTED },
+        transcribing = rows.count { it.status == RecordingStatus.TRANSCRIBING },
         waitingForRecorder = rows.count {
             it.status == RecordingStatus.TRANSCRIBED || it.status == RecordingStatus.TRANSCRIBED_NO_SPEECH
         },
@@ -305,6 +316,7 @@ object RecorderRows {
             note.noSpeech -> RecordingStatus.TRANSCRIBED_NO_SPEECH
             note.jobState == JobState.NEEDS_CONSENT -> RecordingStatus.WAITING_FOR_CONSENT
             note.jobState == JobState.FAILED -> RecordingStatus.TRANSCRIPTION_FAILED
+            note.jobState == JobState.PAUSED -> RecordingStatus.IMPORTED
             note.jobState != null -> RecordingStatus.TRANSCRIBING
             else -> RecordingStatus.IMPORTED
         }

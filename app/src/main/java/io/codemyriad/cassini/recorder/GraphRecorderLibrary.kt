@@ -63,10 +63,11 @@ class GraphRecorderLibrary(
     override suspend fun activeTranscriptions(noteIds: Collection<String>): Int {
         if (noteIds.isEmpty()) return 0
         val jobs = graph.awaitCatalogue().jobs
+        val queueHeld = graph.settings.queueHold.first() != null
         var count = 0
         for (noteId in noteIds) {
             val state = jobs.job(noteId)?.state
-            if (state == JobState.QUEUED || state == JobState.RUNNING) count++
+            if (state == JobState.RUNNING || (!queueHeld && state == JobState.QUEUED)) count++
         }
         return count
     }

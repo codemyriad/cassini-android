@@ -434,16 +434,17 @@ class AppGraph(context: Context, val config: Config) {
     ): Boolean {
         if (!recorderEnabled.first()) return false
         afterEnabledCheck()
-        return recorderLifecycle.withLock {
+        val serviceReady = recorderLifecycle.withLock {
             if (!recorderEnabled.first()) {
-                false
+                null
             } else {
                 val feature = recorder
                 feature.start()
-                feature.onDevicePresent(address, reason)
-                true
+                feature.preparePresentWakeup(address, reason)
             }
         }
+        if (serviceReady != null) serviceReady.await()
+        return serviceReady != null
     }
 
     /**

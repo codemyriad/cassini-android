@@ -20,6 +20,7 @@ class RecorderPoliciesTest {
 
     @Test fun failedAttemptsDoubleTheWaitUpToTheCap() {
         assertEquals(AutoSyncBackoff.INTERVAL_MS, AutoSyncBackoff.delayMs(0))
+        assertEquals(5_000L, AutoSyncBackoff.RESUME_RETRY_MS)
         assertEquals(60_000L, AutoSyncBackoff.delayMs(1))
         assertEquals(120_000L, AutoSyncBackoff.delayMs(2))
         assertEquals(480_000L, AutoSyncBackoff.delayMs(4))
