@@ -11,8 +11,8 @@ The user interface is plain for now. Its strings are in English only (`app/src/m
 
 | Module | Package or file | Content |
 |---|---|---|
-| `:core` | `core.recorder` | The XREC protocol: CRC, HMAC authentication, the line codec, the blocking `XrecClient`, `StreamXrecInput` and the CWX1 encoder. |
-| `:core` | `src/testFixtures` | `FakeRecorder` (the recorder's XREC state machine behind pipes) and `CwxReader` (the checks of the recorder's CWX reader). The `:core` and `:app` tests use them. |
+| `:core` | `core.recorder` | The XREC protocol: CRC, HMAC authentication, the line codec, lossless `XREZ` decompression (`XrecZCodec`), the blocking `XrecClient`, `StreamXrecInput` and the CWX1 encoder. |
+| `:core` | `src/testFixtures` | `FakeRecorder` (the recorder's XREC state machine behind pipes), `XrecZTestEncoder` (`XREZ` test encoder), and `CwxReader` (the checks of the recorder's CWX reader). The `:core` and `:app` tests use them. |
 | `:app-logic` | `recorder/SyncPlanner.kt`, `recorder/RecorderPolicies.kt` | What a sync downloads and uploads, the clock tolerance, the "Auto sync" waits, the 2-minute poll while the recorder records, and the waits of a transcript that goes at once. |
 | `:data` | `data.recorder.RecorderStore` | The binding and the sync state, in `recorder/recorder.json` under the app root. |
 | `:app` | `recorder/` | `RecorderSync` (the engine), its ports, the Bluetooth, Keystore and library adapters, `RecorderRunner`, `RecorderAutoSync`, `RecorderTranscriptPush`, `RecorderSyncService`, and the Recorder screen. |
@@ -101,16 +101,7 @@ One sync runs at a time (a `Mutex`). A sync does these steps:
    A different file (a new recording with the same name and size after a card format) is a new recording: the app
    copies it, and does not send the old transcript to it. When those 4 KiB cannot be read now (for example
    `ERR,SDIO`), no transcript goes to that recording in this sync; the next sync compares again.
-5. For each new `.wav` file larger than 44 bytes: `GETS` downloads it into the cache (`recorder/<address>/<name>.part`).
-   Each `GETS` asks for a 64 KiB window (open_fw takes any total and paces the frames through its TX ring), so the
-   link does not wait for a round trip every 3840 bytes. The stock firmware (`pen133` in the `PONG` firmware field)
-   keeps the 3840-byte window, and so does a download after two failed windows in a row. The client checks the offset
-   and the CRC of each frame, and asks again from the last good offset after an error: first it drains the rest of the
-   failed window until the link is quiet (at most `drainMillis` plus the time 64 KiB take at 8 KiB/s), then it skips
-   frames of the old window that still arrive after the new `GETS`. A short frame is not the end (the device clips
-   frames to its MTU); the end is the listed size, and an empty frame at the expected offset means the file is
-   shorter than listed. Each finished download logs its bytes, time, KB/s, retries and `GETS` count at INFO with the
-   tag `Recorder`; the Recorder screen shows the speed of the last sync ("Downloaded: 2 (102 KB/s)").
+5. For each new `.wav` file larger than 44 bytes: when `PONG` advertises `getz=1`, `+XREC:GETZ` downloads it in 256 KiB logical windows (`XrecLimits.GETZ_WINDOW`, 1024-byte `XREZ` v1 blocks, lossless DPCM+Golomb-Rice / `CONST` for 16-bit PCM WAV data) and decodes each frame back to standard 16-bit PCM after checking both the wire CRC-16 and uncompressed PCM CRC-16 (`XrecZCodec`), writing exact `.wav` bytes into the cache (`recorder/<address>/<name>.part`). Otherwise `GETS` asks for a 64 KiB window (open_fw takes any total and paces the frames through its TX ring), so the link does not wait for a round trip every 3840 bytes. The stock firmware (`pen133` in the `PONG` firmware field) keeps the 3840-byte window; repeated failures on two consecutive windows fall back from `GETZ` to `64 KiB` `GETS` (and from `64 KiB` `GETS` to `3840 B`). The client checks the offset, request ID/mode, and CRC of each frame, and asks again from the last good offset after an error: for `GETZ` it sends `+XREC:GETZ,STOP,<reqId>` before draining, otherwise it drains the rest of the failed window until the link is quiet (at most `drainMillis` plus the window drain time at 8 KiB/s), then skips frames of the old window that still arrive after the next request. A short frame is not the end (the device clips frames to its MTU, and `GETZ` emits a zero-length `END` frame at EOF); the end is the listed size, and an empty frame at the expected offset means the file is shorter than listed. Each finished download logs its bytes, time, KB/s, retries, request count, and (for compressed `GETZ`) wire bytes/ratio/rate at INFO with the tag `Recorder`; the Recorder screen shows the speed of the last sync ("Downloaded: 2 (102 KB/s)").
    The `.part` file is written through a 64 KiB buffer, flushed before `fd.sync()` and before a stopped download
    stores its length. A download that stops (a lost link, process death) continues from the length of the `.part`
    file at the next sync. Then the app imports the file (`ImportRepository.import`, title = the file name without `.wav`) and asks
