@@ -29,9 +29,14 @@ data class XrecDownloadStats(
     val retries: Int,
     val requests: Int,
     val window: Int,
+    /** Bytes of received XREC/XREZ frames (headers included; excludes text replies and unparsed recovery drain bytes). */
+    val wireBytes: Long = bytes,
 ) {
-    /** The speed in bytes per second; 0 when no time was measured. */
+    /** The effective uncompressed speed in bytes per second; 0 when no time was measured. */
     val bytesPerSecond: Long get() = if (millis > 0) bytes * MILLIS_PER_SECOND / millis else 0
+
+    /** The over-the-wire RFCOMM byte rate in bytes per second; 0 when no time was measured. */
+    val wireBytesPerSecond: Long get() = if (millis > 0) wireBytes * MILLIS_PER_SECOND / millis else 0
 
     private companion object {
         const val MILLIS_PER_SECOND = 1_000L
@@ -67,7 +72,10 @@ class XrecClient(
     private var end = 0
 
     /** The window each download starts with: lowered for the rest of the session when the PONG names stock firmware. */
+    private val customWindow: Boolean = getsWindow != XrecLimits.GETS_WINDOW
     private var baseWindow: Int = getsWindow
+    private var getzSupported: Boolean = false
+    private var nextReqId: Int = 1
 
     /**
      * The bytes one GETS asks for. It drops to [XrecLimits.STOCK_GETS_WINDOW] for the rest of the session when the
@@ -88,11 +96,18 @@ class XrecClient(
         require(getsWindow > 0) { "Bad GETS window" }
     }
 
-    /** `PING`: works without authentication. The stock firmware keeps the small window of its GETS. */
+    /** `PING`: works without authentication. Configures window size and `GETZ` compression support from PONG. */
     fun ping(): XrecReply.Pong = request<XrecReply.Pong>(XrecCommands.ping()).also { pong ->
         if (XrecLimits.STOCK_FIRMWARE_MARK in pong.firmware) {
+            getzSupported = false
             baseWindow = minOf(baseWindow, XrecLimits.STOCK_GETS_WINDOW)
             getsWindow = baseWindow
+        } else {
+            getzSupported = pong.getzSupported
+            if (getzSupported && !customWindow) {
+                baseWindow = XrecLimits.GETZ_WINDOW
+                getsWindow = baseWindow
+            }
         }
     }
 
@@ -163,7 +178,7 @@ class XrecClient(
         require(size in 0..XrecLimits.MAX_OFFSET + 1 && resumeOffset in 0..size) { "Bad size or resume offset" }
         require(window == null || window > 0) { "Bad GETS window" }
         val started = clock()
-        val transfer = Transfer(resumeOffset)
+        val transfer = Transfer(resumeOffset, useGetz = getzSupported)
         val heartbeat = { progress(transfer.offset) }
         getsWindow = window?.let { minOf(it, baseWindow) } ?: baseWindow
         var failures = 0
@@ -181,6 +196,7 @@ class XrecClient(
             windowStart = clock()
             try {
                 burst(name, size, transfer, sink, progress)
+                failures = 0
             } catch (e: XrecException) {
                 if (!e.transient) throw e
                 failures = recoverDownload(name, size, transfer, before, failures, heartbeat, e)
@@ -188,8 +204,13 @@ class XrecClient(
         }
         if (transfer.recovering) {
             // Late frames of an old window can complete the file while the repeat of a window still streams.
-            drain(drainLimit(transfer.lastWindow), heartbeat)
-            stopGets(name, size)
+            if (transfer.lastReqId != 0) {
+                stopGetz(transfer.lastReqId, transfer.lastWindow, heartbeat)
+                transfer.lastReqId = 0
+            } else {
+                drain(drainLimit(transfer.lastWindow), heartbeat)
+                stopGets(name, size)
+            }
         }
         lastDownload = XrecDownloadStats(
             bytes = transfer.offset - resumeOffset,
@@ -197,11 +218,12 @@ class XrecClient(
             retries = transfer.retries,
             requests = transfer.requests,
             window = getsWindow,
+            wireBytes = transfer.wireBytes,
         )
         return transfer.offset
     }
 
-    @Suppress("LongParameterList") // internal recovery state of download()
+    @Suppress("LongParameterList", "ReturnCount") // internal recovery state of download()
     private fun recoverDownload(
         name: String,
         size: Long,
@@ -214,16 +236,29 @@ class XrecClient(
         transfer.retries++
         transfer.recovering = true
         val failures = if (transfer.offset > before) 1 else previousFailures + 1
-        // The rest of the window still streams: the link is quiet again before a retry or the next command.
-        drain(drainLimit(transfer.lastWindow), heartbeat)
+        // Tell GETZ to abort immediately so the link drains fast; drain then resyncs up to a fresh PONG.
+        if (transfer.lastReqId != 0) {
+            stopGetz(transfer.lastReqId, transfer.lastWindow, heartbeat)
+            transfer.lastReqId = 0
+        } else {
+            drain(drainLimit(transfer.lastWindow), heartbeat)
+        }
         if (failures > maxRetries) {
-            if (transfer.requests > 0) stopGets(name, size)
+            if (transfer.requests > 0 && !transfer.useGetz) stopGets(name, size)
             val message = "Download of $name failed at ${transfer.offset}"
             throw XrecException(XrecFailure.INTEGRITY, message, cause = cause)
         }
-        if (failures >= FALLBACK_FAILURES && getsWindow > XrecLimits.STOCK_GETS_WINDOW) {
-            getsWindow = XrecLimits.STOCK_GETS_WINDOW
-            onFallback(name, transfer.offset, getsWindow)
+        if (failures >= FALLBACK_FAILURES) {
+            if (transfer.useGetz) {
+                transfer.useGetz = false
+                getsWindow = minOf(getsWindow, XrecLimits.GETS_WINDOW)
+                onFallback(name, transfer.offset, getsWindow)
+                return 0
+            }
+            if (getsWindow > XrecLimits.STOCK_GETS_WINDOW) {
+                getsWindow = XrecLimits.STOCK_GETS_WINDOW
+                onFallback(name, transfer.offset, getsWindow)
+            }
         }
         return failures
     }
@@ -278,6 +313,18 @@ class XrecClient(
         val eof = minOf(size, XrecLimits.MAX_OFFSET)
         writeBytes("\r${XrecCommands.gets(eof, 1, 1, name)}".toByteArray(Charsets.UTF_8))
         resync()
+    }
+
+    private fun stopGetz(reqId: Int, lastWindow: Int, heartbeat: () -> Unit) {
+        writeBytes("\r${XrecCommands.getzStop(reqId)}\r".toByteArray(Charsets.UTF_8))
+        drain(drainLimit(lastWindow), heartbeat)
+        resync()
+    }
+
+    private fun allocateReqId(): Int {
+        val id = nextReqId
+        nextReqId = if (id >= MAX_REQ_ID) 1 else id + 1
+        return id
     }
 
     /**
@@ -339,32 +386,55 @@ class XrecClient(
      * of the older windows came before it, and the rest of this window follows it. Until then a good frame at the
      * expected offset can be a late frame of an older window, and the repeat of this window can still stream.
      */
+    @Suppress("CyclomaticComplexMethod") // handles GETS/GETZ window framing, tail slicing, and stale recovery skips
     private fun burst(name: String, size: Long, transfer: Transfer, sink: OutputStream, progress: (Long) -> Unit) {
         val total = minOf(getsWindow.toLong(), size - transfer.offset).toInt()
         val stop = transfer.offset + total
-        send(XrecCommands.gets(transfer.offset, total, XrecLimits.GETS_CHUNK, name))
+        val reqId = if (transfer.useGetz) {
+            allocateReqId().also { id ->
+                transfer.lastReqId = id
+                send(XrecCommands.getz(id, transfer.offset, total, XrecLimits.GETZ_MAX_BLOCK, name))
+            }
+        } else {
+            transfer.lastReqId = 0
+            send(XrecCommands.gets(transfer.offset, total, XrecLimits.GETS_CHUNK, name))
+            0
+        }
         transfer.requests++
         transfer.lastWindow = total
         val olderEnd = transfer.sentEnd
         transfer.sentEnd = maxOf(transfer.sentEnd, stop)
+        val staleLimit = if (transfer.useGetz) GETZ_STALE_BUDGET else STALE_BUDGET
         var accepted = false
         var stale = 0L
         while (transfer.offset < stop) {
             val frame = readFrame(deadline(timeouts.frameMillis))
+            transfer.wireBytes += frame.wireBytes
+            val wrongMode = frame.isZ != transfer.useGetz
+            val wrongReq = wrongMode || (frame.isZ && frame.reqId != reqId)
             val frameEnd = frame.offset + frame.payload.size
-            val tail = transfer.recovering && frame.offset < transfer.offset && frameEnd > transfer.offset
-            val old = transfer.recovering && !tail &&
-                (frame.offset < transfer.offset || (frame.offset > transfer.offset && !accepted))
-            if (old && stale + frame.payload.size + XrecLimits.FRAME_HEADER <= STALE_BUDGET) {
-                stale += frame.payload.size + XrecLimits.FRAME_HEADER
+            val recoveringMatch = transfer.recovering && !wrongReq
+            val tail = recoveringMatch && frame.offset < transfer.offset && frameEnd > transfer.offset
+            val unexpected = frame.offset < transfer.offset || (!accepted && frame.offset > transfer.offset)
+            val old = recoveringMatch && !tail && unexpected
+            val skipStale = transfer.recovering && (wrongReq || old)
+            if (skipStale && stale + frame.wireBytes <= staleLimit) {
+                stale += frame.wireBytes
                 progress(transfer.offset) // A heartbeat: skipping a long old window is progress too.
                 continue
+            }
+            if (wrongReq) {
+                throw XrecException(
+                    XrecFailure.INTEGRITY,
+                    "Unexpected frame (z=${frame.isZ}, reqId=${frame.reqId}), expected (z=${transfer.useGetz}, $reqId)",
+                )
             }
             check(name, size, transfer.offset, frame, tail)
             val skip = (transfer.offset - frame.offset).toInt()
             // A local storage failure is a plain IOException, not an XrecException.
             sink.write(frame.payload, skip, frame.payload.size - skip)
-            if (frame.offset >= olderEnd) transfer.recovering = false
+            val matchedModeAndReq = transfer.useGetz || frame.offset >= olderEnd
+            if (matchedModeAndReq) transfer.recovering = false
             transfer.offset = frameEnd
             accepted = true
             progress(transfer.offset)
@@ -506,10 +576,16 @@ class XrecClient(
     }
 
     private fun frame(deadline: Long): Frame {
+        ensure(MAGIC_BYTES, deadline)
+        val isXrec = (0 until MAGIC_BYTES).all { buffer[start + it] == FRAME_MAGIC[it] }
+        if (isXrec) return frameC(deadline)
+        val isXrez = (0 until MAGIC_BYTES).all { buffer[start + it] == Z_FRAME_MAGIC[it] }
+        if (isXrez) return frameZ(deadline)
+        throw XrecException(XrecFailure.PROTOCOL, "Lost the frame boundary")
+    }
+
+    private fun frameC(deadline: Long): Frame {
         ensure(XrecLimits.FRAME_HEADER, deadline)
-        if (!FRAME_MAGIC.indices.all { buffer[start + it] == FRAME_MAGIC[it] }) {
-            throw XrecException(XrecFailure.PROTOCOL, "Lost the frame boundary")
-        }
         val offset = u32(start + OFFSET_FIELD)
         val length = u16(start + LENGTH_FIELD)
         val crc = u16(start + CRC_FIELD)
@@ -518,7 +594,32 @@ class XrecClient(
         val from = start + XrecLimits.FRAME_HEADER
         val payload = buffer.copyOfRange(from, from + length)
         start = from + length
-        return Frame(offset, payload, crc)
+        return Frame(offset, payload, crc, XrecLimits.FRAME_HEADER + length, reqId = 0, isZ = false)
+    }
+
+    private fun frameZ(deadline: Long): Frame {
+        ensure(XrecLimits.GETZ_FRAME_HEADER, deadline)
+        val wireCrc = u16(start + Z_WIRE_CRC_FIELD)
+        val reqId = u16(start + Z_REQ_ID_FIELD)
+        val offset = u32(start + Z_OFFSET_FIELD)
+        val rawLen = u16(start + Z_RAW_LEN_FIELD)
+        val wireLen = u16(start + Z_WIRE_LEN_FIELD)
+        val kindHdr = buffer[start + Z_KIND_FIELD].toInt() and BYTE
+        val param = buffer[start + Z_PARAM_FIELD].toInt() and BYTE
+        val pcmCrc = u16(start + Z_PCM_CRC_FIELD)
+        if (rawLen > XrecLimits.GETZ_MAX_BLOCK || wireLen > XrecLimits.GETZ_MAX_BLOCK) {
+            throw XrecException(XrecFailure.PROTOCOL, "XREZ frame too large: raw=$rawLen wire=$wireLen")
+        }
+        val wireBytes = XrecLimits.GETZ_FRAME_HEADER + wireLen
+        ensure(wireBytes, deadline)
+        val actualWireCrc = Crc16CcittFalse.compute(buffer, start + Z_REQ_ID_FIELD, Z_HEADER_CRC_BODY + wireLen)
+        val wirePayload = buffer.copyOfRange(start + XrecLimits.GETZ_FRAME_HEADER, start + wireBytes)
+        start += wireBytes
+        if (actualWireCrc != wireCrc) {
+            throw XrecException(XrecFailure.INTEGRITY, "XREZ wire CRC error at $offset")
+        }
+        val decoded = XrecZCodec.decode(wirePayload, 0, wireLen, rawLen, kindHdr, param)
+        return Frame(offset, decoded, pcmCrc, wireBytes, reqId = reqId, isZ = true)
     }
 
     private fun u16(at: Int): Int = (buffer[at].toInt() and BYTE) or ((buffer[at + 1].toInt() and BYTE) shl BYTE_BITS)
@@ -571,12 +672,16 @@ class XrecClient(
         }
     }
 
-    private class Transfer(var offset: Long) {
+    private class Transfer(var offset: Long, var useGetz: Boolean = false) {
         var retries = 0
         var requests = 0
+        var wireBytes = 0L
 
-        /** The bytes the last GETS asked for. */
+        /** The bytes the last GETS/GETZ asked for. */
         var lastWindow = 0
+
+        /** Request ID of the active/last GETZ window, or 0 for GETS. */
+        var lastReqId = 0
 
         /** The end of the furthest window asked for: frames before it can come from an older window. */
         var sentEnd = 0L
@@ -585,7 +690,14 @@ class XrecClient(
         var recovering = false
     }
 
-    private class Frame(val offset: Long, val payload: ByteArray, val crc: Int)
+    private class Frame(
+        val offset: Long,
+        val payload: ByteArray,
+        val crc: Int,
+        val wireBytes: Int,
+        val reqId: Int,
+        val isZ: Boolean,
+    )
 
     private enum class PutResult { ACCEPTED, RETRY, RESTART }
 
@@ -602,20 +714,35 @@ class XrecClient(
          */
         const val STALE_BUDGET = 2L * XrecLimits.GETS_WINDOW + 2L * XrecLimits.STOCK_GETS_WINDOW
 
+        /** Stale drain budget for 256 KiB GETZ windows. */
+        const val GETZ_STALE_BUDGET = 2L * XrecLimits.GETZ_WINDOW + 16_384L
+
         private const val MILLIS_PER_SECOND = 1_000L
         private const val NANOS_PER_MILLI = 1_000_000L
         private const val DEFAULT_RETRIES = 5
         private const val BUFFER_BYTES = 4096
+        private const val MAX_REQ_ID = 0xFFFF
 
         /** The bytes a lenient line read keeps of a full buffer: room for the start of the longest reply. */
         private const val LINE_TAIL = 256
         private const val CR = '\r'.code.toByte()
         private val RESYNC = "\r${XrecCommands.ping()}\r".toByteArray(Charsets.US_ASCII)
         private const val LF = '\n'.code.toByte()
+        private const val MAGIC_BYTES = 4
         private val FRAME_MAGIC = "XREC".toByteArray(Charsets.US_ASCII)
+        private val Z_FRAME_MAGIC = "XREZ".toByteArray(Charsets.US_ASCII)
         private const val OFFSET_FIELD = 4
         private const val LENGTH_FIELD = 8
         private const val CRC_FIELD = 10
+        private const val Z_WIRE_CRC_FIELD = 4
+        private const val Z_REQ_ID_FIELD = 6
+        private const val Z_OFFSET_FIELD = 8
+        private const val Z_RAW_LEN_FIELD = 12
+        private const val Z_WIRE_LEN_FIELD = 14
+        private const val Z_KIND_FIELD = 16
+        private const val Z_PARAM_FIELD = 17
+        private const val Z_PCM_CRC_FIELD = 18
+        private const val Z_HEADER_CRC_BODY = 14
         private const val BYTE = 0xFF
         private const val BYTE_BITS = 8
     }

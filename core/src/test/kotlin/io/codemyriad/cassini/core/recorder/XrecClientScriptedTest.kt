@@ -202,7 +202,7 @@ class XrecClientScriptedTest {
         assertEquals(XrecLimits.STOCK_GETS_WINDOW, client.getsWindow)
         assertEquals(listOf(Triple("a.wav", 0L, XrecLimits.STOCK_GETS_WINDOW)), fallbacks)
         // Two windows of 700 ms frame wait and 50 ms drain, then the 50 ms drain before the resync.
-        assertEquals(XrecDownloadStats(5_000, 2 * (700 + 50) + 50, 2, 4, 3_840), client.lastDownload)
+        assertEquals(XrecDownloadStats(5_000, 2 * (700 + 50) + 50, 2, 4, 3_840, 5_096), client.lastDownload)
 
         // The fallback is for that file only: the next download asks for the full window again.
         sent.reset()
@@ -370,6 +370,33 @@ class XrecClientScriptedTest {
         val next = ByteArrayOutputStream()
         assertEquals(640L, client.download("b.wav", 640, next))
         assertArrayEquals(b, next.toByteArray())
+    }
+
+    @Test fun wrongModeGetsFrameDuringGetzIsRejected() {
+        val expected = ByteArray(640) { (it + 1).toByte() }
+        val staleXrec = frame(0, ByteArray(640) { 2 })
+        val validXrez = XrecZTestEncoder.packFrame(
+            reqId = 2,
+            offset = 0L,
+            rawLen = expected.size,
+            wire = expected,
+            kindHdr = XrecZCodec.KIND_RAW,
+            param = 0,
+            pcmCrc = Crc16CcittFalse.compute(expected),
+        )
+        receive("+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,getz=1\r\n")
+        client.ping()
+
+        steps.add(Step.Bytes(staleXrec)) // XREC frame in GETZ triggers INTEGRITY + GETZ,STOP recovery
+        steps.add(Step.Silence) // GETZ,STOP drain ends
+        receive("+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,getz=1\r\n") // resync after GETZ,STOP
+        steps.add(Step.Bytes(staleXrec)) // Late XREC frame while recovering is skipped instead of written
+        steps.add(Step.Bytes(validXrez))
+
+        val sink = ByteArrayOutputStream()
+        assertEquals(expected.size.toLong(), client.download("a.wav", expected.size.toLong(), sink))
+        assertArrayEquals(expected, sink.toByteArray())
+        assertEquals(1, client.lastDownload!!.retries)
     }
 
     /**

@@ -1,5 +1,12 @@
 // A test double that mirrors the firmware's C handlers, early returns and compound checks included.
-@file:Suppress("ReturnCount", "ComplexCondition", "CyclomaticComplexMethod", "TooManyFunctions", "LongParameterList")
+@file:Suppress(
+    "ReturnCount",
+    "ComplexCondition",
+    "CyclomaticComplexMethod",
+    "TooManyFunctions",
+    "LongParameterList",
+    "LargeClass",
+)
 
 package io.codemyriad.cassini.core.recorder
 
@@ -66,6 +73,8 @@ class FakeRecorder(
     @Volatile var listTimestampsSupported: Boolean = false,
     /** Default exFAT creation timestamp returned by `+XREC:LS,T` when [fileTimes] has no entry for the file. */
     @Volatile var defaultFileTime: LocalDateTime? = null,
+    /** Advertises `getz=1` in PONG and serves `+XREC:GETZ` / `+XREC:GETZ,STOP`. */
+    @Volatile var getzSupported: Boolean = false,
 ) : Closeable {
     val files: MutableMap<String, ByteArray> = Collections.synchronizedMap(LinkedHashMap())
     val fileTimes: MutableMap<String, LocalDateTime?> = Collections.synchronizedMap(LinkedHashMap())
@@ -179,6 +188,7 @@ class FakeRecorder(
             activeFlushedBytes,
             listTimestampsSupported,
             defaultFileTime,
+            getzSupported,
         )
         next.lastSyncPending = lastSyncPending
         next.lastSyncEtaSeconds = lastSyncEtaSeconds
@@ -281,6 +291,8 @@ class FakeRecorder(
             cmd == "LS" -> listFiles(withTimestamps = false)
             cmd == "LS,T" -> if (listTimestampsSupported) listFiles(withTimestamps = true) else err("CMD")
             cmd.startsWith("LS,") -> err(if (listTimestampsSupported) "ARGS" else "CMD")
+            cmd.startsWith("GETZ,STOP,") -> getzStop(cmd.removePrefix("GETZ,STOP,"))
+            cmd.startsWith("GETZ,") -> getz(cmd.removePrefix("GETZ,"))
             cmd.startsWith("GETS,") -> gets(cmd.removePrefix("GETS,"))
             cmd.startsWith("DEL,") -> delete(cmd.removePrefix("DEL,"))
             cmd == "PUTEND" -> putEnd()
@@ -359,6 +371,7 @@ class FakeRecorder(
             if (syncStatusSupported) append(",sync=1")
             if (liveRecordingSupported) append(",live=1")
             if (listTimestampsSupported) append(",lst=1")
+            if (getzSupported) append(",getz=1")
         }
         reply("+XREC:PONG,$firmware,v5,$flags")
     }
@@ -452,6 +465,138 @@ class FakeRecorder(
             remaining -= got
             if (got < want) break
         }
+    }
+
+    private fun getzStop(arg: String) {
+        val reqId = arg.toIntOrNull()
+        if (reqId == null || reqId !in 0..0xFFFF) return err("ARGS")
+        reply("+XREC:OK,GETZ,STOP,$reqId")
+    }
+
+    private fun getz(args: String) {
+        val parts = args.split(',', limit = 5)
+        val reqId = parts.getOrNull(0)?.toIntOrNull()
+        val offset = parts.getOrNull(1)?.toLongOrNull()
+        val total = parts.getOrNull(2)?.toLongOrNull()
+        val maxBlk = parts.getOrNull(3)?.toIntOrNull()
+        if (parts.size != 5 || reqId == null || reqId !in 1..0xFFFF || offset == null || total == null ||
+            total == 0L || maxBlk == null || maxBlk !in 1..XrecLimits.GETZ_MAX_BLOCK
+        ) {
+            return err("ARGS")
+        }
+        val name = parts[4]
+        beforeGets?.invoke(name)
+        if (!XrecNames.isSafe(name)) return err("NAME")
+        if (name in unreadable) return err("SDIO")
+        val found = find(name)
+        val fullData = found?.let(files::get)
+        val isActive = found != null && found == activeFile()
+        val flushed = if (found != null && fullData != null) flushedSize(found, fullData.size) else 0
+        if (isActive && (!liveRecordingSupported || fullData == null || flushed <= WAV_HEADER_BYTES)) {
+            return err("BUSY")
+        }
+        if (waitsForRecording() && stereo && !liveRecordingSupported) return later()
+        val rawData = fullData ?: return err("NOENT")
+        val data = if (isActive && flushed < rawData.size) rawData.copyOf(flushed) else rawData
+        val pcmBounds = if (XrecNames.isWav(name)) XrecZTestEncoder.parseWavPcmBounds(data, isActive) else null
+        val rate = effectiveRecordingRate()
+        val paced = waitsForRecording() && rate > 0
+        val started = System.nanoTime()
+        streamGetz(reqId, offset, total, maxBlk, data, pcmBounds, paced, rate, started)
+    }
+
+    private fun streamGetz(
+        reqId: Int,
+        offset: Long,
+        total: Long,
+        maxBlk: Int,
+        data: ByteArray,
+        pcmBounds: XrecZTestEncoder.WavPcmBounds?,
+        paced: Boolean,
+        rate: Int,
+        started: Long,
+    ) {
+        var sent = 0L
+        var at = offset
+        var remaining = total
+        while (remaining > 0) {
+            val (want, pcmThis) = nextGetzChunk(at, remaining, maxBlk, pcmBounds)
+            if (laterAtFrame == at) {
+                laterAtFrame = null
+                return later()
+            }
+            if (busyAtFrame == at) {
+                busyAtFrame = null
+                return err("BUSY")
+            }
+            val got = if (at >= data.size) 0 else minOf(want.toLong(), data.size - at).toInt()
+            if (got == 0) {
+                emitGetzEndFrame(reqId, at)
+                break
+            }
+            if (paced) {
+                val due = started + sent * NANOS_PER_SECOND / rate
+                val wait = due - System.nanoTime()
+                if (wait > 0) Thread.sleep(wait / NANOS_PER_MILLI, (wait % NANOS_PER_MILLI).toInt())
+                sent += got
+            }
+            sendZFrame(reqId, at, data, got, if (pcmThis != 0 && got % (2 * pcmThis) == 0) pcmThis else 0)
+            at += got
+            remaining -= got
+        }
+    }
+
+    private fun nextGetzChunk(
+        at: Long,
+        remaining: Long,
+        maxBlk: Int,
+        pcmBounds: XrecZTestEncoder.WavPcmBounds?,
+    ): Pair<Int, Int> {
+        var want = minOf(remaining, maxBlk.toLong()).toInt()
+        if (pcmBounds == null || at >= pcmBounds.pcmEnd) return want to 0
+        if (at < pcmBounds.pcmStart) return minOf(want.toLong(), pcmBounds.pcmStart - at).toInt() to 0
+        val fb = 2 * pcmBounds.channels
+        val remPcm = pcmBounds.pcmEnd - at
+        val mis = ((at - pcmBounds.pcmStart) % fb).toInt()
+        if (mis != 0 || remPcm < fb || want < fb) {
+            val trimmed = if (mis != 0) minOf(want, fb - mis) else want
+            return minOf(trimmed.toLong(), remPcm).toInt() to 0
+        }
+        want = minOf(want.toLong(), remPcm).toInt()
+        if ((at and 511L) != 0L) {
+            val toSec = (512L - (at and 511L)).toInt()
+            if (want > toSec && toSec >= fb && toSec % fb == 0) want = toSec
+        }
+        return ((want / fb) * fb) to pcmBounds.channels
+    }
+
+    private fun emitGetzEndFrame(reqId: Int, at: Long) {
+        if (disconnectAtFrame == at) {
+            disconnectAtFrame = null
+            fromDevice.close()
+            throw IOException("The device dropped the link")
+        }
+        if (dropFrames.remove(at)) return
+        val pcmCrc = Crc16CcittFalse.compute(ByteArray(0))
+        send(XrecZTestEncoder.packFrame(reqId, at, 0, ByteArray(0), XrecZCodec.KIND_END, 0, pcmCrc))
+    }
+
+    private fun sendZFrame(reqId: Int, offset: Long, data: ByteArray, got: Int, pcmCh: Int) {
+        if (disconnectAtFrame == offset) {
+            disconnectAtFrame = null
+            fromDevice.close()
+            throw IOException("The device dropped the link")
+        }
+        if (dropFrames.remove(offset)) return
+        val from = offset.toInt()
+        val pcmCrc = Crc16CcittFalse.compute(data, from, got)
+        val encoded = XrecZTestEncoder.encode(data, from, got, pcmCh)
+        val frame = XrecZTestEncoder.packFrame(reqId, offset, got, encoded.wire, encoded.kindHdr, encoded.param, pcmCrc)
+        if (corruptFrames.remove(offset) && frame.isNotEmpty()) {
+            frame[XrecLimits.GETZ_FRAME_HEADER.coerceAtMost(frame.size - 1)] =
+                (frame[XrecLimits.GETZ_FRAME_HEADER.coerceAtMost(frame.size - 1)].toInt() xor 0x5A).toByte()
+        }
+        send(frame)
     }
 
     private fun sendFrame(offset: Long, payload: ByteArray) {
@@ -623,7 +768,7 @@ class FakeRecorder(
         private val REC_NAME = Regex("REC_([0-9]+)\\.wav", RegexOption.IGNORE_CASE)
         private const val NANOS_PER_SECOND = 1_000_000_000L
         private const val NANOS_PER_MILLI = 1_000_000L
-        private const val PIPE_BYTES = 256 * 1024
+        private const val PIPE_BYTES = 512 * 1024
         private const val JOIN_MILLIS = 2_000L
         private const val CR = '\r'.code
         private const val LF = '\n'.code

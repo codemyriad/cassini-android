@@ -48,6 +48,18 @@ object XrecLimits {
     /** The bytes of a GETS frame header: "XREC", u32le offset, u16le length, u16le CRC. */
     const val FRAME_HEADER = 12
 
+    /** The bytes the app asks for with one GETZ command (`getz=1` in PONG): 256 KiB logical window. */
+    const val GETZ_WINDOW = 262_144
+
+    /** Maximum uncompressed payload of one `XREZ` block in GETZ. */
+    const val GETZ_MAX_BLOCK = 1024
+
+    /**
+     * The bytes of a GETZ frame header: `"XREZ"`, u16le wire CRC, u16le request ID, u32le offset,
+     * u16le raw length, u16le wire length, u8 kind header, u8 param, u16le PCM CRC.
+     */
+    const val GETZ_FRAME_HEADER = 20
+
     /**
      * STAT `media` while the device records. Without the STAT field `rec_idx` (older open_fw), downloads from /record
      * wait while it shows.
@@ -175,6 +187,18 @@ object XrecCommands {
         return checked("${prefix}GETS,$offset,$total,$chunk,${safe(name)}")
     }
 
+    fun getz(reqId: Int, offset: Long, total: Int, maxBlock: Int, name: String): String {
+        require(reqId in 1..0xFFFF) { "Request ID out of range" }
+        require(offset in 0..XrecLimits.MAX_OFFSET) { "Offset out of range" }
+        require(total > 0 && maxBlock in 1..XrecLimits.GETZ_MAX_BLOCK) { "Bad total or max block" }
+        return checked("${prefix}GETZ,$reqId,$offset,$total,$maxBlock,${safe(name)}")
+    }
+
+    fun getzStop(reqId: Int): String {
+        require(reqId in 0..0xFFFF) { "Request ID out of range" }
+        return "${prefix}GETZ,STOP,$reqId"
+    }
+
     fun delete(name: String): String = checked("${prefix}DEL,${safe(name)}")
 
     fun putHeader(offset: Long, length: Int, crc: Int, target: PutTarget): String {
@@ -217,6 +241,7 @@ sealed interface XrecReply {
         val syncStatusSupported: Boolean = false,
         val liveRecordingSupported: Boolean = false,
         val listTimestampsSupported: Boolean = false,
+        val getzSupported: Boolean = false,
     ) : XrecReply
 
     /** `CHAL,<32 hex>`. */
@@ -333,6 +358,7 @@ object XrecReplies {
             syncStatusSupported = flags["sync"] == "1",
             liveRecordingSupported = flags["live"] == "1",
             listTimestampsSupported = flags["lst"] == "1",
+            getzSupported = flags["getz"] == "1",
         )
     }
 
