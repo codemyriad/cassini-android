@@ -482,19 +482,20 @@ jobs:
           pre-emulator-launch-script: python3 -I scripts/ci-emulator-heap.py configure "$TEST_API" "$ANDROID_AVD_HOME/cassini-ci.avd/config.ini"
           disable-animations: true
           script: ./scripts/ci-emulator-smoke.sh
-      # One retry on a new emulator, for a boot or adb failure of the runner. When device-smoke.sh printed the
-      # dry-run count, the emulator worked and the tests ran: then a failure is a test failure, and the job fails
-      # with no retry. The first results stay for review.
+      # One retry on a new emulator, for a failure of the runner: the emulator or adb failed before device-smoke.sh
+      # printed the dry-run count, or system_server crashed under the tests (INSTRUMENTATION_ABORTED: System has
+      # crashed.) before any test failed. Any other failure after the dry-run count is a test failure, and the job
+      # fails with no retry. scripts/ci-emulator-retry.py decides and prints the crash logcat of an aborted run.
+      # The first results stay for review.
       - name: Keep the results of the first attempt
         if: steps.first-attempt.outcome == 'failure'
+        env:
+          TEST_API: ${{ matrix.api }}
         run: |
-          if grep -qs '^Selected tests (dry run):' .tools/emulator-results/instrumentation.txt; then
-            echo "::error title=Device checks (API ${{ matrix.api }})::The tests ran and failed; the job does not retry them."
-            exit 1
-          fi
-          echo "::warning title=Emulator retry (API ${{ matrix.api }})::The emulator or adb failed before the tests; the job runs the checks one more time."
+          python3 -I scripts/ci-emulator-retry.py classify .tools/emulator-results --api "$TEST_API"
           if [ -d .tools/emulator-results ]; then mv .tools/emulator-results .tools/emulator-results-attempt-1; fi
       - name: Run the device checks again
+        id: second-attempt
         if: steps.first-attempt.outcome == 'failure'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
@@ -508,6 +509,11 @@ jobs:
           pre-emulator-launch-script: python3 -I scripts/ci-emulator-heap.py configure "$TEST_API" "$ANDROID_AVD_HOME/cassini-ci.avd/config.ini"
           disable-animations: true
           script: ./scripts/ci-emulator-smoke.sh
+      - name: Show the crash diagnostics of the second attempt
+        if: failure() && steps.second-attempt.outcome == 'failure'
+        env:
+          TEST_API: ${{ matrix.api }}
+        run: python3 -I scripts/ci-emulator-retry.py diagnose .tools/emulator-results --api "$TEST_API"
       - name: Upload emulator results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
