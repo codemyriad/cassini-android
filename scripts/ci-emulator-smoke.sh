@@ -64,6 +64,9 @@ finish() {
         adb shell settings put global hide_error_dialogs "$hide_before" || true
     fi
     adb logcat -d > .tools/emulator-results/logcat.txt 2>&1 || true
+    # The crash buffer separates an app crash from a system_server crash (INSTRUMENTATION_ABORTED: System has
+    # crashed.); scripts/ci-emulator-retry.py prints its tail when the workflow classifies a failed attempt.
+    adb logcat -d -b crash > .tools/emulator-results/crash-logcat.txt 2>&1 || true
 }
 trap finish EXIT
 # Subscribe before the retained-state check. Dialog appearance and removal both publish window events.
@@ -185,7 +188,8 @@ fi
 # The tests that need no models and no microphone. The dry run of the same selection gives the expected count.
 expectation=()
 if [ -n "$platform_opus" ]; then expectation=(--arg "expectPlatformOpus=$platform_opus"); fi
-# The workflow does not retry the job after this script prints the dry-run count (.github/workflows/android.yml).
+# After this script prints the dry-run count, the workflow retries the job only for a system_server crash with no
+# failed test (scripts/ci-emulator-retry.py).
 ./scripts/device-smoke.sh --sample fleurs --annotation CiSmoke "${expectation[@]}" \
     | tee .tools/emulator-results/instrumentation.txt
 
