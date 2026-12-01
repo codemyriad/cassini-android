@@ -55,7 +55,7 @@ JNIEXPORT void JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_o
     void *weights = (*env)->GetDirectBufferAddress(env, model);
     void *vad_bytes = (*env)->GetDirectBufferAddress(env, vad);
     if (!weights || !vad_bytes || (*env)->GetDirectBufferCapacity(env, model) != 16919407 ||
-            (*env)->GetDirectBufferCapacity(env, vad) != 2327524) { fail(env, "Unexpected mapped model size"); return; }
+            (*env)->GetDirectBufferCapacity(env, vad) != 2204103) { fail(env, "Unexpected mapped model size"); return; }
     model_owner = (*env)->NewGlobalRef(env, model);
     if (!model_owner) return;
     vad_owner = (*env)->NewGlobalRef(env, vad);
@@ -83,7 +83,7 @@ JNIEXPORT void JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_o
     if (!check(env, api->DisableTelemetryEvents(ort_env))) return;
     if (!check(env, api->CreateSessionOptions(&options))) return;
     int ok = check(env, api->SetIntraOpNumThreads(options, 1)) && check(env, api->SetInterOpNumThreads(options, 1)) &&
-        check(env, api->CreateSessionFromArray(ort_env, vad_bytes, 2327524, options, &session));
+        check(env, api->CreateSessionFromArray(ort_env, vad_bytes, 2204103, options, &session));
     api->ReleaseSessionOptions(options);
     if (!ok) return;
     if (!check(env, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory))) return;

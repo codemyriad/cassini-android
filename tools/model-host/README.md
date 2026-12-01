@@ -14,7 +14,7 @@ The app does not follow the manifest to new models. `core/src/main/kotlin/io/cod
 The app keeps copies of the two files:
 
 - `app/src/main/assets/licenses/dist.gocassini.com/NOTICE.txt`: the `NOTICE.txt` of the host, byte for byte. The Licenses screen shows it under "Model notices". `LicenseAssetsTest` pins its SHA-256.
-- `core/src/test/resources/model-host/manifest-2026-10-27.json`: the manifest of 2026-10-27, byte for byte. `DistManifestTest` resolves every pinned model in it.
+- `core/src/test/resources/model-host/manifest-2026-11-27.json`: the manifest of 2026-11-27, byte for byte. `DistManifestTest` resolves every pinned model in it.
 
 ## Changes
 

@@ -151,15 +151,22 @@ object ModelCatalog {
 
     val PARAKEET = ModelDescriptor(PARAKEET_DIST_ID, PARAKEET_REVISION, parakeetArtifacts)
 
-    /** Silero VAD for chunked decoding (`silero-vad`), installed on its own: Parakeet is ready without it. */
+    /**
+     * Silero VAD v6.3 for chunked decoding (`silero-vad-6.3`, `snakers4/silero-vad` at 63d4a2a7), installed on its own:
+     * Parakeet is ready without it. The same file as the desktop's bundled VAD (cassini-ux `contract/MODELS.md`, D-1226).
+     */
     val sileroVad = dist(
         "silero_vad.onnx",
-        643854,
-        "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
-        469349,
-        "dad26acf8515705fed5510d847c69366cb2710681ec4f87484a2de65ca855a3c",
+        2204103,
+        "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+        1914337,
+        "6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78",
     )
-    val VAD = ModelDescriptor("silero-vad", sileroVad.sha256, listOf(sileroVad))
+    const val VAD_DIST_ID = "silero-vad-6.3"
+    val VAD = ModelDescriptor(VAD_DIST_ID, sileroVad.sha256, listOf(sileroVad))
+
+    /** The v4 detector of earlier builds; retired after the replacement verifies, never used for a new download. */
+    const val LEGACY_VAD_DIST_ID = "silero-vad"
 
     /**
      * NVIDIA Nemotron-3-Diarization (`nemotron-3-diarization-int8`), exported to INT8 ONNX (interface v2) for

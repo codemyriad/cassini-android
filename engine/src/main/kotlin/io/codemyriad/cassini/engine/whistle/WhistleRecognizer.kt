@@ -120,7 +120,7 @@ class WhistleRecognizer(
         private set
     override val positionSamples: Long get() = position
     override val doneMs: Long get() = settled * MS / RATE
-    override val segmentation = "desktop Silero v6.2.1 SpeechGate; decoder policy: FIR48k, identity16k, Hann-sinc for other rates"
+    override val segmentation = "desktop Silero v6.3 SpeechGate; decoder policy: FIR48k, identity16k, Hann-sinc for other rates"
     override val language = Transcript.UNDETERMINED
 
     init {

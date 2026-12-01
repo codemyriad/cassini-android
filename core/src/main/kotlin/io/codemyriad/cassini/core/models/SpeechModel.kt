@@ -6,7 +6,7 @@ enum class SpeechModel(val setting: String, val identity: String) {
         "included",
         "whistle:needle=93e88ede867e4311c39151285e74df513e4b835b;" +
             "weights=b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb;" +
-            "vad=1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3;decoder=1;gate=1",
+            "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;decoder=1;gate=1",
     ),
     PARAKEET("parakeet", ModelCatalog.PARAKEET_REVISION),
     ;
@@ -25,8 +25,24 @@ enum class SpeechModel(val setting: String, val identity: String) {
 
         fun setting(value: String?): SpeechModel? = entries.firstOrNull { it.setting == value }
 
-        fun identity(value: String): SpeechModel = requireNotNull(entries.firstOrNull { it.identity == value }) {
+        /**
+         * Included identities of earlier builds: the same engine with the Silero v6.2.1 VAD (D-1226). A job queued under
+         * one still runs on [INCLUDED]; its saved progress names the old pipeline, so it no longer matches ([current]).
+         */
+        val RETIRED_INCLUDED: Set<String> = setOf(
+            "whistle:needle=93e88ede867e4311c39151285e74df513e4b835b;" +
+                "weights=b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb;" +
+                "vad=1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3;decoder=1;gate=1",
+        )
+
+        fun identity(value: String): SpeechModel = requireNotNull(identityOrNull(value)) {
             "Unsupported persisted recognizer identity"
         }
+
+        fun identityOrNull(value: String): SpeechModel? =
+            entries.firstOrNull { it.identity == value } ?: INCLUDED.takeIf { value in RETIRED_INCLUDED }
+
+        /** This build's identity for a persisted [value]: a retired Included pin becomes [INCLUDED]'s. */
+        fun current(value: String): String = if (value in RETIRED_INCLUDED) INCLUDED.identity else value
     }
 }

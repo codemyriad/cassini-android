@@ -93,7 +93,7 @@ class CheckpointRepository(
         notes.note(noteId)?.let {
             val job = database.jobs().job(noteId)
             val saved = if (job == null) savedModel(noteId) else null
-            val model = job?.speechIdentity ?: requireNotNull(saved)
+            val model = SpeechModel.current(job?.speechIdentity ?: requireNotNull(saved))
             CheckpointIdentity.of(paths.note(noteId), it.audioFile).copy(modelRevision = model)
         }
     }
@@ -107,7 +107,7 @@ class CheckpointRepository(
             Log.w("CassiniCheckpoint", "Cannot read saved model identity", error)
             null // The full checkpoint validator reports corruption; it never opens an engine.
         }
-        return if (saved == included) included else ModelCatalog.PARAKEET_REVISION
+        return if (saved != null && SpeechModel.current(saved) == included) included else ModelCatalog.PARAKEET_REVISION
     }
 
     /**

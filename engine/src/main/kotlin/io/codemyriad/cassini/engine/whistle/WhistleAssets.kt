@@ -21,9 +21,9 @@ class WhistleAssets private constructor(
 ) {
     companion object {
         const val MODEL_SHA = "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb"
-        const val VAD_SHA = "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
+        const val VAD_SHA = "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
         private const val MODEL_BYTES = 16919407L
-        private const val VAD_BYTES = 2327524L
+        private const val VAD_BYTES = 2204103L
 
         fun verified(context: Context): WhistleAssets {
             val capability = WhistleDeviceCapability.current()

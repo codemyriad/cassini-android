@@ -1,7 +1,9 @@
 package io.codemyriad.cassini.core.models
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeechModelTest {
@@ -18,5 +20,17 @@ class SpeechModelTest {
     @Test fun unknownJobPinsDoNotFallBackToAnotherEngine() {
         assertThrows(IllegalArgumentException::class.java) { SpeechModel.identity("unknown-model") }
         assertEquals(SpeechModel.INCLUDED, SpeechModel.identity(SpeechModel.INCLUDED.identity))
+    }
+
+    @Test fun aJobQueuedUnderTheSileroV621PipelineRunsOnIncludedWithThisBuildsIdentity() {
+        val v63 = "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;"
+        assertTrue(v63 in SpeechModel.INCLUDED.identity)
+        val retired = SpeechModel.RETIRED_INCLUDED.single()
+        assertTrue("vad=1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3;" in retired)
+        assertEquals(SpeechModel.INCLUDED, SpeechModel.identity(retired))
+        assertEquals(SpeechModel.INCLUDED.identity, SpeechModel.current(retired))
+        assertEquals(SpeechModel.PARAKEET.identity, SpeechModel.current(SpeechModel.PARAKEET.identity))
+        assertEquals("unknown-model", SpeechModel.current("unknown-model"))
+        assertNull(SpeechModel.identityOrNull("unknown-model"))
     }
 }

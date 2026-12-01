@@ -25,8 +25,12 @@ object SpeechFeed {
         fun flush()
     }
 
-    /** Below Silero's stock 0.5 so 420-500 ms acknowledgements are not missed. */
-    const val THRESHOLD = 0.18f
+    /**
+     * The desktop's threshold for Silero v6.3 (gocassini#530, cassini-ux `contract/MODELS.md`, D-1226): below the
+     * stock 0.5 so short acknowledgements are not missed, and above the 0.19 that v6.3 gives the high-pass filter's
+     * step response on a DC offset (`dc-only-10s`), which the v4 detector's 0.18 no longer clears.
+     */
+    const val THRESHOLD = 0.30f
     const val MIN_SILENCE_SECONDS = 0.5f
     const val MIN_SPEECH_SECONDS = 0.10f
     const val MAX_SPEECH_SECONDS = 25f

@@ -11,13 +11,11 @@ import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.asr.IncrementalTranscript
 import io.codemyriad.cassini.core.asr.SileroInputFilter
 import io.codemyriad.cassini.core.asr.Span
-import io.codemyriad.cassini.core.asr.SpeechFeed
 import io.codemyriad.cassini.core.audio.FlacStructure
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.audio.PcmBuilder
 import io.codemyriad.cassini.core.audio.PcmFile
-import io.codemyriad.cassini.core.audio.VAD_SAMPLE_RATE
 import io.codemyriad.cassini.core.format.OggOpus
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
@@ -219,8 +217,9 @@ class DeviceSmokeTest {
      * D26.1 on the shared vector `dc-quiet-jfk-v1` (fixtures/README.md): quiet speech under a DC offset of -2060 LSB,
      * the regime of a real failing microphone. The vector is its control file less exactly 2060 LSB, so the control is
      * rebuilt here by adding the offset back. With the high-passed input the detector finds the same speech in both
-     * (DC invariance); without it, the offset changes what it finds. Android's resampler and threshold (0.18) differ
-     * from GNOME and Mac, so neither their exact segments nor iOS's "none without the filter" apply here.
+     * (DC invariance); without it, the offset changes what it finds. Android's resampler and sherpa threshold (0.30 on
+     * Silero v6.3) differ from the GNOME and Mac SpeechGate, so neither their exact segments nor iOS's "none without
+     * the filter" apply here.
      */
     @NeedsModels
     @Test fun aDcOffsetNoLongerChangesWhatTheDetectorFinds() {
@@ -242,14 +241,29 @@ class DeviceSmokeTest {
             val raw = spans(vector, filter = null)
             val rawControl = spans(control, filter = null)
             val report = "filtered $filtered, control $filteredControl; raw $raw, control $rawControl"
-            // Eight detector windows (256 ms) at the recording's rate. The filtered inputs differ only by the filter's
-            // start-up step and float rounding, but this clip is very quiet and Android's threshold is low (0.18), so
-            // a boundary where the probability hovers at the threshold can move: the first Models run measured 192 ms
-            // at one boundary, while without the filter the offset adds two whole spans.
-            val tolerance = DC_TOLERANCE_WINDOWS * SpeechFeed.WINDOW * vector.sampleRate / VAD_SAMPLE_RATE
-            fun close(a: List<Span>, b: List<Span>) = a.size == b.size && a.zip(b).all { (x, y) ->
-                kotlin.math.abs(x.start - y.start) <= tolerance && kotlin.math.abs(x.end - y.end) <= tolerance
+            // Compare the speech each input covers, not span by span. The filtered inputs differ only by the filter's
+            // start-up step and float rounding, but this clip is very quiet, so a boundary where the probability
+            // hovers at the threshold can move, and a pause right at the 0.5 s minimum silence can split in one input
+            // and not the other: the v6.3 Models run (D-1226) split a 0.49 s pause in the control only, 0.65 s of
+            // difference in all, while without the filter the offset changes 21.4 s of the 37.8 s clip.
+            val tolerance = DC_TOLERANCE_SECONDS * vector.sampleRate
+            fun edges(spans: List<Span>, which: Int) =
+                spans.flatMap { listOf(Triple(it.start, 1, which), Triple(it.end, -1, which)) }
+
+            /** Samples that exactly one of [a] and [b] covers. */
+            fun difference(a: List<Span>, b: List<Span>): Long {
+                var inA = 0
+                var inB = 0
+                var last = 0
+                var total = 0L
+                for ((at, step, which) in (edges(a, 0) + edges(b, 1)).sortedBy { it.first }) {
+                    if ((inA > 0) != (inB > 0)) total += at - last
+                    last = at
+                    if (which == 0) inA += step else inB += step
+                }
+                return total
             }
+            fun close(a: List<Span>, b: List<Span>) = difference(a, b) <= tolerance
             assertTrue("the high-passed input finds speech: $report", filtered.isNotEmpty())
             assertTrue("the offset no longer changes what is found: $report", close(filtered, filteredControl))
             assertFalse("without the filter the offset changes what is found: $report", close(raw, rawControl))
@@ -574,4 +588,4 @@ private const val DC_VECTOR_SHA256 = "071f051241d394587c85463272e9414f133ee18c4b
 /** The vector's offset: the control file is the vector plus exactly this much (`y = ((x + 64) >> 7) - 2060`). */
 private const val DC_OFFSET_LSB = 2060f
 private const val PCM16_SCALE = 32768f
-private const val DC_TOLERANCE_WINDOWS = 8
+private const val DC_TOLERANCE_SECONDS = 2
