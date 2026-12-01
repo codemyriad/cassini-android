@@ -1,5 +1,6 @@
 """Only transient bootstrap downloads may repeat; failures of analysis/tests remain failures."""
 
+import datetime
 import hashlib
 import importlib.util
 import io
@@ -17,6 +18,12 @@ SPEC = importlib.util.spec_from_file_location(
 )
 DOWNLOADS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DOWNLOADS)
+
+WHISTLE_SPEC = importlib.util.spec_from_file_location(
+    'whistle_runtime', Path(__file__).resolve().parents[2] / 'scripts/build-whistle-runtime.py',
+)
+WHISTLE = importlib.util.module_from_spec(WHISTLE_SPEC)
+WHISTLE_SPEC.loader.exec_module(WHISTLE)
 
 
 class DownloadTests(unittest.TestCase):
@@ -299,6 +306,145 @@ class DownloadTests(unittest.TestCase):
             )
             with patch.object(DOWNLOADS, 'ROOT', root), self.assertRaises((KeyError, ValueError)):
                 DOWNLOADS.gradle_info()
+
+    def test_http_429_respects_retry_after_seconds_and_caps_delay(self):
+        err_short = DOWNLOADS.urllib.error.HTTPError(
+            'https://huggingface.co/model.bin', 429, 'Too Many Requests', {'Retry-After': '7'}, None,
+        )
+        err_huge = DOWNLOADS.urllib.error.HTTPError(
+            'https://huggingface.co/model.bin', 429, 'Too Many Requests', {'retry-after': '999'}, None,
+        )
+        err_invalid = DOWNLOADS.urllib.error.HTTPError(
+            'https://huggingface.co/model.bin', 429, 'Too Many Requests', {'Retry-After': 'later'}, None,
+        )
+        operation = Mock(side_effect=[err_short, err_huge, err_invalid, b'ok'])
+        wait = Mock()
+        with patch('builtins.print'):
+            self.assertEqual(DOWNLOADS.network(operation, wait=wait), b'ok')
+        self.assertEqual([call.args[0] for call in wait.call_args_list], [7, DOWNLOADS.MAX_RETRY_AFTER, 60])
+
+    def test_http_429_respects_retry_after_http_date(self):
+        fixed_now = datetime.datetime(2026, 12, 1, 20, 0, 0, tzinfo=datetime.timezone.utc)
+        err_date = DOWNLOADS.urllib.error.HTTPError(
+            'https://api.github.com/repos/vendor/repo', 429, 'Too Many Requests',
+            {'Retry-After': 'Tue, 01 Dec 2026 20:00:25 GMT'}, None,
+        )
+        operation = Mock(side_effect=[err_date, b'ok'])
+        wait = Mock()
+        with patch('builtins.print'):
+            self.assertEqual(DOWNLOADS.network(operation, wait=wait, now=lambda: fixed_now), b'ok')
+        wait.assert_called_once_with(25)
+
+    def test_http_429_without_retry_after_uses_exponential_backoff_and_stops_at_cap(self):
+        error = DOWNLOADS.urllib.error.HTTPError(
+            'https://huggingface.co/model.bin', 429, 'Too Many Requests', {}, None,
+        )
+        operation = Mock(side_effect=error)
+        wait = Mock()
+        with patch('builtins.print') as log, self.assertRaises(DOWNLOADS.urllib.error.HTTPError):
+            DOWNLOADS.network(operation, wait=wait)
+        self.assertEqual(operation.call_count, 4)
+        self.assertEqual([call.args[0] for call in wait.call_args_list], [15, 30, 60])
+        self.assertEqual(log.call_count, 3)
+
+    def test_github_token_applies_to_github_release_urls_and_never_non_github_hosts(self):
+        with patch.dict(DOWNLOADS.os.environ, {'GITHUB_TOKEN': 'gh-release-token'}, clear=False):
+            DOWNLOADS.os.environ.pop('CASSINI_GITHUB_TOKEN', None)
+            release_req = DOWNLOADS.request_for_url(
+                'https://github.com/codemyriad/sherpa-onnx/releases/download/v1/asset.aar',
+            )
+            self.assertEqual(release_req.get_header('Authorization'), 'Bearer gh-release-token')
+            self.assertNotIn('Authorization', release_req.headers)
+            redirected = DOWNLOADS.urllib.request.HTTPRedirectHandler().redirect_request(
+                release_req, None, 302, 'redirect', {}, 'https://release-assets.githubusercontent.com/asset.aar',
+            )
+            self.assertIsNone(redirected.get_header('Authorization'))
+
+            raw_req = DOWNLOADS.request_for_url('https://raw.githubusercontent.com/snakers4/silero-vad/main/vad.onnx')
+            self.assertEqual(raw_req.get_header('Authorization'), 'Bearer gh-release-token')
+
+            hf_url = DOWNLOADS.request_for_url(
+                'https://huggingface.co/Cactus-Compute/whistle/resolve/main/whistle.cact',
+            )
+            self.assertIsInstance(hf_url, str)
+
+
+class WhistleFetchTests(unittest.TestCase):
+    def pin(self, url, body=b'whistle-bytes'):
+        return {
+            'url': url,
+            'size': len(body),
+            'sha256': hashlib.sha256(body).hexdigest(),
+        }
+
+    def test_whistle_fetch_retries_http_429_with_retry_after_and_verifies_hash(self):
+        body = b'pinned-whistle-payload'
+        pin = self.pin('https://huggingface.co/Cactus-Compute/whistle/resolve/abc/whistle.cact', body)
+        err_429 = DOWNLOADS.urllib.error.HTTPError(
+            pin['url'], 429, 'Too Many Requests', {'Retry-After': '11'}, None,
+        )
+        wait = Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'whistle.cact'
+            with patch.object(WHISTLE.urllib.request, 'urlopen', side_effect=[err_429, io.BytesIO(body)]) as fetch, \
+                    patch('builtins.print'):
+                WHISTLE.fetch(target, pin, offline=False, wait=wait)
+            self.assertEqual(target.read_bytes(), body)
+            self.assertFalse(list(target.parent.glob('*.part')))
+            self.assertEqual(fetch.call_count, 2)
+            wait.assert_called_once_with(11)
+
+    def test_whistle_fetch_retries_5xx_with_exponential_backoff_and_stops_at_cap(self):
+        pin = self.pin('https://huggingface.co/Cactus-Compute/needle3/resolve/abc/libneedle.a')
+        err_503 = DOWNLOADS.urllib.error.HTTPError(pin['url'], 503, 'Service Unavailable', {}, None)
+        wait = Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'libneedle.a'
+            with patch.object(WHISTLE.urllib.request, 'urlopen', side_effect=err_503) as fetch, \
+                    patch('builtins.print'), self.assertRaises(DOWNLOADS.urllib.error.HTTPError):
+                WHISTLE.fetch(target, pin, offline=False, wait=wait)
+            self.assertFalse(target.exists())
+            self.assertEqual(fetch.call_count, 4)
+            self.assertEqual([call.args[0] for call in wait.call_args_list], [15, 30, 60])
+
+    def test_whistle_fetch_does_not_retry_404_or_hash_mismatch(self):
+        pin = self.pin('https://huggingface.co/Cactus-Compute/needle3/resolve/abc/needle.h', b'expected')
+        err_404 = DOWNLOADS.urllib.error.HTTPError(pin['url'], 404, 'Not Found', {}, None)
+        wait = Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'needle.h'
+            with patch.object(WHISTLE.urllib.request, 'urlopen', side_effect=err_404) as fetch, \
+                    self.assertRaises(DOWNLOADS.urllib.error.HTTPError):
+                WHISTLE.fetch(target, pin, offline=False, wait=wait)
+            fetch.assert_called_once()
+            wait.assert_not_called()
+            self.assertFalse(target.exists())
+
+            with patch.object(WHISTLE.urllib.request, 'urlopen', return_value=io.BytesIO(b'corrupted')) as fetch, \
+                    self.assertRaises(ValueError):
+                WHISTLE.fetch(target, pin, offline=False, wait=wait)
+            fetch.assert_called_once()
+            wait.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertFalse(list(target.parent.glob('*.part')))
+
+    def test_whistle_fetch_attaches_github_token_only_for_github_urls(self):
+        body = b'vad-onnx'
+        gh_pin = self.pin('https://raw.githubusercontent.com/snakers4/silero-vad/abc/silero_vad.onnx', body)
+        hf_pin = self.pin('https://huggingface.co/Cactus-Compute/whistle/resolve/abc/whistle.cact', body)
+        wait = Mock()
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(DOWNLOADS.os.environ, {'CASSINI_GITHUB_TOKEN': 'whistle-gh-token'}):
+            with patch.object(WHISTLE.urllib.request, 'urlopen', return_value=io.BytesIO(body)) as fetch:
+                WHISTLE.fetch(Path(tmp) / 'silero_vad.onnx', gh_pin, offline=False, wait=wait)
+            req = fetch.call_args.args[0]
+            self.assertIsInstance(req, DOWNLOADS.urllib.request.Request)
+            self.assertEqual(req.get_header('Authorization'), 'Bearer whistle-gh-token')
+            self.assertNotIn('Authorization', req.headers)
+
+            with patch.object(WHISTLE.urllib.request, 'urlopen', return_value=io.BytesIO(body)) as fetch:
+                WHISTLE.fetch(Path(tmp) / 'whistle.cact', hf_pin, offline=False, wait=wait)
+            self.assertEqual(fetch.call_args.args[0], hf_pin['url'])
 
 
 if __name__ == '__main__':

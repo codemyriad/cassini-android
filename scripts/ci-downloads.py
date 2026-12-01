@@ -2,8 +2,11 @@
 """D66: bounded network-only bootstrap; compilation, analysis and tests are never retried."""
 
 import argparse
+import datetime
+import email.utils
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -15,17 +18,74 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ATTEMPTS = 4
-def network(operation, *, wait=time.sleep):
+RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+MAX_RETRY_AFTER = 120
+GITHUB_AUTH_PREFIXES = (
+    'https://api.github.com/',
+    'https://github.com/',
+    'https://raw.githubusercontent.com/',
+    'https://codeload.github.com/',
+)
+
+
+def _header_value(headers, name):
+    if not headers:
+        return None
+    if hasattr(headers, 'get'):
+        value = headers.get(name)
+        if value is not None:
+            return value
+    target = name.lower()
+    if hasattr(headers, 'items'):
+        for key, value in headers.items():
+            if key.lower() == target:
+                return value
+    return None
+
+
+def retry_after_seconds(headers, *, now=None):
+    raw = _header_value(headers, 'Retry-After')
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = None
+    if seconds is not None:
+        if not math.isfinite(seconds) or seconds < 0:
+            return None
+        return min(math.ceil(seconds), MAX_RETRY_AFTER)
+    try:
+        target = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if target is None:
+        return None
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=datetime.timezone.utc)
+    current = now() if now is not None else datetime.datetime.now(datetime.timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=datetime.timezone.utc)
+    delta = math.ceil((target - current).total_seconds())
+    return max(0, min(delta, MAX_RETRY_AFTER))
+
+
+def network(operation, *, wait=time.sleep, now=None):
     for attempt in range(1, ATTEMPTS + 1):
+        retry_after = None
         try:
             return operation()
         except urllib.error.HTTPError as error:
-            if error.code not in {429, 500, 502, 503, 504} or attempt == ATTEMPTS:
+            if error.code not in RETRYABLE_STATUS_CODES or attempt == ATTEMPTS:
                 raise
+            retry_after = retry_after_seconds(error.headers, now=now)
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             if attempt == ATTEMPTS:
                 raise
-        delay = 15 * 2 ** (attempt - 1)
+        delay = retry_after if retry_after is not None else 15 * 2 ** (attempt - 1)
         print(f'D66 API download retry {attempt}/{ATTEMPTS - 1} after {delay}s', flush=True)
         wait(delay)
 
@@ -38,13 +98,24 @@ def sha(path):
     return digest.hexdigest()
 
 
-def github_request(url, accept):
-    request = urllib.request.Request(url, headers={'Accept': accept})
-    token = os.environ.get('CASSINI_GITHUB_TOKEN')
-    if token and url.startswith('https://api.github.com/'):
+def github_token():
+    return os.environ.get('CASSINI_GITHUB_TOKEN') or os.environ.get('GITHUB_TOKEN')
+
+
+def github_request(url, accept=None):
+    headers = {'Accept': accept} if accept else {}
+    request = urllib.request.Request(url, headers=headers)
+    token = github_token()
+    if token and url.startswith(GITHUB_AUTH_PREFIXES):
         # urllib deliberately omits these headers on redirected requests to the asset CDN.
         request.add_unredirected_header('Authorization', 'Bearer ' + token)
     return request
+
+
+def request_for_url(url):
+    if github_token() and url.startswith(GITHUB_AUTH_PREFIXES):
+        return github_request(url)
+    return url
 
 
 def github_asset(repo, tag, name, target, checksum, *, size=None):
@@ -199,7 +270,7 @@ def pinned_file(pin, target, *, wait=time.sleep):
     body = None
     for index, url in enumerate(urls):
         def fetch(current=url):
-            with urllib.request.urlopen(current, timeout=60) as response:
+            with urllib.request.urlopen(request_for_url(current), timeout=60) as response:
                 return response.read(pin.get('size', 512 * 1024 * 1024) + 1)
 
         try:
