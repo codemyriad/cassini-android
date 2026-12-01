@@ -8,7 +8,12 @@ import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.OggOpus
 import io.codemyriad.cassini.core.format.OggOpusPrefixScanner
 import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.library.JobKind
+import io.codemyriad.cassini.core.library.JobState
+import io.codemyriad.cassini.core.library.PauseReason
+import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.core.speakers.Match
+import io.codemyriad.cassini.data.db.JobEntity
 import io.codemyriad.cassini.data.db.offMain
 import io.codemyriad.cassini.data.notes.NotesHarness
 import kotlinx.coroutines.test.runTest
@@ -294,6 +299,31 @@ class CheckpointRepositoryTest {
         File(h.paths.work(id), "sealed").createNewFile()
         assertTrue(repo.sealedMarker(id))
         assertEquals(CheckpointStatus.SealedAwaitingAdopt, repo.status(id))
+    }
+
+    @Test fun retiredIncludedCheckpointReportsModelMismatchWhileCurrentIncludedLoadsValid() = runTest {
+        val retired = SpeechModel.RETIRED_INCLUDED.single()
+        h.db.jobs().insert(
+            JobEntity(
+                noteId = id,
+                seq = 1L,
+                kind = JobKind.TRANSCRIBE,
+                state = JobState.PAUSED,
+                pauseReason = PauseReason.USER,
+                doneMs = 28_000L,
+                words = 3,
+                speechIdentity = retired,
+                enqueuedAt = 1L,
+                updatedAt = 1L,
+            ),
+        )
+        save(h.checkpoint(id, model = retired))
+        assertEquals(CheckpointStatus.Mismatch(MismatchReason.MODEL), repo.status(id))
+
+        save(h.checkpoint(id, model = SpeechModel.INCLUDED.identity))
+        val loaded = repo.load(id)
+        assertTrue(loaded is CheckpointLoad.Valid)
+        assertEquals(SpeechModel.INCLUDED.identity, (loaded as CheckpointLoad.Valid).state.model)
     }
 
     @Test fun pausedDraftSlotsUseEarliestSpeechBeforeMerging() = runTest {

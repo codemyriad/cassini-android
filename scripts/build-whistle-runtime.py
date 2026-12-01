@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import platform
@@ -15,6 +16,7 @@ import re
 import struct
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -22,6 +24,17 @@ ROOT = Path(__file__).resolve().parent.parent
 NDK_VERSION = '28.2.13676358'
 EXPORTS = {'needle_load', 'needle_models', 'needle_last_error', 'needle_transcribe'}
 SYSTEM_LIBRARIES = {'libc.so', 'libm.so', 'libdl.so'}
+_DOWNLOADS = None
+
+
+def _downloads():
+    global _DOWNLOADS
+    if _DOWNLOADS is None:
+        spec = importlib.util.spec_from_file_location('ci_downloads', ROOT / 'scripts/ci-downloads.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _DOWNLOADS = module
+    return _DOWNLOADS
 
 
 def checked(path: Path, pin: dict) -> None:
@@ -30,20 +43,28 @@ def checked(path: Path, pin: dict) -> None:
         raise ValueError(f'Whistle input size/SHA-256 mismatch: {path}')
 
 
-def fetch(path: Path, pin: dict, offline: bool) -> None:
+def fetch(path: Path, pin: dict, offline: bool, *, wait=time.sleep, now=None) -> None:
     if path.exists():
         checked(path, pin)
         return
     if offline:
         raise ValueError(f'Missing offline Whistle input: {path}')
-    # Bound the transfer before writing; never turn an unverified partial file into a cached input.
-    with urllib.request.urlopen(pin['url'], timeout=60) as response:
-        data = response.read(pin['size'] + 1)
+
+    def download() -> bytes:
+        # Bound the transfer before writing; never turn an unverified partial file into a cached input.
+        request = _downloads().request_for_url(pin['url'])
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read(pin['size'] + 1)
+
+    data = _downloads().network(download, wait=wait, now=now)
     if len(data) != pin['size'] or hashlib.sha256(data).hexdigest() != pin['sha256']:
         raise ValueError(f'Whistle download size/SHA-256 mismatch: {pin["url"]}')
-    temporary = path.with_suffix(path.suffix + '.part')
-    temporary.write_bytes(data)
-    temporary.replace(path)
+    temporary = path.with_name(f'{path.name}.{os.getpid()}.part')
+    try:
+        temporary.write_bytes(data)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def run(command: list[str | Path]) -> str:
