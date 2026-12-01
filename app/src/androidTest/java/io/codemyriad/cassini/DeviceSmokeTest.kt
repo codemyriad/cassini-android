@@ -219,8 +219,9 @@ class DeviceSmokeTest {
      * D26.1 on the shared vector `dc-quiet-jfk-v1` (fixtures/README.md): quiet speech under a DC offset of -2060 LSB,
      * the regime of a real failing microphone. The vector is its control file less exactly 2060 LSB, so the control is
      * rebuilt here by adding the offset back. With the high-passed input the detector finds the same speech in both
-     * (DC invariance); without it, the offset changes what it finds. Android's resampler and threshold (0.18) differ
-     * from GNOME and Mac, so neither their exact segments nor iOS's "none without the filter" apply here.
+     * (DC invariance); without it, the offset changes what it finds. Android's resampler and sherpa threshold (0.30 on
+     * Silero v6.3) differ from the GNOME and Mac SpeechGate, so neither their exact segments nor iOS's "none without
+     * the filter" apply here.
      */
     @NeedsModels
     @Test fun aDcOffsetNoLongerChangesWhatTheDetectorFinds() {
@@ -243,8 +244,8 @@ class DeviceSmokeTest {
             val rawControl = spans(control, filter = null)
             val report = "filtered $filtered, control $filteredControl; raw $raw, control $rawControl"
             // Eight detector windows (256 ms) at the recording's rate. The filtered inputs differ only by the filter's
-            // start-up step and float rounding, but this clip is very quiet and Android's threshold is low (0.18), so
-            // a boundary where the probability hovers at the threshold can move: the first Models run measured 192 ms
+            // start-up step and float rounding, but this clip is very quiet, so a boundary where the
+            // probability hovers at the threshold can move: the first Models run (v4 at 0.18) measured 192 ms
             // at one boundary, while without the filter the offset adds two whole spans.
             val tolerance = DC_TOLERANCE_WINDOWS * SpeechFeed.WINDOW * vector.sampleRate / VAD_SAMPLE_RATE
             fun close(a: List<Span>, b: List<Span>) = a.size == b.size && a.zip(b).all { (x, y) ->

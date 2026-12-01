@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "published_at": "2026-11-10",
+  "published_at": "2026-11-27",
   "base_url": "https://dist.gocassini.com",
   "models": [
     {
@@ -14,6 +14,26 @@
         {
           "path": "model.int8.onnx",
           "artifact": "models/files/967c3eb817e4160dc45154f7577a4911695488897908278e913ca964c86c221f/model.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/a52c3786ee211dcc27a4afe4b89bcf8e3804c492c003697f11b563bad223bc2c/tokens.txt.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "parakeet-tdt-ctc-110m-en-int8-v2",
+      "name": "Parakeet TDT-CTC 110M — int8 v2",
+      "description": "Fast, English speech recognition, quantized weights; depthwise and subsampling convolutions kept in fp32",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m",
+      "source_sha256": "ebf4a16c933237d36d39710ec482c7823d0b6cddc62bd791911b07cf06284e85",
+      "files": [
+        {
+          "path": "model.int8.onnx",
+          "artifact": "models/files/f297087a4f5c5f3001a5f72631ea7e818307127bcbfcd4f07a02bc47895b2ed4/model.int8.onnx.zst",
           "required": true
         },
         {
@@ -194,6 +214,36 @@
       ]
     },
     {
+      "id": "fluid-speech-pro-0.6b-int8",
+      "name": "Fluid Speech Pro 0.6B — int8",
+      "description": "Multilingual speech recognition, Parakeet Ultra fine-tuned by FluidVoice Labs, quantized weights; depthwise and subsampling convolutions kept in fp32",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/FluidVoice-Labs/fluid-speech-pro",
+      "source_sha256": "366116b549382a16e31cfa571c2e7e442814e950541187b9ab9ab3e6236b4f5b",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "artifact": "models/files/e671ec2f0779b6cd1fc87bdb83c5775b874f15bb1c60691151f3fe73d83977b8/encoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.int8.onnx",
+          "artifact": "models/files/8378ebb404b9e97035c6c75e6af69859dc306da7a667c7d6cafdc1c0757fbb30/decoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "artifact": "models/files/d5ca62dc89f2e6af4b821de19042d68f3d2a7d94fbdf56ae71735f2fb64396ce/joiner.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+          "required": true
+        }
+      ]
+    },
+    {
       "id": "silero-vad",
       "name": "Silero VAD",
       "description": "Voice activity detection",
@@ -269,6 +319,36 @@
       ]
     },
     {
+      "id": "nemotron-speech-streaming-en-0.6b-int8-v2",
+      "name": "Nemotron Speech Streaming English 0.6B — int8 v2",
+      "description": "Streaming English speech recognition for Cassini Live, quantized weights; depthwise and subsampling convolutions kept in fp32",
+      "license": "NVIDIA-OML",
+      "source_url": "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b",
+      "source_sha256": "97c90c5ae23d8a578b7e1eb7188c0ad27819f9f08f2ec777ea0469159a3ae8a3",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "artifact": "models/files/afc82e33524a8d0aa2713ba4f5d7b48163f8b4a0a9e9adfe65d99ecd91f40481/encoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.int8.onnx",
+          "artifact": "models/files/caf4a8887d81bdb5b2f75de794f4376a5700c5582b838a2480b4cc12da437beb/decoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "artifact": "models/files/93b5acec2df4497cd116248b1125f0a545a3cf00c24929756b39fb6a2bbac44a/joiner.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/7d095b3bcac882b3a2f32df66e2d989935e9a43b4a3e8586f2a5ca77daeeae3b/tokens.txt.zst",
+          "required": true
+        }
+      ]
+    },
+    {
       "id": "nemotron-3.5-asr-streaming-0.6b-int8",
       "name": "Nemotron 3.5 ASR Streaming 0.6B — int8",
       "description": "Streaming multilingual speech recognition for Cassini Live",
@@ -279,6 +359,36 @@
         {
           "path": "encoder.int8.onnx",
           "artifact": "models/files/8a329067c3c0499fa767102e51102aaf17f300572e2ad979bbc99c4cf0cc4e0a/encoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.int8.onnx",
+          "artifact": "models/files/e0ab803b260711c37e0a4bd96ae32cd114d4bfd93a94fe704c83e791ca5f6302/decoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "artifact": "models/files/7c4f98bb9fac85528efda39ef8c32b4797e036e15462afd6278d7d44184013f6/joiner.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/dcd0b9649b5aac460711bd7a63adbaad5b9f92e2c2f02cb0170e09b86d533bb3/tokens.txt.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3.5-asr-streaming-0.6b-int8-v2",
+      "name": "Nemotron 3.5 ASR Streaming 0.6B — int8 v2",
+      "description": "Streaming multilingual speech recognition for Cassini Live, quantized weights; depthwise and subsampling convolutions kept in fp32",
+      "license": "OpenMDW-1.1",
+      "source_url": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "source_sha256": "de2b5748d7431e3fd2a4dceece79fc0fcefa896a108b68361736b0c9fbe022cb",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "artifact": "models/files/17205ad40fd388a4223b848fdd725d0d03b5fa42275b436b0ec700083a76b556/encoder.int8.onnx.zst",
           "required": true
         },
         {
@@ -334,6 +444,56 @@
         {
           "path": "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
           "artifact": "models/files/c310f60acec22ce27d78bd37736e40015af6473a1e3482224e81434aca5557b0/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "silero-vad-6.3",
+      "name": "Silero VAD v6.3",
+      "description": "Voice activity detection for Cassini Live",
+      "license": "MIT",
+      "source_url": "https://raw.githubusercontent.com/snakers4/silero-vad/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/src/silero_vad/data/silero_vad.onnx",
+      "source_sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "files": [
+        {
+          "path": "silero_vad.onnx",
+          "artifact": "models/files/6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78/silero_vad.onnx.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "whistle",
+      "name": "Whistle",
+      "description": "Bundled speech recognition weights for Cassini Live",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/Cactus-Compute/whistle/resolve/ca5287601bef25af26dcf2e1b2bdc0843a7c19e5/whistle.cact",
+      "source_sha256": "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
+      "files": [
+        {
+          "path": "whistle.cact",
+          "artifact": "models/files/f66904115f6fade5fbc173b0d0c9c9131cb6b1213d9b5f189072186109186e4d/whistle.cact.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "needle3-3.3.0",
+      "name": "Needle 3.3.0",
+      "description": "Linux x86-64 and ARM64 native runtime for Cassini Live's Whistle engine",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/Cactus-Compute/needle3/tree/93e88ede867e4311c39151285e74df513e4b835b/python",
+      "source_sha256": "95596fc03d40064c4f2d46f3cdf1177ac4cbd0b546e4688bc8a56292bf61849a",
+      "files": [
+        {
+          "path": "cactus_needle-3.3.0-py3-none-manylinux2014_aarch64.whl",
+          "artifact": "models/files/509f5280fc128c9dfd1f2ba2693ac584d1874561ca14182cc6051d9f4a60455a/cactus_needle-3.3.0-py3-none-manylinux2014_aarch64.whl.zst",
+          "required": true
+        },
+        {
+          "path": "cactus_needle-3.3.0-py3-none-manylinux2014_x86_64.whl",
+          "artifact": "models/files/622a61e840b6040597cd8e8d600256b3b4e5e834dc8d3463beabaf057a7c1833/cactus_needle-3.3.0-py3-none-manylinux2014_x86_64.whl.zst",
           "required": true
         }
       ]
@@ -984,6 +1144,186 @@
       "frame_size": 262144,
       "frame_count": 2493,
       "seek_table_size": 19961,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "f297087a4f5c5f3001a5f72631ea7e818307127bcbfcd4f07a02bc47895b2ed4",
+      "key": "models/files/f297087a4f5c5f3001a5f72631ea7e818307127bcbfcd4f07a02bc47895b2ed4/model.int8.onnx.zst",
+      "filename": "model.int8.onnx.zst",
+      "name": "model.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/f297087a4f5c5f3001a5f72631ea7e818307127bcbfcd4f07a02bc47895b2ed4/model.int8.onnx.zst",
+      "size": 100496549,
+      "sha256": "f297087a4f5c5f3001a5f72631ea7e818307127bcbfcd4f07a02bc47895b2ed4",
+      "uncompressed_size": 132265632,
+      "uncompressed_sha256": "09121fe581347452d0d567bbbdd1d256594800fa4c2ce244744263e42890ae45",
+      "frame_size": 262144,
+      "frame_count": 505,
+      "seek_table_size": 4057,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "afc82e33524a8d0aa2713ba4f5d7b48163f8b4a0a9e9adfe65d99ecd91f40481",
+      "key": "models/files/afc82e33524a8d0aa2713ba4f5d7b48163f8b4a0a9e9adfe65d99ecd91f40481/encoder.int8.onnx.zst",
+      "filename": "encoder.int8.onnx.zst",
+      "name": "encoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/afc82e33524a8d0aa2713ba4f5d7b48163f8b4a0a9e9adfe65d99ecd91f40481/encoder.int8.onnx.zst",
+      "size": 439348396,
+      "sha256": "afc82e33524a8d0aa2713ba4f5d7b48163f8b4a0a9e9adfe65d99ecd91f40481",
+      "uncompressed_size": 653930107,
+      "uncompressed_sha256": "bf223b98e59faae4c3871663de130039c2273dd82da1ac81eb6a093ee66cbfc0",
+      "frame_size": 262144,
+      "frame_count": 2495,
+      "seek_table_size": 19977,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "17205ad40fd388a4223b848fdd725d0d03b5fa42275b436b0ec700083a76b556",
+      "key": "models/files/17205ad40fd388a4223b848fdd725d0d03b5fa42275b436b0ec700083a76b556/encoder.int8.onnx.zst",
+      "filename": "encoder.int8.onnx.zst",
+      "name": "encoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/17205ad40fd388a4223b848fdd725d0d03b5fa42275b436b0ec700083a76b556/encoder.int8.onnx.zst",
+      "size": 439393595,
+      "sha256": "17205ad40fd388a4223b848fdd725d0d03b5fa42275b436b0ec700083a76b556",
+      "uncompressed_size": 658611969,
+      "uncompressed_sha256": "2ba9902fff5bbe4a792fcbbcc12a1858ae8969c654feb89205a36531d60e05a6",
+      "frame_size": 262144,
+      "frame_count": 2513,
+      "seek_table_size": 20121,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "e671ec2f0779b6cd1fc87bdb83c5775b874f15bb1c60691151f3fe73d83977b8",
+      "key": "models/files/e671ec2f0779b6cd1fc87bdb83c5775b874f15bb1c60691151f3fe73d83977b8/encoder.int8.onnx.zst",
+      "filename": "encoder.int8.onnx.zst",
+      "name": "encoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/e671ec2f0779b6cd1fc87bdb83c5775b874f15bb1c60691151f3fe73d83977b8/encoder.int8.onnx.zst",
+      "size": 454463587,
+      "sha256": "e671ec2f0779b6cd1fc87bdb83c5775b874f15bb1c60691151f3fe73d83977b8",
+      "uncompressed_size": 655505351,
+      "uncompressed_sha256": "3a71f56725b5025dcd1499506456e7b56d05b7d7414a3c49042562daf59f3d54",
+      "frame_size": 262144,
+      "frame_count": 2501,
+      "seek_table_size": 20025,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "8378ebb404b9e97035c6c75e6af69859dc306da7a667c7d6cafdc1c0757fbb30",
+      "key": "models/files/8378ebb404b9e97035c6c75e6af69859dc306da7a667c7d6cafdc1c0757fbb30/decoder.int8.onnx.zst",
+      "filename": "decoder.int8.onnx.zst",
+      "name": "decoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/8378ebb404b9e97035c6c75e6af69859dc306da7a667c7d6cafdc1c0757fbb30/decoder.int8.onnx.zst",
+      "size": 8843779,
+      "sha256": "8378ebb404b9e97035c6c75e6af69859dc306da7a667c7d6cafdc1c0757fbb30",
+      "uncompressed_size": 11845274,
+      "uncompressed_sha256": "09e73f5ef2f6e7829972e8a6ad16f64133eec22fb4130be92df4830921188967",
+      "frame_size": 262144,
+      "frame_count": 46,
+      "seek_table_size": 385,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "d5ca62dc89f2e6af4b821de19042d68f3d2a7d94fbdf56ae71735f2fb64396ce",
+      "key": "models/files/d5ca62dc89f2e6af4b821de19042d68f3d2a7d94fbdf56ae71735f2fb64396ce/joiner.int8.onnx.zst",
+      "filename": "joiner.int8.onnx.zst",
+      "name": "joiner.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/d5ca62dc89f2e6af4b821de19042d68f3d2a7d94fbdf56ae71735f2fb64396ce/joiner.int8.onnx.zst",
+      "size": 3713493,
+      "sha256": "d5ca62dc89f2e6af4b821de19042d68f3d2a7d94fbdf56ae71735f2fb64396ce",
+      "uncompressed_size": 6355277,
+      "uncompressed_sha256": "231442707e1850d53a7d66dea6a4b5264ae9f38d2468980cfe8ee8b7847097ab",
+      "frame_size": 262144,
+      "frame_count": 25,
+      "seek_table_size": 217,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78",
+      "key": "models/files/6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78/silero_vad.onnx.zst",
+      "filename": "silero_vad.onnx.zst",
+      "name": "silero_vad.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78/silero_vad.onnx.zst",
+      "size": 1914337,
+      "sha256": "6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78",
+      "uncompressed_size": 2204103,
+      "uncompressed_sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "frame_size": 262144,
+      "frame_count": 9,
+      "seek_table_size": 89,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "f66904115f6fade5fbc173b0d0c9c9131cb6b1213d9b5f189072186109186e4d",
+      "key": "models/files/f66904115f6fade5fbc173b0d0c9c9131cb6b1213d9b5f189072186109186e4d/whistle.cact.zst",
+      "filename": "whistle.cact.zst",
+      "name": "whistle.cact",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/f66904115f6fade5fbc173b0d0c9c9131cb6b1213d9b5f189072186109186e4d/whistle.cact.zst",
+      "size": 16034183,
+      "sha256": "f66904115f6fade5fbc173b0d0c9c9131cb6b1213d9b5f189072186109186e4d",
+      "uncompressed_size": 16919407,
+      "uncompressed_sha256": "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
+      "frame_size": 262144,
+      "frame_count": 65,
+      "seek_table_size": 537,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "509f5280fc128c9dfd1f2ba2693ac584d1874561ca14182cc6051d9f4a60455a",
+      "key": "models/files/509f5280fc128c9dfd1f2ba2693ac584d1874561ca14182cc6051d9f4a60455a/cactus_needle-3.3.0-py3-none-manylinux2014_aarch64.whl.zst",
+      "filename": "cactus_needle-3.3.0-py3-none-manylinux2014_aarch64.whl.zst",
+      "name": "cactus_needle-3.3.0-py3-none-manylinux2014_aarch64.whl",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/509f5280fc128c9dfd1f2ba2693ac584d1874561ca14182cc6051d9f4a60455a/cactus_needle-3.3.0-py3-none-manylinux2014_aarch64.whl.zst",
+      "size": 662459,
+      "sha256": "509f5280fc128c9dfd1f2ba2693ac584d1874561ca14182cc6051d9f4a60455a",
+      "uncompressed_size": 662839,
+      "uncompressed_sha256": "ba5b381186036765f554ddd402d7757576c66a3d8ee4056661b33f1f78d5d5e5",
+      "frame_size": 262144,
+      "frame_count": 3,
+      "seek_table_size": 41,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "622a61e840b6040597cd8e8d600256b3b4e5e834dc8d3463beabaf057a7c1833",
+      "key": "models/files/622a61e840b6040597cd8e8d600256b3b4e5e834dc8d3463beabaf057a7c1833/cactus_needle-3.3.0-py3-none-manylinux2014_x86_64.whl.zst",
+      "filename": "cactus_needle-3.3.0-py3-none-manylinux2014_x86_64.whl.zst",
+      "name": "cactus_needle-3.3.0-py3-none-manylinux2014_x86_64.whl",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.gocassini.com/models/files/622a61e840b6040597cd8e8d600256b3b4e5e834dc8d3463beabaf057a7c1833/cactus_needle-3.3.0-py3-none-manylinux2014_x86_64.whl.zst",
+      "size": 686561,
+      "sha256": "622a61e840b6040597cd8e8d600256b3b4e5e834dc8d3463beabaf057a7c1833",
+      "uncompressed_size": 686463,
+      "uncompressed_sha256": "33717a889ecc8d8bb59a1ba3982635176a66479cac61297242b86b9a1c94dc5b",
+      "frame_size": 262144,
+      "frame_count": 3,
+      "seek_table_size": 41,
       "compression_level": 6,
       "encoding": "zstd-seekable",
       "format_version": "0.1.0"

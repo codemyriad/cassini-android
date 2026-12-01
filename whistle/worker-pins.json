@@ -10,9 +10,9 @@
     "sha256": "e40f09d07dc53726b8bfbf48a7907673b8f86718a057655a62790a39874a7302"
   },
   "vad": {
-    "url": "https://raw.githubusercontent.com/snakers4/silero-vad/7e30209a3e901f9842f81b225f3e93d8199902b1/src/silero_vad/data/silero_vad.onnx",
-    "size": 2327524,
-    "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
+    "url": "https://raw.githubusercontent.com/snakers4/silero-vad/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/src/silero_vad/data/silero_vad.onnx",
+    "size": 2204103,
+    "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
   },
   "headers": {
     "onnxruntime_c_api.h": {
@@ -32,8 +32,8 @@
     "sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc"
   },
   "payload": {
-    "size": 19268580,
-    "sha256": "1dc7d517d825daf0f57dc2eca06b04c5c03d06cefa5612ab8ca9b5abb7edc72b",
+    "size": 19145159,
+    "sha256": "9c7882f886dd1ddc1ff81424e8c0d83e9766aa721f623bc1586a49d5b28d94eb",
     "modelOffset": 16384,
     "vadOffset": 16941056
   }

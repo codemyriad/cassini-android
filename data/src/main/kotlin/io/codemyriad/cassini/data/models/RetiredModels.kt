@@ -13,13 +13,16 @@ import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
 /** D86: reclaim the retired model only after the replacement has its durable verified marker. */
-internal fun removeRetiredParakeet(root: File) {
+internal fun removeRetiredParakeet(root: File) =
+    removeRetired(root, ModelCatalog.PARAKEET, ModelCatalog.LEGACY_PARAKEET_DIST_ID)
+
+/** D-1226: the Silero v4 detector, once the v6.3 detector has its durable verified marker. */
+internal fun removeRetiredDetector(root: File) = removeRetired(root, ModelCatalog.VAD, ModelCatalog.LEGACY_VAD_DIST_ID)
+
+private fun removeRetired(root: File, replacement: ModelDescriptor, retiredId: String) {
     try {
-        if (!ModelCatalog.PARAKEET.ready(root)) return
-        val previous = File(
-            root,
-            "${ModelDescriptor.MODELS_DIRECTORY}/${ModelCatalog.LEGACY_PARAKEET_DIST_ID}",
-        ).toPath()
+        if (!replacement.ready(root)) return
+        val previous = File(root, "${ModelDescriptor.MODELS_DIRECTORY}/$retiredId").toPath()
         if (!Files.exists(previous, LinkOption.NOFOLLOW_LINKS)) return
         // No FOLLOW_LINKS: a symlink in the retired install never removes its target.
         Files.walkFileTree(
@@ -39,6 +42,6 @@ internal fun removeRetiredParakeet(root: File) {
         )
     } catch (error: IOException) {
         // A valid replacement stays usable; refresh retries any leftover cleanup.
-        Log.w("RetiredModels", "Could not remove retired Parakeet install", error)
+        Log.w("RetiredModels", "Could not remove retired $retiredId install", error)
     }
 }

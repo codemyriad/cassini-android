@@ -10,7 +10,7 @@ class SileroDetectorConfigTest {
         val config = SileroDetector.config("/models/silero_vad.onnx")
         with(config.sileroVadModelConfig) {
             assertEquals("/models/silero_vad.onnx", model)
-            assertEquals(0.18f, threshold)
+            assertEquals(0.30f, threshold)
             assertEquals(0.5f, minSilenceDuration)
             assertEquals(0.10f, minSpeechDuration)
             assertEquals(512, windowSize)

@@ -85,7 +85,7 @@ class SpeechSelection(
         val model = if (identity == null) {
             selected()
         } else {
-            SpeechModel.entries.firstOrNull { it.identity == identity } ?: return true
+            SpeechModel.identityOrNull(identity) ?: return true
         }
         return model == SpeechModel.INCLUDED || models.speechConsented()
     }

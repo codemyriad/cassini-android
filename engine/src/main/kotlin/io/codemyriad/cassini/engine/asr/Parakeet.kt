@@ -29,7 +29,7 @@ object Parakeet {
         QUIET("pieces of 20 to 28 s cut at the quietest point with 1 s of recorded context, 0.5 s synthetic tail"),
         /** Speech spans found by the detector, each split by the [DecodePolicy]. */
         SPEECH(
-            "Silero VAD 0.18 speech spans (input high-passed, ${SileroInputFilter.STAGE}), cut at the quietest " +
+            "Silero VAD v6.3 0.30 speech spans (input high-passed, ${SileroInputFilter.STAGE}), cut at the quietest " +
                 "point with 1 s of recorded context when longer than 28 s, 0.5 s synthetic tail",
         ),
     }

@@ -9,12 +9,12 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * The model host's manifest against the compiled pins. `manifest-2026-11-10.json` is the published manifest of that
+ * The model host's manifest against the compiled pins. `manifest-2026-11-27.json` is the published manifest of that
  * day, byte for byte: every model of the catalog must resolve in it, and any change to a pinned pair or file must
  * refuse the download.
  */
 class DistManifestTest {
-    private val published: String = checkNotNull(javaClass.getResourceAsStream("/model-host/manifest-2026-11-10.json"))
+    private val published: String = checkNotNull(javaClass.getResourceAsStream("/model-host/manifest-2026-11-27.json"))
         .bufferedReader().use { it.readText() }
 
     private val all = listOf(ModelCatalog.PARAKEET, ModelCatalog.VAD, ModelCatalog.DIARIZATION, ModelCatalog.VOICEPRINT)
@@ -59,13 +59,13 @@ class DistManifestTest {
 
     @Test fun aPairTheManifestNoLongerListsIsNotDownloaded() {
         // A newer export under the same id: the app keeps its pinned source hash and refuses.
-        val newer = edited { it.model("silero-vad").put("source_sha256", "0".repeat(64)) }
+        val newer = edited { it.model("silero-vad-6.3").put("source_sha256", "0".repeat(64)) }
         val error = refusal(newer, ModelCatalog.VAD)
         assertEquals("Model not available (R11)", Failure.MODEL_UNAVAILABLE, error.failure)
-        assertTrue(error.message!!, "does not list silero-vad" in error.message!!)
+        assertTrue(error.message!!, "does not list silero-vad-6.3" in error.message!!)
         val gone = edited { json ->
             val models = json.getJSONArray("models")
-            val index = (0 until models.length()).first { models.getJSONObject(it).getString("id") == "silero-vad" }
+            val index = (0 until models.length()).first { models.getJSONObject(it).getString("id") == "silero-vad-6.3" }
             models.remove(index)
         }
         assertEquals(Failure.MODEL_UNAVAILABLE, refusal(gone, ModelCatalog.VAD).failure)
@@ -100,9 +100,9 @@ class DistManifestTest {
                 .put("artifact", "models/files/${"3".repeat(64)}/encoder.int8.onnx.zst")
         }
         assertEquals(Failure.MODEL_UNAVAILABLE, refusal(otherArtifact, ModelCatalog.PARAKEET).failure)
-        val extraFile = edited { it.model("silero-vad").getJSONArray("files").put(extra(required = true)) }
+        val extraFile = edited { it.model("silero-vad-6.3").getJSONArray("files").put(extra(required = true)) }
         assertEquals(Failure.MODEL_UNAVAILABLE, refusal(extraFile, ModelCatalog.VAD).failure)
-        val optionalExtra = edited { it.model("silero-vad").getJSONArray("files").put(extra(required = false)) }
+        val optionalExtra = edited { it.model("silero-vad-6.3").getJSONArray("files").put(extra(required = false)) }
         DistManifest.parse(optionalExtra).urls(ModelCatalog.VAD)
     }
 

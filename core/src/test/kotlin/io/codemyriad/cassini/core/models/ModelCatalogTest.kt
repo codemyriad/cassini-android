@@ -51,8 +51,12 @@ class ModelCatalogTest {
     }
 
     @Test fun theDetectorAndSpeakerModelsLiveInTheirOwnDirectories() {
-        assertEquals("models/silero-vad/${ModelCatalog.sileroVad.sha256}", ModelCatalog.VAD.directory)
-        assertEquals("9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", ModelCatalog.VAD.markerValue)
+        // Silero VAD v6.3 (D-1226): the desktop's bundled file, under its own id beside the retired v4 `silero-vad`.
+        assertEquals("models/silero-vad-6.3/${ModelCatalog.sileroVad.sha256}", ModelCatalog.VAD.directory)
+        assertEquals("f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31", ModelCatalog.VAD.markerValue)
+        assertEquals(2204103L, ModelCatalog.sileroVad.size)
+        assertEquals(1914337L, ModelCatalog.sileroVad.download!!.size)
+        assertEquals("silero-vad", ModelCatalog.LEGACY_VAD_DIST_ID)
         assertEquals("silero_vad.onnx", ModelCatalog.sileroVad.name)
         val diarizer = "47c221ea9b4d4e7f6c108bd098e769bc706cdc986c29f6133c93cae335fe6779"
         assertEquals("models/nemotron-3-diarization-int8/$diarizer", ModelCatalog.DIARIZATION.directory)

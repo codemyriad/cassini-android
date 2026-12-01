@@ -139,6 +139,27 @@ class ModelRepositoryTest {
         assertTrue(ModelCatalog.PARAKEET.ready(paths.modelRoot))
     }
 
+    @Test fun theV4DetectorIsRetiredOnlyAfterTheV63DetectorVerifies() = runTest {
+        val legacy = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+        val retired = "models/${ModelCatalog.LEGACY_VAD_DIST_ID}/$legacy/silero_vad.onnx"
+        val previous = File(paths.modelRoot, retired).apply {
+            parentFile!!.mkdirs()
+            writeText("v4 detector")
+        }
+        assertEquals("models/silero-vad-6.3/${ModelCatalog.sileroVad.sha256}", ModelCatalog.VAD.directory)
+        repository().refresh()
+        assertTrue(previous.isFile)
+        val repo = repository(
+            ModelFetcher { model, directory, _ ->
+                assertTrue(previous.isFile)
+                sparse(model, directory)
+            },
+        )
+        offMain { repo.installModelBlocking(ModelCatalog.VAD) { _, _ -> } }
+        assertTrue(ModelCatalog.VAD.ready(paths.modelRoot))
+        assertFalse(previous.parentFile!!.parentFile!!.exists())
+    }
+
     @Test fun optionalModelsDoNotRetireAnOldSpeechInstall() = runTest {
         val previous = previousParakeet()
         offMain { repository().installModelBlocking(ModelCatalog.VAD) { _, _ -> } }
@@ -156,7 +177,7 @@ class ModelRepositoryTest {
         assertEquals(status, repo.status.value)
         assertFalse(repo.consented())
         assertEquals(ModelPart.entries, repo.plan().parts)
-        assertEquals(528L, repo.plan().totalMebibytes)
+        assertEquals(538L, repo.plan().totalMebibytes)
     }
 
     @Test fun markerFilesDecideReadiness() = runTest {

@@ -10,6 +10,7 @@ We made the entries for 0.0.1-beta to 0.1.0 again from the release notes of thes
 
 - The voice recorder integration is now an experimental feature. Settings shows it only after eight taps on the version in Settings › About unlock Experimental features and "Voice recorder" is turned on there. Installs with a bound recorder keep it on after the update.
 - The app icon is now the Saturn of cassini.talk on a dark background, the same icon as the other Cassini talk apps. Themed icons on Android 13 and later show its flat outline.
+- Speech detection uses Silero VAD v6.3, the model of the desktop app. Parakeet's detector is the 1.9 MB `silero-vad-6.3` download at threshold 0.30 (the v4 detector at 0.18 missed much quiet speech); an installed v4 detector is removed once v6.3 verifies. Whistle bundles the same v6.3 file and keeps its 0.50/0.35 thresholds. A Whistle transcription paused by an earlier build shows "Saved progress no longer matches" with Start over; queued Whistle notes run as before.
 
 ## [0.4.2-beta.3] - 2026-11-11
 

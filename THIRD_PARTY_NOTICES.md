@@ -70,7 +70,7 @@ The speech recognition model is [Parakeet Ultra](https://huggingface.co/moondrea
 
 Cassini 0.3.0 used the INT8 conversion of Parakeet Ultra that tpmaerk publishes in [tpmaerk/parakeet-ultra-sherpa-onnx-int8](https://huggingface.co/tpmaerk/parakeet-ultra-sherpa-onnx-int8) (CC-BY-4.0). Cassini 0.2.0 and earlier used [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (CC-BY-4.0) directly, in the INT8 ONNX conversion that the sherpa-onnx maintainer publishes. The documents that these versions made name that model in their provenance.
 
-[Silero VAD](https://github.com/snakers4/silero-vad) is MIT-licensed. Its ONNX model (`silero_vad.onnx`, 630 KB) is the file of the sherpa-onnx `asr-models` release.
+[Silero VAD](https://github.com/snakers4/silero-vad) is MIT-licensed. Its ONNX model (`silero_vad.onnx` v6.3, 2.2 MB) is the file of `snakers4/silero-vad` at revision 63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01, which the model host serves as `silero-vad-6.3`. Earlier versions used the 630 KB v4 file of the sherpa-onnx `asr-models` release.
 
 [NVIDIA Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) is the optional speaker-identification model, under the [OpenMDW License Agreement 1.1](https://openmdw.ai/license/1-1/). Cassini exported it to INT8 ONNX (interface v2) for sherpa-onnx with the sherpa-onnx export script (about 62 MiB to download). The source revision is pinned in `ModelCatalog.kt`; the license text is included in the APK. Speaker labels are anonymous estimates.
 
@@ -85,8 +85,8 @@ JUnit, AndroidX Test, Robolectric, Roborazzi, Turbine, the Compose test librarie
 The private arm64 Whistle worker bundles [Whistle](https://huggingface.co/Cactus-Compute/whistle)
 weights at revision ca5287601bef25af26dcf2e1b2bdc0843a7c19e5 and Needle 3.3.0
 at revision 93e88ede867e4311c39151285e74df513e4b835b, under Apache-2.0.
-Its separate VAD path uses the MIT-licensed Silero v6.2.1 model at revision
-7e30209a3e901f9842f81b225f3e93d8199902b1 and Microsoft's ONNX Runtime 1.23.2
+Its separate VAD path uses the MIT-licensed Silero v6.3 model at revision
+63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01 and Microsoft's ONNX Runtime 1.23.2
 Android library (MIT, with its v1.23.2 upstream third-party notices). License
 texts and those component notices are included under `licenses/whistle/`.
 The private worker does not use sherpa's ONNX Runtime. Pins are in

@@ -37,8 +37,8 @@ data class ModelPlan(val missing: List<Item>) {
     val totalBytes: Long get() = missing.sumOf { it.downloadBytes }
 
     /**
-     * The total the screen shows: the sum of the rounded part sizes, so the numbers on screen add up (440 + 62 + 26 =
-     * 528 for a fresh install; `mebibytes(totalBytes)` would round the same bytes to 530).
+     * The total the screen shows: the sum of the rounded part sizes, so the numbers on screen add up (450 + 62 + 26 =
+     * 538 for a fresh install; `mebibytes(totalBytes)` would round the same bytes to 530).
      */
     val totalMebibytes: Long get() = missing.sumOf { it.mebibytes }
 

@@ -140,7 +140,7 @@ private fun ModelDownloadFootnote(state: ModelDownloadUiState, onEvent: (ModelDo
 private val TitleTrim = 1.dp
 
 /**
- * "Cassini needs a one-time download of **528 MB**. After that, everything happens on this phone, even offline."
+ * "Cassini needs a one-time download of **538 MB**. After that, everything happens on this phone, even offline."
  * (`models.offer.body.phone`, D103): `heroBody` in text3 with the total of the missing parts in bold ink. One sentence
  * for any set of missing parts; the single-part wording is gone.
  */

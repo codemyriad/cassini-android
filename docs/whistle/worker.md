@@ -1,7 +1,7 @@
 # Private Whistle worker
 
 This increment packages the pinned arm64 Needle engine and Whistle weights,
-Silero v6.2.1 model, and private ONNX Runtime 1.23.2 library. `scripts/setup.sh`
+Silero v6.3 model, and private ONNX Runtime 1.23.2 library. `scripts/setup.sh`
 prepares verified build inputs under the host lock. `scripts/package-whistle.py`
 checks the artifact/member/header pins and linked Needle hash before publishing its package manifest.
 The installed worker has no download code or system-runtime lookup.

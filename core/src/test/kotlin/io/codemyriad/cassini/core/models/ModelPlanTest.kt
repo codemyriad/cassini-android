@@ -29,11 +29,12 @@ class ModelPlanTest {
     /** What one file needs while it installs: its download and its decompressed copy. */
     private fun Artifact.peak() = download!!.size + size
 
-    @Test fun aFreshInstallNeedsAbout1232MiBAndShows528() {
+    @Test fun aFreshInstallNeedsAbout1234MiBAndShows538() {
         val plan = ModelPlan.of { false }
         assertEquals(listOf(ModelPart.SPEECH, ModelPart.SPEAKERS, ModelPart.VOICES), plan.parts)
-        assertEquals(listOf(440L, 62L, 26L), plan.missing.map { it.mebibytes })
-        assertEquals(528L, plan.totalMebibytes)
+        // Parakeet (444 MiB) and the Silero v6.3 detector (1.8 MiB) round to 450 together.
+        assertEquals(listOf(450L, 62L, 26L), plan.missing.map { it.mebibytes })
+        assertEquals(538L, plan.totalMebibytes)
         // The rounded parts add up on screen; the rounded sum of the bytes would say 530.
         assertEquals(530L, ModelCatalog.mebibytes(plan.totalBytes))
         val speech = ModelCatalog.parakeetArtifacts.sumOf { it.installed() } + ModelCatalog.sileroVad.installed()
@@ -42,7 +43,7 @@ class ModelPlanTest {
         // Every installed file, plus the one download being decompressed at a time: at most the speech encoder's.
         val encoder = ModelCatalog.parakeetArtifacts.first { it.name == "encoder.int8.onnx" }.download!!.size
         assertEquals(speech + speakers + voices + encoder + ArtifactFetcher.SLACK_BYTES, plan.requiredFreeBytes)
-        assertEquals(1232L, (plan.requiredFreeBytes / mib).roundToLong())
+        assertEquals(1234L, (plan.requiredFreeBytes / mib).roundToLong())
         assertEquals(1230L, plan.requiredFreeMebibytes)
     }
 
