@@ -22,6 +22,7 @@ import io.codemyriad.cassini.flows.Flows.waitGone
 import io.codemyriad.cassini.flows.Flows.waitShown
 import io.codemyriad.cassini.flows.Flows.waitText
 import io.codemyriad.cassini.test.NeedsModels
+import io.codemyriad.cassini.testing.ExportGoldenMatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -48,7 +49,8 @@ import io.codemyriad.cassini.ui.R as UiR
  * The goldens were recorded on API 34, x86_64, with Parakeet Ultra source revision 50c15b94 (D86), as the
  * models workflow runs the test: when a golden is missing or differs, the test writes the export to
  * `cacheDir/goldens-candidate/` of the app and fails, so it can be read and reviewed before it is committed.
- * Native INT8 kernels can differ by ABI; regenerate these goldens on x86_64. The second line of the TXT export
+ * Native INT8 kernels can differ by ABI (and between x86_64 runner CPUs on two bounded `fleurs-it-short` tokens
+ * documented in [ExportGoldenMatcher]); regenerate these goldens on x86_64. The second line of the TXT export
  * is the note's date, which changes per run: it is compared as `<date> · <duration>`.
  */
 @NeedsModels
@@ -109,7 +111,7 @@ class NoteFlowTest {
         val srt = export(rule.text(UiR.string.ui_ext_srt), "copy.srt", moreFormats = true)
         val vtt = export(rule.text(UiR.string.ui_ext_vtt), "copy.vtt", moreFormats = true)
         val results = listOf(
-            golden("fleurs-it-short.txt", normalizeText(text)),
+            golden("fleurs-it-short.txt", ExportGoldenMatcher.normalizeText(text)),
             golden("fleurs-it-short.srt", srt.readText()),
             golden("fleurs-it-short.vtt", vtt.readText()),
         )
@@ -198,7 +200,7 @@ class NoteFlowTest {
         rule.onNode(matcher).performSemanticsAction(SemanticsActions.OnClick)
     }
 
-    /** Null when [actual] equals the golden [name]; else what differs, with a candidate file to review. */
+    /** Null when [actual] matches the golden [name]; else what differs, with a candidate file to review. */
     private fun golden(name: String, actual: String): String? {
         val expected = try {
             val assets = Background.instrumentation.context.assets
@@ -206,19 +208,12 @@ class NoteFlowTest {
         } catch (_: FileNotFoundException) {
             null
         }
-        if (expected == actual) return null
+        if (expected != null && ExportGoldenMatcher.matches(name, expected, actual)) return null
         val candidate = File(Background.context.cacheDir, "goldens-candidate/$name")
         candidate.parentFile?.mkdirs()
         candidate.writeText(actual)
         Log.i(TAG, "Candidate for goldens/$name at $candidate:\n$actual")
         return if (expected == null) "No golden $name; review $candidate" else "$name differs; see $candidate"
-    }
-
-    /** The TXT export with its date (line 2, before " · ") replaced by `<date>`. */
-    private fun normalizeText(text: String): String {
-        val lines = text.split('\n').toMutableList()
-        if (lines.size > 1) lines[1] = "<date> · " + lines[1].substringAfterLast(" · ")
-        return lines.joinToString("\n")
     }
 
     private companion object {
