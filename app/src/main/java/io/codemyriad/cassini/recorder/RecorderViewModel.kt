@@ -280,7 +280,8 @@ class RecorderViewModel(private val ports: RecorderScreenPorts) : ViewModel() {
 /** The rows of the synced recordings, newest first, with the state of their notes. */
 object RecorderRows {
     fun rows(recordings: List<StoredRecording>, notes: Map<String, NoteSyncInfo>): List<RecordingRow> =
-        recordings.asReversed().map { stored ->
+        // A baseline record (synced before this phone, D-1248) has no note here: it is not one of this phone's rows.
+        recordings.asReversed().filterNot { it.recording.baseline }.map { stored ->
             val recording = stored.recording
             val note = recording.noteId?.let(notes::get)
             RecordingRow(

@@ -73,6 +73,13 @@ syncing after the update.
 6. The app encrypts the key with an AES-256-GCM key of the Android Keystore (on the IO dispatcher) and stores only the
    encrypted form. The app never logs a key. A new binding also clears an earlier "firmware too old" result. Then it
    starts a sync.
+7. A binding on a phone that has no record of the recorder (a new phone, a new install, cleared app data: the record
+   is not in backups) does not copy the recordings that already have their transcript (`.cwx`) on the recorder. The
+   first sync after it records each listed `.wav` that has its sidecar next to it as synced, without a note
+   (`SyncBaseline.baseline`, D-1248), and downloads only the others; the recorder's firmware counts the same files as
+   synced. These records are not rows of the Recorder screen. A recording made later syncs as usual, and a record
+   whose sidecar leaves the recorder (deleted, or a wiped card that reuses the name) no longer holds that file back.
+   There is no way yet to fetch these older recordings on request.
 
 "Forget recorder" removes the binding and the key, deletes the Keystore key that wraps it and the `.part` files of
 stopped downloads (cache `recorder/`), and ends the companion association. The record of the copied recordings stays,

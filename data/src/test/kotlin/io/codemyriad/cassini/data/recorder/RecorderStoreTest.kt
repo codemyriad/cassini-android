@@ -36,6 +36,7 @@ class RecorderStoreTest {
                 StoredRecording(SyncedRecording("REC_0001.wav", 1_000, "n1", "ab", "v1:00ff", "v0:11ee")),
                 StoredRecording(SyncedRecording("REC, with comma.wav", 2_000, null), failure = "IMPORT_WAV"),
                 StoredRecording(SyncedRecording("REC_0003.wav", 3_000, "n3"), absent = true),
+                StoredRecording(SyncedRecording("REC_0004.wav", 4_000, null, baseline = true)),
             ),
             partial = PartialDownload("REC_0002.wav", 9_000, 3_840, liveHeaderPending = true),
             lastSync = LastSync(
@@ -51,6 +52,7 @@ class RecorderStoreTest {
             rebindNeeded = true,
             transcriptsUnsupportedFirmware = "openfw_v5",
             transcriptsUnsupportedAt = 41,
+            baselinePending = true,
         )
         val settings = RecorderSettings(
             binding = RecorderBinding(device, "wrapped-key"),
