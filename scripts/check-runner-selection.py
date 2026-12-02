@@ -12,6 +12,8 @@ Signing secrets are read only on tags or an explicit daily main schedule/dispatc
 GitHub-hosted runs: a tag build restores them while it holds
 the signing key, so nothing written on a self-hosted machine may reach it.
 Only the Android build on GitHub-hosted main writes the Gradle home; other jobs and refs only restore it.
+The refresh job of the vendored screenshot-refresh.yml (D-1138) reads its runner from the vendored apps.json, so the
+check reads it there: this repository's entry must name one literal GitHub-hosted image.
 Run from the repository root: python3 -I scripts/check-runner-selection.py
 """
 
@@ -47,6 +49,11 @@ MAIN_GRADLE_CACHE = (
     "cache-read-only: ${{ inputs.daily_test || github.ref != 'refs/heads/main' || "
     "runner.environment != 'github-hosted' }}"
 )
+# The vendored nightly screenshot refresh (.github/screenshot-refresh, D-1138): its refresh job's runs-on comes from
+# apps.json through the gate job's output.
+VENDORED_RUNS_ON = {('screenshot-refresh.yml', 'refresh'): '${{ fromJSON(needs.gate.outputs.runs_on) }}'}
+REFRESH_APPS = Path('.github/screenshot-refresh/apps.json')
+REPOSITORY = 'codemyriad/cassini-android'
 # The jobs that may move. Every other job (emulator, release, play, models, record-goldens) stays GitHub-hosted.
 MOVABLE = {('android.yml', 'checks'), ('android.yml', 'core-only'), ('android.yml', 'build'), ('native.yml', 'native')}
 FALLBACK = [None, '', ' ', 'garbage{', '["self-hosted","cm-hetzner"]', '["self-hosted","cm-hetzner-typo"]',
@@ -207,6 +214,25 @@ def movable_job_problems(where: str, job_text: str) -> list[str]:
     return found
 
 
+def vendored_runs_on_problems(where: str, value: str, expected: str) -> list[str]:
+    """The refresh job must keep the vendored expression, and apps.json must give it a literal hosted image."""
+    if value != expected:
+        return [f'{where}: runs-on is not the vendored {expected!r}: {value!r}']
+    try:
+        # Next to the workflows, so a test that points WORKFLOWS elsewhere reads that tree's apps.json.
+        apps = json.loads((WORKFLOWS.parent / 'screenshot-refresh/apps.json').read_text())['apps']
+    except (OSError, ValueError, KeyError) as error:
+        return [f'{where}: cannot read {REFRESH_APPS}: {error}']
+    mine = [app for app in apps.values() if isinstance(app, dict) and app.get('repository') == REPOSITORY]
+    if len(mine) != 1:
+        return [f'{where}: {REFRESH_APPS} has {len(mine)} entries for {REPOSITORY}, expected 1']
+    labels = mine[0].get('runs_on')
+    if not (isinstance(labels, list) and len(labels) == 1 and isinstance(labels[0], str)
+            and HOSTED_IMAGE.match(labels[0])):
+        return [f'{where}: {REFRESH_APPS} runs_on must be one literal GitHub-hosted image, not {labels!r}']
+    return []
+
+
 def problems() -> list[str]:
     found, moved = [], set()
     for workflow in sorted(WORKFLOWS.glob('*.yml')):
@@ -214,6 +240,9 @@ def problems() -> list[str]:
             where, value = f'{workflow.name}:{job}', runs_on(text)
             if not value:
                 continue          # a job that calls a reusable workflow
+            if (workflow.name, job) in VENDORED_RUNS_ON:
+                found += vendored_runs_on_problems(where, value, VENDORED_RUNS_ON[workflow.name, job])
+                continue
             if (workflow.name, job) not in MOVABLE:
                 if not HOSTED_IMAGE.match(value):
                     found.append(f'{where}: must run on a literal GitHub-hosted image, not {value!r}')
