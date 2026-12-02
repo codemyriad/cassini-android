@@ -22,6 +22,12 @@ data class SyncedRecording(
     val transcriptUploadedVersion: String? = null,
     /** The transcript version that the recorder refused for good (a bad name): it is not sent again. */
     val transcriptRefusedVersion: String? = null,
+    /**
+     * A recording that already had its transcript (`.cwx`) on the recorder when this phone first synced after a
+     * binding ([SyncBaseline.baseline]): another phone or an earlier install synced it. It has no note here and is not
+     * downloaded while its sidecar stays on the recorder.
+     */
+    val baseline: Boolean = false,
 )
 
 /**
@@ -118,7 +124,9 @@ object SyncPlanner {
         transcriptVersions: Map<String, String>,
         syncWhileRecording: Boolean = false,
     ): SyncPlan {
-        val known = state.recordings.map { fileKey(it.name, it.size) }.toSet()
+        val sidecars = sidecarNames(listing)
+        val known = state.recordings.filter { !it.baseline || hasSidecar(sidecars, it.name) }
+            .map { fileKey(it.name, it.size) }.toSet()
         val downloads = mutableListOf<PlannedDownload>()
         val skipped = mutableListOf<SkippedFile>()
         val whileRecording = syncWhileRecording && downloadsWhileRecording(status)
@@ -216,6 +224,34 @@ object SyncPlanner {
         return if (current) null else PlannedUpload(recording, checkNotNull(sidecar), checkNotNull(version))
     }
 }
+
+/** The recordings that another phone or an earlier install synced (D-1248). */
+object SyncBaseline {
+    /**
+     * The records of a first sync after a binding to a phone that had no record of the recorder: each `.wav` of the
+     * listing that has its transcript sidecar next to it, and that [state] does not have, is synced already (by
+     * another phone or an earlier install of the app). The recorder's firmware counts the same files as synced. They
+     * are kept as [SyncedRecording.baseline] records without a note, so the sync downloads only what has no
+     * transcript; a record whose sidecar leaves the recorder (deleted, or the card was wiped and the name reused) does
+     * not hold back the file of that name any more.
+     */
+    fun baseline(listing: List<XrecReply.Entry>, state: RecorderSyncState): List<SyncedRecording> {
+        val known = state.recordings.map { it.name.lowercase(Locale.ROOT) }.toSet()
+        val sidecars = sidecarNames(listing)
+        return listing.filter {
+            XrecNames.isWav(it.name) && it.size > XrecLimits.EMPTY_WAV_BYTES &&
+                it.name.lowercase(Locale.ROOT) !in known && hasSidecar(sidecars, it.name)
+        }.map { SyncedRecording(it.name, it.size, noteId = null, baseline = true) }
+    }
+}
+
+/** The sidecar names of [listing] in lower case: the card's names ignore case. */
+private fun sidecarNames(listing: List<XrecReply.Entry>): Set<String> =
+    listing.filter { XrecNames.isSidecar(it.name) }.map { it.name.lowercase(Locale.ROOT) }.toSet()
+
+/** True when [sidecars] has the transcript sidecar of the recording [name]. */
+private fun hasSidecar(sidecars: Set<String>, name: String): Boolean =
+    XrecNames.sidecarFor(name)?.lowercase(Locale.ROOT) in sidecars
 
 /** Resolves a recorder file's local start timestamp from `+XREC:LS,T` or legacy `YYYYMMDD-HHMMSS` filenames. */
 object RecorderTimestamps {

@@ -32,6 +32,39 @@ class SyncPlannerTest {
         assertFalse(plan.deviceRecording)
     }
 
+    @Test fun aBaselineHoldsTheRecordingsThatHaveATranscriptOnTheRecorder() {
+        val listing = listOf(
+            file("REC_0001.wav", 1_000),
+            file("REC_0001.cwx", 300),
+            file("REC_0002.wav", 2_000),
+            file("rec_0002.CWX", 300),
+            file("REC_0003.wav", 3_000),
+            file("REC_0004.wav", 44),
+            file("REC_0004.cwx", 10),
+            file("REC_0005.wav", 5_000),
+        )
+        val known = SyncedRecording("REC_0005.wav", 5_000, "n5")
+        val baseline = SyncBaseline.baseline(listing, RecorderSyncState(listOf(known)))
+        assertEquals(
+            listOf(
+                SyncedRecording("REC_0001.wav", 1_000, null, baseline = true),
+                SyncedRecording("REC_0002.wav", 2_000, null, baseline = true),
+            ),
+            baseline,
+        )
+        // A recording without a transcript, made before or after the binding, is still downloaded.
+        val plan = SyncPlanner.plan(listing, idle, RecorderSyncState(baseline + known), emptyMap())
+        assertEquals(listOf("REC_0003.wav"), plan.downloads.map { it.name })
+        assertTrue(plan.uploads.isEmpty())
+    }
+
+    @Test fun aBaselineRecordWhoseSidecarLeftTheRecorderNoLongerHoldsTheFile() {
+        // The card was wiped and a new recording took the name and the size: it has no transcript yet.
+        val state = RecorderSyncState(listOf(SyncedRecording("REC_0001.wav", 1_000, null, baseline = true)))
+        val plan = SyncPlanner.plan(listOf(file("REC_0001.wav", 1_000)), idle, state, emptyMap())
+        assertEquals(listOf("REC_0001.wav"), plan.downloads.map { it.name })
+    }
+
     @Test fun skipsKnownRecordings() {
         val state = RecorderSyncState(listOf(SyncedRecording("REC_0001.wav", 1_000, "n1")))
         val plan = SyncPlanner.plan(listOf(file("REC_0001.wav", 1_000)), idle, state, emptyMap())

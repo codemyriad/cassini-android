@@ -541,6 +541,7 @@ class RecorderSync(private val parts: Parts) {
         // The recorder does not set its clock while it records (open_fw answers OK,RTC,LATER): the next sync sets it.
         if (!status.recording) setClock(session)
         markAbsent(address, listing)
+        recordBaseline(address, listing)
         // A recording that kept changing during LS: its sizes can be stale, so no download runs while it records.
         val syncWhileRecording = store.read().syncWhileRecording && steady
         val noteIds = deviceState(address).recordings.mapNotNull { it.recording.noteId }
@@ -825,6 +826,19 @@ class RecorderSync(private val parts: Parts) {
         if (deviceState(address).recordings.all { it.absent == it.absentNow() }) return
         store.updateDevice(address) { state ->
             state.copy(recordings = state.recordings.map { it.copy(absent = it.absentNow()) })
+        }
+    }
+
+    /**
+     * The first sync after a binding without a record of the recorder ([RecorderDeviceState.baselinePending]): the
+     * recordings of [listing] that have their transcript next to them are recorded as synced, without a note.
+     */
+    private suspend fun recordBaseline(address: String, listing: List<XrecReply.Entry>) {
+        if (!deviceState(address).baselinePending) return
+        store.updateDevice(address) { state ->
+            val baseline = SyncBaseline.baseline(listing, state.syncState())
+            if (baseline.isNotEmpty()) Log.i(TAG, "${baseline.size} recordings have a transcript already: not copied")
+            state.copy(recordings = state.recordings + baseline.map(::StoredRecording), baselinePending = false)
         }
     }
 
@@ -1458,10 +1472,15 @@ class RecorderSync(private val parts: Parts) {
             store.update { settings ->
                 val address = device.address
                 // A new binding asks the recorder for transcripts again, whatever its firmware refused before.
-                val state = (settings.devices[address] ?: RecorderDeviceState()).copy(
+                val old = settings.devices[address] ?: RecorderDeviceState()
+                // No record of this recorder (a new phone, a new install, cleared data): the recordings that have
+                // their transcript on it are synced already, and the first sync does not copy them again (D-1248).
+                val fresh = old.recordings.isEmpty() && old.partial == null
+                val state = old.copy(
                     rebindNeeded = false,
                     transcriptsUnsupportedFirmware = null,
                     transcriptsUnsupportedAt = null,
+                    baselinePending = old.baselinePending || fresh,
                 )
                 val devices = settings.devices + (address to state)
                 settings.copy(binding = RecorderBinding(device, wrapped), autoSync = true, devices = devices)
