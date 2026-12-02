@@ -35,16 +35,16 @@ serialization = "1.12.0"
 collectionsImmutable = "0.5.2"
 
 # Third party
-zstd = "1.5.7-25"
+zstd = "1.5.7-26"
 orgJson = "20260814"
 # Patched sherpa-onnx AAR served from the repo-local Maven directory native/m2 (scripts/setup.sh).
 sherpaOnnx = "1.13.7-0c2ee3f3"
 
 # Tests
 junit = "4.13.2"
-robolectric = "4.17"
+robolectric = "4.18"
 # Screenshot tests in :ui (Robolectric native graphics).
-roborazzi = "1.77.0"
+roborazzi = "1.79.0"
 turbine = "1.2.1"
 androidxTestRunner = "1.7.0"
 androidxTestCore = "1.7.0"
