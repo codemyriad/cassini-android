@@ -5,11 +5,14 @@
 # .github/actions/screenshot-refresh-setup; locally it needs what :ui:verifyRoborazziDebug needs (JDK 17, the
 # Android SDK and the native runtime of scripts/setup.sh).
 #
-# 1. :ui:verifyAndRecordRoborazziDebug rewrites only the goldens that differ from the committed ones by more than
-#    the tests' change threshold, and writes the new ones. A plain record would rewrite every PNG with sub-threshold
-#    noise, so each nightly PR would touch every file. Changed goldens make this pass fail by design.
-# 2. :ui:verifyRoborazziDebug must then pass, as ciTest does: any other test failure (or a build failure) ends the
-#    script with a non-zero status.
+# 1. :ui:compareRoborazziDebug :ui:recordRoborazziDebug runs Roborazzi in CompareAndRecord mode: it compares each
+#    capture against its committed golden and rewrites only goldens that differ by more than the tests' change
+#    threshold (or are new), leaving unchanged goldens untouched (a plain record rewrites every PNG with sub-threshold
+#    noise). Unlike :ui:verifyAndRecordRoborazziDebug, CompareAndRecord does not throw on a changed capture, so test
+#    methods with multiple captures (such as Phase1RecordingAdaptiveScreenshotTest.adaptive) update every changed
+#    golden in one pass. Any real build or test failure exits non-zero.
+# 2. :ui:verifyRoborazziDebug must then pass, as ciTest does: strict verification of every golden, exiting non-zero on
+#    any remaining mismatch or test failure.
 # 3. PNGs under ui/src/test/screenshots that no capture of step 2 produced or compared are obsolete and are deleted.
 #    shots.json is maintained by hand (docs/development.md, "Screenshot tests"); tests/pr_shots in the refresh PR's
 #    CI flags a row that a new or deleted golden needs.
@@ -30,10 +33,8 @@ if [ ! -d "$shots" ]; then
     exit 1
 fi
 
-# Step 1 fails whenever it records a changed or new golden; step 2 decides.
-if ! "${gradle[@]}" :ui:verifyAndRecordRoborazziDebug; then
-    echo "screenshot-refresh: some goldens changed or a test failed; verifying the recorded goldens" >&2
-fi
+# Step 1 records every changed or new golden without failing on per-capture diffs (CompareAndRecord mode).
+"${gradle[@]}" :ui:compareRoborazziDebug :ui:recordRoborazziDebug
 
 # Removing the previous results makes step 2 run its tests again instead of reusing an up-to-date result.
 rm -rf "$results"

@@ -118,9 +118,13 @@ def wiring_problems(root: Path) -> list[str]:
         if mode is not None and mode != '100755':
             found.append(f'{COMMAND} is committed with mode {mode}, expected 100755')
         text = script.read_text(encoding='utf-8')
-        for needle in (':ui:verifyAndRecordRoborazziDebug', ':ui:verifyRoborazziDebug', SHOTS, 'set -euo pipefail'):
+        for needle in (':ui:compareRoborazziDebug :ui:recordRoborazziDebug', ':ui:verifyRoborazziDebug', SHOTS,
+                       'set -euo pipefail'):
             if needle not in text:
                 found.append(f'{COMMAND} does not contain {needle!r}')
+        if re.search(r'(?m)^[^#\n]*:ui:verifyAndRecordRoborazziDebug\b', text):
+            found.append(f'{COMMAND} must not run :ui:verifyAndRecordRoborazziDebug '
+                         '(aborts multi-capture tests on the first changed golden)')
 
     gradle = root / 'ui/build.gradle.kts'
     if 'outputDir.set(file("src/test/screenshots"))' not in gradle.read_text(encoding='utf-8'):

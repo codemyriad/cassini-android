@@ -20,10 +20,15 @@ SPEC.loader.exec_module(CHECK)
 
 SHOTS = 'ui/src/test/screenshots'
 
-# Stands in for ./gradlew. FAKE_RECORD: what :ui:verifyAndRecordRoborazziDebug does (changed: rewrites light/a.png
-# and fails, as Roborazzi does; same: passes; broken: fails without recording). FAKE_VERIFY: pass or fail.
-# FAKE_GOLDENS: the comma-separated goldens the verify run reports in results-summary.json (absolute paths, as
-# Roborazzi writes them). Every call is appended to gradlew.log.
+# Stands in for ./gradlew. FAKE_RECORD: what CompareAndRecord (:ui:compareRoborazziDebug :ui:recordRoborazziDebug)
+# does (changed: rewrites light/a.png and adds light/new.png; multi_changed: models one test method capturing two
+# changed goldens — adaptive/banner.png and adaptive/feedback.png — and updates both without aborting at the first;
+# same: leaves every golden untouched; broken: real test/build failure, exits 1). If invoked with
+# :ui:verifyAndRecordRoborazziDebug, multi_changed models Roborazzi's throw-on-first-diff behavior by updating only
+# adaptive/banner.png and aborting before adaptive/feedback.png. FAKE_VERIFY: pass or fail. FAKE_EXPECT_NEW: optional
+# comma-separated goldens that :ui:verifyRoborazziDebug requires to have been updated to 'new'. FAKE_GOLDENS: the
+# comma-separated goldens the verify run reports in results-summary.json (absolute paths, as Roborazzi writes them).
+# Every call is appended to gradlew.log.
 FAKE_GRADLEW = textwrap.dedent('''\
     #!/usr/bin/env bash
     set -euo pipefail
@@ -33,11 +38,35 @@ FAKE_GRADLEW = textwrap.dedent('''\
     *:ui:verifyAndRecordRoborazziDebug*)
         case "$FAKE_RECORD" in
         changed) printf 'new' > "$shots/light/a.png"; printf 'added' > "$shots/light/new.png"; exit 1 ;;
+        multi_changed)
+            # Single test method aborts on the first changed capture; second capture never runs.
+            mkdir -p "$shots/adaptive"
+            printf 'new' > "$shots/adaptive/banner.png"
+            exit 1 ;;
+        same) exit 0 ;;
+        *) exit 1 ;;
+        esac ;;
+    *:ui:compareRoborazziDebug*:ui:recordRoborazziDebug*|*:ui:recordRoborazziDebug*:ui:compareRoborazziDebug*)
+        case "$FAKE_RECORD" in
+        changed) printf 'new' > "$shots/light/a.png"; printf 'added' > "$shots/light/new.png"; exit 0 ;;
+        multi_changed)
+            # CompareAndRecord does not throw on a changed capture; both captures in the test method run.
+            mkdir -p "$shots/adaptive"
+            for capture in adaptive/banner.png adaptive/feedback.png; do
+                printf 'new' > "$shots/$capture"
+            done
+            exit 0 ;;
         same) exit 0 ;;
         *) exit 1 ;;
         esac ;;
     *:ui:verifyRoborazziDebug*)
         [ "$FAKE_VERIFY" = pass ] || exit 1
+        if [ -n "${FAKE_EXPECT_NEW:-}" ]; then
+            IFS=, read -r -a expected <<< "$FAKE_EXPECT_NEW"
+            for golden in "${expected[@]}"; do
+                [ -f "$shots/$golden" ] && [ "$(cat "$shots/$golden")" = new ] || exit 1
+            done
+        fi
         mkdir -p ui/build/test-results/roborazzi/debug
         python3 - "$PWD" "$FAKE_GOLDENS" > ui/build/test-results/roborazzi/debug/results-summary.json <<'PY'
     import json, sys
@@ -98,6 +127,16 @@ class VendoredPinTest(unittest.TestCase):
         (tmp / CHECK.COMMAND).chmod(0o644)
         self.assertIn(f'{CHECK.COMMAND} is not executable', CHECK.problems(tmp))
 
+    def test_verify_and_record_script_is_rejected(self):
+        tmp = self.copy()
+        script = tmp / CHECK.COMMAND
+        script.write_text(script.read_text().replace(
+            ':ui:compareRoborazziDebug :ui:recordRoborazziDebug',
+            ':ui:verifyAndRecordRoborazziDebug',
+        ))
+        issues = CHECK.problems(tmp)
+        self.assertTrue(any('verifyAndRecordRoborazziDebug' in issue for issue in issues), issues)
+
     def test_setup_that_saves_a_cache_is_rejected(self):
         tmp = self.copy()
         with open(tmp / CHECK.SETUP, 'a', encoding='utf-8') as stream:
@@ -129,9 +168,9 @@ class RefreshScriptTest(unittest.TestCase):
             (shots / name).parent.mkdir(parents=True, exist_ok=True)
             (shots / name).write_text('old')
 
-    def run_script(self, record, verify, goldens, cwd=None):
+    def run_script(self, record, verify, goldens, cwd=None, expect_new=()):
         env = {**os.environ, 'FAKE_RECORD': record, 'FAKE_VERIFY': verify, 'FAKE_GOLDENS': ','.join(goldens),
-               'CASSINI_HEAVY_LOCK': 'off'}
+               'FAKE_EXPECT_NEW': ','.join(expect_new), 'CASSINI_HEAVY_LOCK': 'off'}
         return subprocess.run([str(self.repo / 'scripts/screenshot-refresh.sh')], cwd=cwd or self.repo, env=env,
                               capture_output=True, text=True, timeout=60)
 
@@ -141,16 +180,43 @@ class RefreshScriptTest(unittest.TestCase):
 
     def test_changed_goldens_are_kept_and_obsolete_ones_deleted(self):
         done = self.run_script('changed', 'pass', ['light/a.png', 'light/b.png', 'light/new.png', 'dark/a.png'],
-                               cwd=self.repo / 'ui')  # the script runs from the repository root itself
+                               cwd=self.repo / 'ui',  # the script runs from the repository root itself
+                               expect_new=['light/a.png'])
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual({'light/a.png': 'new', 'light/b.png': 'old', 'light/new.png': 'added',
                           'dark/a.png': 'old', 'shots.json': 'old'}, self.files())
         self.assertIn('deleted obsolete dark/old.png', done.stdout)
         calls = (self.repo / 'gradlew.log').read_text().splitlines()
         self.assertEqual(2, len(calls))
-        self.assertTrue(calls[0].endswith(':ui:verifyAndRecordRoborazziDebug'), calls)
+        self.assertTrue(calls[0].endswith(':ui:compareRoborazziDebug :ui:recordRoborazziDebug'), calls)
         self.assertTrue(calls[1].endswith(':ui:verifyRoborazziDebug'), calls)
         self.assertIn('--no-build-cache', calls[1])
+
+    def test_two_changed_captures_in_one_test_method_both_update(self):
+        shots = self.repo / SHOTS
+        for name in ('adaptive/banner.png', 'adaptive/feedback.png'):
+            (shots / name).parent.mkdir(parents=True, exist_ok=True)
+            (shots / name).write_text('old')
+        done = self.run_script(
+            'multi_changed',
+            'pass',
+            ['light/a.png', 'light/b.png', 'dark/a.png', 'adaptive/banner.png', 'adaptive/feedback.png'],
+            expect_new=['adaptive/banner.png', 'adaptive/feedback.png'],
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual({
+            'adaptive/banner.png': 'new',
+            'adaptive/feedback.png': 'new',
+            'light/a.png': 'old',
+            'light/b.png': 'old',
+            'dark/a.png': 'old',
+            'shots.json': 'old',
+        }, self.files())
+        self.assertIn('deleted obsolete dark/old.png', done.stdout)
+        calls = (self.repo / 'gradlew.log').read_text().splitlines()
+        self.assertEqual(2, len(calls))
+        self.assertTrue(calls[0].endswith(':ui:compareRoborazziDebug :ui:recordRoborazziDebug'), calls)
+        self.assertTrue(calls[1].endswith(':ui:verifyRoborazziDebug'), calls)
 
     def test_unchanged_run_changes_nothing(self):
         done = self.run_script('same', 'pass', ['light/a.png', 'light/b.png', 'dark/a.png', 'dark/old.png'])
@@ -158,8 +224,15 @@ class RefreshScriptTest(unittest.TestCase):
         self.assertEqual({name: 'old' for name in ('light/a.png', 'light/b.png', 'dark/a.png', 'dark/old.png',
                                                    'shots.json')}, self.files())
 
+    def test_failed_record_fails_immediately_and_deletes_nothing(self):
+        done = self.run_script('broken', 'pass', ['light/a.png'])
+        self.assertNotEqual(0, done.returncode)
+        self.assertIn('dark/old.png', self.files())
+        calls = (self.repo / 'gradlew.log').read_text().splitlines()
+        self.assertEqual(1, len(calls), calls)
+
     def test_failed_verify_fails_and_deletes_nothing(self):
-        for record in ('changed', 'broken'):
+        for record in ('changed', 'same'):
             with self.subTest(record=record):
                 done = self.run_script(record, 'fail', ['light/a.png'])
                 self.assertNotEqual(0, done.returncode)
