@@ -22,9 +22,17 @@ dependencyResolutionManagement {
         }
         mavenCentral()
         // The patched sherpa-onnx AAR. scripts/setup.sh installs it here; native/m2/README.md explains how.
-        maven {
-            url = uri("native/m2")
-            content { includeGroup("org.cassini.native") }
+        // exclusiveContent ensures Gradle never queries remote repositories (e.g. mavenCentral) for
+        // org.cassini.native, avoiding transient HTTP 429 failures on local-only artifacts (D-1249).
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri("native/m2")
+                }
+            }
+            filter {
+                includeGroup("org.cassini.native")
+            }
         }
     }
 }
