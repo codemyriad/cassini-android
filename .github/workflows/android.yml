@@ -118,6 +118,8 @@ jobs:
         run: python3 -I scripts/check-native-paths.py
       - name: CM_RUNNER moves jobs only for "hetzner" and never on tags
         run: python3 -I scripts/check-runner-selection.py
+      - name: The vendored screenshot refresh matches its cassini-ux pin and is wired (D-1138)
+        run: python3 -I scripts/check-screenshot-refresh.py
       # The release job publishes this section as the release notes. A tag without one fails here, so the release
       # job does not run. The build job does not wait for this job; the emulator jobs do (D66 AND-11).
       - name: CHANGELOG.md has a section for the tag
