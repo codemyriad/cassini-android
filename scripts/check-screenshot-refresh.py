@@ -31,10 +31,10 @@ VENDORED = {
     'refresh_gate.py': VENDOR / 'refresh_gate.py',
     'screenshot-refresh.yml': Path('.github/workflows/screenshot-refresh.yml'),
 }
-# cassini-ux tools/screenshot-refresh/SHA256SUMS at this commit (D-1138: close an obsolete refresh PR).
+# cassini-ux tools/screenshot-refresh/SHA256SUMS at this commit (D-1242: gate on the rendered commit).
 UPSTREAM = {
-    'commit': '64e7eefe064d095df43fa8b242ece83b989c3784',
-    'sha256sums': '2c5db952e6c99fb8b20f50cad5fe8f984a6a550b6cd7180bb5cc8dea445d41b6',
+    'commit': '37b55f2ea6ee6c31161aed84e4d7b018a7494af1',
+    'sha256sums': '2bc2472a4ed42cbc334168849a6d30159a85363bdb4ae7f9f141e5a90cb11ffb',
 }
 SHOTS = 'ui/src/test/screenshots'
 COMMAND = 'scripts/screenshot-refresh.sh'

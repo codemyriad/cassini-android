@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -50,13 +51,22 @@ def fetch(path: Path, pin: dict, offline: bool, *, wait=time.sleep, now=None) ->
     if offline:
         raise ValueError(f'Missing offline Whistle input: {path}')
 
-    def download() -> bytes:
-        # Bound the transfer before writing; never turn an unverified partial file into a cached input.
-        request = _downloads().request_for_url(pin['url'])
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return response.read(pin['size'] + 1)
+    urls = [pin['url'], *pin.get('mirrors', ())]
+    data = None
+    for index, url in enumerate(urls):
+        def download(current: str = url) -> bytes:
+            # Bound the transfer before writing; never turn an unverified partial file into a cached input.
+            request = _downloads().request_for_url(current)
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.read(pin['size'] + 1)
 
-    data = _downloads().network(download, wait=wait, now=now)
+        try:
+            data = _downloads().network(download, wait=wait, now=now)
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if index == len(urls) - 1:
+                raise
+            print(f'D66 Whistle download fallback from {url} ({error}) to {urls[index + 1]}', flush=True)
     if len(data) != pin['size'] or hashlib.sha256(data).hexdigest() != pin['sha256']:
         raise ValueError(f'Whistle download size/SHA-256 mismatch: {pin["url"]}')
     temporary = path.with_name(f'{path.name}.{os.getpid()}.part')

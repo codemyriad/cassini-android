@@ -1,6 +1,13 @@
 pluginManagement {
     repositories {
         google()
+        // Google's Maven Central mirror avoids HTTP 429 rate-limiting on shared GitHub-hosted runner IPs
+        // (run 46897178436 failed resolving Robolectric nativeruntime-dist-compat from repo.maven.apache.org).
+        // Keep mavenCentral() right after it as fallback for artifacts not yet synced to the mirror.
+        maven {
+            name = "GoogleMavenCentralMirror"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -9,6 +16,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven {
+            name = "GoogleMavenCentralMirror"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         // The patched sherpa-onnx AAR. scripts/setup.sh installs it here; native/m2/README.md explains how.
         maven {

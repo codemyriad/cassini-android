@@ -446,6 +446,28 @@ class WhistleFetchTests(unittest.TestCase):
                 WHISTLE.fetch(Path(tmp) / 'whistle.cact', hf_pin, offline=False, wait=wait)
             self.assertEqual(fetch.call_args.args[0], hf_pin['url'])
 
+    def test_whistle_fetch_falls_back_to_mirror_after_http_429(self):
+        body = b'pinned-ort-aar'
+        pin = self.pin('https://maven-central.storage-download.googleapis.com/maven2/ort.aar', body)
+        pin['mirrors'] = ['https://repo.maven.apache.org/maven2/ort.aar']
+        err_429 = DOWNLOADS.urllib.error.HTTPError(pin['url'], 429, 'Too Many Requests', {}, None)
+        wait = Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'ort.aar'
+            side_effects = [err_429, err_429, err_429, err_429, io.BytesIO(body)]
+            with patch.object(WHISTLE.urllib.request, 'urlopen', side_effect=side_effects) as fetch, \
+                    patch('builtins.print'):
+                WHISTLE.fetch(target, pin, offline=False, wait=wait)
+            self.assertEqual(target.read_bytes(), body)
+            self.assertEqual(fetch.call_count, 5)
+            self.assertEqual(fetch.call_args_list[-1].args[0], pin['mirrors'][0])
+
+    def test_worker_pins_ort_uses_google_maven_mirror_with_maven_central_fallback(self):
+        pins = json.loads((DOWNLOADS.ROOT / 'whistle/worker-pins.json').read_text(encoding='utf-8'))
+        ort = pins['ort']
+        self.assertTrue(ort['url'].startswith('https://maven-central.storage-download.googleapis.com/maven2/'))
+        self.assertTrue(any(m.startswith('https://repo.maven.apache.org/maven2/') for m in ort.get('mirrors', ())))
+
 
 if __name__ == '__main__':
     unittest.main()
