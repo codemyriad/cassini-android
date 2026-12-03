@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from cassini-ux e709094d283434fa59428544e0065e8deb49967b; do not edit. -->
+<!-- Generated from cassini-ux 8943f3728910f57af2925f935cbf36a140b71076; do not edit. -->
 <resources>
     <string name="ui_badge_recording">Registrazione %1$s</string>
     <string name="ui_badge_importing">Importazione…</string>
