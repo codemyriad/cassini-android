@@ -1,10 +1,12 @@
-"""Verify settings.gradle.kts repository policies that prevent Maven Central HTTP 429 failures (D-1243, D-1249).
+"""Verify Gradle repository policies that prevent Maven Central HTTP 429 failures (D-1243, D-1249, D-1258).
 
 GitHub-hosted runners share outbound IPs that hit HTTP 429 Too Many Requests on repo.maven.apache.org:
 - D-1243: Declaring Google's Maven Central mirror before mavenCentral() avoids 429 transport failures while
   keeping mavenCentral() as a 404 fallback.
 - D-1249: Scoping the local native/m2 repository with exclusiveContent for org.cassini.native ensures
   Gradle never queries remote repositories (e.g. mavenCentral) for local-only native artifacts.
+- D-1258: Robolectric fetches its android-all runtime jars itself (repo1.maven.org by default), outside Gradle's
+  repositories, so build.gradle.kts must pass robolectric.dependency.repo.url = the mirror to every Test task.
 """
 
 from __future__ import annotations
@@ -15,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / 'settings.gradle.kts'
+BUILD_PATH = ROOT / 'build.gradle.kts'
+ROBOLECTRIC_REPO_PROPERTY = 'robolectric.dependency.repo.url'
 GOOGLE_MIRROR_URL = 'https://maven-central.storage-download.googleapis.com/maven2/'
 NATIVE_M2_PATH = 'native/m2'
 NATIVE_GROUP = 'org.cassini.native'
@@ -151,6 +155,85 @@ def check_native_exclusive_content_policy(settings_text: str) -> list[str]:
             'exclusiveContent; keep it exclusively inside exclusiveContent'
         )
     return problems
+
+
+def check_robolectric_mirror_policy(build_text: str) -> list[str]:
+    """build.gradle.kts must set the Robolectric repo property to the mirror inside subprojects' Test config."""
+    clean = _strip_line_comments(build_text)
+    subprojects = _extract_block(clean, 'subprojects')
+    if subprojects is None:
+        return ['build.gradle.kts has no subprojects block configuring Test tasks']
+    test_config = _extract_block(subprojects, 'tasks.withType<Test>().configureEach')
+    if test_config is None:
+        return ['subprojects does not configure tasks.withType<Test>().configureEach']
+    match = re.search(
+        rf'systemProperty\(\s*"{re.escape(ROBOLECTRIC_REPO_PROPERTY)}"\s*,\s*([^)]+?)\s*\)', test_config
+    )
+    if match is None:
+        return [f'Test tasks do not set {ROBOLECTRIC_REPO_PROPERTY}; Robolectric would fetch from repo1.maven.org']
+    value = match.group(1)
+    if not value.startswith('"'):
+        decl = re.search(rf'\bval\s+{re.escape(value)}\s*=\s*("[^"]*")', clean)
+        if decl is None:
+            return [f'{ROBOLECTRIC_REPO_PROPERTY} uses {value}, which is not a string val in build.gradle.kts']
+        value = decl.group(1)
+    if value.strip('"').rstrip('/') != GOOGLE_MIRROR_URL.rstrip('/'):
+        return [f'{ROBOLECTRIC_REPO_PROPERTY} is {value}, not the Google Maven Central mirror ({GOOGLE_MIRROR_URL})']
+    return []
+
+
+class RobolectricMirrorPolicyTest(unittest.TestCase):
+    def test_build_points_robolectric_at_google_mirror(self):
+        text = BUILD_PATH.read_text(encoding='utf-8')
+        self.assertEqual([], check_robolectric_mirror_policy(text))
+
+    def test_missing_property_is_rejected(self):
+        text = BUILD_PATH.read_text(encoding='utf-8').replace(ROBOLECTRIC_REPO_PROPERTY, 'robolectric.other')
+        problems = check_robolectric_mirror_policy(text)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('do not set', problems[0])
+
+    def test_commented_out_property_is_rejected(self):
+        text = BUILD_PATH.read_text(encoding='utf-8').replace(
+            f'systemProperty("{ROBOLECTRIC_REPO_PROPERTY}"', f'// systemProperty("{ROBOLECTRIC_REPO_PROPERTY}"'
+        )
+        problems = check_robolectric_mirror_policy(text)
+        self.assertEqual(1, len(problems), problems)
+
+    def test_maven_central_url_is_rejected(self):
+        bad = '''
+        subprojects {
+            tasks.withType<Test>().configureEach {
+                systemProperty("robolectric.dependency.repo.url", "https://repo1.maven.org/maven2")
+            }
+        }
+        '''
+        problems = check_robolectric_mirror_policy(bad)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('not the Google Maven Central mirror', problems[0])
+
+    def test_literal_mirror_without_trailing_slash_is_accepted(self):
+        good = '''
+        subprojects {
+            tasks.withType<Test>().configureEach {
+                systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            }
+        }
+        '''
+        self.assertEqual([], check_robolectric_mirror_policy(good))
+
+    def test_property_outside_test_config_is_rejected(self):
+        bad = '''
+        val robolectricRepoUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+        subprojects {
+            tasks.withType<Test>().configureEach {
+                environment("X", "y")
+            }
+        }
+        System.setProperty("robolectric.dependency.repo.url", robolectricRepoUrl)
+        '''
+        problems = check_robolectric_mirror_policy(bad)
+        self.assertEqual(1, len(problems), problems)
 
 
 class MavenMirrorPolicyTest(unittest.TestCase):
