@@ -46,7 +46,7 @@ The APK contains these libraries from Maven Central and the Google Maven reposit
 | [Jetpack Compose](https://developer.android.com/jetpack/androidx/releases/compose) UI, Foundation and Material 3 | Compose BOM 2026.09.00 |
 | [Kotlin standard library](https://github.com/JetBrains/kotlin) | 2.4.21 |
 | [kotlinx-coroutines](https://github.com/Kotlin/kotlinx.coroutines) | 1.11.0 |
-| [kotlinx-serialization](https://github.com/Kotlin/kotlinx.serialization) | 1.11.0 |
+| [kotlinx-serialization](https://github.com/Kotlin/kotlinx.serialization) | 1.13.0 |
 | [kotlinx-collections-immutable](https://github.com/Kotlin/kotlinx.collections.immutable) | 0.5.2 |
 | [Okio](https://github.com/square/okio), a dependency of DataStore | 3.9.1 |
 | AndroidX Arch Core, Autofill, Collection, Concurrent Futures, CursorAdapter, CustomView, DrawerLayout, Emoji2, Fragment, Graphics, Interpolator, Loader, NavigationEvent, ProfileInstaller, ResourceInspection, SavedState, SQLite, Startup, Tracing, VectorDrawable, VersionedParcelable, ViewPager and WindowManager, dependencies of the libraries above | The versions that these libraries ask for |
