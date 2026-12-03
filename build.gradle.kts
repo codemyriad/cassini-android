@@ -66,12 +66,19 @@ val ciTest = tasks.register("ciTest") {
     dependsOn(":core:test", ":app-logic:test")
 }
 val perfGate = providers.environmentVariable("CASSINI_PERF_GATE").orElse("")
+
+// Robolectric downloads its android-all runtime jars itself, at test-class init, from repo1.maven.org by default:
+// the Gradle repositories in settings.gradle.kts do not apply to it. Shared GitHub-hosted runner IPs get HTTP 429
+// there (nightly run 47022520402 after Robolectric 4.18, D-1258), so point it at the same Google Maven Central
+// mirror the build resolves through (D-1243). CI also caches ~/.m2/repository/org/robolectric (android.yml).
+val robolectricRepoUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
 subprojects {
     val module = this
     val perfGateValue = perfGate
     tasks.withType<Test>().configureEach {
         inputs.property("CASSINI_PERF_GATE", perfGateValue)
         environment("CASSINI_PERF_GATE", perfGateValue.get())
+        systemProperty("robolectric.dependency.repo.url", robolectricRepoUrl)
     }
     listOf("com.android.application", "com.android.library").forEach { androidPlugin ->
         pluginManager.withPlugin(androidPlugin) {
