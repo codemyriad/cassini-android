@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/codemyriad/cassini-ux",
-  "commit": "e709094d283434fa59428544e0065e8deb49967b",
+  "commit": "8943f3728910f57af2925f935cbf36a140b71076",
   "files": {
     "strings.json": {
       "source": "strings/strings.json",
-      "sha256": "8272be2e315ff8cb6435b2eb6fba6568ecb11ee84975ff19fcb9bbaaf715a7fb"
+      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
     },
     "brand/tokens.json": {
       "source": "brand/tokens.json",
@@ -64,7 +64,7 @@
     },
     "strings/strings.json": {
       "source": "strings/strings.json",
-      "sha256": "8272be2e315ff8cb6435b2eb6fba6568ecb11ee84975ff19fcb9bbaaf715a7fb"
+      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
     },
     "contract/import-types.json": {
       "source": "contract/import-types.json",
@@ -73,13 +73,13 @@
     },
     "wave5/strings.json": {
       "source": "strings/strings.json",
-      "commit": "e709094d283434fa59428544e0065e8deb49967b",
-      "sha256": "8272be2e315ff8cb6435b2eb6fba6568ecb11ee84975ff19fcb9bbaaf715a7fb"
+      "commit": "8943f3728910f57af2925f935cbf36a140b71076",
+      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
     },
     "phase2/strings.json": {
       "source": "strings/strings.json",
-      "commit": "60ac93da94ce433412c93d8e96a76c68503dcec3",
-      "sha256": "8272be2e315ff8cb6435b2eb6fba6568ecb11ee84975ff19fcb9bbaaf715a7fb"
+      "commit": "8943f3728910f57af2925f935cbf36a140b71076",
+      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
     },
     "vectors/head-start/transcription-mode-vectors.json": {
       "source": "vectors/head-start/transcription-mode-vectors.json",
@@ -113,8 +113,8 @@
     },
     "d112/strings.json": {
       "source": "strings/strings.json",
-      "sha256": "8272be2e315ff8cb6435b2eb6fba6568ecb11ee84975ff19fcb9bbaaf715a7fb",
-      "commit": "60ac93da94ce433412c93d8e96a76c68503dcec3"
+      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b",
+      "commit": "8943f3728910f57af2925f935cbf36a140b71076"
     }
   }
 }
