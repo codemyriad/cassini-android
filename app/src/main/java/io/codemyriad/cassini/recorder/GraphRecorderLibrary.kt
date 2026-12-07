@@ -2,6 +2,7 @@ package io.codemyriad.cassini.recorder
 
 import android.net.Uri
 import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.JobState
 import io.codemyriad.cassini.data.notes.ImportOutcome
@@ -31,8 +32,11 @@ class GraphRecorderLibrary(
         }
     }
 
-    override suspend fun openLivePrecompute(partFile: File, displayName: String): LivePrecomputeSession? =
-        graph.openRecorderLivePrecompute(partFile)
+    override suspend fun openLivePrecompute(
+        partFile: File,
+        displayName: String,
+        onWords: (doneMs: Long, words: List<Word>) -> Unit,
+    ): LivePrecomputeSession? = graph.openRecorderLivePrecompute(partFile, onWords)
 
     override suspend fun installLivePrecompute(partFile: File, noteId: String) =
         graph.installRecorderLivePrecompute(partFile, noteId)

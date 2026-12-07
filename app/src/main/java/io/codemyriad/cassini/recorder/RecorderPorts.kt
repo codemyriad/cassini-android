@@ -1,5 +1,6 @@
 package io.codemyriad.cassini.recorder
 
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.recorder.CwxTranscript
 import io.codemyriad.cassini.core.recorder.XrecInput
 import kotlinx.coroutines.flow.Flow
@@ -116,8 +117,15 @@ interface RecorderLibrary {
     /** Records [startedAt] (RFC 3339 with offset) on [noteId] only when it still has no known recording time. */
     suspend fun setRecordingStartIfAbsent(noteId: String, startedAt: String) = Unit
 
-    /** Opens an optional best-effort live precompute session over [partFile] as it grows; null when skipped. */
-    suspend fun openLivePrecompute(partFile: File, displayName: String): LivePrecomputeSession? = null
+    /**
+     * Opens an optional best-effort live precompute session over [partFile] as it grows; null when skipped. [onWords]
+     * gets the provisional words up to a time (ms) as they are transcribed, from the inference thread.
+     */
+    suspend fun openLivePrecompute(
+        partFile: File,
+        displayName: String,
+        onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
+    ): LivePrecomputeSession? = null
 
     /** Installs any durable staged precompute checkpoint on disk for [partFile] into [noteId]. */
     suspend fun installLivePrecompute(partFile: File, noteId: String) = Unit

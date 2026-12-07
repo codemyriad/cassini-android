@@ -224,6 +224,7 @@ class GraphRecorderScreenPorts(context: Context, private val feature: RecorderFe
     override val settings: Flow<RecorderSettings> get() = feature.store.settings
     override val activity: StateFlow<RecorderActivity> get() = feature.sync.activity
     override val notes: Flow<Map<String, NoteSyncInfo>> get() = feature.notes
+    override val live: Flow<RecorderLive?> get() = feature.sync.live
     override val companionSupported: Boolean = RecorderCompanion.supported(app)
 
     override val readinessFlow: Flow<RadioReadiness> get() = feature.radio.readinessFlow
@@ -253,4 +254,14 @@ class GraphRecorderScreenPorts(context: Context, private val feature: RecorderFe
         feature.sync.forget()
         RecorderCompanion.disassociate(app, device.address)
     }
+}
+
+/** [RecorderLivePorts] over the graph's [RecorderFeature] (D-1275). */
+class GraphRecorderLivePorts(context: Context, private val feature: RecorderFeature) : RecorderLivePorts {
+    private val app = context.applicationContext
+
+    override val live: Flow<RecorderLive?> get() = feature.sync.live
+    override val deviceName: Flow<String?> get() = feature.store.settings.map { it.binding?.device?.name }
+
+    override fun placeholderLabel(number: Int): String = InstalledEngines.speakerLabel(app, number)
 }

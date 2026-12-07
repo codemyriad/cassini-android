@@ -31,6 +31,10 @@ interface RecorderScreenPorts {
     /** The companion device chooser exists; else the screen lists the bonded recorders. */
     val companionSupported: Boolean
 
+    /** The recording the recorder makes now (D-1275); null when none. */
+    val live: Flow<RecorderLive?>
+        get() = flowOf(null)
+
     /** Emits Bluetooth readiness transitions when the adapter toggles in Settings / Quick Settings. */
     val readinessFlow: Flow<RadioReadiness>
         get() = flowOf(readiness())
@@ -141,6 +145,8 @@ data class RecorderUiState(
     val recordings: List<RecordingRow> = emptyList(),
     val queue: RecorderQueueCounts = RecorderQueueCounts(),
     val bind: BindUi? = null,
+    /** The recorder records now, or the app saves what it recorded: "Live transcript" opens it (D-1275). */
+    val live: Boolean = false,
 ) {
     val busy: Boolean get() = activity != RecorderActivity.Idle
 }
@@ -171,10 +177,15 @@ sealed interface RecorderEvent {
     data object Refresh : RecorderEvent
 
     data class OpenNote(val noteId: String) : RecorderEvent
+
+    /** "Live transcript": the recording the recorder makes now (D-1275). */
+    data object OpenLive : RecorderEvent
 }
 
 sealed interface RecorderEffect {
     data class OpenNote(val noteId: String) : RecorderEffect
+
+    data object OpenLive : RecorderEffect
 }
 
 /** The Recorder screen (docs/recorder-sync.md): the bound recorder, binding, sync and the synced recordings. */
@@ -198,8 +209,8 @@ class RecorderViewModel(private val ports: RecorderScreenPorts) : ViewModel() {
         ports.activity,
         ports.notes,
         readiness,
-        bind,
-    ) { settings, activity, notes, readiness, bind ->
+        combine(bind, ports.live) { bind, live -> bind to live },
+    ) { settings, activity, notes, readiness, (bind, live) ->
         val current = settings.current
         val rows = RecorderRows.rows(current?.recordings.orEmpty(), notes)
         RecorderUiState(
@@ -215,6 +226,7 @@ class RecorderViewModel(private val ports: RecorderScreenPorts) : ViewModel() {
             recordings = rows,
             queue = RecorderRows.queue(rows),
             bind = bind,
+            live = live != null && live.phase != RecorderLive.Phase.SAVED,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RecorderUiState())
 
@@ -233,6 +245,7 @@ class RecorderViewModel(private val ports: RecorderScreenPorts) : ViewModel() {
             RecorderEvent.Forget -> state.value.device?.let { device -> viewModelScope.launch { ports.forget(device) } }
             RecorderEvent.Refresh -> readiness.value = ports.readiness()
             is RecorderEvent.OpenNote -> effectChannel.trySend(RecorderEffect.OpenNote(event.noteId))
+            RecorderEvent.OpenLive -> effectChannel.trySend(RecorderEffect.OpenLive)
         }
     }
 

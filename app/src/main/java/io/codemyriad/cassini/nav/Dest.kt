@@ -58,6 +58,10 @@ data object SavedVoicesKey : NavKey
 @Serializable
 data object RecorderKey : NavKey
 
+/** The live transcript of the recording the recorder makes now (D-1275), reached from the Recorder screen. */
+@Serializable
+data object RecorderLiveKey : NavKey
+
 @Serializable
 data object TrashKey : NavKey
 

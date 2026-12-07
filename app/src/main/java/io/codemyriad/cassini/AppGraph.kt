@@ -18,6 +18,7 @@ import io.codemyriad.cassini.adapters.SelectedModelAccess
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.asr.TranscriptionMode
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.models.ModelCheck
 import io.codemyriad.cassini.core.models.ModelPart
@@ -743,12 +744,15 @@ class AppGraph(context: Context, val config: Config) {
         recorderLivePrecompute.get()?.preempt()
     }
 
-    internal suspend fun openRecorderLivePrecompute(partFile: File): LivePrecomputeSession? {
+    internal suspend fun openRecorderLivePrecompute(
+        partFile: File,
+        onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
+    ): LivePrecomputeSession? {
         val eligible = canStartRecorderLivePrecompute()
         return if (!eligible) {
             null
         } else {
-            createRecorderLivePrecompute(partFile)
+            createRecorderLivePrecompute(partFile, onWords)
         }
     }
 
@@ -807,7 +811,10 @@ class AppGraph(context: Context, val config: Config) {
         }
     }
 
-    private suspend fun createRecorderLivePrecompute(partFile: File): LivePrecomputeSession {
+    private suspend fun createRecorderLivePrecompute(
+        partFile: File,
+        onWords: (doneMs: Long, words: List<Word>) -> Unit,
+    ): LivePrecomputeSession {
         recorderLivePrecompute.getAndSet(null)?.awaitStopped()
         val catalogue = awaitCatalogue()
         val model = speech.selected()
@@ -833,6 +840,7 @@ class AppGraph(context: Context, val config: Config) {
                 shouldContinue = ::isRecorderPrecomputeAllowed,
                 canInstallBlocking = { id -> canInstallLivePrecomputeBlocking(catalogue, id) },
                 runWithPriority = ::runRecorderPrecomputePriority,
+                onWords = onWords,
             ),
         )
         recorderLivePrecompute.getAndSet(precomputer)?.preempt()
