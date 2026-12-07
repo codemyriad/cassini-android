@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.codemyriad.cassini.R
 import io.codemyriad.cassini.nav.NoteKey
+import io.codemyriad.cassini.nav.RecorderLiveKey
 import io.codemyriad.cassini.nav.ScreenNavigator
 import io.codemyriad.cassini.nav.startSystemScreen
 import io.codemyriad.cassini.ui.theme.CassiniTheme
@@ -70,6 +71,7 @@ fun RecorderRoute(viewModel: RecorderViewModel, navigator: ScreenNavigator, modi
             viewModel.effects.collect { effect ->
                 when (effect) {
                     is RecorderEffect.OpenNote -> navigator.open(NoteKey(effect.noteId))
+                    RecorderEffect.OpenLive -> navigator.open(RecorderLiveKey)
                 }
             }
         }
@@ -180,6 +182,11 @@ private fun DeviceSection(state: RecorderUiState, actions: RecorderActions) {
     }
     if (device == null) return
     if (state.busy) Body(RecorderTexts.activity(context, state.activity))
+    if (state.live) {
+        Button(onClick = { actions.onEvent(RecorderEvent.OpenLive) }) {
+            Text(stringResource(R.string.recorder_live_open))
+        }
+    }
     RecorderTexts.queue(context, state.queue)?.let { Body(it) }
     val canSync = ready && !state.busy && !state.rebindNeeded
     Button(onClick = { actions.onEvent(RecorderEvent.SyncNow) }, enabled = canSync) {

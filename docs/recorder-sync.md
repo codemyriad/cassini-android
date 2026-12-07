@@ -201,6 +201,29 @@ transcribes the new recordings (including 0-word `"No speech"` sidecars), pushes
 with `+XREC:SYNC,0` so the recorder shuts down Bluetooth and powers off cleanly when idle. Binding enables "Auto sync"
 by default and registers companion device presence observation (`REQUEST_COMPANION_RUN_IN_BACKGROUND`).
 
+### Live transcript (D-1275)
+
+While a `live=1` firmware records and the app streams the recording (`RecorderLiveTailer`), the Recorder screen shows
+**Live transcript**. It opens `RecorderLiveKey`, a screen laid out as the meeting while it is transcribed: the live
+status and the recorder's time in the header, "From {recorder}", then the draft turns (the last 2 s of words lighter,
+as the job's draft draws them), following the newest words while the end is on screen. It has no Pause or Stop: the
+recorder records, and the hint says to stop it there. The screen is reached only from the Recorder screen, so "Voice
+recorder" (D-1178) gates it.
+
+- `RecorderLiveBoard` (in `RecorderSync.Parts.live`, read as `RecorderSync.live`) holds the live recording:
+  `RECORDING` (with the recorder's `STAT` time and `linked` false while the link is down), `SAVING` (the recorder
+  stopped: the rest is copied and imported) and `SAVED` (with the note). The tailer writes the phases; the live
+  precompute writes the words through `RecorderLibrary.openLivePrecompute(onWords)`, from the provisional words of
+  each `Parakeet.Progress`. A precompute that restarts from its checkpoint reports less first: the board ignores words
+  older than those it has, so the transcript never shrinks on screen.
+- A dropped link or a temporary import failure keeps the words (`linked` false); a recording deleted on the recorder
+  or refused by the import clears the board; a sync that finds the recorder not recording clears a recording still
+  shown as recording. A later sync that imports the rest after the recorder stopped offline marks it `SAVED` too.
+- `RecorderLiveViewModel` builds the turns off the main thread with `NoteTranscripts.draft`, again only when the words
+  or their settled range change (not for each second of the timer), and keeps them when the recording ends. When the
+  board says `SAVED`, it opens the note once; the meeting replaces the live screen, and its job continues from the
+  installed `PRECOMPUTE` checkpoint, so the transcript does not start again from empty.
+
 ## What runs when
 
 - "Sync now" (the visible Recorder screen): the app starts `RecorderSyncService` (foreground service type
@@ -289,7 +312,12 @@ device chooser are optional features (`android:required="false"`).
   a download; a transcript that waits at the start goes; an unreachable recorder is tried again with growing waits
   until it takes the transcript, and at most 25 times; a sync that fails each time is tried 3 times; a recording that
   left the recorder ends the push after one sync; a busy recorder is no failure and a full sync takes the new
-  transcript; a note that loses its transcript does not stop the others; no attempt when no transcript waits), `RecorderLiveStreamingTest` (live chunk tailing while recording, stereo streaming, header refresh and PCM reuse after disconnect or stop, legacy-firmware waiting, and preempting checks or uploads for a new recording), `RecorderLiveRecoveryTest` (short recordings stopping during live locate, back-to-back recordings starting during transcript wait, temporary import failures preserving partials, post-stop transcript waiting, deleted live files clearing stale partials, and newest-first sidecar uploads), `RecorderTranscriptsTest`, `GraphRecorderLibraryTest` and `RecorderViewModelTest`.
+  transcript; a note that loses its transcript does not stop the others; no attempt when no transcript waits), `RecorderLiveStreamingTest` (live chunk tailing while recording, stereo streaming, header refresh and PCM reuse after disconnect or stop, legacy-firmware waiting, and preempting checks or uploads for a new recording), `RecorderLiveRecoveryTest` (short recordings stopping during live locate, back-to-back recordings starting during transcript wait, temporary import failures preserving partials, post-stop transcript waiting, deleted live files clearing stale partials, and newest-first sidecar uploads), `RecorderTranscriptsTest`, `GraphRecorderLibraryTest` and `RecorderViewModelTest`. For the live transcript
+  (D-1275): `RecorderLiveStreamingTest` (the board through a live sync: recording, words, a restarted worker's older
+  words ignored, saving with the words kept, saved with the note), `RecorderLivePrecomputerTest` (the precompute's
+  words reach `onWords`), `RecorderLiveViewModelTest` (turns, unsettled words, no rebuild for the timer, reconnecting,
+  saving, the note opened once without an empty frame, an ended recording, the Recorder screen's entry) and
+  `RecorderLiveScreenTest` (the screen over the real ViewModel).
 
 ## Limits
 

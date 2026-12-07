@@ -209,6 +209,8 @@ class RecorderSync(private val parts: Parts) {
         val sidecarPollMillis: Long = DEFAULT_SIDECAR_POLL_MS,
         val maxSidecarWaitMillis: Long = DEFAULT_MAX_SIDECAR_WAIT_MS,
         val wait: suspend (Long) -> Unit = { delay(it) },
+        /** The recording the recorder makes now, for the live transcript screen (D-1275). */
+        val live: RecorderLiveBoard = RecorderLiveBoard(),
     )
 
     private val store = parts.store
@@ -230,6 +232,9 @@ class RecorderSync(private val parts: Parts) {
     private val current = MutableStateFlow<RecorderActivity>(RecorderActivity.Idle)
 
     val activity: StateFlow<RecorderActivity> = current.asStateFlow()
+
+    /** The recording the recorder makes now, with its live words (D-1275); null when none. */
+    val live: StateFlow<RecorderLive?> get() = parts.live.state
 
     /**
      * Syncs with the bound recorder; [SyncOutcome.Busy] at once when a sync or a binding runs already. At most one full
@@ -655,6 +660,7 @@ class RecorderSync(private val parts: Parts) {
             }
         }
         if (sent.sawRecordingHold) recording = true
+        if (!status.recording) parts.live.notRecording()
         clearStalePartialIfGone(address, listing, status)
         withContext(parts.io) { deleteStrayParts(address) }
         val waiting = waitingForRecording + postTailDownloads + deferred + sent.deferred
@@ -1172,6 +1178,7 @@ class RecorderSync(private val parts: Parts) {
             state.withRecording(SyncedRecording(planned.name, planned.size, noteId, head), failure = null)
         }
         commitCount.incrementAndGet()
+        parts.live.saved(planned.name, noteId)
         withContext(parts.io) {
             parts.library.discardLivePrecompute(part)
             part.delete()

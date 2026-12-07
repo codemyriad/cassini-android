@@ -50,7 +50,10 @@ import io.codemyriad.cassini.note.GraphNotePorts
 import io.codemyriad.cassini.note.NoteRoute
 import io.codemyriad.cassini.note.NoteViewModel
 import io.codemyriad.cassini.processing.StartOrigin
+import io.codemyriad.cassini.recorder.GraphRecorderLivePorts
 import io.codemyriad.cassini.recorder.GraphRecorderScreenPorts
+import io.codemyriad.cassini.recorder.RecorderLiveRoute
+import io.codemyriad.cassini.recorder.RecorderLiveViewModel
 import io.codemyriad.cassini.recorder.RecorderRoute
 import io.codemyriad.cassini.recorder.RecorderViewModel
 import io.codemyriad.cassini.recording.GraphRecordingPorts
@@ -199,6 +202,10 @@ private fun EntryProviderScope<NavKey>.screenEntries(
     entry<RecorderKey> {
         val viewModel = viewModel { RecorderViewModel(GraphRecorderScreenPorts(context, graph.recorder)) }
         RecorderRoute(viewModel, screenNavigator(backStack, RecorderKey))
+    }
+    entry<RecorderLiveKey> {
+        val viewModel = viewModel { RecorderLiveViewModel(GraphRecorderLivePorts(context, graph.recorder)) }
+        RecorderLiveRoute(viewModel, screenNavigator(backStack, RecorderLiveKey))
     }
     entry<SavedVoicesKey> {
         val viewModel = viewModel { SavedVoicesViewModel(createSavedStateHandle(), GraphSavedVoicesPorts(graph)) }

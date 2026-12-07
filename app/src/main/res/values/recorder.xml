@@ -97,4 +97,19 @@
     <string name="recorder_no_bluetooth">This phone has no Bluetooth.</string>
     <string name="recorder_notif_title">Syncing with the recorder</string>
     <string name="recorder_channel">Recorder sync</string>
+    <!-- The live transcript of a recording the recorder makes now (D-1275). -->
+    <string name="recorder_live_open">Live transcript</string>
+    <string name="recorder_live_source">From %1$s</string>
+    <string name="recorder_live_status_label">Recorder status</string>
+    <string name="recorder_live_status_waiting">Not recording</string>
+    <string name="recorder_live_status_recording">Recording</string>
+    <string name="recorder_live_status_reconnecting">Reconnecting…</string>
+    <string name="recorder_live_status_saving">Saving…</string>
+    <string name="recorder_live_status_saved">Saved</string>
+    <string name="recorder_live_status_ended">Recording ended</string>
+    <string name="recorder_live_hint_recording">Stop the recording on the recorder. Its meeting opens here when it is saved.</string>
+    <string name="recorder_live_hint_saving">Copying the end of the recording. Its meeting opens next.</string>
+    <string name="recorder_live_hint_idle">The transcript shows here while the recorder records and the app is connected to it.</string>
+    <string name="recorder_live_empty_recording">Words appear here a few seconds after they are spoken.</string>
+    <string name="recorder_live_empty_idle">The recorder is not recording.</string>
 </resources>

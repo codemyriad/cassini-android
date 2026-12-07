@@ -9,6 +9,7 @@ import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.audio.PcmFile
 import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.format.Transcript
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WordBodyBudget
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -283,6 +284,8 @@ class RecorderLivePrecomputer(
         val canInstallBlocking: (String) -> Boolean = { true },
         val runWithPriority: (() -> Unit) -> Unit = { it() },
         val onCheckpointed: (Long) -> Unit = {},
+        /** The provisional words up to a time (ms), on the inference thread, for the live transcript (D-1275). */
+        val onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
         val deleteStaging: (File) -> Unit = { it.deleteRecursively() },
     )
 
@@ -511,6 +514,7 @@ class RecorderLivePrecomputer(
         onProgress = { progress ->
             checkActive()
             requireUser(WordBodyBudget.bytes(progress.words) <= parts.env.maxBodyBytes, Failure.LONG)
+            parts.onWords(progress.doneMs, progress.words)
         },
     )
 

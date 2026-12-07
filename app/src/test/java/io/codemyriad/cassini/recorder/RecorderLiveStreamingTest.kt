@@ -1,5 +1,6 @@
 package io.codemyriad.cassini.recorder
 
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.recorder.CwxSpeaker
 import io.codemyriad.cassini.core.recorder.CwxTranscript
 import io.codemyriad.cassini.core.recorder.CwxWord
@@ -57,7 +58,14 @@ class RecorderLiveStreamingTest {
         var allowPrecompute = true
         var deferAutoTranscript = false
 
-        override suspend fun openLivePrecompute(partFile: File, displayName: String): LivePrecomputeSession? {
+        var onWords: ((Long, List<Word>) -> Unit)? = null
+
+        override suspend fun openLivePrecompute(
+            partFile: File,
+            displayName: String,
+            onWords: (doneMs: Long, words: List<Word>) -> Unit,
+        ): LivePrecomputeSession? {
+            this.onWords = onWords
             if (!allowPrecompute) {
                 events += "openLiveSkipped:$displayName"
                 return null
@@ -91,7 +99,10 @@ class RecorderLiveStreamingTest {
             events += "discardLivePrecompute:${partFile.name}"
         }
 
+        var beforeImport: () -> Unit = {}
+
         override suspend fun import(file: File, displayName: String): LibraryImport {
+            beforeImport()
             events += "import:$displayName"
             return backing.import(file, displayName)
         }
@@ -189,6 +200,80 @@ class RecorderLiveStreamingTest {
         assertTrue("+XREC:SYNC,1" in recorder.commands)
         assertEquals(0, recorder.lastSyncPending)
         assertTrue(recorder.files.containsKey("REC_0001.cwx"))
+    }
+
+    @Test
+    @Suppress("LongMethod") // One live sync from first bytes to the saved note, with the board read at each step.
+    fun liveBoardShowsTheRecordingAndItsWordsThenHandsOffToTheNote() = runBlocking {
+        val library = LiveRecordingLibrary()
+        val liveBody = liveWav(16_000, headerTag = 0x11)
+        val finalizedWav = liveBody.copyOf()
+        for (i in 12 until 44) finalizedWav[i] = 0x77.toByte()
+        recorder.recording = true
+        recorder.files["REC_0001.wav"] = liveBody
+        recorder.activeFlushedBytes = 44
+        val board = RecorderLiveBoard()
+        val hello = listOf(Word("s1", 0, 400, "Hello"), Word("s1", 450, 900, "there"))
+        val seen = mutableListOf<RecorderLive?>()
+        library.beforeImport = { seen += board.state.value }
+        var waitCalls = 0
+        val store = RecorderStore(File(folder.root, "recorder.json"), Dispatchers.IO)
+        store.bound(key)
+        val sync = RecorderSync(
+            RecorderSync.Parts(
+                store = store,
+                radio = radio,
+                vault = FakeVault(),
+                library = library,
+                downloads = File(folder.root, "downloads"),
+                io = Dispatchers.IO,
+                clock = { NOW },
+                zone = { ZoneOffset.UTC },
+                timeouts = TEST_TIMEOUTS,
+                livePollMillis = 0L,
+                sidecarPollMillis = 0L,
+                maxSidecarWaitMillis = 5_000L,
+                live = board,
+                wait = {
+                    when (waitCalls++) {
+                        0 -> {
+                            seen += board.state.value
+                            library.onWords!!(1_000L, hello)
+                            recorder.activeFlushedBytes = 4_096
+                        }
+                        1 -> {
+                            // A worker that restarts from its checkpoint reports less first: the screen keeps more.
+                            library.onWords!!(500L, hello.take(1))
+                            seen += board.state.value
+                            recorder.activeFlushedBytes = 10_000
+                        }
+                        else -> {
+                            recorder.files["REC_0001.wav"] = finalizedWav
+                            recorder.activeFlushedBytes = null
+                            recorder.recording = false
+                        }
+                    }
+                },
+            ),
+        )
+        assertEquals(null, sync.live.value)
+
+        val outcome = sync.sync() as SyncOutcome.Done
+        assertEquals(1, outcome.downloaded)
+
+        val recording = seen[0]!!
+        assertEquals("REC_0001.wav", recording.name)
+        assertEquals(RecorderLive.Phase.RECORDING, recording.phase)
+        assertTrue(recording.words.isEmpty())
+        assertEquals(hello, seen[1]!!.words)
+        assertEquals(1_000L, seen[1]!!.doneMs)
+        val saving = seen[2]!!
+        assertEquals(RecorderLive.Phase.SAVING, saving.phase)
+        assertEquals(hello, saving.words)
+        val saved = sync.live.value!!
+        assertEquals(RecorderLive.Phase.SAVED, saved.phase)
+        assertEquals("note-1", saved.noteId)
+        assertEquals(hello, saved.words)
     }
 
     @Test fun stopDuringBacklogSwitchesToIdleTransferAndFeedsInferenceBeforeImport() = runBlocking {

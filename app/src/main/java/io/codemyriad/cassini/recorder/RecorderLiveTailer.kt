@@ -154,8 +154,11 @@ internal class RecorderLiveTailer(
             activeName = activeName,
             flushed = found.status.recordingBytes ?: 0L,
         )
+        val live = host.parts.live
+        live.recording(activeName, found.status.recordingSeconds * MILLIS_PER_SECOND)
         val precompute = PrecomputeHolder(part, activeName)
         precompute.tryOpen(startState.startOffset)
+        var settled = false
         return try {
             val stream = streamUntilBoundary(
                 session = session,
@@ -168,8 +171,10 @@ internal class RecorderLiveTailer(
                 precompute = precompute,
             )
             if (stream.deferred) {
+                live.interrupted(activeName)
                 SegmentResult(deferred = true, listing = found.listing, status = stream.status)
             } else {
+                live.saving(activeName)
                 finalizeSegment(
                     session = session,
                     address = address,
@@ -179,10 +184,24 @@ internal class RecorderLiveTailer(
                     fallbackStart = fallbackStart,
                     stream = stream,
                     precompute = precompute.current(),
-                )
-            }
+                ).also { result -> showOutcome(activeName, result) }
+            }.also { settled = true }
         } finally {
             precompute.close()
+            // A dropped link or a failed import leaves the recording to the next sync: keep its words on screen.
+            if (!settled) live.interrupted(activeName)
+        }
+    }
+
+    /** The live transcript screen follows a finished segment to its note, or ends when it gave none. */
+    private fun showOutcome(activeName: String, result: SegmentResult) {
+        val noteId = result.import.noteId
+        if (result.import.downloaded > 0 && noteId != null) {
+            host.parts.live.saved(activeName, noteId)
+        } else if (result.aborted || result.import.failed == 0) {
+            host.parts.live.ended(activeName)
+        } else {
+            host.parts.live.interrupted(activeName)
         }
     }
 
@@ -216,7 +235,12 @@ internal class RecorderLiveTailer(
             } else {
                 host.parts.wait(host.parts.livePollMillis)
             }
-            if (!deferred) status = session.call { stat() }
+            if (!deferred) {
+                status = session.call { stat() }
+                if (status.recording && status.recordingIndex == activeIndex) {
+                    host.parts.live.recording(activeName, status.recordingSeconds * MILLIS_PER_SECOND)
+                }
+            }
         }
         return StreamState(status, offset, liveHeaderPending || offset > 0L, deferred)
     }
@@ -575,7 +599,9 @@ internal class RecorderLiveTailer(
         suspend fun tryOpen(offset: Long) {
             lastAttemptMs = host.parts.clock()
             lastAttemptOffset = offset
-            val opened = host.parts.library.openLivePrecompute(part, activeName)
+            val opened = host.parts.library.openLivePrecompute(part, activeName) { doneMs, words ->
+                host.parts.live.words(activeName, doneMs, words)
+            }
             active = opened
             if (opened != null && offset > WAV_HEADER_BYTES) {
                 opened.onBytesAvailable(offset)

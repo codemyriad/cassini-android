@@ -139,6 +139,7 @@ class RecorderLivePrecomputerTest {
         val engines = buildTestEngines(decodedWindows, audioStarts)
         val env = JobEnvironment(placeholderLabel = { "Speaker $it" }, inference = inference, io = Dispatchers.IO)
         val firstCheckpoint = CompletableDeferred<Long>()
+        val liveWords = CopyOnWriteArrayList<Pair<Long, List<String>>>()
         val precomputer = RecorderLivePrecomputer(
             RecorderLivePrecomputer.Parts(
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -152,10 +153,15 @@ class RecorderLivePrecomputerTest {
                 voices = voices,
                 speakerPrefix = { "diar_live_" },
                 onCheckpointed = { doneMs -> if (doneMs > 0L) firstCheckpoint.complete(doneMs) },
+                onWords = { doneMs, words -> liveWords += doneMs to words.map { it.text } },
             ),
         )
         precomputer.onBytesAvailable(partFile.length())
         assertEquals(28_000L, withTimeout(TIMEOUT_MS) { firstCheckpoint.await() })
+        // The live transcript screen (D-1275) gets the provisional words as each window is transcribed.
+        val (wordsDoneMs, texts) = liveWords.first { it.first >= 28_000L }
+        assertEquals(28_000L, wordsDoneMs)
+        assertEquals((0 until 28).map { "w$it" }, texts.take(28))
 
         finalAudio.writeBytes(wav)
         precomputer.finishAndInstall("note-live")
