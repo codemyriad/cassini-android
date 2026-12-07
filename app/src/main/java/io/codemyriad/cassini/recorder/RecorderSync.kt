@@ -660,7 +660,7 @@ class RecorderSync(private val parts: Parts) {
             }
         }
         if (sent.sawRecordingHold) recording = true
-        if (!status.recording) parts.live.notRecording()
+        if (!status.recording) settleLiveAfterOfflineStop(address, listing)
         clearStalePartialIfGone(address, listing, status)
         withContext(parts.io) { deleteStrayParts(address) }
         val waiting = waitingForRecording + postTailDownloads + deferred + sent.deferred
@@ -984,6 +984,12 @@ class RecorderSync(private val parts: Parts) {
             diskBytes.coerceAtMost(planned.size)
         }
         withContext(parts.io) { prepare(part, resume) }
+        // A live recording that stopped while the link was down continues here; a reused number starts again.
+        if (diskBytes > 0L && resume == 0L) {
+            parts.live.replaced(address, planned.name)
+        } else {
+            parts.live.saving(address, planned.name)
+        }
         val liveHeaderPending = resume > 0L && planned.resume?.liveHeaderPending == true
         store.updateDevice(address) {
             it.copy(partial = PartialDownload(planned.name, planned.size, resume, liveHeaderPending))
@@ -1178,7 +1184,7 @@ class RecorderSync(private val parts: Parts) {
             state.withRecording(SyncedRecording(planned.name, planned.size, noteId, head), failure = null)
         }
         commitCount.incrementAndGet()
-        parts.live.saved(planned.name, noteId)
+        parts.live.saved(address, planned.name, noteId)
         withContext(parts.io) {
             parts.library.discardLivePrecompute(part)
             part.delete()
@@ -1192,6 +1198,18 @@ class RecorderSync(private val parts: Parts) {
         } else {
             parts.library.installLivePrecompute(part, noteId)
         }
+    }
+
+    /**
+     * The recorder does not record: a live recording still shown as recording stopped while the link was down. It
+     * stays, as saving, while its file waits on the recorder for a later sync (a temporary import failure or a download
+     * not done keeps its partial), so the import that follows still opens its note; else it ended.
+     */
+    private suspend fun settleLiveAfterOfflineStop(address: String, listing: List<XrecReply.Entry>) {
+        val live = parts.live.state.value?.takeIf { it.address.equals(address, ignoreCase = true) } ?: return
+        val listed = listing.any { it.name.equals(live.name, ignoreCase = true) }
+        val pending = listed && deviceState(address).partial?.name?.equals(live.name, ignoreCase = true) == true
+        parts.live.stoppedOffline(address, live.name, pending)
     }
 
     private suspend fun importedNoteId(address: String, name: String): String? =
@@ -1255,6 +1273,7 @@ class RecorderSync(private val parts: Parts) {
         store.updateDevice(address) { state ->
             state.withRecording(SyncedRecording(planned.name, planned.size, null, head), IMPORT_FAILURE + failure)
         }
+        parts.live.ended(address, planned.name)
         commitCount.incrementAndGet()
         withContext(parts.io) {
             parts.library.discardLivePrecompute(part)

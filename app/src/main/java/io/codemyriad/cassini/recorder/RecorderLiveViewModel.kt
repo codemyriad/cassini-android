@@ -105,10 +105,11 @@ class RecorderLiveViewModel(private val ports: RecorderLivePorts) : ViewModel() 
     /** The screen after [live]; the turns are built again only when the words or their settled range change. */
     private fun next(frame: Frame, live: RecorderLive?): Frame {
         if (live == null) {
-            val status = if (frame.name == null) RecorderLiveStatus.WAITING else RecorderLiveStatus.ENDED
+            val status = if (frame.id == null) RecorderLiveStatus.WAITING else RecorderLiveStatus.ENDED
             return frame.copy(ui = frame.ui.copy(status = status))
         }
-        val sameRecording = live.name.equals(frame.name, ignoreCase = true)
+        // Another id is another recording, even under the same name (a reused number): its transcript starts empty.
+        val sameRecording = live.id == frame.id
         val tentativeFromMs = if (live.phase == RecorderLive.Phase.RECORDING) live.doneMs - SETTLE_MS else null
         val turns = when {
             sameRecording && live.words === frame.words && tentativeFromMs == frame.tentativeFromMs -> frame.ui.turns
@@ -124,7 +125,7 @@ class RecorderLiveViewModel(private val ports: RecorderLivePorts) : ViewModel() 
             ).turns
         }
         return Frame(
-            name = live.name,
+            id = live.id,
             words = live.words,
             tentativeFromMs = tentativeFromMs,
             ui = RecorderLiveUiState(status = statusOf(live), recordingMs = live.recordingMs, turns = turns),
@@ -138,7 +139,7 @@ class RecorderLiveViewModel(private val ports: RecorderLivePorts) : ViewModel() 
     }
 
     private data class Frame(
-        val name: String? = null,
+        val id: Long? = null,
         val words: List<Word> = emptyList(),
         val tentativeFromMs: Long? = null,
         val ui: RecorderLiveUiState = RecorderLiveUiState(),

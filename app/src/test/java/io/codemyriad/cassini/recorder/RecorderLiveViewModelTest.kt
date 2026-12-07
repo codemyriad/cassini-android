@@ -41,40 +41,41 @@ class RecorderLiveViewModelTest {
         viewModel.state.test {
             assertEquals(RecorderLiveStatus.WAITING, awaitItem().status)
 
-            board.recording(NAME, 12_000)
+            val id = board.begin(ADDRESS, NAME, 12_000, fresh = true)
             val recording = expectMostRecentItem()
             assertEquals(RecorderLiveStatus.RECORDING, recording.status)
             assertEquals(12_000L, recording.recordingMs)
             assertEquals("Voice recorder", recording.deviceName)
             assertTrue(recording.turns.isEmpty())
 
-            board.words(NAME, 3_000, FIRST)
+            board.words(id, 3_000, FIRST)
             val first = expectMostRecentItem()
             assertEquals(listOf("Hello there."), first.turns.map { turnText(it.words) })
             // The last 2 s can still change: drawn as unsettled, as the meeting's draft draws them.
             assertEquals(1, first.turns.single().unsettledFrom)
 
-            board.words(NAME, 9_000, FIRST + SECOND)
+            board.words(id, 9_000, FIRST + SECOND)
             val second = expectMostRecentItem()
             assertEquals(2, second.turns.size)
             assertEquals(SpeakerNameUi.Placeholder(1), second.turns[0].name)
             assertEquals(SpeakerNameUi.Placeholder(2), second.turns[1].name)
 
-            board.recording(NAME, 13_000)
+            board.recording(id, 13_000)
             val ticked = expectMostRecentItem()
             assertSame("the timer alone does not build the turns again", second.turns, ticked.turns)
 
-            board.interrupted(NAME)
+            board.interrupted(id)
             val reconnecting = expectMostRecentItem()
             assertEquals(RecorderLiveStatus.RECONNECTING, reconnecting.status)
             assertEquals(2, reconnecting.turns.size)
 
             // A worker restarted from its checkpoint: fewer words and an earlier time are ignored.
-            board.recording(NAME, 14_000)
-            board.words(NAME, 4_000, FIRST)
+            val reconnected = board.begin(ADDRESS, NAME, 14_000, fresh = false)
+            assertEquals("a reconnect continues the same recording", id, reconnected)
+            board.words(id, 4_000, FIRST)
             assertEquals(2, expectMostRecentItem().turns.size)
 
-            board.saving(NAME)
+            board.saving(id)
             val saving = expectMostRecentItem()
             assertEquals(RecorderLiveStatus.SAVING, saving.status)
             assertEquals(2, saving.turns.size)
@@ -89,13 +90,13 @@ class RecorderLiveViewModelTest {
             viewModel.state.collect { states += it }
         }
         viewModel.effects.test {
-            board.recording(NAME, 5_000)
-            board.words(NAME, 4_000, FIRST + SECOND)
-            board.saving(NAME)
-            board.saved(NAME, "note-7")
+            val id = board.begin(ADDRESS, NAME, 5_000, fresh = true)
+            board.words(id, 4_000, FIRST + SECOND)
+            board.saving(id)
+            board.saved(id, "note-7")
             assertEquals(RecorderLiveEffect.OpenNote("note-7"), awaitItem())
             // Repeated board writes for the same note do not open it again.
-            board.saved(NAME, "note-7")
+            board.saved(id, "note-7")
             expectNoEvents()
         }
         val afterFirstWords = states.dropWhile { it.turns.isEmpty() }
@@ -109,19 +110,53 @@ class RecorderLiveViewModelTest {
         val viewModel = RecorderLiveViewModel(ports)
         viewModel.state.test {
             awaitItem()
-            board.recording(NAME, 5_000)
-            board.words(NAME, 4_000, FIRST)
-            board.ended(NAME)
+            val id = board.begin(ADDRESS, NAME, 5_000, fresh = true)
+            board.words(id, 4_000, FIRST)
+            board.ended(id)
             val ended = expectMostRecentItem()
             assertEquals(RecorderLiveStatus.ENDED, ended.status)
             assertEquals(1, ended.turns.size)
 
             // The next recording starts from an empty transcript.
-            board.recording("REC_0002.wav", 1_000)
+            board.begin(ADDRESS, "REC_0002.wav", 1_000, fresh = true)
             val next = expectMostRecentItem()
             assertEquals(RecorderLiveStatus.RECORDING, next.status)
             assertTrue(next.turns.isEmpty())
         }
+    }
+
+    @Test fun aReplacedFileWithTheSameNameStartsAnEmptyTranscriptAndTimer() = runTest {
+        val viewModel = RecorderLiveViewModel(ports)
+        viewModel.state.test {
+            awaitItem()
+            val old = board.begin(ADDRESS, NAME, 60_000, fresh = true)
+            board.words(old, 50_000, FIRST + SECOND)
+            assertEquals(2, expectMostRecentItem().turns.size)
+            board.interrupted(old)
+
+            // The recorder reused the number while the link was down: the app copies it from its first byte.
+            val replacement = board.begin(ADDRESS, NAME, 3_000, fresh = true)
+            assertTrue(replacement != old)
+            val replaced = expectMostRecentItem()
+            assertEquals(3_000L, replaced.recordingMs)
+            assertTrue(replaced.turns.isEmpty())
+
+            // A late word of the old worker changes nothing; the new one's first words show at once.
+            board.words(old, 55_000, FIRST + SECOND)
+            board.words(replacement, 1_500, FIRST)
+            assertEquals(listOf("Hello there."), expectMostRecentItem().turns.map { turnText(it.words) })
+        }
+    }
+
+    @Test fun anotherRecorderWithTheSameFileNameIsAnotherRecording() {
+        val first = board.begin(ADDRESS, NAME, 10_000, fresh = false)
+        board.words(first, 8_000, FIRST)
+        val other = board.begin("66:77:88:99:AA:BB", NAME, 1_000, fresh = false)
+        assertTrue(other != first)
+        assertTrue(board.state.value!!.words.isEmpty())
+        // An import of the first recorder's file does not touch the other recorder's live recording.
+        board.saved(ADDRESS, NAME, "note-1")
+        assertEquals(RecorderLive.Phase.RECORDING, board.state.value!!.phase)
     }
 
     @Test fun recorderScreenOffersTheLiveTranscriptOnlyWhileARecordingIsLive() = runTest {
@@ -129,12 +164,12 @@ class RecorderLiveViewModelTest {
         val viewModel = RecorderViewModel(screenPorts)
         viewModel.state.test {
             assertEquals(false, awaitItem().live)
-            board.recording(NAME, 1_000)
+            val id = board.begin(ADDRESS, NAME, 1_000, fresh = true)
             assertEquals(true, expectMostRecentItem().live)
-            board.saving(NAME)
+            board.saving(id)
             expectNoEvents()
             assertEquals("saving is still live", true, viewModel.state.value.live)
-            board.saved(NAME, "note-1")
+            board.saved(id, "note-1")
             assertEquals(false, expectMostRecentItem().live)
         }
         viewModel.effects.test {
@@ -178,6 +213,7 @@ class RecorderLiveViewModelTest {
     }
 
     internal companion object {
+        const val ADDRESS = "00:11:22:33:44:55"
         const val NAME = "REC_0001.wav"
         val FIRST = listOf(Word("s1", 0, 600, "Hello"), Word("s1", 700, 1_400, "there."))
         val SECOND = listOf(

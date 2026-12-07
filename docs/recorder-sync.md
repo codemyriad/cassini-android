@@ -216,9 +216,15 @@ recorder" (D-1178) gates it.
   precompute writes the words through `RecorderLibrary.openLivePrecompute(onWords)`, from the provisional words of
   each `Parakeet.Progress`. A precompute that restarts from its checkpoint reports less first: the board ignores words
   older than those it has, so the transcript never shrinks on screen.
-- A dropped link or a temporary import failure keeps the words (`linked` false); a recording deleted on the recorder
-  or refused by the import clears the board; a sync that finds the recorder not recording clears a recording still
-  shown as recording. A later sync that imports the rest after the recorder stopped offline marks it `SAVED` too.
+- Each live recording has an id, and the board matches the recorder's address and the file name: the tailer writes by
+  id, so a late word of a replaced recording changes nothing. The tailer starts a new id whenever it copies the file
+  from its first byte (a new recording, or a reused `REC_NNNN.wav` whose bytes no longer match), and so does a later
+  sync whose resume check finds the file replaced: its words and time start again.
+- A dropped link or a temporary import failure keeps the words (`linked` false). A recording deleted on the recorder
+  or refused by the import for good clears the board. A sync that finds the recorder not recording, while the board
+  still shows the recording, keeps it as `SAVING` while its file waits on the recorder (listed, with its partial
+  kept: a temporary import failure or a download not done), else clears it. The later sync that imports the rest
+  marks it `SAVED`, so the meeting still opens.
 - `RecorderLiveViewModel` builds the turns off the main thread with `NoteTranscripts.draft`, again only when the words
   or their settled range change (not for each second of the timer), and keeps them when the recording ends. When the
   board says `SAVED`, it opens the note once; the meeting replaces the live screen, and its job continues from the

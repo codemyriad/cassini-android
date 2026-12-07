@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import io.codemyriad.cassini.recorder.RecorderLiveViewModelTest.Companion.ADDRESS
 import io.codemyriad.cassini.recorder.RecorderLiveViewModelTest.Companion.FIRST
 import io.codemyriad.cassini.recorder.RecorderLiveViewModelTest.Companion.NAME
 import io.codemyriad.cassini.recorder.RecorderLiveViewModelTest.Companion.SECOND
@@ -36,21 +37,21 @@ class RecorderLiveScreenTest {
         }
         rule.onNodeWithText("The recorder is not recording.").assertIsDisplayed()
 
-        board.recording(NAME, 75_000)
+        val id = board.begin(ADDRESS, NAME, 75_000, fresh = true)
         rule.waitForIdle()
         rule.onNodeWithText("From Voice recorder").assertIsDisplayed()
         rule.onNodeWithText("Words appear here a few seconds after they are spoken.").assertIsDisplayed()
         rule.onNodeWithTag("live-time").assertIsDisplayed()
         rule.onNodeWithTag("live-status").assert(hasStateDescription("Recording"))
 
-        board.words(NAME, 9_000, FIRST + SECOND)
+        board.words(id, 9_000, FIRST + SECOND)
         rule.waitUntil { viewModel.state.value.turns.size == 2 }
         rule.waitForIdle()
         rule.onNodeWithTag("live-transcript").assertIsDisplayed()
         rule.onNodeWithText("Hello there.", substring = true).assertIsDisplayed()
         rule.onNodeWithText("How are you?", substring = true).assertIsDisplayed()
 
-        board.saving(NAME)
+        board.saving(id)
         rule.waitForIdle()
         rule.onNodeWithText("Copying the end of the recording. Its meeting opens next.").assertIsDisplayed()
         rule.onNodeWithText("How are you?", substring = true).assertIsDisplayed()

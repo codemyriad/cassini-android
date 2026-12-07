@@ -456,6 +456,7 @@ class RecorderLiveStreamingTest {
 
     @Test fun reusedRecordingNumberWithSameOpeningRestartsFromZero() = checkReconnect(16_384, replaced = true)
 
+    @Suppress("LongMethod") // Disconnect, offline stop and reconnect, with the live board checked at each step.
     private fun checkReconnect(finalSize: Int, replaced: Boolean = false) = runBlocking {
         val library = LiveRecordingLibrary()
         val liveBody = liveWav(8_192, headerTag = 0x11)
@@ -469,6 +470,8 @@ class RecorderLiveStreamingTest {
         val store = RecorderStore(File(folder.root, "recorder.json"), Dispatchers.IO)
         store.bound(key)
         var dropOnPoll = true
+        val board = RecorderLiveBoard()
+        val words = listOf(Word("s1", 0, 400, "Old"), Word("s1", 450, 900, "words"))
         val sync = RecorderSync(
             RecorderSync.Parts(
                 store = store,
@@ -482,9 +485,11 @@ class RecorderLiveStreamingTest {
                 timeouts = TEST_TIMEOUTS,
                 livePollMillis = 0L,
                 sidecarPollMillis = 0L,
+                live = board,
                 wait = {
                     if (dropOnPoll) {
                         dropOnPoll = false
+                        library.onWords!!(4_000L, words)
                         recorder.close()
                     }
                 },
@@ -497,6 +502,10 @@ class RecorderLiveStreamingTest {
             PartialDownload("REC_0001.wav", 8_192, 8_192, liveHeaderPending = true),
             store.read().current!!.partial,
         )
+
+        val interrupted = board.state.value!!
+        assertEquals(words, interrupted.words)
+        assertFalse(interrupted.linked)
 
         recorder.recording = false
         recorder.activeFlushedBytes = null
@@ -519,6 +528,19 @@ class RecorderLiveStreamingTest {
         val transcribeIdx = library.events.indexOf("transcribe:note-1")
         assertTrue(importIdx >= 0 && installIdx > importIdx && transcribeIdx > installIdx)
         assertTrue("discardLivePrecompute:REC_0001.wav.part" in library.events)
+
+        // The live transcript hands off to the note; a replaced file (a reused number) is another recording.
+        val saved = board.state.value!!
+        assertEquals(RecorderLive.Phase.SAVED, saved.phase)
+        assertEquals("note-1", saved.noteId)
+        if (replaced) {
+            assertTrue(saved.id != interrupted.id)
+            assertTrue(saved.words.isEmpty())
+            assertEquals(0L, saved.recordingMs)
+        } else {
+            assertEquals(interrupted.id, saved.id)
+            assertEquals(words, saved.words)
+        }
     }
 
     @Test fun transientPrecomputeUnavailabilityRetriesAndAttachesMidStream() = runBlocking {

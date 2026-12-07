@@ -155,8 +155,9 @@ internal class RecorderLiveTailer(
             flushed = found.status.recordingBytes ?: 0L,
         )
         val live = host.parts.live
-        live.recording(activeName, found.status.recordingSeconds * MILLIS_PER_SECOND)
-        val precompute = PrecomputeHolder(part, activeName)
+        // From the first byte: a new recording, or one that replaced the file the app had started (a reused number).
+        val liveId = live.begin(address, activeName, found.status.recordingMs(), fresh = startState.startOffset == 0L)
+        val precompute = PrecomputeHolder(part, activeName, liveId)
         precompute.tryOpen(startState.startOffset)
         var settled = false
         return try {
@@ -171,10 +172,10 @@ internal class RecorderLiveTailer(
                 precompute = precompute,
             )
             if (stream.deferred) {
-                live.interrupted(activeName)
+                live.interrupted(liveId)
                 SegmentResult(deferred = true, listing = found.listing, status = stream.status)
             } else {
-                live.saving(activeName)
+                live.saving(liveId)
                 finalizeSegment(
                     session = session,
                     address = address,
@@ -184,24 +185,26 @@ internal class RecorderLiveTailer(
                     fallbackStart = fallbackStart,
                     stream = stream,
                     precompute = precompute.current(),
-                ).also { result -> showOutcome(activeName, result) }
+                ).also { result -> showOutcome(liveId, result) }
             }.also { settled = true }
         } finally {
             precompute.close()
             // A dropped link or a failed import leaves the recording to the next sync: keep its words on screen.
-            if (!settled) live.interrupted(activeName)
+            if (!settled) live.interrupted(liveId)
         }
     }
 
+    private fun XrecReply.Status.recordingMs(): Long = recordingSeconds * MILLIS_PER_SECOND
+
     /** The live transcript screen follows a finished segment to its note, or ends when it gave none. */
-    private fun showOutcome(activeName: String, result: SegmentResult) {
+    private fun showOutcome(liveId: Long, result: SegmentResult) {
         val noteId = result.import.noteId
         if (result.import.downloaded > 0 && noteId != null) {
-            host.parts.live.saved(activeName, noteId)
+            host.parts.live.saved(liveId, noteId)
         } else if (result.aborted || result.import.failed == 0) {
-            host.parts.live.ended(activeName)
+            host.parts.live.ended(liveId)
         } else {
-            host.parts.live.interrupted(activeName)
+            host.parts.live.interrupted(liveId)
         }
     }
 
@@ -238,7 +241,7 @@ internal class RecorderLiveTailer(
             if (!deferred) {
                 status = session.call { stat() }
                 if (status.recording && status.recordingIndex == activeIndex) {
-                    host.parts.live.recording(activeName, status.recordingSeconds * MILLIS_PER_SECOND)
+                    host.parts.live.recording(precompute.liveId, status.recordingMs())
                 }
             }
         }
@@ -586,9 +589,11 @@ internal class RecorderLiveTailer(
         val status: XrecReply.Status,
     )
 
+    /** The live precompute of one segment; [liveId] is its recording on [RecorderSync.Parts.live]. */
     private inner class PrecomputeHolder(
         private val part: File,
         private val activeName: String,
+        val liveId: Long,
     ) : AutoCloseable {
         private var active: LivePrecomputeSession? = null
         private var lastAttemptMs: Long = Long.MIN_VALUE / 2
@@ -600,7 +605,7 @@ internal class RecorderLiveTailer(
             lastAttemptMs = host.parts.clock()
             lastAttemptOffset = offset
             val opened = host.parts.library.openLivePrecompute(part, activeName) { doneMs, words ->
-                host.parts.live.words(activeName, doneMs, words)
+                host.parts.live.words(liveId, doneMs, words)
             }
             active = opened
             if (opened != null && offset > WAV_HEADER_BYTES) {

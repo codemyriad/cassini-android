@@ -58,6 +58,7 @@ class RecorderLiveRecoveryTest {
     private fun liveSync(
         library: RecorderLibrary,
         store: RecorderStore,
+        live: RecorderLiveBoard = RecorderLiveBoard(),
         wait: suspend (Long) -> Unit = {},
     ) = RecorderSync(
         RecorderSync.Parts(
@@ -73,6 +74,7 @@ class RecorderLiveRecoveryTest {
             livePollMillis = 0L,
             sidecarPollMillis = 0L,
             maxSidecarWaitMillis = 5_000L,
+            live = live,
             wait = wait,
         ),
     )
@@ -180,6 +182,69 @@ class RecorderLiveRecoveryTest {
         assertEquals(0, second.failed)
         assertEquals(0, radio.device.lastSyncPending)
         assertNull(store.read().current!!.partial)
+    }
+
+    @Test fun liveRecordingStoppedOfflineAndRefusedForNowStillHandsOffToItsNote() = runBlocking {
+        val library = FakeLibrary()
+        recorder.recording = true
+        recorder.files["REC_0001.wav"] = liveWav(8_192, headerTag = 0x11)
+        recorder.activeFlushedBytes = 8_192
+        val store = RecorderStore(File(folder.root, "recorder.json"), Dispatchers.IO).also { it.bound(key) }
+        val board = RecorderLiveBoard()
+        var dropFirst = true
+        val sync = liveSync(library, store, board) {
+            if (dropFirst) {
+                dropFirst = false
+                recorder.close()
+            }
+        }
+
+        // The link drops while the recorder records; the recorder then stops while the phone is away.
+        assertEquals(XrecFailure.DISCONNECTED, (sync.sync() as SyncOutcome.Failed).failure)
+        val recording = board.state.value!!
+        assertEquals(RecorderLive.Phase.RECORDING, recording.phase)
+        assertFalse(recording.linked)
+        recorder.recording = false
+        recorder.activeFlushedBytes = null
+        recorder.files["REC_0001.wav"] = liveWav(12_288, headerTag = 0x77)
+
+        // The phone has no space for the import: the recording waits on the recorder, and the screen keeps it.
+        library.reject = "SPACE"
+        assertEquals(1, (sync.sync() as SyncOutcome.Done).failed)
+        val waiting = board.state.value!!
+        assertEquals(RecorderLive.Phase.SAVING, waiting.phase)
+        assertEquals(recording.id, waiting.id)
+
+        // Space is back: the import that follows hands the live recording to its note.
+        library.reject = null
+        assertEquals(1, (sync.sync() as SyncOutcome.Done).downloaded)
+        val saved = board.state.value!!
+        assertEquals(RecorderLive.Phase.SAVED, saved.phase)
+        assertEquals(recording.id, saved.id)
+        assertEquals("note-1", saved.noteId)
+    }
+
+    @Test fun liveRecordingThatStoppedOfflineAndLeftTheRecorderEnds() = runBlocking {
+        val library = FakeLibrary()
+        recorder.recording = true
+        recorder.files["REC_0001.wav"] = liveWav(8_192, headerTag = 0x11)
+        recorder.activeFlushedBytes = 8_192
+        val store = RecorderStore(File(folder.root, "recorder.json"), Dispatchers.IO).also { it.bound(key) }
+        val board = RecorderLiveBoard()
+        var dropFirst = true
+        val sync = liveSync(library, store, board) {
+            if (dropFirst) {
+                dropFirst = false
+                recorder.close()
+            }
+        }
+        assertEquals(XrecFailure.DISCONNECTED, (sync.sync() as SyncOutcome.Failed).failure)
+        recorder.recording = false
+        recorder.activeFlushedBytes = null
+        recorder.files.remove("REC_0001.wav")
+
+        sync.sync() as SyncOutcome.Done
+        assertNull(board.state.value)
     }
 
     @Test fun postStopReconnectOnLivePartAwaitsAsyncTranscriptAndUploadsInSameSession() = runBlocking {
