@@ -2,8 +2,13 @@
 
 package io.codemyriad.cassini.ui.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.codemyriad.cassini.ui.R
 import io.codemyriad.cassini.ui.components.HelperText
 import io.codemyriad.cassini.ui.components.SectionHeader
@@ -59,15 +64,26 @@ internal fun SpeakerSettings(state: SettingsUiState, onEvent: (SettingsEvent) ->
         }
     }
     HelperText(stringResource(R.string.ui_voices_privacy_phone))
+    SpeakerModels(state, onEvent)
+}
+
+/** The On-device models group of Speakers: the speaker model rows and "Where the models come from". */
+@Composable
+private fun SpeakerModels(state: SettingsUiState, onEvent: (SettingsEvent) -> Unit) {
     SectionHeader(stringResource(R.string.ui_settings_models))
     SettingsGroup {
         state.models.filterNot { it.part == ModelPartUi.SPEECH }.forEach { row ->
-            SettingsRow(
-                row.part.label(),
-                subtitle = Sizes.megabytes(row.bytes),
-                trailing = SettingsTrailing.Status(modelStatusLabel(row.status), Tone.Plain),
-                onClick = { onEvent(SettingsEvent.OpenModel(row.part)) }.takeIf { row.status.canOpenDownload },
-            )
+            // D117: a downloaded speaker model has its options menu ("Remove…") at the row's trailing end.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SettingsRow(
+                    row.part.label(),
+                    modifier = Modifier.weight(1f),
+                    subtitle = Sizes.megabytes(row.bytes),
+                    trailing = SettingsTrailing.Status(modelStatusLabel(row.status), Tone.Plain),
+                    onClick = { onEvent(SettingsEvent.OpenModel(row.part)) }.takeIf { row.status.canOpenDownload },
+                )
+                if (row.status.canRemove) ModelOptions(row.part, onEvent, Modifier.padding(end = 4.dp))
+            }
         }
         SettingsRow(
             stringResource(R.string.ui_models_where_from),

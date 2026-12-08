@@ -581,7 +581,7 @@ A voice file whose `version` is newer than the codec stays in place, read-only, 
 
 ### 4.6 `ModelRepository`
 
-`status: StateFlow<Map<ModelPart, ModelStatus>>` gives the state of three parts: `SPEECH` (Parakeet, and the VAD as best effort), `SPEAKERS` (the diarizer) and `VOICES` (the voiceprint model). A best-effort part can fail, and the job continues without it. `ModelStatus = Ready | Missing(consented) | Downloading(pct, bytes, total) | Verifying(pct) | Failed(error)`. The repository also has `consented()`, `recordConsent()`, `recordDeclined()` and `plan()` (`ModelPlan` of `:core`). This version has no delete API, because the design has no screen for it.
+`status: StateFlow<Map<ModelPart, ModelStatus>>` gives the state of three parts: `SPEECH` (Parakeet, and the VAD as best effort), `SPEAKERS` (the diarizer) and `VOICES` (the voiceprint model). A best-effort part can fail, and the job continues without it. `ModelStatus = Ready | Missing(consented) | Downloading(pct, bytes, total) | Verifying(pct) | Failed(error)`. The repository also has `consented()`, `recordConsent()`, `recordDeclined()` and `plan()` (`ModelPlan` of `:core`). `remove(part)` (D117) deletes a downloaded part and withdraws its consent; only the confirmed second step of Settings' HARMONY §7 confirmation 6 calls it, never for a part being downloaded.
 
 `ModelInstaller` does not call `ModelRepository` directly. It uses the `ModelStore` port in `:engine` (`ModelInstaller.kt`). `:app` implements this port over `ModelRepository` and the connectivity service. All functions of `ModelStore` block, and they operate on IO:
 

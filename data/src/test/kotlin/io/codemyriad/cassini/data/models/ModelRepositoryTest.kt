@@ -423,4 +423,56 @@ class ModelRepositoryTest {
         assertEquals(ModelStatus.Missing(consented = false), repo.status.value[ModelPart.SPEECH])
         assertTrue(runCatching { repo.publishProgress(ModelPart.SPEECH, ModelStatus.Ready) }.isFailure)
     }
+
+    @Test fun removingADownloadedSpeechModelDeletesItsFilesAndItsConsentOnly() = runTest {
+        // D117 step 2: Parakeet and its speech detector go; the speaker models and other files stay.
+        ModelPart.entries.flatMap { it.models }.forEach { install(it) }
+        val unrelated = File(paths.modelRoot, "models/other/keep").apply {
+            parentFile!!.mkdirs()
+            writeText("keep")
+        }
+        val repo = repository()
+        repo.recordConsent()
+        repo.refresh()
+        assertEquals(ModelStatus.Ready, repo.status.value[ModelPart.SPEECH])
+
+        val status = repo.remove(ModelPart.SPEECH)
+
+        ModelPart.SPEECH.models.forEach { assertFalse(it.directory(paths.modelRoot).exists()) }
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+        assertTrue(ModelCatalog.VOICEPRINT.ready(paths.modelRoot))
+        assertEquals("keep", unrelated.readText())
+        // No transcription downloads it again on its own: the row offers the download instead.
+        assertEquals(ModelStatus.Missing(consented = false), status[ModelPart.SPEECH])
+        assertFalse(repo.speechConsented())
+        assertEquals(ModelStatus.Ready, status[ModelPart.SPEAKERS])
+        assertTrue(repo.consented(ModelPart.SPEAKERS))
+    }
+
+    @Test fun removingOneSpeakerModelUnderTheLegacyGroupConsentKeepsTheOther() = runTest {
+        install(ModelCatalog.DIARIZATION)
+        install(ModelCatalog.VOICEPRINT)
+        settings.recordConsent(7, includeSpeech = false, includeOptional = true)
+        val repo = repository()
+        repo.refresh()
+
+        val status = repo.remove(ModelPart.VOICES)
+
+        assertFalse(ModelCatalog.VOICEPRINT.directory(paths.modelRoot).exists())
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+        assertEquals(ModelStatus.Missing(consented = false), status[ModelPart.VOICES])
+        assertEquals(ModelStatus.Ready, status[ModelPart.SPEAKERS])
+        assertTrue(repo.consented(ModelPart.SPEAKERS))
+        assertFalse(repo.consented(ModelPart.VOICES))
+    }
+
+    @Test fun aPartBeingDownloadedIsNeverRemoved() = runTest {
+        install(ModelCatalog.DIARIZATION)
+        val repo = repository()
+        repo.refresh()
+        repo.publishProgress(ModelPart.SPEAKERS, ModelStatus.Downloading(10, 1, 10))
+
+        assertTrue(runCatching { repo.remove(ModelPart.SPEAKERS) }.exceptionOrNull() is IllegalStateException)
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+    }
 }

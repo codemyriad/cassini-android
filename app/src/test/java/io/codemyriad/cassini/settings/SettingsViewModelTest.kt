@@ -72,6 +72,102 @@ class SettingsViewModelTest {
 
     private fun SettingsViewModel.now(): SettingsUiState = state.value
 
+    @get:org.junit.Rule val folder = org.junit.rules.TemporaryFolder()
+
+    /** A downloaded [part] with one file on disk, as the fake's [FakeSettingsPorts.removeModel] deletes it. */
+    private fun downloaded(part: ModelPart): java.io.File {
+        val file = java.io.File(folder.newFolder(part.name), "model.onnx").apply { writeText("weights") }
+        ports.modelFiles[part] = file.parentFile!!
+        ports.models.value = ports.models.value + (part to ModelStatus.Ready)
+        return file
+    }
+
+    @Test fun theFirstTapOnRemoveOnlyAsksAndCancelKeepsTheFiles() = runTest(dispatcher) {
+        // D117 step 1: "Remove…" opens confirmation 6 and deletes nothing; Cancel closes it, files intact.
+        val file = downloaded(ModelPart.SPEAKERS)
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEAKERS))
+        advanceUntilIdle()
+        assertEquals(ModelPartUi.SPEAKERS, vm.now().removeConfirm?.part)
+        assertTrue(file.isFile)
+        assertTrue(ports.removed.isEmpty())
+
+        vm.onEvent(SettingsEvent.DismissRemoveModel)
+        advanceUntilIdle()
+        assertEquals(null, vm.now().removeConfirm)
+        assertTrue(file.isFile)
+        assertTrue(ports.removed.isEmpty())
+        assertEquals(ModelStatusUi.Ready, vm.now().models.single { it.part == ModelPartUi.SPEAKERS }.status)
+    }
+
+    @Test fun onlyTheConfirmedSecondStepDeletesTheModelFiles() = runTest(dispatcher) {
+        val speakers = downloaded(ModelPart.SPEAKERS)
+        val voices = downloaded(ModelPart.VOICES)
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.ConfirmRemoveModel) // No confirmation is open: nothing happens.
+        advanceUntilIdle()
+        assertTrue(ports.removed.isEmpty())
+
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.VOICES))
+        advanceUntilIdle()
+        vm.onEvent(SettingsEvent.ConfirmRemoveModel)
+        advanceUntilIdle()
+        assertEquals(listOf(ModelPart.VOICES), ports.removed)
+        assertFalse(voices.exists())
+        assertTrue(speakers.isFile)
+        assertEquals(null, vm.now().removeConfirm)
+        assertEquals(ModelStatusUi.NotDownloaded, vm.now().models.single { it.part == ModelPartUi.VOICES }.status)
+        assertFalse(vm.now().speechRemovedFallback)
+    }
+
+    @Test fun aModelThatIsNotDownloadedHasNothingToRemove() = runTest(dispatcher) {
+        ports.models.value = mapOf(
+            ModelPart.SPEAKERS to Missing(false),
+            ModelPart.VOICES to ModelStatus.Downloading(5, 1, 20),
+        )
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEAKERS))
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.VOICES))
+        advanceUntilIdle()
+        assertEquals(null, vm.now().removeConfirm)
+    }
+
+    @Test fun removingTheSpeechModelInUseFallsBackToWhistleWithItsLine() = runTest(dispatcher) {
+        ports.speech.value = SpeechChoice(SpeechModel.PARAKEET, includedAvailable = true)
+        val file = downloaded(ModelPart.SPEECH)
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEECH))
+        advanceUntilIdle()
+        assertTrue(file.isFile)
+        assertFalse(vm.now().speechRemovedFallback)
+
+        vm.onEvent(SettingsEvent.ConfirmRemoveModel)
+        advanceUntilIdle()
+        assertFalse(file.exists())
+        assertEquals(SpeechModelUi.INCLUDED, vm.now().speechModel)
+        assertTrue(vm.now().speechRemovedFallback)
+
+        // Downloaded again: the line goes.
+        ports.models.value = ports.models.value + (ModelPart.SPEECH to ModelStatus.Ready)
+        advanceUntilIdle()
+        assertFalse(vm.now().speechRemovedFallback)
+    }
+
+    @Test fun removingTheSpeechModelInUseWithoutWhistleNeverClaimsWhistle() = runTest(dispatcher) {
+        // D117 / D75.2 (x86_64): no Whistle fallback and no removedFallback line; the model offers its download.
+        ports.speech.value = SpeechChoice(SpeechModel.PARAKEET, includedAvailable = false)
+        val file = downloaded(ModelPart.SPEECH)
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEECH))
+        advanceUntilIdle()
+        vm.onEvent(SettingsEvent.ConfirmRemoveModel)
+        advanceUntilIdle()
+        assertFalse(file.exists())
+        assertEquals(SpeechModelUi.PARAKEET, vm.now().speechModel)
+        assertFalse(vm.now().speechRemovedFallback)
+        assertEquals(ModelStatusUi.NotDownloaded, vm.now().models.single { it.part == ModelPartUi.SPEECH }.status)
+    }
+
     @Test fun speakerChoicesPersistBeforeOpeningOnlyTheMissingPart() = runTest(dispatcher) {
         ports.models.value = mapOf(ModelPart.SPEAKERS to Missing(false), ModelPart.VOICES to ModelStatus.Ready)
         val vm = viewModel()
@@ -648,6 +744,21 @@ class SettingsViewModelTest {
             speech.value = speech.value.copy(selected = model)
         }
         override val models = MutableStateFlow<Map<ModelPart, ModelStatus>>(emptyMap())
+
+        /** D117: each part's files on disk; [removeModel] deletes them as ModelRepository.remove does. */
+        val modelFiles = mutableMapOf<ModelPart, java.io.File>()
+        val removed = mutableListOf<ModelPart>()
+        override suspend fun removeModel(part: ModelPart) {
+            removed += part
+            modelFiles[part]?.deleteRecursively()
+            models.value = models.value + (part to Missing(false))
+            // As SpeechSelection: SpeechModel.chosen with the part no longer ready.
+            if (part == ModelPart.SPEECH) {
+                val now = speech.value
+                val selected = SpeechModel.chosen(null, now.includedAvailable, parakeetReady = false)
+                speech.value = now.copy(selected = selected)
+            }
+        }
         val voices = MutableStateFlow(0)
         val trash = MutableStateFlow(0)
         override val notices = MutableStateFlow(NoticeFacts())

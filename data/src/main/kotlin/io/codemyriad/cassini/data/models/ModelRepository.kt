@@ -116,7 +116,8 @@ private class NetworkFetcher(
  * The on-device models (docs/architecture.md, sections 4.6 and 5.6): which parts are installed under
  * [AppPaths.modelRoot], consent, the install plan and the install itself. [status] combines the readiness on disk
  * (read by [refresh]) with the progress of an install in flight, which [installBlocking] and the app's install owner
- * push. It is empty until the first [refresh]. There is no delete API: the design has no surface for it.
+ * push. It is empty until the first [refresh]. [remove] deletes a downloaded part (D117: only after the second step of
+ * HARMONY §7 confirmation 6 in Settings).
  *
  * Optional consent is stored per part; legacy `models.consentAt` authorizes both. Speech uses
  * `models.speechConsentAt` or installed Parakeet.
@@ -198,6 +199,21 @@ class ModelRepository(
     fun readyBlocking(part: ModelPart): Boolean {
         Threads.assertOffMain("ModelRepository.readyBlocking")
         return part.primary.ready(paths.modelRoot)
+    }
+
+    /**
+     * Removes the downloaded [part] (D117, HARMONY §7 confirmation 6): only Settings' confirmed second step calls it.
+     * The part's consent is withdrawn first, so no transcription downloads it again on its own (its row offers the
+     * download again), then every model of the part loses its marker (it is no longer ready, even if a later delete
+     * fails) and its directory. A part that is being downloaded or checked is refused with [IllegalStateException].
+     * Returns the new [status].
+     */
+    suspend fun remove(part: ModelPart): Map<ModelPart, ModelStatus> {
+        val shown = lock.withLock { inFlight[part] }
+        check(shown !is ModelStatus.Downloading && shown !is ModelStatus.Verifying) { "$part is being installed" }
+        settings.revokeConsent(part)
+        withContext(dispatchers.io) { removeModels(paths.modelRoot, part.models) }
+        return refresh()
     }
 
     /**

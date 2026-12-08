@@ -38,6 +38,13 @@ data class SettingsUiState(
     val experimentalUnlocked: Boolean = false,
     /** "Voice recorder" in Experimental features: the recorder integration and its Recorder row. */
     val voiceRecorderEnabled: Boolean = false,
+    /** D117: the downloaded model whose confirmation 6 ("Remove {model}?") is open; null when none is. */
+    val removeConfirm: ModelRowUi? = null,
+    /**
+     * D117: the speech model in use was removed and new meetings fall back to Whistle; shows
+     * `models.parakeetUltra.removedFallback`. Never set where Whistle is unavailable (D75.2).
+     */
+    val speechRemovedFallback: Boolean = false,
 )
 
 /**
@@ -97,6 +104,10 @@ val ModelStatusUi.canOpenDownload: Boolean
         ModelStatusUi.NotDownloaded, ModelStatusUi.Failed, ModelStatusUi.Pending -> true
         else -> false
     }
+
+/** D117: only a downloaded, verified part has "Remove…"; one being installed or missing has nothing to remove. */
+val ModelStatusUi.canRemove: Boolean
+    get() = this == ModelStatusUi.Ready
 
 val ModelStatusUi.isInstalling: Boolean
     get() = this is ModelStatusUi.Downloading || this == ModelStatusUi.Checking
