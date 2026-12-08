@@ -98,7 +98,7 @@ class MomentsTranscriptionTest {
         assertTrue(catalogue.notes.finishRecording(id, durationMs = 2_500L))
 
         // 2. Enqueue and run the production TranscriptionJob over RepositoryJobStorage.
-        assertEquals(EnqueueOutcome.Enqueued, catalogue.jobs.enqueue(id, JobKind.TRANSCRIBE))
+        assertTrue(catalogue.jobs.enqueue(id, JobKind.TRANSCRIBE) is EnqueueOutcome.Queued)
         assertTrue(catalogue.jobs.claimNext() is ClaimOutcome.Claimed)
 
         val job = TranscriptionJob(
