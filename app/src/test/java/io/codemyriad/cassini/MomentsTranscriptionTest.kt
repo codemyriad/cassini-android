@@ -90,7 +90,7 @@ class MomentsTranscriptionTest {
         val catalogue = graph.awaitCatalogue()
 
         // 1. Start a recording and mark moments during recording.
-        val id = catalogue.notes.startRecording("Field recording", "capture.opus", startedAt = 1_000L)
+        val id = catalogue.notes.createRecording("Field recording", 1_000L, "opus")
         val capture = File(root.note(id), "capture.opus")
         fixture.copyTo(capture)
         assertTrue(catalogue.notes.markMoment(id, 400L))
