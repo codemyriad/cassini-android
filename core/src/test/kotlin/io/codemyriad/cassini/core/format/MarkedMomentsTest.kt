@@ -160,20 +160,21 @@ class MarkedMomentsTest {
 
         val actualUx = migrated.manifest!!.getJSONObject("x").getJSONObject("codemyriad.io")
         val expectedUx = expected.getJSONObject("migratedX")
-        assertEquals(expectedUx.getJSONObject("passthrough").toString(), actualUx.getJSONObject("passthrough").toString())
+        assertEquals(
+            expectedUx.getJSONObject("passthrough").toString(),
+            actualUx.getJSONObject("passthrough").toString(),
+        )
         assertFalse(actualUx.getJSONObject("passthrough").has("moments"))
 
         val writtenMoments = actualUx.getJSONObject("meeting").getJSONArray("moments")
         val expectedMoments = expectedUx.getJSONObject("meeting").getJSONArray("moments")
         assertEquals(expectedMoments.length(), writtenMoments.length())
         for (i in 0 until expectedMoments.length()) {
-            assertEquals(
-                "migrated moment $i",
-                expectedMoments.getJSONObject(i).toString().length,
-                writtenMoments.getJSONObject(i).toString().length,
-            )
-            assertEquals(expectedMoments.getJSONObject(i).getString("id"), writtenMoments.getJSONObject(i).getString("id"))
-            assertEquals(expectedMoments.getJSONObject(i).getLong("atMs"), writtenMoments.getJSONObject(i).getLong("atMs"))
+            val expItem = expectedMoments.getJSONObject(i)
+            val actItem = writtenMoments.getJSONObject(i)
+            assertEquals("migrated moment $i", expItem.toString().length, actItem.toString().length)
+            assertEquals(expItem.getString("id"), actItem.getString("id"))
+            assertEquals(expItem.getLong("atMs"), actItem.getLong("atMs"))
         }
         assertFalse("placeholder label omitted on write", writtenMoments.getJSONObject(1).has("label"))
         assertEquals("legacy-ios", writtenMoments.getJSONObject(0).getJSONObject("futureMeta").getString("origin"))

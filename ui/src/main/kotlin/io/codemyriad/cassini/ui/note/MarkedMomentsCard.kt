@@ -35,8 +35,8 @@ import io.codemyriad.cassini.ui.R
 import io.codemyriad.cassini.ui.components.IconButton44
 import io.codemyriad.cassini.ui.format.Counts
 import io.codemyriad.cassini.ui.format.Durations
-import io.codemyriad.cassini.ui.theme.CassiniTheme
 import io.codemyriad.cassini.ui.theme.CassiniIcon
+import io.codemyriad.cassini.ui.theme.CassiniTheme
 import io.codemyriad.cassini.ui.theme.Glyph
 import kotlinx.collections.immutable.ImmutableList
 
@@ -109,13 +109,7 @@ private fun MarkedMomentRow(moment: MarkedMomentUi, onEvent: (NoteEvent) -> Unit
     val t = CassiniTheme.type
     val clock = Durations.clock(moment.atMs)
     val seekDescription = stringResource(R.string.ui_moments_seek_a11y, clock)
-    val preview = when {
-        !moment.label.isNullOrBlank() -> moment.label
-        !moment.speakerLabel.isNullOrBlank() && !moment.previewText.isNullOrBlank() ->
-            "${moment.speakerLabel}: ${moment.previewText}"
-        !moment.previewText.isNullOrBlank() -> moment.previewText
-        else -> null
-    }
+    val preview = momentPreviewText(moment)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -136,21 +130,9 @@ private fun MarkedMomentRow(moment: MarkedMomentUi, onEvent: (NoteEvent) -> Unit
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = clock,
-                style = t.monoTime,
-                color = c.accent,
-                maxLines = 1,
-                softWrap = false,
-            )
+            Text(text = clock, style = t.monoTime, color = c.accent, maxLines = 1, softWrap = false)
             if (preview != null) {
-                Text(
-                    text = preview,
-                    style = t.body14,
-                    color = c.text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(text = preview, style = t.body14, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         IconButton44(
@@ -163,4 +145,12 @@ private fun MarkedMomentRow(moment: MarkedMomentUi, onEvent: (NoteEvent) -> Unit
             tint = c.text2,
         )
     }
+}
+
+private fun momentPreviewText(moment: MarkedMomentUi): String? = when {
+    !moment.label.isNullOrBlank() -> moment.label
+    !moment.speakerLabel.isNullOrBlank() && !moment.previewText.isNullOrBlank() ->
+        "${moment.speakerLabel}: ${moment.previewText}"
+    !moment.previewText.isNullOrBlank() -> moment.previewText
+    else -> null
 }

@@ -86,23 +86,19 @@ internal object DocumentDerivation {
                 }
             },
             body = ReadingText.body(heard, { labels[it] ?: it }, bounded),
-            moments = document.manifest?.let {
-                document.markedMoments.mapIndexed { index, moment ->
-                    val stableId = moment.id.ifBlank {
-                        UUID.nameUUIDFromBytes("cassini-moment:${row.id}:$index:${moment.atMs}".toByteArray())
-                            .toString()
-                    }
-                    NoteMomentEntity(
-                        noteId = row.id,
-                        id = stableId,
-                        atMs = moment.atMs,
-                        label = moment.label,
-                        extraJson = moment.extraJson,
-                    )
-                }
-            },
+            moments = momentRows(row.id, document),
         )
     }
+
+    private fun momentRows(noteId: String, document: CassiniDocument): List<NoteMomentEntity>? =
+        document.manifest?.let {
+            document.markedMoments.mapIndexed { index, moment ->
+                val stableId = moment.id.ifBlank {
+                    UUID.nameUUIDFromBytes("cassini-moment:$noteId:$index:${moment.atMs}".toByteArray()).toString()
+                }
+                NoteMomentEntity(noteId, stableId, moment.atMs, moment.label, moment.extraJson)
+            }
+        }
 
     /** The document's own error: the I/O error of an unreadable file, or why its metadata is invalid. */
     private fun errorOf(document: CassiniDocument): String? = when (document.documentState) {

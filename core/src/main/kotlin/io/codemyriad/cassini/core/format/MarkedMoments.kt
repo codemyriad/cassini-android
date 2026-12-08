@@ -44,6 +44,7 @@ data class MarkResult(
  * - Meetings without `moments` preserve absence (never normalized to `[]`).
  * - Legacy `x["gocassini.com"].notes` (D32) stays untouched.
  */
+@Suppress("TooManyFunctions") // D116 read/write/normalize/dedupe/remove helpers
 object MarkedMoments {
     const val KEY = "moments"
     const val DEDUPE_WINDOW_MS = 1_000L
@@ -54,14 +55,15 @@ object MarkedMoments {
     private val LEGACY_MOMENT_AT = Regex("^Moment at \\d+:\\d{2}(?::\\d{2})?$")
     private val KNOWN_KEYS = setOf("id", "atMs", "label")
     private val PREFIX_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'--'HH.mm'-'").withZone(ZoneOffset.UTC)
+    private val LOCAL_PREFIX_PATTERN = Regex("^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}):([0-9]{2}).*")
     private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
     /** Strips blank/whitespace-only labels and legacy iOS placeholder strings; preserves user labels. */
     fun normalizeLabel(raw: String?): String? {
         val trimmed = raw?.trim().orEmpty()
-        if (trimmed.isEmpty()) return null
-        if (trimmed == LEGACY_PLACEHOLDER || LEGACY_MOMENT_AT.matches(trimmed)) return null
-        return trimmed
+        return trimmed.takeUnless {
+            it.isEmpty() || it == LEGACY_PLACEHOLDER || LEGACY_MOMENT_AT.matches(it)
+        }
     }
 
     /** Inserts a moment at [atMs] unless an existing moment is within [DEDUPE_WINDOW_MS] (strictly `< 1000` ms). */
@@ -92,26 +94,28 @@ object MarkedMoments {
 
     /** Reads marked moments from [manifest]'s `x["codemyriad.io"]` (schema 1), accepting `passthrough.moments`. */
     fun of(manifest: JSONObject?): List<MarkedMoment> {
-        val ux = uxObject(manifest) ?: return emptyList()
-        val array = ux.optJSONObject("meeting")?.optJSONArray(KEY)
-            ?: ux.optJSONObject("passthrough")?.optJSONArray(KEY)
-            ?: return emptyList()
-        return parseArray(array)
+        val ux = uxObject(manifest)
+        val array = ux?.optJSONObject("meeting")?.optJSONArray(KEY)
+            ?: ux?.optJSONObject("passthrough")?.optJSONArray(KEY)
+        return if (array != null) parseArray(array) else emptyList()
     }
 
     /** Parses a JSON array of moment objects into ascending-sorted [MarkedMoment]s. */
-    fun parseArray(array: JSONArray): List<MarkedMoment> {
-        val parsed = ArrayList<MarkedMoment>(array.length())
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
-            val atMs = item.optionalInteger("atMs") ?: continue
-            val id = (item.opt("id") as? String)?.trim().orEmpty()
-            val label = normalizeLabel(item.opt("label") as? String)
-            val extra = extractExtra(item)
-            parsed += MarkedMoment(id = id, atMs = atMs, label = label, extraJson = extra)
-        }
-        return parsed.sortedBy { it.atMs }
-    }
+    fun parseArray(array: JSONArray): List<MarkedMoment> =
+        (0 until array.length()).mapNotNull { i ->
+            val item = array.optJSONObject(i)
+            val atMs = item?.optionalInteger("atMs")
+            if (item != null && atMs != null) {
+                MarkedMoment(
+                    id = (item.opt("id") as? String)?.trim().orEmpty(),
+                    atMs = atMs,
+                    label = normalizeLabel(item.opt("label") as? String),
+                    extraJson = extractExtra(item),
+                )
+            } else {
+                null
+            }
+        }.sortedBy { it.atMs }
 
     /**
      * Writes [moments] into [manifest]'s `x["codemyriad.io"].meeting.moments` in place.
@@ -129,24 +133,20 @@ object MarkedMoments {
     ) {
         val x = manifest.optJSONObject("x")
         val existingUx = x?.optJSONObject(X_DOMAIN)
-        if (existingUx != null) {
-            if ((existingUx.opt("schema") as? Number)?.toLong() != X_SCHEMA) return
-            existingUx.optJSONObject("passthrough")?.let { passthrough ->
-                passthrough.remove(KEY)
-                if (passthrough.length() == 0) existingUx.remove("passthrough")
+        when {
+            existingUx != null && (existingUx.opt("schema") as? Number)?.toLong() == X_SCHEMA -> {
+                existingUx.optJSONObject("passthrough")?.let { passthrough ->
+                    passthrough.remove(KEY)
+                    if (passthrough.length() == 0) existingUx.remove("passthrough")
+                }
+                val meeting = existingUx.optJSONObject("meeting") ?: JSONObject().also { existingUx.put("meeting", it) }
+                if (moments.isEmpty()) meeting.remove(KEY) else meeting.put(KEY, toJsonArray(moments, newId))
             }
-            val meeting = existingUx.optJSONObject("meeting") ?: JSONObject().also { existingUx.put("meeting", it) }
-            if (moments.isEmpty()) {
-                meeting.remove(KEY)
-            } else {
-                meeting.put(KEY, toJsonArray(moments, newId))
+            existingUx == null && moments.isNotEmpty() -> {
+                val container = x ?: JSONObject().also { manifest.put("x", it) }
+                container.put(X_DOMAIN, buildSchemaOneUx(manifest, toJsonArray(moments, newId)))
             }
-            return
         }
-        if (moments.isEmpty()) return
-        val container = x ?: JSONObject().also { manifest.put("x", it) }
-        val ux = buildSchemaOneUx(manifest, toJsonArray(moments, newId))
-        container.put(X_DOMAIN, ux)
     }
 
     /** Serializes [moments] to a sorted JSONArray, assigning UUIDs for blank ids and omitting null/placeholder labels. */
@@ -219,15 +219,10 @@ object MarkedMoments {
     }
 
     private fun deriveNamePrefix(meeting: JSONObject?): String {
-        val local = meeting?.optString("recordedAtLocal").orEmpty()
-        if (local.length >= 16 && local[4] == '-' && local[7] == '-' && local[10] == 'T' && local[13] == ':') {
-            val date = local.substring(0, 10)
-            val hh = local.substring(11, 13)
-            val mm = local.substring(14, 16)
-            val candidate = "$date--$hh.$mm-"
-            if (candidate.matches(Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}--[0-9]{2}\\.[0-9]{2}-$"))) {
-                return candidate
-            }
+        val localMatch = LOCAL_PREFIX_PATTERN.matchEntire(meeting?.optString("recordedAtLocal").orEmpty())
+        if (localMatch != null) {
+            val (date, hh, mm) = localMatch.destructured
+            return "$date--$hh.$mm-"
         }
         val utc = meeting?.optString("recordedAtUtc")?.ifEmpty { null }
             ?: meeting?.optString("createdAtUtc")?.ifEmpty { null }
@@ -244,21 +239,23 @@ object MarkedMoments {
     private fun projectSpeakers(manifestSpeakers: JSONArray?): JSONArray {
         val out = JSONArray()
         if (manifestSpeakers == null) return out
-        for (i in 0 until manifestSpeakers.length()) {
-            val sp = manifestSpeakers.optJSONObject(i) ?: continue
-            val id = sp.optString("id").ifEmpty { continue }
-            val provenance = sp.optString("provenance").takeIf {
-                it in setOf("user", "recognised", "unnamed", "source")
-            } ?: "user"
-            val label = sp.optString("label").ifEmpty { id }
-            val colourIndex = sp.optionalInteger("colourIndex") ?: i.toLong()
-            val entry = JSONObject()
-                .put("id", id)
-                .put("name", if (provenance == "unnamed") JSONObject.NULL else label)
-                .put("provenance", provenance)
-                .put("colourIndex", colourIndex)
-            if (sp.opt(SpeakerBackground.KEY) == true) entry.put(SpeakerBackground.KEY, true)
-            out.put(entry)
+        (0 until manifestSpeakers.length()).forEach { i ->
+            val sp = manifestSpeakers.optJSONObject(i)
+            val id = sp?.optString("id").orEmpty()
+            if (sp != null && id.isNotEmpty()) {
+                val provenance = sp.optString("provenance").takeIf {
+                    it in setOf("user", "recognised", "unnamed", "source")
+                } ?: "user"
+                val label = sp.optString("label").ifEmpty { id }
+                val colourIndex = sp.optionalInteger("colourIndex") ?: i.toLong()
+                val entry = JSONObject()
+                    .put("id", id)
+                    .put("name", if (provenance == "unnamed") JSONObject.NULL else label)
+                    .put("provenance", provenance)
+                    .put("colourIndex", colourIndex)
+                if (sp.opt(SpeakerBackground.KEY) == true) entry.put(SpeakerBackground.KEY, true)
+                out.put(entry)
+            }
         }
         return out
     }

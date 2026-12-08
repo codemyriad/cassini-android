@@ -417,26 +417,19 @@ class DocumentRepository(
     }
 
     private fun copyAvailableAudio(row: NoteEntity, file: File, dest: Uri): ExportOutcome {
-        val document = if (row.audioKind == AudioKind.DOCUMENT) {
-            DocumentSignature.of(file)?.let { readLocked(file, it) }
-        } else {
-            null
-        }
-        val ok = document?.takeIf { it.documentState == DocumentState.OK }
+        val ok = readOkDocument(row, file)
         val pendingStart = ok?.let { doc -> row.userStart()?.takeIf { doc.meetingTime != it } }
-        val roomMoments = if (ok != null) notes.momentsBlocking(row.id).map { it.toMarkedMoment() } else emptyList()
-        val pendingMoments = ok != null && roomMoments != ok.markedMoments
-        val captureStart = if (ok != null && ok.meetingTime?.source !in STATED_STARTS) {
-            row.captureProvenance(ok).start?.let(Instant::ofEpochMilli)
-        } else {
-            null
+        val pendingMoments = ok?.let { doc ->
+            notes.momentsBlocking(row.id).map { it.toMarkedMoment() }.takeIf { it != doc.markedMoments }
         }
+        val captureStart = ok?.takeIf { it.meetingTime?.source !in STATED_STARTS }
+            ?.let { row.captureProvenance(it).start?.let(Instant::ofEpochMilli) }
         return when {
             ok != null && pendingStart != null -> exportStaged(dest) { output ->
                 CassiniDocument.withStartedAt(file, ok, pendingStart.value, output)
             }
-            ok != null && pendingMoments -> exportStaged(dest) { output ->
-                CassiniDocument.withMoments(file, ok, roomMoments, output)
+            ok != null && pendingMoments != null -> exportStaged(dest) { output ->
+                CassiniDocument.withMoments(file, ok, pendingMoments, output)
             }
             ok != null && captureStart != null -> exportStaged(dest) { output ->
                 CassiniDocument.withRecordedAtUtc(file, ok, captureStart, output)
@@ -444,6 +437,13 @@ class DocumentRepository(
             else -> writeTo(dest) { out -> file.inputStream().use { it.copyTo(out) } }
         }
     }
+
+    private fun readOkDocument(row: NoteEntity, file: File): CassiniDocument? =
+        if (row.audioKind == AudioKind.DOCUMENT) {
+            DocumentSignature.of(file)?.let { readLocked(file, it) }?.takeIf { it.documentState == DocumentState.OK }
+        } else {
+            null
+        }
 
     /** Stage the annotated copy; never change a running job's canonical file or checkpoint signature. */
     private fun exportStaged(dest: Uri, stage: (File) -> Unit): ExportOutcome {

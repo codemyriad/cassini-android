@@ -248,32 +248,28 @@ class NoteRepository(
      * with no running job persists the updated moments in the background (`DocumentRepository.writeMoments`).
      */
     suspend fun markMoment(id: String, atMs: Long): Boolean {
-        val row = notes.note(id) ?: return false
-        val existing = notes.moments(id).map {
-            io.codemyriad.cassini.core.format.MarkedMoment(
-                id = it.id,
-                atMs = it.atMs,
-                label = it.label,
-                extraJson = it.extraJson,
+        val row = notes.note(id)
+        val existing = if (row != null) {
+            notes.moments(id).map {
+                io.codemyriad.cassini.core.format.MarkedMoment(it.id, it.atMs, it.label, it.extraJson)
+            }
+        } else {
+            emptyList()
+        }
+        val result = if (row != null) io.codemyriad.cassini.core.format.MarkedMoments.mark(existing, atMs) else null
+        val added = if (result != null && result.added) {
+            val existingIds = existing.mapTo(HashSet()) { it.id }
+            result.moments.first { it.id !in existingIds }
+        } else {
+            null
+        }
+        if (row != null && added != null) {
+            notes.insertMoment(
+                io.codemyriad.cassini.data.db.NoteMomentEntity(id, added.id, added.atMs, added.label, added.extraJson),
             )
+            persistMomentsIfWritable(row)
         }
-        val result = io.codemyriad.cassini.core.format.MarkedMoments.mark(existing, atMs)
-        if (!result.added) return false
-        val existingIds = existing.mapTo(HashSet()) { it.id }
-        val added = result.moments.first { it.id !in existingIds }
-        notes.insertMoment(
-            io.codemyriad.cassini.data.db.NoteMomentEntity(
-                noteId = id,
-                id = added.id,
-                atMs = added.atMs,
-                label = added.label,
-                extraJson = added.extraJson,
-            ),
-        )
-        if (row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK && jobs.job(id) == null) {
-            background.launch(dispatchers.io) { documents.writeMoments(id) }
-        }
-        return true
+        return added != null
     }
 
     /**
@@ -281,12 +277,16 @@ class NoteRepository(
      * deleted. An OK document with no running job persists the removal in the background.
      */
     suspend fun removeMoment(id: String, momentId: String): Boolean {
-        val row = notes.note(id) ?: return false
-        if (notes.deleteMoment(id, momentId) == 0) return false
-        if (row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK && jobs.job(id) == null) {
-            background.launch(dispatchers.io) { documents.writeMoments(id) }
+        val row = notes.note(id)
+        val removed = row != null && notes.deleteMoment(id, momentId) > 0
+        if (removed && row != null) persistMomentsIfWritable(row)
+        return removed
+    }
+
+    private suspend fun persistMomentsIfWritable(row: NoteEntity) {
+        if (row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK && jobs.job(row.id) == null) {
+            background.launch(dispatchers.io) { documents.writeMoments(row.id) }
         }
-        return true
     }
 
     /**

@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import io.codemyriad.cassini.ui.recording.CaptureFormat as CaptureFormatUi
 
 /** What the Recording ViewModel reads and changes (features.md section 2); [GraphRecordingPorts] binds it. */
+@Suppress("TooManyFunctions") // one function per Recording screen action
 interface RecordingPorts {
     val state: StateFlow<RecordingState>
 
@@ -68,6 +69,7 @@ interface RecordingPorts {
 }
 
 /** [RecordingPorts] over the app's graph. */
+@Suppress("TooManyFunctions") // implements RecordingPorts
 class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
     private val controller get() = graph.recording
 

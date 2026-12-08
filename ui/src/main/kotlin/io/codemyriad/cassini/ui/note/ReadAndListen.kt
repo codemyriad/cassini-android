@@ -433,38 +433,60 @@ private fun Turn(
                 onSpeaker = if (turn.renamable) ({ onEvent(NoteEvent.SpeakerTap(inline.speakerId)) }) else null,
             )
         }
-        var menuOpen by remember { mutableStateOf(false) }
-        Box {
-            TurnParagraph(
-                words = turn.words,
-                activeIndex = activeIndex,
-                onWordTap = { onEvent(NoteEvent.WordTap(WordRef(turn.id, it))) },
-                modifier = Modifier
-                    .then(if (onParagraphPlaced != null) Modifier.onGloballyPositioned(onParagraphPlaced) else Modifier)
-                    .padding(top = if (suggestion != null) 6.dp else ParagraphGap),
-                mode = TurnMode.Read,
-                matches = matches,
-                onPlayFromStart = { onEvent(NoteEvent.PlayTurn(turn.id)) },
-                onMarkMoment = { onEvent(NoteEvent.MarkTurnMoment(turn.id)) },
-                onLongPress = { menuOpen = true },
-                onActiveLine = onActiveLine,
+        TurnParagraphWithMenu(
+            turn = turn,
+            activeIndex = activeIndex,
+            matches = matches,
+            hasSuggestion = suggestion != null,
+            onEvent = onEvent,
+            onActiveLine = onActiveLine,
+            onParagraphPlaced = onParagraphPlaced,
+        )
+    }
+}
+
+@Composable
+@Suppress("LongParameterList")
+private fun TurnParagraphWithMenu(
+    turn: TurnUi,
+    activeIndex: Int?,
+    matches: TurnMatches,
+    hasSuggestion: Boolean,
+    onEvent: (NoteEvent) -> Unit,
+    onActiveLine: ((Float) -> Unit)?,
+    onParagraphPlaced: ((LayoutCoordinates) -> Unit)?,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        TurnParagraph(
+            words = turn.words,
+            activeIndex = activeIndex,
+            onWordTap = { onEvent(NoteEvent.WordTap(WordRef(turn.id, it))) },
+            modifier = Modifier
+                .then(if (onParagraphPlaced != null) Modifier.onGloballyPositioned(onParagraphPlaced) else Modifier)
+                .padding(top = if (hasSuggestion) 6.dp else ParagraphGap),
+            mode = TurnMode.Read,
+            matches = matches,
+            onPlayFromStart = { onEvent(NoteEvent.PlayTurn(turn.id)) },
+            onMarkMoment = { onEvent(NoteEvent.MarkTurnMoment(turn.id)) },
+            onLongPress = { menuOpen = true },
+            onActiveLine = onActiveLine,
+        )
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.ui_moments_mark_this)) },
+                leadingIcon = {
+                    CassiniIcon(Glyph.Bookmark, 18.dp, 1.8f, CassiniTheme.colors.ink, contentDescription = null)
+                },
+                onClick = {
+                    menuOpen = false
+                    onEvent(NoteEvent.MarkTurnMoment(turn.id))
+                },
+                modifier = Modifier.testTag("turn-mark-moment-${turn.id}"),
             )
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.ui_moments_mark_this)) },
-                    leadingIcon = {
-                        CassiniIcon(Glyph.Bookmark, 18.dp, 1.8f, CassiniTheme.colors.ink, contentDescription = null)
-                    },
-                    onClick = {
-                        menuOpen = false
-                        onEvent(NoteEvent.MarkTurnMoment(turn.id))
-                    },
-                    modifier = Modifier.testTag("turn-mark-moment-${turn.id}"),
-                )
-            }
         }
     }
 }
