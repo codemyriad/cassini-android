@@ -45,9 +45,7 @@ internal object DocumentDerivation {
         val selected = (select ?: row.selectedVariant)?.takeIf { id -> readable.any { it.first == id } }
         val shown = readable.firstOrNull { it.first == (selected ?: document.defaultId) } ?: readable.firstOrNull()
         val shownWords = shown?.second.orEmpty()
-        val labels = shownWords.map { it.speaker }.distinct().withIndex().associate { (ordinal, id) ->
-            id to (DefaultLabels.stored(id, document.speakerLabel(id)) ?: "Speaker ${ordinal + 1}")
-        }
+        val labels = speakerLabels(shownWords, document)
         val bounded = wordEndsBoundedByAudio(document)
         // Background voices (D112 / L-86) stay out of the searchable body and the preview.
         val background = document.backgroundSpeakers
@@ -90,17 +88,26 @@ internal object DocumentDerivation {
                 }
             },
             body = ReadingText.body(heard, { labels[it] ?: it }, bounded),
-            moments = if (keepLocalMoments) null else momentRows(row.id, document),
+            moments = momentRows(row.id, document, keepLocalMoments),
         )
     }
 
-    private fun momentRows(noteId: String, document: CassiniDocument): List<NoteMomentEntity>? =
-        document.manifest?.let {
-            document.markedMoments.mapIndexed { index, moment ->
-                val stableId = moment.id.ifBlank {
-                    UUID.nameUUIDFromBytes("cassini-moment:$noteId:$index:${moment.atMs}".toByteArray()).toString()
+    private fun speakerLabels(words: List<Word>, document: CassiniDocument): Map<String, String> =
+        words.map { it.speaker }.distinct().withIndex().associate { (ordinal, id) ->
+            id to (DefaultLabels.stored(id, document.speakerLabel(id)) ?: "Speaker ${ordinal + 1}")
+        }
+
+    private fun momentRows(noteId: String, document: CassiniDocument, keepLocalMoments: Boolean): List<NoteMomentEntity>? =
+        if (keepLocalMoments) {
+            null
+        } else {
+            document.manifest?.let {
+                document.markedMoments.mapIndexed { index, moment ->
+                    val stableId = moment.id.ifBlank {
+                        UUID.nameUUIDFromBytes("cassini-moment:$noteId:$index:${moment.atMs}".toByteArray()).toString()
+                    }
+                    NoteMomentEntity(noteId, stableId, moment.atMs, moment.label, moment.extraJson)
                 }
-                NoteMomentEntity(noteId, stableId, moment.atMs, moment.label, moment.extraJson)
             }
         }
 

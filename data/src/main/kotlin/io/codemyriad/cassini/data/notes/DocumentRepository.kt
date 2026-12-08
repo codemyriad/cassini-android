@@ -70,7 +70,7 @@ data class TranscriptExport(
  * came from, so a note whose file did not change opens without reading it (the FAST NOTE OPENING rule).
  */
 // One repository per storage area keeps the note-directory rules in one place.
-@Suppress("TooManyFunctions", "LongParameterList")
+@Suppress("TooManyFunctions", "LargeClass", "LongParameterList")
 class DocumentRepository(
     private val database: CassiniDatabase,
     private val paths: AppPaths,
@@ -660,6 +660,12 @@ class DocumentRepository(
             if (selectNewDefault) document.defaultId else null,
             removeJob = true,
         ) ?: return AdoptOutcome.NoNote
+        adoptPendingMetadata(noteId, file, written, document)
+        dir.listFiles().orEmpty().filter { it.isFile && NoteFiles.isPreviousAudio(it.name) }.forEach { it.delete() }
+        return AdoptOutcome.Adopted(document.documentState)
+    }
+
+    private fun adoptPendingMetadata(noteId: String, file: File, written: NoteCache, document: CassiniDocument) {
         // A rename made while the job ran set title_dirty; adopt writes that title into the document. The first seal of
         // a plain Ogg Opus file keeps the file's own TITLE tag, so adopt also aligns a tag that differs.
         val tagDiffers = titleTag(document) != written.note.title
@@ -668,22 +674,18 @@ class DocumentRepository(
         }
         // A start set before or while the job ran (D112) goes into the new document too, over the retitled file.
         if (written.note.startNotInDocument()) {
-            val current = DocumentSignature.of(file)?.let { readLocked(file, it) }
+            val current = readOkFile(file)
             val row = notes.noteBlocking(noteId)
-            if (current?.documentState == DocumentState.OK && row != null) {
-                guarded { writeStartDocument(noteId, row, current) }
-            }
+            if (current != null && row != null) guarded { writeStartDocument(noteId, row, current) }
         }
         // Marked moments edited before or between seal and adopt (D116) go into the new document too.
         if (notes.noteBlocking(noteId)?.momentsDirty == true) {
-            val current = DocumentSignature.of(file)?.let { readLocked(file, it) }
-            if (current?.documentState == DocumentState.OK) {
-                guarded { writeMomentsDocument(noteId, current) }
-            }
+            readOkFile(file)?.let { current -> guarded { writeMomentsDocument(noteId, current) } }
         }
-        dir.listFiles().orEmpty().filter { it.isFile && NoteFiles.isPreviousAudio(it.name) }.forEach { it.delete() }
-        return AdoptOutcome.Adopted(document.documentState)
     }
+
+    private fun readOkFile(file: File): CassiniDocument? =
+        DocumentSignature.of(file)?.let { readLocked(file, it) }?.takeIf { it.documentState == DocumentState.OK }
 
     /**
      * Writes [row]'s title into [document] when its `meeting.title` or its first `TITLE` tag differs; otherwise only

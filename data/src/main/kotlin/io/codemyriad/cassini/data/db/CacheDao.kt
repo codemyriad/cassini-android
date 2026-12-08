@@ -57,9 +57,11 @@ abstract class CacheDao {
         insertVariants(cache.variants)
         insertSpeakers(cache.speakers)
         insertWords(cache.words)
-        cache.moments?.let { moments ->
-            deleteMoments(noteId)
-            if (moments.isNotEmpty()) insertMoments(moments)
+        if (!cache.note.momentsDirty) {
+            cache.moments?.let { moments ->
+                deleteMoments(noteId)
+                if (moments.isNotEmpty()) insertMoments(moments)
+            }
         }
         if (updateText(noteId, cache.note.title, cache.body) == 0) {
             insertText(NoteTextEntity(noteId = noteId, title = cache.note.title, body = cache.body))
@@ -107,9 +109,11 @@ abstract class CacheDao {
         insertVariantsBlocking(cache.variants)
         insertSpeakersBlocking(cache.speakers)
         insertWordsBlocking(cache.words)
-        cache.moments?.let { moments ->
-            deleteMomentsBlocking(noteId)
-            if (moments.isNotEmpty()) insertMomentsBlocking(moments)
+        if (!cache.note.momentsDirty) {
+            cache.moments?.let { moments ->
+                deleteMomentsBlocking(noteId)
+                if (moments.isNotEmpty()) insertMomentsBlocking(moments)
+            }
         }
         if (updateTextBlocking(noteId, cache.note.title, cache.body) == 0) {
             insertTextBlocking(NoteTextEntity(noteId = noteId, title = cache.note.title, body = cache.body))
