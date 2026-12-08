@@ -82,7 +82,8 @@ private fun SpeakerModels(state: SettingsUiState, onEvent: (SettingsEvent) -> Un
                     trailing = SettingsTrailing.Status(modelStatusLabel(row.status), Tone.Plain),
                     onClick = { onEvent(SettingsEvent.OpenModel(row.part)) }.takeIf { row.status.canOpenDownload },
                 )
-                if (row.status.canRemove) ModelOptions(row.part, onEvent, Modifier.padding(end = 4.dp))
+                val removable = row.status.canRemove && !state.modelsInUse
+                if (removable) ModelOptions(row.part, onEvent, Modifier.padding(end = 4.dp))
             }
         }
         SettingsRow(

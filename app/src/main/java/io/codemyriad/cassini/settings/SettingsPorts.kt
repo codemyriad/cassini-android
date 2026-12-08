@@ -95,6 +95,9 @@ interface SettingsPorts {
     /** Deletes a downloaded part's files (D117); only the confirmed second step of confirmation 6 calls it. */
     suspend fun removeModel(part: ModelPart) { error("Model removal is unavailable") }
 
+    /** D117: a transcription or precomputation holds the models; [removeModel] would refuse. */
+    val modelsInUse: Flow<Boolean> get() = flowOf(false)
+
     /** The number of saved voices. */
     fun voices(): Flow<Int>
 
@@ -167,6 +170,8 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
     override suspend fun removeModel(part: ModelPart) {
         graph.models.remove(part)
     }
+
+    override val modelsInUse: Flow<Boolean> get() = graph.models.inUse
 
     override fun voices(): Flow<Int> = flow { emitAll(graph.awaitCatalogue().voices.people()) }.map { it.voices.size }
 

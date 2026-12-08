@@ -71,7 +71,7 @@ private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEven
     val selected = state.speechModel == model && !state.speechChecking
     val choose = { onEvent(SettingsEvent.ChooseSpeech(model)) }
     // D117: a downloaded Parakeet has its options menu ("Remove…") after the radio row; Whistle is bundled, so none.
-    val removable = !included && !state.speechChecking && part?.status?.canRemove == true
+    val removable = !included && !state.speechChecking && !state.modelsInUse && part?.status?.canRemove == true
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         SpeechChoiceContent(state, model, part, selected, enabled, choose, Modifier.weight(1f))
         if (removable) ModelOptions(ModelPartUi.SPEECH, onEvent, Modifier.padding(top = 4.dp, end = 4.dp))

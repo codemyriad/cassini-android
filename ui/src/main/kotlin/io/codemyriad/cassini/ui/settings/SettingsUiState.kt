@@ -45,6 +45,8 @@ data class SettingsUiState(
      * `models.parakeetUltra.removedFallback`. Never set where Whistle is unavailable (D75.2).
      */
     val speechRemovedFallback: Boolean = false,
+    /** D117: a transcription or precomputation is reading the model files, so no model row offers "Remove…". */
+    val modelsInUse: Boolean = false,
 )
 
 /**

@@ -168,6 +168,32 @@ class SettingsViewModelTest {
         assertEquals(ModelStatusUi.NotDownloaded, vm.now().models.single { it.part == ModelPartUi.SPEECH }.status)
     }
 
+    @Test fun noModelIsOfferedForRemovalWhileATranscriptionReadsTheModels() = runTest(dispatcher) {
+        // D117 review: a running job holds the models, so "Remove…" is not offered and an open dialog closes.
+        val file = downloaded(ModelPart.SPEAKERS)
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEAKERS))
+        advanceUntilIdle()
+        assertEquals(ModelPartUi.SPEAKERS, vm.now().removeConfirm?.part)
+
+        ports.modelsInUse.value = true
+        advanceUntilIdle()
+        assertTrue(vm.now().modelsInUse)
+        assertEquals(null, vm.now().removeConfirm)
+        vm.onEvent(SettingsEvent.ConfirmRemoveModel)
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEAKERS))
+        advanceUntilIdle()
+        assertEquals(null, vm.now().removeConfirm)
+        assertTrue(ports.removed.isEmpty())
+        assertTrue(file.exists())
+
+        ports.modelsInUse.value = false
+        advanceUntilIdle()
+        vm.onEvent(SettingsEvent.RemoveModel(ModelPartUi.SPEAKERS))
+        advanceUntilIdle()
+        assertEquals(ModelPartUi.SPEAKERS, vm.now().removeConfirm?.part)
+    }
+
     @Test fun speakerChoicesPersistBeforeOpeningOnlyTheMissingPart() = runTest(dispatcher) {
         ports.models.value = mapOf(ModelPart.SPEAKERS to Missing(false), ModelPart.VOICES to ModelStatus.Ready)
         val vm = viewModel()
@@ -748,6 +774,7 @@ class SettingsViewModelTest {
         /** D117: each part's files on disk; [removeModel] deletes them as ModelRepository.remove does. */
         val modelFiles = mutableMapOf<ModelPart, java.io.File>()
         val removed = mutableListOf<ModelPart>()
+        override val modelsInUse = MutableStateFlow(false)
         override suspend fun removeModel(part: ModelPart) {
             removed += part
             modelFiles[part]?.deleteRecursively()

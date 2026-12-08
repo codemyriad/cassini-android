@@ -137,7 +137,11 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
     /** D117: the part whose confirmation 6 is open, and whether the speech model in use fell back to Whistle. */
     private val removeConfirm = MutableStateFlow<ModelPartUi?>(null)
     private val removedFallback = MutableStateFlow(false)
-    private val removal = combine(removeConfirm, removedFallback) { confirm, fallback -> confirm to fallback }
+    private val removal = combine(
+        removeConfirm,
+        removedFallback,
+        ports.modelsInUse.onStart { emit(false) }.catch { emit(false) },
+    ) { confirm, fallback, inUse -> Triple(confirm, fallback, inUse) }
 
     private val experimental = ports.experimental.onStart { emit(ExperimentalChoices()) }.catch { error ->
         Log.w(TAG, "Cannot read the experimental features", error)
@@ -150,11 +154,13 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         experimental,
         removal,
     ) { base, speakers, totals, experimental, removal ->
-        val (confirm, fallback) = removal
+        val (confirm, fallback, inUse) = removal
         val speechRow = base.models.firstOrNull { it.part == ModelPartUi.SPEECH }
         base.copy(
-            // The dialog closes by itself if the part stops being removable (a reinstall started elsewhere).
-            removeConfirm = base.models.firstOrNull { it.part == confirm && it.status.canRemove },
+            // The dialog closes by itself if the part stops being removable (a reinstall started elsewhere) or a
+            // transcription starts reading the models (the repository would refuse the removal).
+            removeConfirm = base.models.firstOrNull { it.part == confirm && it.status.canRemove }.takeUnless { inUse },
+            modelsInUse = inUse,
             // Shown until the speech model is downloaded again, and only while new meetings really use Whistle.
             speechRemovedFallback = fallback && speechRow?.status?.canRemove != true &&
                 base.speechModel == SpeechModelUi.INCLUDED && base.includedAvailable,
@@ -221,7 +227,10 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
 
     /** D117 step 1: opens confirmation 6 for a downloaded part; nothing is deleted. */
     private fun askToRemove(part: ModelPartUi) {
-        if (state.value.models.firstOrNull { it.part == part }?.status?.canRemove == true) removeConfirm.value = part
+        val current = state.value
+        if (!current.modelsInUse && current.models.firstOrNull { it.part == part }?.status?.canRemove == true) {
+            removeConfirm.value = part
+        }
     }
 
     /**
@@ -233,16 +242,17 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         val current = state.value
         val row = current.removeConfirm ?: return
         removeConfirm.value = null
-        val inUse = row.part == ModelPartUi.SPEECH &&
+        val selectedSpeech = row.part == ModelPartUi.SPEECH &&
             current.speechModel == SpeechModelUi.PARAKEET
         val part = ModelPart.entries.single { Notices.partUi(it) == row.part }
         viewModelScope.launch {
             try {
                 ports.removeModel(part)
-                if (inUse && current.includedAvailable) removedFallback.value = true
+                if (selectedSpeech && current.includedAvailable) removedFallback.value = true
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                // ModelsInUseException: a transcription started after the dialog closed; nothing was deleted.
                 Log.w(TAG, "Cannot remove the $part model", error)
             }
         }

@@ -833,6 +833,23 @@ class AppGraph(context: Context, val config: Config) {
         onWords: (doneMs: Long, words: List<Word>) -> Unit,
     ): LivePrecomputeSession {
         recorderLivePrecompute.getAndSet(null)?.awaitStopped()
+        // D117: the worker holds the models until it stops, so Settings cannot remove files it still reads.
+        val modelUse = models.use()
+        val precomputer = try {
+            newRecorderLivePrecomputer(partFile, onWords)
+        } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
+            modelUse.close()
+            throw error
+        }
+        precomputer.invokeOnStopped { modelUse.close() }
+        recorderLivePrecompute.getAndSet(precomputer)?.preempt()
+        return LivePrecomputeHandle(precomputer, recorderLivePrecompute)
+    }
+
+    private suspend fun newRecorderLivePrecomputer(
+        partFile: File,
+        onWords: (doneMs: Long, words: List<Word>) -> Unit,
+    ): RecorderLivePrecomputer {
         val catalogue = awaitCatalogue()
         val model = speech.selected()
         val stagingDir = RecorderLivePrecomputeStore.stagingDirFor(partFile)
@@ -843,7 +860,7 @@ class AppGraph(context: Context, val config: Config) {
             precompute = true,
         )
         val choices = settings.speakerChoices.first()
-        val precomputer = RecorderLivePrecomputer(
+        return RecorderLivePrecomputer(
             RecorderLivePrecomputer.Parts(
                 scope = appScope,
                 partFile = partFile,
@@ -860,8 +877,6 @@ class AppGraph(context: Context, val config: Config) {
                 onWords = onWords,
             ),
         )
-        recorderLivePrecompute.getAndSet(precomputer)?.preempt()
-        return LivePrecomputeHandle(precomputer, recorderLivePrecompute)
     }
 
     private fun canInstallLivePrecomputeBlocking(catalogue: Catalogue, noteId: String): Boolean =
@@ -968,23 +983,26 @@ class AppGraph(context: Context, val config: Config) {
             precompute = true,
         )
         val choices = settings.speakerChoices.first()
-        return RecordingPrecomputer(
-            noteId = noteId,
-            audioFile = audioFile,
-            speechModel = model,
-            storage = catalogue.jobStorage,
-            voices = catalogue.jobVoices,
-            models = SelectedModelAccess(modelAccess, choices),
-            engines = engines,
-            env = jobEnvironment,
-            shouldContinue = shouldContinue,
-            waitForMoreBytes = {
-                delay(PRECOMPUTE_POLL_MS)
-                shouldContinue()
-            },
-            onCheckpointed = { doneMs -> config.processing.onPrecomputeCheckpointed?.invoke(noteId, doneMs) },
-            onWords = { doneMs, words -> recordingLiveBoard.publish(noteId, doneMs, words) },
-        ).run()
+        // D117: Settings cannot remove a model while the precomputer's seams may still read its files.
+        return models.withModels {
+            RecordingPrecomputer(
+                noteId = noteId,
+                audioFile = audioFile,
+                speechModel = model,
+                storage = catalogue.jobStorage,
+                voices = catalogue.jobVoices,
+                models = SelectedModelAccess(modelAccess, choices),
+                engines = engines,
+                env = jobEnvironment,
+                shouldContinue = shouldContinue,
+                waitForMoreBytes = {
+                    delay(PRECOMPUTE_POLL_MS)
+                    shouldContinue()
+                },
+                onCheckpointed = { doneMs -> config.processing.onPrecomputeCheckpointed?.invoke(noteId, doneMs) },
+                onWords = { doneMs, words -> recordingLiveBoard.publish(noteId, doneMs, words) },
+            ).run()
+        }
     }
 
     /** "Voice note 8 Oct, 08:14" in the app language (features.md section 2). */
