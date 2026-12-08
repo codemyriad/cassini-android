@@ -92,6 +92,7 @@ internal fun MeetingHeader(state: NoteUiState, onEvent: (NoteEvent) -> Unit) {
             NoteChipsRow(it, onEvent, showSpeakerCount = state.mode != NoteMode.Reading || speakers.isEmpty())
         }
         MeetingBanners(state, onEvent)
+        MarkedMomentsCard(state.moments, onEvent)
         HorizontalDivider(color = c.line, modifier = Modifier.testTag("meeting-header-divider"))
     }
 }

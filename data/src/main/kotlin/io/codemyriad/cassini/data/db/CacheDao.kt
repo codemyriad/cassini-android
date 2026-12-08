@@ -31,6 +31,12 @@ abstract class CacheDao {
     @Insert
     protected abstract suspend fun insertWords(words: List<WordEntity>)
 
+    @Query("DELETE FROM note_moments WHERE note_id = :noteId")
+    protected abstract suspend fun deleteMoments(noteId: String)
+
+    @Insert
+    protected abstract suspend fun insertMoments(moments: List<NoteMomentEntity>)
+
     @Insert
     protected abstract suspend fun insertText(text: NoteTextEntity)
 
@@ -51,6 +57,12 @@ abstract class CacheDao {
         insertVariants(cache.variants)
         insertSpeakers(cache.speakers)
         insertWords(cache.words)
+        if (!cache.note.momentsDirty) {
+            cache.moments?.let { moments ->
+                deleteMoments(noteId)
+                if (moments.isNotEmpty()) insertMoments(moments)
+            }
+        }
         if (updateText(noteId, cache.note.title, cache.body) == 0) {
             insertText(NoteTextEntity(noteId = noteId, title = cache.note.title, body = cache.body))
         }
@@ -74,6 +86,12 @@ abstract class CacheDao {
     @Insert
     protected abstract fun insertWordsBlocking(words: List<WordEntity>)
 
+    @Query("DELETE FROM note_moments WHERE note_id = :noteId")
+    protected abstract fun deleteMomentsBlocking(noteId: String)
+
+    @Insert
+    protected abstract fun insertMomentsBlocking(moments: List<NoteMomentEntity>)
+
     @Insert
     protected abstract fun insertTextBlocking(text: NoteTextEntity)
 
@@ -91,6 +109,12 @@ abstract class CacheDao {
         insertVariantsBlocking(cache.variants)
         insertSpeakersBlocking(cache.speakers)
         insertWordsBlocking(cache.words)
+        if (!cache.note.momentsDirty) {
+            cache.moments?.let { moments ->
+                deleteMomentsBlocking(noteId)
+                if (moments.isNotEmpty()) insertMomentsBlocking(moments)
+            }
+        }
         if (updateTextBlocking(noteId, cache.note.title, cache.body) == 0) {
             insertTextBlocking(NoteTextEntity(noteId = noteId, title = cache.note.title, body = cache.body))
         }
@@ -101,6 +125,7 @@ abstract class CacheDao {
         require(cache.variants.all { it.noteId == noteId }) { "variants of another note" }
         require(cache.speakers.all { it.noteId == noteId }) { "speakers of another note" }
         require(cache.words.all { it.noteId == noteId }) { "words of another note" }
+        require(cache.moments?.all { it.noteId == noteId } != false) { "moments of another note" }
     }
 
     /**

@@ -1,7 +1,7 @@
 # Shared Phase 1 contract
 
 The catalog, tokens, Saturn marks (nav, mid), contracts and vectors come from
-cassini-ux commit `8943f3728910f57af2925f935cbf36a140b71076` (bumped from `5e0c34e` to `5e4f0bf` for L-10,
+cassini-ux commit `2cfb69fcb8a285bfed6971961d9e92786dc6b718` (bumped from `5e0c34e` to `5e4f0bf` for L-10,
 `docs/design/phase2-d1035.md`, then to the reviewed catalog `c28b724` for D-1075, where only the catalog and
 `contract/HARMONY.md` changed bytes, then to `dd06a62` for D-1090, where only the catalog changed:
 `about.licenceLine.phone` names "Codemyriad OÜ", `docs/design/phase2-d1090.md`, then to `277c654` for D-1100 / D105:
@@ -9,7 +9,8 @@ new first run and "transcribe" for the process, then to `160fb92` for D-1106 / D
 D-1186: cassini-ux main with D113; the catalog bytes now equal the `60ac93d` copies of `phase2/` and `d112/`, and the
 generated resources changed only their source-commit header, then to `8943f37` for D-1264: cassini-ux main with the
 D-1095 L-68 permission prompt lines; only the catalog changed bytes, the separately pinned `wave5/`, `phase2/` and
-`d112/` copies moved with it, and the generated resources changed only their source-commit header). `UPSTREAM.json`
+`d112/` copies moved with it, and the generated resources changed only their source-commit header, then to `2cfb69f`
+for D-1290: cassini-ux main with D116 / D-1289 Marked moments strings, contracts and round-trip vectors). `UPSTREAM.json`
 records source paths and SHA-256 values. `scripts/check-ux-pin.py` verifies every
 input, requires the Phase 1 inputs and rejects per-file commit drift.
 

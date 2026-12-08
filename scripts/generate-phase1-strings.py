@@ -98,6 +98,15 @@ LABELS = {
     'row_starred_a11y': ('library.row.starred.a11y', None),
     'search_filter_starred': ('search.filter.starred', None),
     'search_filter_date_year': ('search.filter.date.year', None),
+    # D116 (D-1289, D-1290): Marked moments during recording, playback and on Library rows.
+    'moments_mark_recording': ('moments.markDuringRecording', None),
+    'moments_mark_this': ('moments.markThisMoment', None),
+    'moments_card_heading': ('moments.card.heading', 'count'),
+    'moments_remove': ('moments.remove', None),
+    'moments_card_toggle_a11y': ('moments.card.toggle.a11y', None),
+    'moments_seek_a11y': ('moments.seek.a11y', 'position'),
+    'moments_row_count_a11y': ('moments.rowCount.a11y', 'count'),
+    'moments_marked_at_a11y': ('moments.markedAt.a11y', 'position'),
 }
 # L-10 (D99): the Meeting header subtitle of an imported meeting is the catalog's `format.previewSubtitle` followed by
 # the words after `{duration}` of these entries. Android keeps building the day, time and duration itself (the "Date

@@ -122,6 +122,7 @@ private fun NotePlayer(state: NoteUiState, onEvent: (NoteEvent) -> Unit) {
         onPlayPause = { onEvent(NoteEvent.PlayPause) },
         onSeekFinished = { onEvent(NoteEvent.SeekFinished) },
         speed = SpeedControl(playback.speed) { onEvent(NoteEvent.NextSpeed) },
+        onMarkMoment = { onEvent(NoteEvent.MarkCurrentMoment) },
     )
 }
 
@@ -219,6 +220,7 @@ internal fun ColumnScope.ReadAndListenBody(
     if (!scrollingHeader) {
         if (state.mode != NoteMode.Reading) state.chips?.let { NoteChipsRow(it, onEvent) }
         MeetingBanners(state, onEvent)
+        MarkedMomentsCard(state.moments, onEvent)
     }
     TranscriptPane(
         turns = state.turns,

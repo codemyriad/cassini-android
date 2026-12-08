@@ -17,6 +17,7 @@ import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WordBodyBudget
+import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.PauseReason
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelPart
@@ -731,6 +732,7 @@ class TranscriptionJob(
                 val extensions = if (existing == null) current?.manifest?.optJSONObject("x") else null
                 requireSpace(target, audio.length())
                 val start = if (current == null || existing != null) storage.recordedAtUtcBlocking(noteId) else null
+                val storedMoments = storage.momentsBlocking(noteId)
                 CassiniDocument.create(
                     audio,
                     draft.transcript,
@@ -748,6 +750,7 @@ class TranscriptionJob(
                         matched.matches,
                         voices.noteVoicesBlocking(noteId),
                     ),
+                    moments = storedMoments.takeIf { it.isNotEmpty() || current?.markedMoments?.isNotEmpty() == true },
                 )
             }
             env.syncFile(target) { sync(target) }

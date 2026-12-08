@@ -12,6 +12,9 @@ sealed interface RecordingEvent {
 
     data object Finish : RecordingEvent
 
+    /** D116 (D-1290): "Mark a moment" at the current recording timestamp. */
+    data object MarkMoment : RecordingEvent
+
     /**
      * The header chevron: go to the Library, the recording continues. System back is handled by the navigation in
      * :app (docs/ui-fidelity.md, contract change 3).

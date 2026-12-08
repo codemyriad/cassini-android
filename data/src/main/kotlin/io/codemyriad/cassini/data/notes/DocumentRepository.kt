@@ -14,10 +14,13 @@ import io.codemyriad.cassini.core.export.TextExport
 import io.codemyriad.cassini.core.export.VttWriter
 import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
+import io.codemyriad.cassini.core.format.MarkedMoment
+import io.codemyriad.cassini.core.format.MarkedMoments
 import io.codemyriad.cassini.core.format.MeetingTime
 import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.data.CassiniDispatchers
@@ -28,6 +31,7 @@ import io.codemyriad.cassini.data.db.CassiniDatabase
 import io.codemyriad.cassini.data.db.JobEntity
 import io.codemyriad.cassini.data.db.NoteCache
 import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.NoteMomentEntity
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -66,7 +70,7 @@ data class TranscriptExport(
  * came from, so a note whose file did not change opens without reading it (the FAST NOTE OPENING rule).
  */
 // One repository per storage area keeps the note-directory rules in one place.
-@Suppress("TooManyFunctions", "LongParameterList")
+@Suppress("TooManyFunctions", "LargeClass", "LongParameterList")
 class DocumentRepository(
     private val database: CassiniDatabase,
     private val paths: AppPaths,
@@ -212,6 +216,7 @@ class DocumentRepository(
                 val row = notes.noteBlocking(noteId)
                 val start = row?.takeIf { it.audioKind != AudioKind.DOCUMENT || existing != null }
                     ?.knownCaptureStart()
+                val storedMoments = notes.momentsBlocking(noteId).map { it.toMarkedMoment() }
                 val document = CassiniDocument.create(
                     audio,
                     transcript,
@@ -222,6 +227,7 @@ class DocumentRepository(
                     sealed,
                     recordedAtUtc = start,
                     createdAtUtc = Instant.ofEpochMilli(clock()),
+                    moments = storedMoments.takeIf { it.isNotEmpty() || existing?.markedMoments?.isNotEmpty() == true },
                 )
                 NoteFiles.syncFile(sealed)
                 marker.createNewFile()
@@ -328,12 +334,24 @@ class DocumentRepository(
         writeStartDocument(noteId, row, document)
     }
 
+    /** D116: writes the note's marked moments from Room into `x["codemyriad.io"].meeting.moments`. */
+    suspend fun writeMoments(noteId: String): EditOutcome = edit(noteId) { _, document ->
+        writeMomentsDocument(noteId, document)
+    }
+
     /**
      * Writes the start of every OK document note whose file does not carry the start the person set (D112), after a
      * job, a failed write or process death. A startup step beside [retitleDirty]. Returns the notes written.
      */
     suspend fun writeDirtyStarts(): List<String> =
         notes.all().filter { it.startNotInDocument() }.map { it.id }.filter { writeStart(it) == EditOutcome.Done() }
+
+    /**
+     * Writes pending marked moment edits (D116) for every OK document note whose `moments_dirty` flag is set, after a
+     * job, a failed write or process death. A startup step beside [retitleDirty] and [writeDirtyStarts].
+     */
+    suspend fun writeDirtyMoments(): List<String> =
+        notes.all().filter(::needsMomentsWrite).map { it.id }.filter { writeMoments(it) == EditOutcome.Done() }
 
     /**
      * Merges speaker [source] into [target] in variant [variantId]: a new variant from `SpeakerMerges.apply` with the
@@ -383,11 +401,17 @@ class DocumentRepository(
         notes.note(noteId)?.takeIf(::needsRetitle)?.let { retitle(noteId) }
         // D112: the copy carries the start the person set.
         notes.note(noteId)?.takeIf { it.startNotInDocument() }?.let { writeStart(noteId) }
+        // D116: the copy carries any marked moments stored in Room.
+        notes.note(noteId)?.takeIf { it.audioKind == AudioKind.DOCUMENT && it.documentState == DocumentState.OK }
+            ?.let { writeMoments(noteId) }
         return copyAudio(noteId, dest)
     }
 
     private fun needsRetitle(row: NoteEntity): Boolean =
         row.titleDirty && row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK
+
+    private fun needsMomentsWrite(row: NoteEntity): Boolean =
+        row.momentsDirty && row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK
 
     private suspend fun copyAudio(noteId: String, dest: Uri): ExportOutcome = locks.withNoteLock(
         noteId,
@@ -403,43 +427,69 @@ class DocumentRepository(
     }
 
     private fun copyAvailableAudio(row: NoteEntity, file: File, dest: Uri): ExportOutcome {
-        val document = if (row.audioKind == AudioKind.DOCUMENT) {
-            DocumentSignature.of(file)?.let { readLocked(file, it) }
+        val ok = readOkDocument(row, file)
+        val transforms = ok?.let { stagedTransforms(row, it) }.orEmpty()
+        return if (ok != null && transforms.isNotEmpty()) {
+            exportStaged(dest, file, ok, transforms)
         } else {
-            null
-        }
-        val ok = document?.takeIf { it.documentState == DocumentState.OK }
-        val pendingStart = ok?.let { doc -> row.userStart()?.takeIf { doc.meetingTime != it } }
-        val captureStart = if (ok != null && ok.meetingTime?.source !in STATED_STARTS) {
-            row.captureProvenance(ok).start?.let(Instant::ofEpochMilli)
-        } else {
-            null
-        }
-        return when {
-            ok != null && pendingStart != null -> exportStaged(dest) { output ->
-                CassiniDocument.withStartedAt(file, ok, pendingStart.value, output)
-            }
-            ok != null && captureStart != null -> exportStaged(dest) { output ->
-                CassiniDocument.withRecordedAtUtc(file, ok, captureStart, output)
-            }
-            else -> writeTo(dest) { out -> file.inputStream().use { it.copyTo(out) } }
+            writeTo(dest) { out -> file.inputStream().use { it.copyTo(out) } }
         }
     }
 
+    private fun stagedTransforms(
+        row: NoteEntity,
+        doc: CassiniDocument,
+    ): List<(File, CassiniDocument, File) -> CassiniDocument> = buildList {
+        val pendingTitle = row.title.takeIf { row.titleDirty && (doc.title != it || titleTag(doc) != it) }
+        val pendingStart = row.userStart()?.takeIf { doc.meetingTime != it }
+        val captureStart = doc.takeIf { pendingStart == null && it.meetingTime?.source !in STATED_STARTS }
+            ?.let { row.captureProvenance(it).start?.let(Instant::ofEpochMilli) }
+        val storedMoments = notes.momentsBlocking(row.id).map { it.toMarkedMoment() }
+        val pendingMoments = storedMoments.takeIf { it != doc.markedMoments || hasPassthroughMoments(doc) }
+        if (pendingTitle != null) {
+            add { src, current, out -> CassiniDocument.retitle(src, current, pendingTitle, out) }
+        }
+        if (pendingStart != null) {
+            add { src, current, out -> CassiniDocument.withStartedAt(src, current, pendingStart.value, out) }
+        } else if (captureStart != null) {
+            add { src, current, out -> CassiniDocument.withRecordedAtUtc(src, current, captureStart, out) }
+        }
+        if (pendingMoments != null) {
+            add { src, current, out -> CassiniDocument.withMoments(src, current, pendingMoments, out) }
+        }
+    }
+
+    private fun readOkDocument(row: NoteEntity, file: File): CassiniDocument? =
+        if (row.audioKind == AudioKind.DOCUMENT) {
+            DocumentSignature.of(file)?.let { readLocked(file, it) }?.takeIf { it.documentState == DocumentState.OK }
+        } else {
+            null
+        }
+
     /** Stage the annotated copy; never change a running job's canonical file or checkpoint signature. */
-    private fun exportStaged(dest: Uri, stage: (File) -> Unit): ExportOutcome {
-        var staged: File? = null
+    private fun exportStaged(
+        dest: Uri,
+        source: File,
+        initial: CassiniDocument,
+        transforms: List<(File, CassiniDocument, File) -> CassiniDocument>,
+    ): ExportOutcome {
+        val stagedFiles = mutableListOf<File>()
         return try {
             java.nio.file.Files.createDirectories(paths.exports.toPath())
-            val output = File.createTempFile("recorded-", ".opus", paths.exports).also { staged = it }
-            stage(output)
-            writeTo(dest) { out -> output.inputStream().use { it.copyTo(out) } }
+            var currentFile = source
+            var currentDoc = initial
+            for (transform in transforms) {
+                val output = File.createTempFile("recorded-", ".opus", paths.exports).also { stagedFiles += it }
+                currentDoc = transform(currentFile, currentDoc, output)
+                currentFile = output
+            }
+            writeTo(dest) { out -> currentFile.inputStream().use { it.copyTo(out) } }
         } catch (error: IOException) {
             ExportOutcome.Failed(Failure.SAVE, error.message)
         } catch (error: IllegalArgumentException) {
             ExportOutcome.Failed(Failure.SAVE, error.message)
         } finally {
-            staged?.delete()
+            stagedFiles.forEach { it.delete() }
             paths.exports.delete() // Only when empty; another export may be staging.
         }
     }
@@ -553,12 +603,13 @@ class DocumentRepository(
         signature: String?,
         select: String? = null,
         removeJob: Boolean = false,
+        clearMomentsDirty: Boolean = false,
     ): NoteCache? =
         database.runInTransaction(
             Callable {
                 notes.noteBlocking(noteId)?.let { row ->
                     if (removeJob) jobs.deleteBlocking(noteId)
-                    DocumentDerivation.derive(row, document, signature, clock(), select)
+                    DocumentDerivation.derive(row, document, signature, clock(), select, clearMomentsDirty)
                         .also(cache::replaceCacheBlocking)
                 }
             },
@@ -609,6 +660,12 @@ class DocumentRepository(
             if (selectNewDefault) document.defaultId else null,
             removeJob = true,
         ) ?: return AdoptOutcome.NoNote
+        adoptPendingMetadata(noteId, file, written, document)
+        dir.listFiles().orEmpty().filter { it.isFile && NoteFiles.isPreviousAudio(it.name) }.forEach { it.delete() }
+        return AdoptOutcome.Adopted(document.documentState)
+    }
+
+    private fun adoptPendingMetadata(noteId: String, file: File, written: NoteCache, document: CassiniDocument) {
         // A rename made while the job ran set title_dirty; adopt writes that title into the document. The first seal of
         // a plain Ogg Opus file keeps the file's own TITLE tag, so adopt also aligns a tag that differs.
         val tagDiffers = titleTag(document) != written.note.title
@@ -617,15 +674,18 @@ class DocumentRepository(
         }
         // A start set before or while the job ran (D112) goes into the new document too, over the retitled file.
         if (written.note.startNotInDocument()) {
-            val current = DocumentSignature.of(file)?.let { readLocked(file, it) }
+            val current = readOkFile(file)
             val row = notes.noteBlocking(noteId)
-            if (current?.documentState == DocumentState.OK && row != null) {
-                guarded { writeStartDocument(noteId, row, current) }
-            }
+            if (current != null && row != null) guarded { writeStartDocument(noteId, row, current) }
         }
-        dir.listFiles().orEmpty().filter { it.isFile && NoteFiles.isPreviousAudio(it.name) }.forEach { it.delete() }
-        return AdoptOutcome.Adopted(document.documentState)
+        // Marked moments edited before or between seal and adopt (D116) go into the new document too.
+        if (notes.noteBlocking(noteId)?.momentsDirty == true) {
+            readOkFile(file)?.let { current -> guarded { writeMomentsDocument(noteId, current) } }
+        }
     }
+
+    private fun readOkFile(file: File): CassiniDocument? =
+        DocumentSignature.of(file)?.let { readLocked(file, it) }?.takeIf { it.documentState == DocumentState.OK }
 
     /**
      * Writes [row]'s title into [document] when its `meeting.title` or its first `TITLE` tag differs; otherwise only
@@ -653,6 +713,25 @@ class DocumentRepository(
         }
         return EditOutcome.Done()
     }
+
+    private fun writeMomentsDocument(noteId: String, document: CassiniDocument): EditOutcome {
+        val stored = notes.momentsBlocking(noteId).map { it.toMarkedMoment() }
+        if (document.markedMoments != stored || hasPassthroughMoments(document)) {
+            rewrite(noteId, clearMomentsDirty = true) { source, target ->
+                CassiniDocument.withMoments(source, document, stored, target)
+            }
+        } else if (notes.noteBlocking(noteId)?.momentsDirty == true) {
+            notes.setMomentsDirtyBlocking(noteId, false, clock())
+        }
+        return EditOutcome.Done()
+    }
+
+    private fun hasPassthroughMoments(document: CassiniDocument): Boolean =
+        document.manifest?.optJSONObject("x")?.optJSONObject(MeetingTime.UX_NAMESPACE)
+            ?.optJSONObject("passthrough")?.has(MarkedMoments.KEY) == true
+
+    private fun NoteMomentEntity.toMarkedMoment(): MarkedMoment =
+        MarkedMoment(id = id, atMs = atMs, label = label, extraJson = extraJson)
 
     /** The value of the first `TITLE` tag of [document], or null without one. */
     private fun titleTag(document: CassiniDocument): String? = document.comments
@@ -690,6 +769,7 @@ class DocumentRepository(
     private fun rewrite(
         noteId: String,
         selectDefault: Boolean = false,
+        clearMomentsDirty: Boolean = false,
         write: (File, File) -> CassiniDocument,
     ): CassiniDocument {
         val dir = paths.note(noteId)
@@ -705,7 +785,13 @@ class DocumentRepository(
             NoteFiles.syncDirectory(dir)
             val signature = DocumentSignature.of(file)
             signature?.let { lru.put(it, document) }
-            writeCache(noteId, document, signature, if (selectDefault) document.defaultId else null)
+            writeCache(
+                noteId,
+                document,
+                signature,
+                if (selectDefault) document.defaultId else null,
+                clearMomentsDirty = clearMomentsDirty,
+            )
             return document
         } finally {
             if (!moved) tmp.delete()

@@ -41,6 +41,8 @@ data class NoteUiState(
     val banners: ImmutableList<BannerSpec> = persistentListOf(),
     val turns: ImmutableList<TurnUi> = persistentListOf(),
     val meetingSpeakers: ImmutableList<MeetingSpeakerUi> = persistentListOf(),
+    /** D116 (D-1290): marked moments sorted ascending by `atMs`, shown in the collapsible card above the transcript. */
+    val moments: ImmutableList<MarkedMomentUi> = persistentListOf(),
     val activeWord: WordRef? = null,
     val playback: PlaybackUi? = null,
     val search: TranscriptSearchUi? = null,
@@ -118,6 +120,16 @@ enum class ReadOnlyReason {
 /** The chips row of Read & listen: trust chip, version chip (2 or more readable variants) and the speaker count. */
 @Immutable
 data class NoteChipsUi(val trust: TrustUi, val version: VersionChipUi? = null, val speakers: Int)
+
+/** One row in the collapsible Marked moments card above the transcript (D116, D-1290). */
+@Immutable
+data class MarkedMomentUi(
+    val id: String,
+    val atMs: Long,
+    val label: String? = null,
+    val speakerLabel: String? = null,
+    val previewText: String? = null,
+)
 
 /** "Version [index] of [count]" plus the suffix of [kind]. */
 @Immutable

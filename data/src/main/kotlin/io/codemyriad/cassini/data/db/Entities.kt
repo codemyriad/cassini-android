@@ -93,6 +93,12 @@ data class NoteEntity(
      * Only a prefill suggestion in "Set date and time" (D112), never shown or stored as the meeting's start.
      */
     @ColumnInfo(name = "source_modified_at") val sourceModifiedAt: Long? = null,
+    /**
+     * D116: Room's `note_moments` rows hold local additions or removals not yet persisted to `document.opus`.
+     * While true, document cache refreshes/adoptions never overwrite `note_moments`, and adopt/startup/export flush
+     * them into the document.
+     */
+    @ColumnInfo(name = "moments_dirty", defaultValue = "0") val momentsDirty: Boolean = false,
 )
 
 /** One transcript variant of a note's document, in manifest order. */
@@ -320,4 +326,30 @@ data class NoteVoiceLinkEntity(
 data class NoteStarEntity(
     @PrimaryKey @ColumnInfo(name = "note_id") val noteId: String,
     @ColumnInfo(name = "starred_at") val starredAt: Long,
+)
+
+/**
+ * One marked moment of a note (cassini-ux D116, D-1289): portable across devices inside `.opus`
+ * `x["codemyriad.io"].meeting.moments`. Stored in its own table so whole-row `notes` writes never overwrite moments
+ * marked during recording or playback, and deleting a note cascades its moments.
+ */
+@Entity(
+    tableName = "note_moments",
+    primaryKeys = ["note_id", "id"],
+    indices = [Index(value = ["note_id", "at_ms"])],
+    foreignKeys = [
+        ForeignKey(
+            entity = NoteEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["note_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class NoteMomentEntity(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    val id: String,
+    @ColumnInfo(name = "at_ms") val atMs: Long,
+    val label: String? = null,
+    @ColumnInfo(name = "extra_json") val extraJson: String? = null,
 )

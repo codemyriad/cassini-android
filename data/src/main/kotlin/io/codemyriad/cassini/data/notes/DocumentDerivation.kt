@@ -5,6 +5,7 @@ import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.backgroundSpeakers
+import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.PreviewText
 import io.codemyriad.cassini.core.library.VariantKind
@@ -12,10 +13,12 @@ import io.codemyriad.cassini.core.speakers.DefaultLabels
 import io.codemyriad.cassini.core.speakers.SpeakerStats
 import io.codemyriad.cassini.data.db.NoteCache
 import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.NoteMomentEntity
 import io.codemyriad.cassini.data.db.SpeakerEntity
 import io.codemyriad.cassini.data.db.VariantEntity
 import io.codemyriad.cassini.data.db.WordEntity
 import org.json.JSONObject
+import java.util.UUID
 
 /**
  * Builds every cache row of a note from its document (docs/architecture.md, sections 3.1 and 3.3): the derived
@@ -28,21 +31,21 @@ internal object DocumentDerivation {
      * `title_dirty` is set when the document has a manifest whose title differs. [select] replaces the selected
      * variant (adopt, merge); otherwise the row's selection is kept while it names a readable variant.
      */
+    @Suppress("LongParameterList") // pure derivation from row + document + signature + caller options
     fun derive(
         row: NoteEntity,
         document: CassiniDocument,
         signature: String?,
         now: Long,
         select: String? = null,
+        clearMomentsDirty: Boolean = false,
     ): NoteCache {
         // Readable variants as (id, words), in manifest order.
         val readable = document.variants.mapNotNull { variant -> variant.transcript?.let { variant.id to it.words } }
         val selected = (select ?: row.selectedVariant)?.takeIf { id -> readable.any { it.first == id } }
         val shown = readable.firstOrNull { it.first == (selected ?: document.defaultId) } ?: readable.firstOrNull()
         val shownWords = shown?.second.orEmpty()
-        val labels = shownWords.map { it.speaker }.distinct().withIndex().associate { (ordinal, id) ->
-            id to (DefaultLabels.stored(id, document.speakerLabel(id)) ?: "Speaker ${ordinal + 1}")
-        }
+        val labels = speakerLabels(shownWords, document)
         val bounded = wordEndsBoundedByAudio(document)
         // Background voices (D112 / L-86) stay out of the searchable body and the preview.
         val background = document.backgroundSpeakers
@@ -50,6 +53,7 @@ internal object DocumentDerivation {
         val meeting = document.manifest?.optJSONObject("meeting")
         val capture = row.captureProvenance(document)
         val time = row.recordingTime(document, capture.start?.let(java.time.Instant::ofEpochMilli))
+        val keepLocalMoments = row.momentsDirty && !clearMomentsDirty
         val note = row.copy(
             recordedAt = time?.cacheValue,
             captureStartedAt = capture.start,
@@ -69,6 +73,7 @@ internal object DocumentDerivation {
             selectedVariant = selected,
             preview = PreviewText.of(heard, row.positionMs, labels, bounded)?.display,
             titleDirty = document.manifest != null && document.title != row.title,
+            momentsDirty = keepLocalMoments,
             updatedAt = now,
         )
         return NoteCache(
@@ -83,8 +88,28 @@ internal object DocumentDerivation {
                 }
             },
             body = ReadingText.body(heard, { labels[it] ?: it }, bounded),
+            moments = momentRows(row.id, document, keepLocalMoments),
         )
     }
+
+    private fun speakerLabels(words: List<Word>, document: CassiniDocument): Map<String, String> =
+        words.map { it.speaker }.distinct().withIndex().associate { (ordinal, id) ->
+            id to (DefaultLabels.stored(id, document.speakerLabel(id)) ?: "Speaker ${ordinal + 1}")
+        }
+
+    private fun momentRows(noteId: String, document: CassiniDocument, keepLocalMoments: Boolean): List<NoteMomentEntity>? =
+        if (keepLocalMoments) {
+            null
+        } else {
+            document.manifest?.let {
+                document.markedMoments.mapIndexed { index, moment ->
+                    val stableId = moment.id.ifBlank {
+                        UUID.nameUUIDFromBytes("cassini-moment:$noteId:$index:${moment.atMs}".toByteArray()).toString()
+                    }
+                    NoteMomentEntity(noteId, stableId, moment.atMs, moment.label, moment.extraJson)
+                }
+            }
+        }
 
     /** The document's own error: the I/O error of an unreadable file, or why its metadata is invalid. */
     private fun errorOf(document: CassiniDocument): String? = when (document.documentState) {

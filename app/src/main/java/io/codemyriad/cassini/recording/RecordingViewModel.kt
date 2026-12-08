@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import io.codemyriad.cassini.ui.recording.CaptureFormat as CaptureFormatUi
 
 /** What the Recording ViewModel reads and changes (features.md section 2); [GraphRecordingPorts] binds it. */
+@Suppress("TooManyFunctions") // one function per Recording screen action
 interface RecordingPorts {
     val state: StateFlow<RecordingState>
 
@@ -51,6 +52,8 @@ interface RecordingPorts {
 
     fun finish(title: String?)
 
+    fun markMoment() = Unit
+
     fun dismissEnded()
 
     /** Whether the model plan has missing parts: then Finish without consent opens Model download too. */
@@ -66,6 +69,7 @@ interface RecordingPorts {
 }
 
 /** [RecordingPorts] over the app's graph. */
+@Suppress("TooManyFunctions") // implements RecordingPorts
 class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
     private val controller get() = graph.recording
 
@@ -81,6 +85,8 @@ class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
     override fun resume() = controller.resume()
 
     override fun finish(title: String?) = controller.finish(title)
+
+    override fun markMoment() = controller.markMoment()
 
     override fun dismissEnded() = controller.dismissEnded()
 
@@ -286,6 +292,7 @@ class RecordingViewModel(
                 val active = ports.state.value as? RecordingState.Active ?: return
                 ports.finish(active.title)
             }
+            RecordingEvent.MarkMoment -> ports.markMoment()
             RecordingEvent.Minimise, RecordingEvent.OpenLibrary -> close()
             RecordingEvent.OpenSettings -> emit(RecordingEffect.OpenAppSettings)
             is RecordingEvent.BannerAction -> bannerAction(event.action)

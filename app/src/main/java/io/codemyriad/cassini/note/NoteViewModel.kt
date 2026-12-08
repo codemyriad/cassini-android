@@ -51,6 +51,7 @@ import io.codemyriad.cassini.ui.components.SuggestionUi
 import io.codemyriad.cassini.ui.components.WordRef
 import io.codemyriad.cassini.ui.note.ExportKind
 import io.codemyriad.cassini.ui.note.InfoUi
+import io.codemyriad.cassini.ui.note.MarkedMomentUi
 import io.codemyriad.cassini.ui.note.MergeEvent
 import io.codemyriad.cassini.ui.note.MergeTargetUi
 import io.codemyriad.cassini.ui.note.MergeVersionsUi
@@ -454,6 +455,7 @@ class NoteViewModel(
             banners = banners(details, core, live.facts, ui, freeBytes),
             turns = transcript.turns,
             meetingSpeakers = transcript.meetingSpeakers,
+            moments = momentsUi(details, transcript),
             activeWord = active,
             playback = playback,
             search = ui.search?.let { query ->
@@ -636,6 +638,10 @@ class NoteViewModel(
             NoteEvent.SeekFinished -> seekFinished()
             is NoteEvent.Skip -> ports.skip(if (event.forward) SKIP_MS else -SKIP_MS)
             NoteEvent.NextSpeed -> ports.setSpeed(PlaybackSpeeds.next(ports.playback.value.speed))
+            NoteEvent.MarkCurrentMoment -> launch { markCurrentMoment() }
+            is NoteEvent.MarkTurnMoment -> launch { markTurnMoment(event.turnId) }
+            is NoteEvent.SeekToMoment -> seekAndPlay(event.atMs)
+            is NoteEvent.RemoveMoment -> launch { ports.removeMoment(noteId, event.id) }
             NoteEvent.PauseFollowing -> local.update { it.copy(following = false) }
             NoteEvent.FollowPlayback -> local.update { it.copy(following = true) }
             NoteEvent.TrustChip -> local.update { it.copy(trustToggled = !it.trustToggled) }
@@ -766,6 +772,32 @@ class NoteViewModel(
     private suspend fun playTurn(turnId: String) {
         val start = core.filterNotNull().first().shown().turnStart(turnId) ?: return
         seekAndPlay(start)
+    }
+
+    private fun momentsUi(details: NoteDetails, transcript: NoteTranscript): ImmutableList<MarkedMomentUi> {
+        if (details.moments.isEmpty()) return persistentListOf()
+        val previews = transcript.momentPreviews
+        return details.moments.sortedBy { it.atMs }.map { moment ->
+            val preview = previews?.at(moment.atMs)
+            MarkedMomentUi(
+                id = moment.id,
+                atMs = moment.atMs,
+                label = moment.label,
+                speakerLabel = preview?.speakerLabel,
+                previewText = preview?.text,
+            )
+        }.toImmutableList()
+    }
+
+    private suspend fun markCurrentMoment() {
+        val atMs = state.value.playback?.positionMs ?: core.value?.details?.note?.positionMs ?: 0L
+        ports.markMoment(noteId, atMs)
+    }
+
+    private suspend fun markTurnMoment(turnId: String) {
+        val turn = core.filterNotNull().first().shown().turns.firstOrNull { it.id == turnId } ?: return
+        val atMs = turn.words.firstOrNull()?.startMs ?: turn.startMs
+        ports.markMoment(noteId, atMs)
     }
 
     private fun seekAndPlay(positionMs: Long) {

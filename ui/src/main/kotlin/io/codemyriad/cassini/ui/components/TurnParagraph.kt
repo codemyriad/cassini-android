@@ -108,6 +108,8 @@ fun TurnParagraph(
     unsettledFrom: Int? = null,
     matches: TurnMatches = TurnMatches.None,
     onPlayFromStart: (() -> Unit)? = null,
+    onMarkMoment: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
     onActiveLine: ((top: Float) -> Unit)? = null,
 ) {
     val probe = LocalTurnParagraphProbe.current
@@ -116,6 +118,7 @@ fun TurnParagraph(
     val style = if (mode == TurnMode.Read) CassiniTheme.type.transcript else CassiniTheme.type.draft
     val color = c.ink
     val tap by rememberUpdatedState(onWordTap)
+    val longPress by rememberUpdatedState(onLongPress)
     val starts = remember(words) { wordStarts(words) }
     val text = remember(words, mode, unsettledFrom, matches, c) {
         paragraph(words, starts, mode, unsettledFrom, matches, c)
@@ -143,9 +146,14 @@ fun TurnParagraph(
         }
     }
     val taps = remember(words, starts, mode, highlights) {
-        if (mode == TurnMode.Read) Modifier.wordTaps(words, starts, highlights) { tap(it) } else Modifier
+        if (mode == TurnMode.Read) {
+            Modifier.wordTaps(words, starts, highlights, onTap = { tap(it) }, onLongPress = { longPress?.invoke() })
+        } else {
+            Modifier
+        }
     }
     val playLabel = stringResource(R.string.ui_turn_play_from_start)
+    val markLabel = stringResource(R.string.ui_moments_mark_this)
     Text(
         text = text,
         modifier = modifier
@@ -154,7 +162,14 @@ fun TurnParagraph(
             .drawWithContent {
                 with(highlights) { draw(active, style.fontSize.toPx() * SANS_NORMAL_LINE_HEIGHT, c) }
             }
-            .paragraphSemantics(activeWord?.takeIf { active != null }, words, playLabel, onPlayFromStart),
+            .paragraphSemantics(
+                activeWord?.takeIf { active != null },
+                words,
+                playLabel,
+                onPlayFromStart,
+                markLabel,
+                onMarkMoment,
+            ),
         style = style,
         color = color,
         onTextLayout = onLayout,
@@ -225,9 +240,11 @@ private fun Modifier.wordTaps(
     starts: IntArray,
     highlights: Highlights,
     onTap: (Int) -> Unit,
+    onLongPress: (() -> Unit)? = null,
 ): Modifier = pointerInput(words) {
     fun wordAt(position: Offset): Int? = highlights.layout?.let { wordAt(it, words, starts, position) }
     detectTapGestures(
+        onLongPress = if (onLongPress != null) ({ onLongPress() }) else null,
         onPress = { position ->
             val range = wordAt(position)?.let { starts[it] until starts[it] + words[it].text.length }
             try {
@@ -261,21 +278,35 @@ val ActiveWordStart = SemanticsPropertyKey<Long>("ActiveWordStart")
 private var SemanticsPropertyReceiver.activeWordStart by ActiveWordStart
 
 /** The start of the [active] word, for tests, and the "Play from start of turn" action of [onPlayFromStart]. */
+@Suppress("LongParameterList")
 private fun Modifier.paragraphSemantics(
     active: Int?,
     words: List<WordUi>,
     playLabel: String,
     onPlayFromStart: (() -> Unit)?,
+    markLabel: String,
+    onMarkMoment: (() -> Unit)?,
 ): Modifier = semantics {
     if (active != null) activeWordStart = words[active].startMs
-    if (onPlayFromStart != null) {
-        customActions = listOf(
-            CustomAccessibilityAction(playLabel) {
-                onPlayFromStart()
-                true
-            },
-        )
+    val actions = buildList {
+        if (onPlayFromStart != null) {
+            add(
+                CustomAccessibilityAction(playLabel) {
+                    onPlayFromStart()
+                    true
+                },
+            )
+        }
+        if (onMarkMoment != null) {
+            add(
+                CustomAccessibilityAction(markLabel) {
+                    onMarkMoment()
+                    true
+                },
+            )
+        }
     }
+    if (actions.isNotEmpty()) customActions = actions
 }
 
 /** Gives [onActiveLine] the top of the line that holds [active] in [layout]; nothing without either. */

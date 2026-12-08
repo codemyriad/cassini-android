@@ -32,7 +32,8 @@ internal object Sql {
             // Background voices (D112 / L-86) are not counted on the Library row.
             "(SELECT COUNT(*) FROM speakers sp WHERE sp.note_id = n.id AND sp.variant_id = v.variant_id " +
             "AND sp.background = 0) AS speaker_count, v.word_ends_bounded_by_audio, " +
-            "EXISTS (SELECT 1 FROM note_stars st WHERE st.note_id = n.id) AS starred"
+            "EXISTS (SELECT 1 FROM note_stars st WHERE st.note_id = n.id) AS starred, " +
+            "(SELECT COUNT(*) FROM note_moments mm WHERE mm.note_id = n.id) AS moment_count"
 
     /** The joins [LIBRARY_COLUMNS] needs, after `FROM notes n` or a join that names `n`. */
     const val LIBRARY_JOINS =
@@ -71,6 +72,8 @@ data class LibraryRow(
     @ColumnInfo(name = "word_ends_bounded_by_audio") val wordEndsBoundedByAudio: Boolean? = null,
     /** The note is starred on this device (L-34, `note_stars`). */
     val starred: Boolean = false,
+    /** Number of marked moments on this note (D116 / L-76, `note_moments`). */
+    @ColumnInfo(name = "moment_count") val momentCount: Int = 0,
 )
 
 /**
@@ -126,6 +129,9 @@ data class NoteDetails(
     /** The note's star on this device (L-34); null when not starred. */
     @Relation(parentColumn = "id", entityColumn = "note_id")
     val star: NoteStarEntity? = null,
+    /** The note's marked moments (D116); callers sort ascending by `atMs`. */
+    @Relation(parentColumn = "id", entityColumn = "note_id")
+    val moments: List<NoteMomentEntity> = emptyList(),
 ) {
     val starred: Boolean get() = star != null
 }
@@ -139,4 +145,6 @@ data class NoteCache(
     val words: List<WordEntity>,
     /** The selected variant's words joined by spaces; "" without a transcript. */
     val body: String,
+    /** Derived marked moments when the document had a readable manifest; null leaves existing rows untouched. */
+    val moments: List<NoteMomentEntity>? = null,
 )

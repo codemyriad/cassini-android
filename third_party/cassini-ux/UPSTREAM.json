@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/codemyriad/cassini-ux",
-  "commit": "8943f3728910f57af2925f935cbf36a140b71076",
+  "commit": "2cfb69fcb8a285bfed6971961d9e92786dc6b718",
   "files": {
     "strings.json": {
       "source": "strings/strings.json",
-      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
+      "sha256": "1ab790942124b78e2c54e6616d2f3c9a9d88d719e53d20735b54e0a85e3aa906"
     },
     "brand/tokens.json": {
       "source": "brand/tokens.json",
@@ -12,7 +12,7 @@
     },
     "contract/STATUS-BADGES.md": {
       "source": "contract/STATUS-BADGES.md",
-      "sha256": "ea4ff3050d91db4dd1e3297c3f49ce2df7741e980e29be58e824ef113f04c405"
+      "sha256": "2b2d908749c17ce74c57847dbdaf6905323763cbff62a1c68572f3edf02fe39a"
     },
     "contract/LIBRARY-RULES.md": {
       "source": "contract/LIBRARY-RULES.md",
@@ -60,11 +60,11 @@
     },
     "contract/HARMONY.md": {
       "source": "contract/HARMONY.md",
-      "sha256": "585b52e4eaaa3f89ff5433b1da237e0ad59923228085291e724a734da9889317"
+      "sha256": "b7f2b9db4c2e986455d458f7f4fe0bd843cb23efc2c730d61d84bf87ba957e95"
     },
     "strings/strings.json": {
       "source": "strings/strings.json",
-      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
+      "sha256": "1ab790942124b78e2c54e6616d2f3c9a9d88d719e53d20735b54e0a85e3aa906"
     },
     "contract/import-types.json": {
       "source": "contract/import-types.json",
@@ -73,13 +73,13 @@
     },
     "wave5/strings.json": {
       "source": "strings/strings.json",
-      "commit": "8943f3728910f57af2925f935cbf36a140b71076",
-      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
+      "commit": "2cfb69fcb8a285bfed6971961d9e92786dc6b718",
+      "sha256": "1ab790942124b78e2c54e6616d2f3c9a9d88d719e53d20735b54e0a85e3aa906"
     },
     "phase2/strings.json": {
       "source": "strings/strings.json",
-      "commit": "8943f3728910f57af2925f935cbf36a140b71076",
-      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b"
+      "commit": "2cfb69fcb8a285bfed6971961d9e92786dc6b718",
+      "sha256": "1ab790942124b78e2c54e6616d2f3c9a9d88d719e53d20735b54e0a85e3aa906"
     },
     "vectors/head-start/transcription-mode-vectors.json": {
       "source": "vectors/head-start/transcription-mode-vectors.json",
@@ -113,8 +113,32 @@
     },
     "d112/strings.json": {
       "source": "strings/strings.json",
-      "sha256": "649d860a8641a5eccd543366d3733bc04fdcf767f5f0f66234bb501b782c1e0b",
-      "commit": "8943f3728910f57af2925f935cbf36a140b71076"
+      "sha256": "1ab790942124b78e2c54e6616d2f3c9a9d88d719e53d20735b54e0a85e3aa906",
+      "commit": "2cfb69fcb8a285bfed6971961d9e92786dc6b718"
+    },
+    "vectors/library-vectors/round-trip/marked-moments.opus": {
+      "source": "vectors/library-vectors/round-trip/marked-moments.opus",
+      "sha256": "212d5fb436c59641b7b771e4c13c183a8c10b10d11ed6587b530832ec076364f"
+    },
+    "vectors/library-vectors/round-trip/marked-moments.expected.json": {
+      "source": "vectors/library-vectors/round-trip/marked-moments.expected.json",
+      "sha256": "5dc18c12e5798d13737e3157e14dfa58bf2a669f6f2b9e2c032f3b91c1bca0b9"
+    },
+    "vectors/library-vectors/round-trip/marked-moments.md": {
+      "source": "vectors/library-vectors/round-trip/marked-moments.md",
+      "sha256": "10e380d904ec5b4ab4a8d58cda9fadcbb54923d96ce2399b7f854fa6618a47fe"
+    },
+    "vectors/library-vectors/round-trip/marked-moments-passthrough.opus": {
+      "source": "vectors/library-vectors/round-trip/marked-moments-passthrough.opus",
+      "sha256": "6ece9879e708b87e1141b298eba8bebab421562c2245531b570b40dd9bfabb04"
+    },
+    "vectors/library-vectors/round-trip/marked-moments-passthrough.expected.json": {
+      "source": "vectors/library-vectors/round-trip/marked-moments-passthrough.expected.json",
+      "sha256": "d1d6a0efb0dc251ab7cf0b3354bd1c6d3b21ed6b4fe95cef586930465048d1d6"
+    },
+    "vectors/library-vectors/round-trip/mark-moment.json": {
+      "source": "vectors/library-vectors/round-trip/mark-moment.json",
+      "sha256": "74a2237998afa0715f4f605c015446add7f82950afad2b35524eb8c70acb5a98"
     }
   }
 }

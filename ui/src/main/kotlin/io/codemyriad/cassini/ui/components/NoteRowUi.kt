@@ -73,6 +73,8 @@ data class NoteRowUi(
     val recordedLabel: String? = null,
     val imported: Boolean = false,
     val starred: Boolean = false,
+    /** Number of marked moments on this meeting (D116 / L-76); omitted visually when 0. */
+    val momentCount: Int = 0,
 )
 
 /** What a Library row asks for: open, the long press, the inline suffixes and the TalkBack custom actions. */

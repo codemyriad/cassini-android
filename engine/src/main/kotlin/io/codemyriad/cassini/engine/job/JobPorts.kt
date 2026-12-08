@@ -3,6 +3,7 @@ package io.codemyriad.cassini.engine.job
 import io.codemyriad.cassini.core.checkpoint.CheckpointNames
 import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.format.CassiniDocument
+import io.codemyriad.cassini.core.format.MarkedMoment
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.ModelPlan
 import io.codemyriad.cassini.core.speakers.SpeakerPrint
@@ -122,6 +123,9 @@ interface JobStorage {
 
     /** The note's title (`notes.title`), for a fresh seal. Blocking. */
     fun titleBlocking(noteId: String): String
+
+    /** Marked moments stored for [noteId] (D116), read under the note lock at seal time. */
+    fun momentsBlocking(noteId: String): List<MarkedMoment> = emptyList()
 
     /**
      * Writes the `work/sealed` marker, fsynced, after the job verified [sealTarget]. From then on adopt may install it,

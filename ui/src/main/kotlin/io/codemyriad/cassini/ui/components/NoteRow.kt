@@ -77,6 +77,9 @@ fun NoteRow(row: NoteRowUi, day: DayLabel, onAction: (NoteRowAction) -> Unit, mo
             .takeIf { row.imported && row.status is NoteStatusUi.Transcribed }
             ?.lowercase(locale),
         stringResource(R.string.ui_row_starred_a11y).takeIf { row.starred }?.lowercase(locale),
+        Counts.plural(R.plurals.ui_moments_row_count_a11y, row.momentCount)
+            .takeIf { row.momentCount > 0 }
+            ?.lowercase(locale),
         spokenSuffix(row.status, status)
             ?.takeIf { status.suffixAction == null }
             ?.trimStart('·', ' ', '\u00A0')

@@ -198,6 +198,9 @@ interface RecordingNotes {
 
     /** Removes the directory and the row of a recording that did not start or captured nothing. */
     suspend fun discard(noteId: String)
+
+    /** D116 (D-1290): marks a moment at [atMs] on the active recording's note. */
+    suspend fun markMoment(noteId: String, atMs: Long): Boolean = false
 }
 
 class RepositoryRecordingNotes(private val notes: NoteRepository, private val directory: (String) -> File) :
@@ -218,6 +221,8 @@ class RepositoryRecordingNotes(private val notes: NoteRepository, private val di
     override suspend fun discard(noteId: String) {
         notes.discardRecording(noteId)
     }
+
+    override suspend fun markMoment(noteId: String, atMs: Long): Boolean = notes.markMoment(noteId, atMs)
 }
 
 /** Whether the model download is agreed to (architecture 5.6). */

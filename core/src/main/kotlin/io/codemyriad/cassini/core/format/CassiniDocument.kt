@@ -257,6 +257,7 @@ data class CassiniDocument(
             recordedAtUtc: Instant? = null,
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
+            moments: List<MarkedMoment>? = null,
         ): ByteArray {
             val (comments, digest) = seal(
                 OggOpus.scan(ByteArrayInputStream(audioBytes)),
@@ -268,6 +269,7 @@ data class CassiniDocument(
                 recordedAtUtc = recordedAtUtc,
                 createdAtUtc = createdAtUtc,
                 colourIndices = colourIndices,
+                moments = moments,
             )
             val out = ByteArrayOutputStream()
             require(OggOpus.rewrite(ByteArrayInputStream(audioBytes), tagsPacket(comments), out).digest() == digest)
@@ -292,6 +294,7 @@ data class CassiniDocument(
             recordedAtUtc: Instant? = null,
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
+            moments: List<MarkedMoment>? = null,
         ): CassiniDocument {
             val stream = OggOpus.scan(audio)
             val (comments, digest) = seal(
@@ -305,6 +308,7 @@ data class CassiniDocument(
                 recordedAtUtc,
                 createdAtUtc,
                 colourIndices,
+                moments,
             )
             writeWithTags(audio, comments, digest, target)
             return read(target).also { verify(it, transcript) }
@@ -353,6 +357,37 @@ data class CassiniDocument(
                 require(sealed.state == existing.state && same(sealed.manifest, manifest)) { "Dated manifest differs" }
                 require(sealed.variants.map { it.id to it.body } == existing.variants.map { it.id to it.body })
                 require(sealed.meetingTime == MeetingTime(MeetingTime.STARTED, value)) { "Start does not read back" }
+                written = true
+                return sealed
+            } finally {
+                if (!written) target.delete()
+            }
+        }
+
+        /**
+         * D116 (D-1289): writes [moments] into `x["codemyriad.io"].meeting.moments` (migrating any pre-D116
+         * `passthrough.moments` and leaving `x["gocassini.com"].notes`, transcript bodies, variants, tags and audio
+         * untouched). Absence is preserved when [moments] is empty.
+         */
+        fun withMoments(
+            source: File,
+            existing: CassiniDocument,
+            moments: List<MarkedMoment>,
+            target: File,
+            newId: () -> String = { UUID.randomUUID().toString() },
+        ): CassiniDocument {
+            require(existing.documentState == DocumentState.OK && existing.manifest != null)
+            val manifest = JSONObject(existing.manifest.toString())
+            MarkedMoments.apply(manifest, moments, newId)
+            val digest = manifest.getJSONObject("integrity").getString("opusAudioSha256")
+            val kept = existing.comments.filterNot(::isManifestComment)
+            val comments = kept + CassiniPayload.encode(MANIFEST_PREFIX, CassiniPayload.MIME, manifest.toString()).second
+            var written = false
+            try {
+                writeWithTags(source, comments, digest, target)
+                val sealed = read(target)
+                require(sealed.state == "ok" && same(sealed.manifest, manifest)) { "Moments manifest differs" }
+                require(sealed.variants.map { it.id to it.body } == existing.variants.map { it.id to it.body })
                 written = true
                 return sealed
             } finally {
@@ -556,6 +591,7 @@ data class CassiniDocument(
             recordedAtUtc: Instant? = null,
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
+            moments: List<MarkedMoment>? = null,
         ): Pair<List<String>, String> {
             val digest = stream.digest()
             require(existing == null || existing.state == "ok") // Never rebind stale transcripts to different audio.
@@ -649,6 +685,7 @@ data class CassiniDocument(
             }
             val date = started ?: utc ?: start?.takeIf { it.source == MeetingTime.DATE }?.value
             comments += "DATE=${date ?: meeting.getString("createdAtUtc")}"
+            if (moments != null) MarkedMoments.apply(manifest, moments)
             comments += bodyTags
             comments += CassiniPayload.encode(MANIFEST_PREFIX, CassiniPayload.MIME, manifest.toString()).second
             return comments to digest
