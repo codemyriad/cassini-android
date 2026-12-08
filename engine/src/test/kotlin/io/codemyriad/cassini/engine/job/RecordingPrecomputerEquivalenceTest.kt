@@ -811,10 +811,13 @@ class RecordingPrecomputerEquivalenceTest {
     }
 
     @Test fun livePrecomputeEmitsIncrementalWordsForWhistleAndReusesSegmentsAtStop() = runBlocking {
-        val totalSeconds = 70
+        val totalSeconds = 23
         val totalPackets = totalSeconds * 50
-        val precomputePackets = 52 * 50
-        val track = FloatArray(totalSeconds * Limits.ASR_RATE) { i -> ((i / (10 * Limits.ASR_RATE)) % 3 + 1) * 0.1f }
+        val precomputePackets = 14 * 50 + 5
+        val track = FloatArray(totalSeconds * Limits.ASR_RATE) { i ->
+            val sec = i / Limits.ASR_RATE
+            if (sec in 0..4 || sec in 7..11 || sec in 14..18) (((i % 389) - 194) / 1024f) else 0f
+        }
         val (audioFile, out, muxer) = openLiveOpus("live-words-whistle.opus", precomputePackets)
 
         val pre = newLane("pre-lw", "note-lw", audioFile, SpeechModel.INCLUDED, "diar_lw_")
@@ -836,9 +839,11 @@ class RecordingPrecomputerEquivalenceTest {
         ).run()
 
         assertEquals(PrecomputeStopReason.YIELDED, reason)
+        assertEquals(2, preCalls.get())
         assertTrue("Whistle precompute must emit live words during recording", emittedBatches.isNotEmpty())
         assertTrue("Emitted live words must be non-empty", emittedBatches.last().second.isNotEmpty())
-        assertTrue("Done timestamp must advance monotonically", emittedBatches.zipWithNext().all { (a, b) -> b.first >= a.first })
+        val monotonic = emittedBatches.zipWithNext().all { (a, b) -> b.first >= a.first }
+        assertTrue("Done timestamp must advance monotonically", monotonic)
 
         finishLiveOpus(out, muxer, precomputePackets, totalPackets)
 

@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import io.codemyriad.cassini.AppGraph
-import io.codemyriad.cassini.adapters.InstalledEngines
 import io.codemyriad.cassini.core.audio.RecordingSpace
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -100,7 +99,7 @@ class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
     override val liveTranscript: Flow<RecordingLiveTranscript?> get() = graph.recordingLiveBoard.state
     override val compute: CoroutineDispatcher get() = graph.dispatchers.default
 
-    override fun placeholderLabel(number: Int): String = InstalledEngines.speakerLabel(graph.app, number)
+    override fun placeholderLabel(number: Int): String = graph.speakerLabel(number)
 
     override fun start(title: String): Boolean = controller.start(title)
 

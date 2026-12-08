@@ -336,6 +336,8 @@ class AppGraph(context: Context, val config: Config) {
     private val foregroundBusy = MutableStateFlow(false)
     private val recordingPrecompute = AtomicReference<RecordingPrecomputeController?>(null)
     internal val recordingLiveBoard = RecordingLiveBoard()
+
+    internal fun speakerLabel(number: Int): String = InstalledEngines.speakerLabel(app, number)
     private val recorderLivePrecompute = AtomicReference<RecorderLivePrecomputer?>(null)
     private val recordingHolder = lazy { createRecording() }
 
@@ -734,7 +736,9 @@ class AppGraph(context: Context, val config: Config) {
                 foregroundBusy = foregroundBusy,
                 speechModel = speech.state.map { it.selected },
                 deviceTotalRamBytes = ::deviceTotalRamBytes,
-                resourceConstrained = { RecordingResourceGuard.isConstrained(app, thermalHolder.value.throttled.value) },
+                resourceConstrained = {
+                    RecordingResourceGuard.isConstrained(app, thermalHolder.value.throttled.value)
+                },
                 onRecordingEnded = { recordingLiveBoard.clear() },
                 runPrecompute = ::runRecordingPrecompute,
             ),
