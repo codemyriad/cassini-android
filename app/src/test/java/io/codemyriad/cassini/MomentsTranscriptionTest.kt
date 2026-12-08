@@ -178,7 +178,7 @@ class MomentsTranscriptionTest {
         override fun detectorReady(): Boolean = true
         override fun hasValidatedNetwork(): Boolean = false
         override suspend fun install(parts: Set<ModelPart>, onProgress: (DownloadProgress) -> Unit): InstallOutcome =
-            InstallOutcome.Installed
+            InstallOutcome.Installed()
     }
 
     private companion object {
