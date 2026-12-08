@@ -156,7 +156,7 @@ import java.util.concurrent.atomic.AtomicReference
  * job, an import or a recording awaits [ready]. When the database cannot be opened (a full disk, an I/O, lock or
  * permission error; architecture 3.3) both complete with that error, the file stays, and the next start tries again.
  */
-@Suppress("TooManyFunctions") // wiring: one property or binding per component of architecture 5.1
+@Suppress("LargeClass", "TooManyFunctions") // wiring: one property or binding per component of architecture 5.1
 class AppGraph(context: Context, val config: Config) {
     /**
      * What a graph is built from. [fetcher] fetches model files (tests and the download screen checks pass a scripted

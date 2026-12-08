@@ -21,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -102,18 +103,23 @@ class RecordingLiveTranscriptTest {
         advanceUntilIdle()
         assertTrue(viewModel.state.value.liveTurns.isEmpty())
 
-        // Active recording words appear with unsettled tail (doneMs - 2000ms = 8000ms).
+        // Active recording words appear with unsettled tail (doneMs - 2000ms = 1000ms).
         val liveWords = listOf(
-            word("Settled", 1_000L, 1_500L),
-            word("tail", 8_500L, 9_200L),
+            word("Settled", 500L, 1_000L),
+            word("tail", 1_100L, 2_500L),
         )
-        board.publish("n1", 10_000L, liveWords)
+        board.publish("n1", 3_000L, liveWords)
         advanceUntilIdle()
         val activeTurns = viewModel.state.value.liveTurns
         assertEquals(1, activeTurns.size)
         assertEquals(listOf("Settled", "tail"), activeTurns.single().words.map { it.text })
         assertEquals(1, activeTurns.single().unsettledFrom)
         assertEquals(SpeakerNameUi.Placeholder(1, null), activeTurns.single().name)
+
+        // Waveform ticks alone must not rebuild the turns list.
+        ports.levels.value = WaveformLevels(WaveformLevels.Empty.bars, 4_000L)
+        advanceUntilIdle()
+        assertSame(activeTurns, viewModel.state.value.liveTurns)
 
         // Pausing settles the displayed words without clearing them.
         ports.state.value = active(noteId = "n1", pause = RecordingPause.USER)
@@ -139,7 +145,7 @@ class RecordingLiveTranscriptTest {
         override val compute: CoroutineDispatcher,
     ) : RecordingPorts {
         override val state = MutableStateFlow<RecordingState>(RecordingState.Idle)
-        override val levels: Flow<WaveformLevels> = MutableStateFlow(WaveformLevels.Empty)
+        override val levels = MutableStateFlow(WaveformLevels.Empty)
         override val liveTranscript: Flow<RecordingLiveTranscript?> = board.state
         override fun placeholderLabel(number: Int): String = "Intervenant $number"
         override fun start(title: String): Boolean = true
