@@ -2,6 +2,7 @@ package io.codemyriad.cassini
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import io.codemyriad.cassini.core.asr.IncrementalTranscript
 import io.codemyriad.cassini.core.audio.PcmSource
 import io.codemyriad.cassini.core.checkpoint.RecognitionState
 import io.codemyriad.cassini.core.format.CassiniDocument
@@ -129,7 +130,7 @@ class MomentsTranscriptionTest {
     }
 
     private fun fakeEngines(): JobEngines = JobEngines(
-        recognizers = RecognizerFactory { _, _ -> FakeRecognizer() },
+        recognizers = RecognizerFactory { _, callbacks -> FakeRecognizer(callbacks) },
         diarizers = DiarizerFactory { throw UnsupportedOperationException("No diarizer in this test") },
         prints = object : PrintExtractor {
             override fun compute(
@@ -152,21 +153,26 @@ class MomentsTranscriptionTest {
         encoders = OpusSinkFactory { _, _ -> throw UnsupportedOperationException("Input is already Opus") },
     )
 
-    private class FakeRecognizer : Recognizer {
+    private class FakeRecognizer(
+        private val callbacks: Recognizer.Callbacks,
+    ) : Recognizer {
         override var totalMs: Long = 1_000L
         override val inferenceMs: Long = 10L
-        override val positionSamples: Long = 16_000L
-        override val doneMs: Long = 1_000L
         override val segmentation: String = "fixed"
         override val language: String = "en"
 
-        override fun accept(samples: FloatArray, count: Int) = Unit
+        private val chunks = IncrementalTranscript(null) { audio, startMs ->
+            callbacks.onChunk(audio, startMs, Transcript(listOf(Word("S1", 0L, 900L, "hello")), language = "en"))
+        }
 
-        override fun finish(durationMs: Long): Transcript =
-            Transcript(listOf(Word("S1", 0L, 900L, "hello")), language = "en")
+        override val positionSamples: Long get() = chunks.positionSamples
+        override val doneMs: Long get() = chunks.doneMs
 
-        override fun checkpoint(): RecognitionState =
-            throw UnsupportedOperationException("No checkpoint in this test")
+        override fun accept(samples: FloatArray, count: Int) = chunks.accept(samples, count) { _, _ -> }
+
+        override fun finish(durationMs: Long): Transcript = chunks.finish()
+
+        override fun checkpoint(): RecognitionState = RecognitionState(inferenceMs, chunks.checkpoint())
 
         override fun close() = Unit
     }
