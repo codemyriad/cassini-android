@@ -3,6 +3,7 @@ package io.codemyriad.cassini.adapters
 import io.codemyriad.cassini.core.checkpoint.CheckpointNames
 import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.format.CassiniDocument
+import io.codemyriad.cassini.core.format.MarkedMoment
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.data.NoteLocks
 import io.codemyriad.cassini.data.checkpoint.CheckpointRepository
@@ -91,6 +92,8 @@ class RepositoryJobStorage(
 
     override fun titleBlocking(noteId: String): String =
         notes.titleBlocking(noteId) ?: throw FileNotFoundException("No note $noteId")
+
+    override fun momentsBlocking(noteId: String): List<MarkedMoment> = notes.momentsBlocking(noteId)
 
     override fun markSealedBlocking(noteId: String, document: CassiniDocument) =
         documents.markSealedBlocking(noteId, document)

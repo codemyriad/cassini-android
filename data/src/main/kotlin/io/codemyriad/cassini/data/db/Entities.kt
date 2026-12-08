@@ -93,6 +93,12 @@ data class NoteEntity(
      * Only a prefill suggestion in "Set date and time" (D112), never shown or stored as the meeting's start.
      */
     @ColumnInfo(name = "source_modified_at") val sourceModifiedAt: Long? = null,
+    /**
+     * D116: Room's `note_moments` rows hold local additions or removals not yet persisted to `document.opus`.
+     * While true, document cache refreshes/adoptions never overwrite `note_moments`, and adopt/startup/export flush
+     * them into the document.
+     */
+    @ColumnInfo(name = "moments_dirty", defaultValue = "0") val momentsDirty: Boolean = false,
 )
 
 /** One transcript variant of a note's document, in manifest order. */

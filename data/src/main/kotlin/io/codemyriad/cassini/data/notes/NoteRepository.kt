@@ -3,6 +3,8 @@ package io.codemyriad.cassini.data.notes
 import androidx.annotation.WorkerThread
 import io.codemyriad.cassini.core.export.ReadingText
 import io.codemyriad.cassini.core.format.DocumentState
+import io.codemyriad.cassini.core.format.MarkedMoment
+import io.codemyriad.cassini.core.format.MarkedMoments
 import io.codemyriad.cassini.core.format.MeetingTime
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
@@ -22,6 +24,7 @@ import io.codemyriad.cassini.data.db.Counts
 import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.db.NoteDetails
 import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.NoteMomentEntity
 import io.codemyriad.cassini.data.db.SearchRow
 import io.codemyriad.cassini.data.db.TrashRow
 import io.codemyriad.cassini.data.db.VariantEntity
@@ -37,6 +40,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 
 /** The rules of a note title (features.md section 6, Rename). */
@@ -244,43 +248,72 @@ class NoteRepository(
 
     /**
      * D116 (D-1289, D-1290): marks a moment at [atMs] on [id] following the 1 s dedupe rule. Returns true when a new
-     * moment was added, false when no note exists or an existing moment is already within 1000 ms. An OK document
-     * with no running job persists the updated moments in the background (`DocumentRepository.writeMoments`).
+     * moment was added, false when no note exists or an existing moment is already within 1000 ms. Serialized under
+     * the note's lock and marks `moments_dirty` so concurrent/subsequent document refreshes or adoptions never drop
+     * the edit. An OK document with no running job persists the updated moments in the background.
      */
     suspend fun markMoment(id: String, atMs: Long): Boolean {
-        val row = notes.note(id)
-        val existing = if (row != null) {
-            notes.moments(id).map {
-                io.codemyriad.cassini.core.format.MarkedMoment(it.id, it.atMs, it.label, it.extraJson)
-            }
-        } else {
-            emptyList()
-        }
-        val result = if (row != null) io.codemyriad.cassini.core.format.MarkedMoments.mark(existing, atMs) else null
-        val added = if (result != null && result.added) {
-            val existingIds = existing.mapTo(HashSet()) { it.id }
-            result.moments.first { it.id !in existingIds }
-        } else {
-            null
-        }
-        if (row != null && added != null) {
-            notes.insertMoment(
-                io.codemyriad.cassini.data.db.NoteMomentEntity(id, added.id, added.atMs, added.label, added.extraJson),
+        val row = locks.withNoteLock(id, dispatchers.io) {
+            database.runInTransaction(
+                Callable {
+                    val current = notes.noteBlocking(id)
+                    val added = current?.let {
+                        val existing = notes.momentsBlocking(id).map { m ->
+                            MarkedMoment(m.id, m.atMs, m.label, m.extraJson)
+                        }
+                        val result = MarkedMoments.mark(existing, atMs)
+                        if (result.added) {
+                            val existingIds = existing.mapTo(HashSet()) { m -> m.id }
+                            result.moments.first { m -> m.id !in existingIds }
+                        } else {
+                            null
+                        }
+                    }
+                    if (current != null && added != null) {
+                        notes.insertMomentBlocking(
+                            NoteMomentEntity(id, added.id, added.atMs, added.label, added.extraJson),
+                        )
+                        notes.setMomentsDirtyBlocking(id, true, clock())
+                        current
+                    } else {
+                        null
+                    }
+                },
             )
-            persistMomentsIfWritable(row)
         }
-        return added != null
+        if (row != null) persistMomentsIfWritable(row)
+        return row != null
     }
 
     /**
      * D116 (D-1289, D-1290): removes the marked moment with [momentId] from [id]. Returns true when a row was
-     * deleted. An OK document with no running job persists the removal in the background.
+     * deleted. Serialized under the note's lock and marks `moments_dirty` so concurrent/subsequent document refreshes
+     * or adoptions never resurrect the removed moment. An OK document with no running job persists the removal in the
+     * background.
      */
     suspend fun removeMoment(id: String, momentId: String): Boolean {
-        val row = notes.note(id)
-        val removed = row != null && notes.deleteMoment(id, momentId) > 0
-        if (removed && row != null) persistMomentsIfWritable(row)
-        return removed
+        val row = locks.withNoteLock(id, dispatchers.io) {
+            database.runInTransaction(
+                Callable {
+                    val current = notes.noteBlocking(id)
+                    if (current != null && notes.deleteMomentBlocking(id, momentId) > 0) {
+                        notes.setMomentsDirtyBlocking(id, true, clock())
+                        current
+                    } else {
+                        null
+                    }
+                },
+            )
+        }
+        if (row != null) persistMomentsIfWritable(row)
+        return row != null
+    }
+
+    /** Stored moments at seal time, read on the inference thread under the note lock. */
+    @WorkerThread
+    fun momentsBlocking(id: String): List<MarkedMoment> {
+        Threads.assertOffMain("momentsBlocking")
+        return notes.momentsBlocking(id).map { MarkedMoment(it.id, it.atMs, it.label, it.extraJson) }
     }
 
     private suspend fun persistMomentsIfWritable(row: NoteEntity) {

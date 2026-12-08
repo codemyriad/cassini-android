@@ -296,6 +296,18 @@ abstract class NoteDao {
     @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     abstract suspend fun insertMoment(moment: NoteMomentEntity)
 
+    @WorkerThread
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    abstract fun insertMomentBlocking(moment: NoteMomentEntity)
+
     @Query("DELETE FROM note_moments WHERE note_id = :noteId AND id = :id")
     abstract suspend fun deleteMoment(noteId: String, id: String): Int
+
+    @WorkerThread
+    @Query("DELETE FROM note_moments WHERE note_id = :noteId AND id = :id")
+    abstract fun deleteMomentBlocking(noteId: String, id: String): Int
+
+    @WorkerThread
+    @Query("UPDATE notes SET moments_dirty = :dirty, updated_at = :now WHERE id = :id")
+    abstract fun setMomentsDirtyBlocking(id: String, dirty: Boolean, now: Long): Int
 }

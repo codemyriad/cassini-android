@@ -31,13 +31,15 @@ class MomentsMigrationTest {
             )
         }
         helper.runMigrationsAndValidate("moments-migration", 7, true, CassiniDatabase.MIGRATION_6_7).use { db ->
-            db.query("SELECT title, document_signature FROM notes ORDER BY id").use { rows ->
+            db.query("SELECT title, document_signature, moments_dirty FROM notes ORDER BY id").use { rows ->
                 assertTrue(rows.moveToFirst())
                 assertEquals("Audio", rows.getString(0))
                 assertEquals("keep", rows.getString(1))
+                assertEquals(0, rows.getInt(2))
                 assertTrue(rows.moveToNext())
                 assertEquals("Keep", rows.getString(0))
                 assertTrue("document caches are invalidated for startup moment derivation", rows.isNull(1))
+                assertEquals(0, rows.getInt(2))
             }
             db.query("SELECT COUNT(*) FROM note_moments").use { rows ->
                 assertTrue(rows.moveToFirst())

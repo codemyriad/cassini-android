@@ -64,6 +64,7 @@ abstract class CassiniDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS `index_note_moments_note_id_at_ms` " +
                         "ON `note_moments` (`note_id`, `at_ms`)",
                 )
+                db.execSQL("ALTER TABLE notes ADD COLUMN moments_dirty INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE notes SET document_signature = NULL WHERE audio_kind = 'DOCUMENT'")
             }
         }

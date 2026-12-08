@@ -31,12 +31,14 @@ internal object DocumentDerivation {
      * `title_dirty` is set when the document has a manifest whose title differs. [select] replaces the selected
      * variant (adopt, merge); otherwise the row's selection is kept while it names a readable variant.
      */
+    @Suppress("LongParameterList") // pure derivation from row + document + signature + caller options
     fun derive(
         row: NoteEntity,
         document: CassiniDocument,
         signature: String?,
         now: Long,
         select: String? = null,
+        clearMomentsDirty: Boolean = false,
     ): NoteCache {
         // Readable variants as (id, words), in manifest order.
         val readable = document.variants.mapNotNull { variant -> variant.transcript?.let { variant.id to it.words } }
@@ -53,6 +55,7 @@ internal object DocumentDerivation {
         val meeting = document.manifest?.optJSONObject("meeting")
         val capture = row.captureProvenance(document)
         val time = row.recordingTime(document, capture.start?.let(java.time.Instant::ofEpochMilli))
+        val keepLocalMoments = row.momentsDirty && !clearMomentsDirty
         val note = row.copy(
             recordedAt = time?.cacheValue,
             captureStartedAt = capture.start,
@@ -72,6 +75,7 @@ internal object DocumentDerivation {
             selectedVariant = selected,
             preview = PreviewText.of(heard, row.positionMs, labels, bounded)?.display,
             titleDirty = document.manifest != null && document.title != row.title,
+            momentsDirty = keepLocalMoments,
             updatedAt = now,
         )
         return NoteCache(
@@ -86,7 +90,7 @@ internal object DocumentDerivation {
                 }
             },
             body = ReadingText.body(heard, { labels[it] ?: it }, bounded),
-            moments = momentRows(row.id, document),
+            moments = if (keepLocalMoments) null else momentRows(row.id, document),
         )
     }
 
