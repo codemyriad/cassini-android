@@ -173,9 +173,18 @@ private fun MarkMomentPill(
     }
 }
 
-/** Title, alerts and meter share the bounded space between the pinned header and controls. */
+/** Title, alerts, meter, and optional live transcript share the bounded space between header and controls. */
 @Composable
 private fun RecordingMiddle(state: RecordingUiState, onEvent: (RecordingEvent) -> Unit, modifier: Modifier) {
+    if (state.liveTurns.isNotEmpty()) {
+        RecordingMiddleWithTranscript(
+            state = state,
+            headerContent = { RecordingTitleAndBanner(state, onEvent) },
+            meterContent = { RecordingMeter(state) },
+            modifier = modifier,
+        )
+        return
+    }
     BoxWithConstraints(modifier) {
         val viewportHeight = maxHeight
         Column(

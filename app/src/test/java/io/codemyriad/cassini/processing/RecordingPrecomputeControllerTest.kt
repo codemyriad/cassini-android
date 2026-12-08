@@ -7,6 +7,7 @@ import io.codemyriad.cassini.core.models.ParakeetSuggestion
 import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.engine.job.PrecomputeStopReason
 import io.codemyriad.cassini.recording.CaptureFormat
+import io.codemyriad.cassini.recording.RecordingOutcome
 import io.codemyriad.cassini.recording.RecordingPause
 import io.codemyriad.cassini.recording.RecordingState
 import kotlinx.coroutines.CancellationException
@@ -22,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -37,6 +39,8 @@ class RecordingPrecomputeControllerTest {
             fellBackToDefault = false,
         ),
         deviceTotalRamBytes: Long = ParakeetSuggestion.MIN_TOTAL_BYTES,
+        resourceConstrained: () -> Boolean = { false },
+        onRecordingEnded: () -> Unit = {},
         run: suspend (String, () -> Boolean) -> PrecomputeStopReason,
     ) {
         val recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
@@ -55,6 +59,8 @@ class RecordingPrecomputeControllerTest {
                 foregroundBusy = busy,
                 speechModel = speech,
                 deviceTotalRamBytes = { deviceTotalRamBytes },
+                resourceConstrained = resourceConstrained,
+                onRecordingEnded = onRecordingEnded,
                 runPrecompute = run,
             ),
         )
@@ -301,6 +307,42 @@ class RecordingPrecomputeControllerTest {
         h.throttled.value = false
         runCurrent()
         assertEquals("Thermal yield must resume once unthrottled", 3, starts.get())
+        h.controller.close()
+    }
+
+    @Test fun resourceConstraintBacksOffAndResumesWhenHeadroomRecovers() = runTest(UnconfinedTestDispatcher()) {
+        val constrained = AtomicBoolean(true)
+        val starts = AtomicInteger()
+        val continueChecks = Channel<Boolean>(Channel.UNLIMITED)
+        val cleared = AtomicInteger()
+        val h = Harness(
+            backgroundScope,
+            resourceConstrained = { constrained.get() },
+            onRecordingEnded = { cleared.incrementAndGet() },
+        ) { _, shouldContinue ->
+            starts.incrementAndGet()
+            continueChecks.trySend(shouldContinue())
+            PrecomputeStopReason.YIELDED
+        }
+
+        h.recording.value = active(noteId = "note-rg", elapsedMs = 1_000L)
+        runCurrent()
+        assertEquals("Constrained resources must block precompute start", 0, starts.get())
+
+        constrained.set(false)
+        h.recording.value = active(noteId = "note-rg", elapsedMs = 2_000L)
+        runCurrent()
+        assertEquals("Recovering headroom must start precompute", 1, starts.get())
+        assertTrue(continueChecks.receive())
+
+        val clearedBeforeFinishing = cleared.get()
+        h.recording.value = RecordingState.Finishing("note-rg", "Meeting", 2_000L)
+        runCurrent()
+        assertEquals("Finishing must keep live transcript visible until Ended", clearedBeforeFinishing, cleared.get())
+
+        h.recording.value = RecordingState.Ended(null, RecordingOutcome.CouldNotStart)
+        runCurrent()
+        assertEquals("Ended must clear live transcript board", clearedBeforeFinishing + 1, cleared.get())
         h.controller.close()
     }
 }

@@ -87,6 +87,7 @@ import io.codemyriad.cassini.processing.ProcessingJobFactory
 import io.codemyriad.cassini.processing.ProcessingNotices
 import io.codemyriad.cassini.processing.ProcessingNotifications
 import io.codemyriad.cassini.processing.RecordingPrecomputeController
+import io.codemyriad.cassini.processing.RecordingResourceGuard
 import io.codemyriad.cassini.processing.ServiceStarter
 import io.codemyriad.cassini.processing.ThermalMonitor
 import io.codemyriad.cassini.processing.TranscriptionJobFactory
@@ -101,6 +102,7 @@ import io.codemyriad.cassini.recording.FactoryCaptureSource
 import io.codemyriad.cassini.recording.ProcessingHandoff
 import io.codemyriad.cassini.recording.RecordingConsent
 import io.codemyriad.cassini.recording.RecordingController
+import io.codemyriad.cassini.recording.RecordingLiveBoard
 import io.codemyriad.cassini.recording.RecordingNotes
 import io.codemyriad.cassini.recording.RecordingPlatform
 import io.codemyriad.cassini.recording.RecordingState
@@ -333,6 +335,7 @@ class AppGraph(context: Context, val config: Config) {
     private val thermalHolder = lazy<ThermalMonitor> { config.processing.thermal ?: AndroidThermalMonitor(app) }
     private val foregroundBusy = MutableStateFlow(false)
     private val recordingPrecompute = AtomicReference<RecordingPrecomputeController?>(null)
+    internal val recordingLiveBoard = RecordingLiveBoard()
     private val recorderLivePrecompute = AtomicReference<RecorderLivePrecomputer?>(null)
     private val recordingHolder = lazy { createRecording() }
 
@@ -731,6 +734,8 @@ class AppGraph(context: Context, val config: Config) {
                 foregroundBusy = foregroundBusy,
                 speechModel = speech.state.map { it.selected },
                 deviceTotalRamBytes = ::deviceTotalRamBytes,
+                resourceConstrained = { RecordingResourceGuard.isConstrained(app, thermalHolder.value.throttled.value) },
+                onRecordingEnded = { recordingLiveBoard.clear() },
                 runPrecompute = ::runRecordingPrecompute,
             ),
         )
@@ -970,6 +975,7 @@ class AppGraph(context: Context, val config: Config) {
                 shouldContinue()
             },
             onCheckpointed = { doneMs -> config.processing.onPrecomputeCheckpointed?.invoke(noteId, doneMs) },
+            onWords = { doneMs, words -> recordingLiveBoard.publish(noteId, doneMs, words) },
         ).run()
     }
 

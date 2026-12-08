@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.codemyriad.cassini.ui.banner.BannerAction
 import io.codemyriad.cassini.ui.banner.BannerKind
+import io.codemyriad.cassini.ui.components.SpeakerNameUi
+import io.codemyriad.cassini.ui.components.TurnUi
+import io.codemyriad.cassini.ui.components.WordUi
 import io.codemyriad.cassini.ui.fixtures.BoardFixtures
 import io.codemyriad.cassini.ui.fixtures.VariantFixtures
 import io.codemyriad.cassini.ui.format.ProvideFixedFormat
@@ -44,6 +47,8 @@ import io.codemyriad.cassini.ui.theme.CassiniTheme
 import io.codemyriad.cassini.ui.theme.CassiniTypography
 import io.codemyriad.cassini.ui.theme.DarkColors
 import io.codemyriad.cassini.ui.theme.LightColors
+import io.codemyriad.cassini.ui.theme.SpeakerTone
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -226,6 +231,33 @@ class Phase1RecordingTest {
         assertEquals(56.sp, CassiniTypography.timer.fontSize)
         assertEquals(FontWeight.Medium, CassiniTypography.timer.fontWeight)
         assertEquals("tnum", CassiniTypography.timer.fontFeatureSettings)
+    }
+
+    @Test fun transcriptSoFarIsHiddenWhenNoLiveTurnsHaveArrived() {
+        show()
+        rule.onAllNodesWithText("Transcript so far").assertCountEquals(0)
+    }
+
+    @Test fun transcriptSoFarDisplaysLiveTurnsWhileKeepingControlsPinnedInLightAndDarkThemes() {
+        val liveTurn = TurnUi(
+            id = "live-1",
+            speakerId = "speaker_0",
+            name = SpeakerNameUi.Placeholder(1, "Speaker 1"),
+            tone = SpeakerTone.One,
+            startMs = 0L,
+            words = persistentListOf(
+                WordUi("Good", 0L),
+                WordUi("morning", 400L),
+                WordUi("everyone", 900L, unsettled = true),
+            ),
+            unsettledFrom = 2,
+        )
+        val state = BoardFixtures.recording.copy(liveTurns = persistentListOf(liveTurn))
+        show(dark = false, state = state)
+        rule.onNodeWithTag("recording-live-transcript").assertIsDisplayed()
+        rule.onNodeWithText("Transcript so far").assertIsDisplayed()
+        rule.onNode(hasText("Good morning everyone", substring = true)).assertIsDisplayed()
+        assertControlTargets()
     }
 
     private fun nightGround(dark: Boolean) {

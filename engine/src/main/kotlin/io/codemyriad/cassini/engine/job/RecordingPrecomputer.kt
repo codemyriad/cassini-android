@@ -10,6 +10,7 @@ import io.codemyriad.cassini.core.checkpoint.CheckpointOrigin
 import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.checkpoint.CommittedPrefix
 import io.codemyriad.cassini.core.format.Transcript
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WordBodyBudget
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelPart
@@ -81,6 +82,7 @@ class RecordingPrecomputer(
     private val shouldContinue: () -> Boolean = { true },
     private val waitForMoreBytes: suspend () -> Boolean = { false },
     private val onCheckpointed: (Long) -> Unit = {},
+    private val onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
 ) {
     /**
      * Runs until [shouldContinue] becomes false, [waitForMoreBytes] returns false, EOS is seen,
@@ -247,6 +249,7 @@ class RecordingPrecomputer(
         onProgress = { progress ->
             checkPrecomputeActive()
             requireUser(WordBodyBudget.bytes(progress.words) <= env.maxBodyBytes, Failure.LONG)
+            onWords(progress.doneMs, progress.words)
         },
     )
 

@@ -48,6 +48,8 @@ class RecordingPrecomputeController(
         val foregroundBusy: StateFlow<Boolean>,
         val speechModel: Flow<SpeechModel?>,
         val deviceTotalRamBytes: () -> Long = { ParakeetSuggestion.MIN_TOTAL_BYTES },
+        val resourceConstrained: () -> Boolean = { false },
+        val onRecordingEnded: () -> Unit = {},
         val runPrecompute: suspend (noteId: String, shouldContinue: () -> Boolean) -> PrecomputeStopReason,
     )
 
@@ -112,6 +114,9 @@ class RecordingPrecomputeController(
         val active = snap.recording as? RecordingState.Active
         if (active == null) {
             suppressedNoteId = null
+            if (snap.recording is RecordingState.Idle || snap.recording is RecordingState.Ended) {
+                parts.onRecordingEnded()
+            }
         }
         val canRun = shouldRun(snap)
         val targetNote = active?.noteId
@@ -138,7 +143,7 @@ class RecordingPrecomputeController(
             activeSpeechModel = targetModel
             worker = parts.scope.launch {
                 val reason = try {
-                    parts.runPrecompute(targetNote) { allowed.get() }
+                    parts.runPrecompute(targetNote) { allowed.get() && !parts.resourceConstrained() }
                 } catch (_: CancellationException) {
                     PrecomputeStopReason.CANCELLED
                 }
@@ -170,5 +175,6 @@ class RecordingPrecomputeController(
         active.pause == null &&
             suppressedNoteId != active.noteId &&
             snap.visible &&
-            !snap.throttled
+            !snap.throttled &&
+            !parts.resourceConstrained()
 }
