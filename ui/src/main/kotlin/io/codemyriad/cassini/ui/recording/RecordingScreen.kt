@@ -148,7 +148,7 @@ private fun MarkMomentPill(
             .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.38f)
             .clip(CircleShape)
-            .background(rec.pauseFill)
+            .background(DarkColors.surface)
             .border(1.dp, rec.line, CircleShape)
             .clickable(
                 enabled = enabled,
