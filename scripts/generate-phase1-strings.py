@@ -107,6 +107,12 @@ LABELS = {
     'moments_seek_a11y': ('moments.seek.a11y', 'position'),
     'moments_row_count_a11y': ('moments.rowCount.a11y', 'count'),
     'moments_marked_at_a11y': ('moments.markedAt.a11y', 'position'),
+    # D117 (D-1343, D-1347): two-step removal of a downloaded model, HARMONY §7 confirmation 6.
+    'models_remove': ('models.remove', None),
+    'models_remove_title': ('confirm.removeModel.title', 'model'),
+    'models_remove_body': ('confirm.removeModel.body', 'size'),
+    'models_remove_primary': ('confirm.removeModel.primary', None),
+    'models_parakeet_removed_fallback': ('models.parakeetUltra.removedFallback', None),
 }
 # L-10 (D99): the Meeting header subtitle of an imported meeting is the catalog's `format.previewSubtitle` followed by
 # the words after `{duration}` of these entries. Android keeps building the day, time and duration itself (the "Date

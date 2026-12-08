@@ -32,6 +32,19 @@ sealed interface SettingsEvent {
 
     data class SpeakerChoice(val part: ModelPartUi, val enabled: Boolean) : SettingsEvent
 
+    /**
+     * D117 step 1: "Remove…" in a downloaded model row's options menu. It never deletes: it opens HARMONY §7
+     * confirmation 6 ([SettingsUiState.removeConfirm]).
+     */
+    @Immutable
+    data class RemoveModel(val part: ModelPartUi) : SettingsEvent
+
+    /** D117 step 2: Remove in confirmation 6, the only control that deletes the model's files. */
+    data object ConfirmRemoveModel : SettingsEvent
+
+    /** Cancel, Esc, Back or a tap outside confirmation 6: every file stays in place. */
+    data object DismissRemoveModel : SettingsEvent
+
     /** "Remember people I name" (D103): the default of "Remember this voice" in Name a speaker. */
     data class RememberVoices(val enabled: Boolean) : SettingsEvent
 

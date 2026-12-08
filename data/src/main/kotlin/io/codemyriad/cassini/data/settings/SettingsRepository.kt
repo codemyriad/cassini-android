@@ -183,6 +183,23 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { prefs -> parts.forEach { prefs[consentKey(it)] = at } }
     }
 
+    /**
+     * Withdraws the download permission of [part] alone (D117: its downloaded files were removed). The legacy group key
+     * authorized both optional parts, so it is split first: the other optional part keeps its permission.
+     */
+    suspend fun revokeConsent(part: ModelPart) {
+        store.edit { prefs ->
+            val legacy = prefs[Keys.CONSENT_AT]
+            if (legacy != null && part != ModelPart.SPEECH) {
+                ModelPart.entries.filter { it != ModelPart.SPEECH && it != part }.forEach { other ->
+                    if (prefs[consentKey(other)] == null) prefs[consentKey(other)] = legacy
+                }
+                prefs.remove(Keys.CONSENT_AT)
+            }
+            prefs.remove(consentKey(part))
+        }
+    }
+
     /** Compatibility for callers whose consent screen covers all optional parts together. */
     suspend fun recordConsent(at: Long, includeSpeech: Boolean = true, includeOptional: Boolean = true) = recordConsent(
         at,

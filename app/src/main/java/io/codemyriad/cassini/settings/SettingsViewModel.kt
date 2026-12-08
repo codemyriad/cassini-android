@@ -14,6 +14,7 @@ import io.codemyriad.cassini.nav.ModelDownloadKey
 import io.codemyriad.cassini.nav.SavedVoicesKey
 import io.codemyriad.cassini.nav.TrashKey
 import io.codemyriad.cassini.notices.Notices
+import io.codemyriad.cassini.ui.format.ModelPartUi
 import io.codemyriad.cassini.ui.licenses.LicenseEntry
 import io.codemyriad.cassini.ui.licenses.SOURCE_CODE_URL
 import io.codemyriad.cassini.ui.settings.BackupSettingsUi
@@ -24,6 +25,7 @@ import io.codemyriad.cassini.ui.settings.SettingsEvent
 import io.codemyriad.cassini.ui.settings.SettingsUiState
 import io.codemyriad.cassini.ui.settings.SpeechModelUi
 import io.codemyriad.cassini.ui.settings.canOpenDownload
+import io.codemyriad.cassini.ui.settings.canRemove
 import io.codemyriad.cassini.ui.settings.isInstalling
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
@@ -131,6 +133,16 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
     ) { count, duration, rightAway ->
         Triple(count, duration.coerceAtLeast(0L), rightAway)
     }
+
+    /** D117: the part whose confirmation 6 is open, and whether the speech model in use fell back to Whistle. */
+    private val removeConfirm = MutableStateFlow<ModelPartUi?>(null)
+    private val removedFallback = MutableStateFlow(false)
+    private val removal = combine(
+        removeConfirm,
+        removedFallback,
+        ports.modelsInUse.onStart { emit(false) }.catch { emit(false) },
+    ) { confirm, fallback, inUse -> Triple(confirm, fallback, inUse) }
+
     private val experimental = ports.experimental.onStart { emit(ExperimentalChoices()) }.catch { error ->
         Log.w(TAG, "Cannot read the experimental features", error)
         emit(ExperimentalChoices())
@@ -140,8 +152,18 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         speakerState,
         totals,
         experimental,
-    ) { base, speakers, totals, experimental ->
+        removal,
+    ) { base, speakers, totals, experimental, removal ->
+        val (confirm, fallback, inUse) = removal
+        val speechRow = base.models.firstOrNull { it.part == ModelPartUi.SPEECH }
         base.copy(
+            // The dialog closes by itself if the part stops being removable (a reinstall started elsewhere) or a
+            // transcription starts reading the models (the repository would refuse the removal).
+            removeConfirm = base.models.firstOrNull { it.part == confirm && it.status.canRemove }.takeUnless { inUse },
+            modelsInUse = inUse,
+            // Shown until the speech model is downloaded again, and only while new meetings really use Whistle.
+            speechRemovedFallback = fallback && speechRow?.status?.canRemove != true &&
+                base.speechModel == SpeechModelUi.INCLUDED && base.includedAvailable,
             experimentalUnlocked = experimental.unlocked,
             voiceRecorderEnabled = experimental.voiceRecorder,
             tellSpeakersApart = speakers.first.tellApart,
@@ -180,6 +202,9 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             is SettingsEvent.ChooseSpeech -> chooseSpeech(event.model)
             is SettingsEvent.OpenModel -> openModel(event)
             is SettingsEvent.SpeakerChoice -> speakerChoice(event)
+            is SettingsEvent.RemoveModel -> askToRemove(event.part)
+            SettingsEvent.ConfirmRemoveModel -> confirmRemove()
+            SettingsEvent.DismissRemoveModel -> removeConfirm.value = null
             is SettingsEvent.RememberVoices -> saveSpeakerChoice { ports.setRememberVoices(event.enabled) }
             is SettingsEvent.AutoNameVoices -> saveSpeakerChoice { ports.setAutoNameVoices(event.enabled) }
             is SettingsEvent.TranscribeRightAway ->
@@ -200,6 +225,39 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         }
     }
 
+    /** D117 step 1: opens confirmation 6 for a downloaded part; nothing is deleted. */
+    private fun askToRemove(part: ModelPartUi) {
+        val current = state.value
+        if (!current.modelsInUse && current.models.firstOrNull { it.part == part }?.status?.canRemove == true) {
+            removeConfirm.value = part
+        }
+    }
+
+    /**
+     * D117 step 2: deletes the files of the part confirmation 6 names. Removing the speech model in use falls back to
+     * Whistle (SpeechSelection, with `models.parakeetUltra.removedFallback`) only where Whistle is supported; where it
+     * is not (D75.2), selection stays on the downloadable model, which now offers its download again.
+     */
+    private fun confirmRemove() {
+        val current = state.value
+        val row = current.removeConfirm ?: return
+        removeConfirm.value = null
+        val selectedSpeech = row.part == ModelPartUi.SPEECH &&
+            current.speechModel == SpeechModelUi.PARAKEET
+        val part = ModelPart.entries.single { Notices.partUi(it) == row.part }
+        viewModelScope.launch {
+            try {
+                ports.removeModel(part)
+                if (selectedSpeech && current.includedAvailable) removedFallback.value = true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                // ModelsInUseException: a transcription started after the dialog closed; nothing was deleted.
+                Log.w(TAG, "Cannot remove the $part model", error)
+            }
+        }
+    }
+
     /** Saves a choice that shows no saving state; a failure is only logged, and the switch shows the stored value. */
     private fun saveChoice(what: String, save: suspend () -> Unit) {
         viewModelScope.launch {
@@ -214,7 +272,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
     }
 
     private fun speakerChoice(event: SettingsEvent.SpeakerChoice) {
-        if (event.part == io.codemyriad.cassini.ui.format.ModelPartUi.SPEECH) return
+        if (event.part == ModelPartUi.SPEECH) return
         saveSpeakerChoice {
             val part = ModelPart.entries.single { Notices.partUi(it) == event.part }
             ports.setSpeakerChoice(part, event.enabled)
@@ -291,7 +349,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         if (state.value.speechChecking || (model == SpeechModelUi.INCLUDED && !state.value.includedAvailable)) return
         viewModelScope.launch {
             try {
-                val status = state.value.models.firstOrNull { it.part == io.codemyriad.cassini.ui.format.ModelPartUi.SPEECH }?.status
+                val status = state.value.models.firstOrNull { it.part == ModelPartUi.SPEECH }?.status
                 if (model == SpeechModelUi.PARAKEET && status?.isInstalling == true) {
                     return@launch
                 }

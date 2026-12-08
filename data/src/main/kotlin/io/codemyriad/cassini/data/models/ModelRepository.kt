@@ -28,8 +28,22 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+
+/**
+ * A hold on the installed model files (D117): while one is open, [ModelRepository.remove] refuses with
+ * [ModelsInUseException]. A transcription or a precomputation opens one for its whole run, because its native seams
+ * read model files again after loading (the speech detector is opened again for every window). Closing twice is
+ * harmless.
+ */
+fun interface ModelUse : AutoCloseable {
+    override fun close()
+}
+
+/** [ModelRepository.remove] was asked while a [ModelUse] is open: nothing was deleted and consent is unchanged. */
+class ModelsInUseException : IllegalStateException("The models are in use by a transcription")
 
 /** The result of [ModelRepository.installBlocking]. [skipped] lists best-effort models that failed to install. */
 data class InstallResult(val part: ModelPart, val skipped: List<ModelDescriptor>)
@@ -116,7 +130,8 @@ private class NetworkFetcher(
  * The on-device models (docs/architecture.md, sections 4.6 and 5.6): which parts are installed under
  * [AppPaths.modelRoot], consent, the install plan and the install itself. [status] combines the readiness on disk
  * (read by [refresh]) with the progress of an install in flight, which [installBlocking] and the app's install owner
- * push. It is empty until the first [refresh]. There is no delete API: the design has no surface for it.
+ * push. It is empty until the first [refresh]. [remove] deletes a downloaded part (D117: only after the second step of
+ * HARMONY §7 confirmation 6 in Settings).
  *
  * Optional consent is stored per part; legacy `models.consentAt` authorizes both. Speech uses
  * `models.speechConsentAt` or installed Parakeet.
@@ -142,7 +157,56 @@ class ModelRepository(
     private val inFlight = HashMap<ModelPart, ModelStatus>()
     private val state = MutableStateFlow<Map<ModelPart, ModelStatus>>(emptyMap())
 
+    /** Open [ModelUse]s; guarded by [lock]. */
+    private var users = 0
+    private val usedState = MutableStateFlow(false)
+
+    /** True while [remove] deletes files; written under [lock], so [use] waits for it to end. */
+    private val removing = MutableStateFlow(false)
+
     val status: StateFlow<Map<ModelPart, ModelStatus>> = state.asStateFlow()
+
+    /** True while a transcription or precomputation holds a [ModelUse]: Settings then offers no "Remove…". */
+    val inUse: StateFlow<Boolean> = usedState.asStateFlow()
+
+    /**
+     * Opens a [ModelUse]: [remove] refuses until it is closed. A removal already deleting files is waited for, so a
+     * job never starts on half-deleted models; it then sees the part missing, as if it had never been downloaded.
+     */
+    suspend fun use(): ModelUse {
+        while (true) {
+            lock.withLock {
+                if (!removing.value) {
+                    users++
+                    usedState.value = true
+                    return openUse()
+                }
+            }
+            removing.first { !it }
+        }
+    }
+
+    /** Runs [block] holding a [ModelUse]. */
+    suspend fun <T> withModels(block: suspend () -> T): T {
+        val held = use()
+        try {
+            return block()
+        } finally {
+            held.close()
+        }
+    }
+
+    private fun openUse(): ModelUse {
+        val closed = AtomicBoolean(false)
+        return ModelUse {
+            if (closed.compareAndSet(false, true)) {
+                lock.withLock {
+                    users--
+                    usedState.value = users > 0
+                }
+            }
+        }
+    }
 
     /** Reads the readiness of every part and the consent again, and returns the new [status]. */
     suspend fun refresh(): Map<ModelPart, ModelStatus> = refreshMutex.withLock {
@@ -198,6 +262,31 @@ class ModelRepository(
     fun readyBlocking(part: ModelPart): Boolean {
         Threads.assertOffMain("ModelRepository.readyBlocking")
         return part.primary.ready(paths.modelRoot)
+    }
+
+    /**
+     * Removes the downloaded [part] (D117, HARMONY §7 confirmation 6): only Settings' confirmed second step calls it.
+     * The part's consent is withdrawn first, so no transcription downloads it again on its own (its row offers the
+     * download again), then every model of the part loses its marker (it is no longer ready, even if a later delete
+     * fails) and its directory. A part that is being downloaded or checked is refused with [IllegalStateException];
+     * while any [ModelUse] is open (a transcription or precomputation runs) it is refused with
+     * [ModelsInUseException], atomically with [use], and nothing changes. Returns the new [status].
+     */
+    suspend fun remove(part: ModelPart): Map<ModelPart, ModelStatus> {
+        lock.withLock {
+            val shown = inFlight[part]
+            check(shown !is ModelStatus.Downloading && shown !is ModelStatus.Verifying) { "$part is being installed" }
+            check(!removing.value) { "A removal is running" }
+            if (users > 0) throw ModelsInUseException()
+            removing.value = true
+        }
+        try {
+            settings.revokeConsent(part)
+            withContext(dispatchers.io) { removeModels(paths.modelRoot, part.models) }
+        } finally {
+            lock.withLock { removing.value = false }
+        }
+        return refresh()
     }
 
     /**

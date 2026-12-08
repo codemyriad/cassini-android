@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from cassini-ux 2cfb69fcb8a285bfed6971961d9e92786dc6b718; do not edit. -->
+<!-- Generated from cassini-ux ef7768f8639fa3de77f60566e7087e0fe2cea95a; do not edit. -->
 <resources>
     <string name="ui_badge_recording">Registrazione %1$s</string>
     <string name="ui_badge_importing">Importazione…</string>
@@ -120,6 +120,11 @@
         <item quantity="other">%1$s momenti segnati</item>
     </plurals>
     <string name="ui_moments_marked_at_a11y">Momento segnato a %1$s</string>
+    <string name="ui_models_remove">Rimuovi…</string>
+    <string name="ui_models_remove_title">Rimuovere %1$s?</string>
+    <string name="ui_models_remove_body">I suoi file (%1$s) vengono eliminati. Potrai scaricarlo di nuovo in seguito.</string>
+    <string name="ui_models_remove_primary">Rimuovi</string>
+    <string name="ui_models_parakeet_removed_fallback">Parakeet Ultra è stato rimosso. Le nuove riunioni usano Whistle.</string>
     <string name="ui_subtitle_imported">Importata</string>
     <string name="ui_subtitle_imported_other_device">Importata · Trascritta su un altro dispositivo</string>
 </resources>

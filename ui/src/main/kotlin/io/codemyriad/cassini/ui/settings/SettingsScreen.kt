@@ -88,6 +88,8 @@ fun SettingsScreen(
             }
         }
     }
+    // D117: confirmation 6 ("Remove {model}?"), opened by a model row's "Remove…".
+    state.removeConfirm?.let { RemoveModelDialog(it, onEvent) }
 }
 
 /**

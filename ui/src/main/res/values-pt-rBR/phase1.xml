@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from cassini-ux 2cfb69fcb8a285bfed6971961d9e92786dc6b718; do not edit. -->
+<!-- Generated from cassini-ux ef7768f8639fa3de77f60566e7087e0fe2cea95a; do not edit. -->
 <resources>
     <string name="ui_badge_recording">Gravando %1$s</string>
     <string name="ui_badge_importing">Importando…</string>
@@ -120,6 +120,11 @@
         <item quantity="other">%1$s momentos marcados</item>
     </plurals>
     <string name="ui_moments_marked_at_a11y">Momento marcado em %1$s</string>
+    <string name="ui_models_remove">Remover…</string>
+    <string name="ui_models_remove_title">Remover %1$s?</string>
+    <string name="ui_models_remove_body">Os arquivos (%1$s) serão excluídos. Você pode baixá-lo de novo depois.</string>
+    <string name="ui_models_remove_primary">Remover</string>
+    <string name="ui_models_parakeet_removed_fallback">O Parakeet Ultra foi removido. As novas reuniões usam o Whistle.</string>
     <string name="ui_subtitle_imported">Importada</string>
     <string name="ui_subtitle_imported_other_device">Importada · Transcrita em outro dispositivo</string>
 </resources>

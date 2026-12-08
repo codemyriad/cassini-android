@@ -1,0 +1,82 @@
+// Composables are nouns in PascalCase.
+@file:Suppress("FunctionNaming")
+
+package io.codemyriad.cassini.ui.settings
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.codemyriad.cassini.ui.R
+import io.codemyriad.cassini.ui.components.CassiniMenu
+import io.codemyriad.cassini.ui.components.CassiniMenuItem
+import io.codemyriad.cassini.ui.components.ConfirmDialog
+import io.codemyriad.cassini.ui.components.ConfirmSpec
+import io.codemyriad.cassini.ui.components.IconButton44
+import io.codemyriad.cassini.ui.format.ModelPartUi
+import io.codemyriad.cassini.ui.format.Sizes
+import io.codemyriad.cassini.ui.theme.CassiniTheme
+import io.codemyriad.cassini.ui.theme.Glyph
+
+/** The model's name as its row shows it: "Parakeet Ultra" for speech, the part's row name for the speaker models. */
+@Composable
+internal fun modelName(part: ModelPartUi): String =
+    if (part == ModelPartUi.SPEECH) stringResource(R.string.ui_model_parakeet) else part.label()
+
+/**
+ * D117 step 1: the low-prominence trigger of a downloaded model row (PARITY "Downloaded model removal contract"). A
+ * secondary row action, never a filled or red button: the row's "Options for {model}" overflow (text2 tint) opens a
+ * menu whose only item is "Remove…" in ink. It never deletes: it sends [SettingsEvent.RemoveModel], which opens
+ * HARMONY §7 confirmation 6.
+ */
+@Composable
+internal fun ModelOptions(part: ModelPartUi, onEvent: (SettingsEvent) -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton44(
+            glyph = Glyph.MoreSmall,
+            contentDescription = stringResource(R.string.ui_voices_options, modelName(part)),
+            onClick = { open = true },
+            iconSize = 20.dp,
+            stroke = 0f,
+            tint = CassiniTheme.colors.text2,
+        )
+        CassiniMenu(expanded = open, onDismissRequest = { open = false }) {
+            CassiniMenuItem(
+                text = stringResource(R.string.ui_models_remove),
+                onClick = {
+                    open = false
+                    onEvent(SettingsEvent.RemoveModel(part))
+                },
+            )
+        }
+    }
+}
+
+/**
+ * D117 step 2, HARMONY §7 confirmation 6: "Remove {model}?" / "Its files ({size}) are deleted. You can download it
+ * again later." / Cancel / Remove (destructive). Cancel, Back and a tap outside keep every file; there is no default
+ * button, so a hardware Return never deletes. Only Remove sends [SettingsEvent.ConfirmRemoveModel].
+ */
+@Composable
+internal fun RemoveModelDialog(row: ModelRowUi, onEvent: (SettingsEvent) -> Unit) {
+    ConfirmDialog(
+        spec = removeModelSpec(row),
+        onConfirm = { onEvent(SettingsEvent.ConfirmRemoveModel) },
+        onDismiss = { onEvent(SettingsEvent.DismissRemoveModel) },
+    )
+}
+
+/** The copy of confirmation 6 for [row]; `{size}` is the row's manifest size (HARMONY §12). */
+@Composable
+fun removeModelSpec(row: ModelRowUi): ConfirmSpec = ConfirmSpec(
+    title = stringResource(R.string.ui_models_remove_title, modelName(row.part)),
+    body = stringResource(R.string.ui_models_remove_body, Sizes.megabytes(row.bytes)),
+    confirm = stringResource(R.string.ui_models_remove_primary),
+    destructive = true,
+)

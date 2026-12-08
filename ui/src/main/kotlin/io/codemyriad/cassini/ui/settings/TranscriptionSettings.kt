@@ -38,6 +38,8 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
         SpeechChoiceRow(state, SpeechModelUi.INCLUDED, onEvent)
         SpeechChoiceRow(state, SpeechModelUi.PARAKEET, onEvent)
     }
+    // D117: after Remove of the speech model in use, where Whistle is supported.
+    if (state.speechRemovedFallback) HelperText(stringResource(R.string.ui_models_parakeet_removed_fallback))
     HelperText(stringResource(R.string.ui_models_keep_transcript))
     SectionHeader(stringResource(R.string.ui_transcription_after_recording), topPadding = 30.dp)
     SettingsGroup {
@@ -61,7 +63,6 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
 }
 
 @Composable
-@Suppress("CyclomaticComplexMethod") // The two model choices share availability and install states.
 private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEvent: (SettingsEvent) -> Unit) {
     val included = model == SpeechModelUi.INCLUDED
     val part = state.models.firstOrNull { it.part == ModelPartUi.SPEECH }
@@ -69,8 +70,29 @@ private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEven
     val enabled = !state.speechChecking && if (included) ready else part?.status?.isInstalling != true
     val selected = state.speechModel == model && !state.speechChecking
     val choose = { onEvent(SettingsEvent.ChooseSpeech(model)) }
+    // D117: a downloaded Parakeet has its options menu ("Remove…") after the radio row; Whistle is bundled, so none.
+    val removable = !included && !state.speechChecking && !state.modelsInUse && part?.status?.canRemove == true
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        SpeechChoiceContent(state, model, part, selected, enabled, choose, Modifier.weight(1f))
+        if (removable) ModelOptions(ModelPartUi.SPEECH, onEvent, Modifier.padding(top = 4.dp, end = 4.dp))
+    }
+}
+
+@Composable
+@Suppress("LongParameterList", "CyclomaticComplexMethod") // The row's resolved availability, shared with its options.
+private fun SpeechChoiceContent(
+    state: SettingsUiState,
+    model: SpeechModelUi,
+    part: ModelRowUi?,
+    selected: Boolean,
+    enabled: Boolean,
+    choose: () -> Unit,
+    modifier: Modifier,
+) {
+    val included = model == SpeechModelUi.INCLUDED
+    val ready = if (included) state.includedAvailable else part?.status == ModelStatusUi.Ready
     Row(
-        Modifier.fillMaxWidth()
+        modifier
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = choose)
             .padding(16.dp),
         verticalAlignment = Alignment.Top,

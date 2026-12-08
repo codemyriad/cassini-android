@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -149,6 +150,50 @@ class SettingsBehaviourTest {
         rule.onNodeWithText("Speakers").performClick()
         rule.onNodeWithText("Telling speakers apart").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(listOf(SettingsEvent.OpenModel(ModelPartUi.SPEAKERS)), events) }
+    }
+
+    @Test fun removeIsALowProminenceMenuItemThatOnlyOpensConfirmation6() {
+        // D117 step 1: the downloaded speaker model's options menu has "Remove…"; it asks, never deletes.
+        val events = mutableListOf<SettingsEvent>()
+        val state = BoardFixtures.settings.copy(speechChecking = false)
+        setThemed { SettingsScreen(state, onEvent = { events += it }, initialPage = SettingsPage.SPEAKERS) }
+        // Not downloaded: nothing to remove.
+        rule.onAllNodesWithContentDescription("Options for Recognising saved voices").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Options for Telling speakers apart").performScrollTo().performClick()
+        rule.onNodeWithText("Remove…").performClick()
+        rule.runOnIdle { assertEquals(listOf<SettingsEvent>(SettingsEvent.RemoveModel(ModelPartUi.SPEAKERS)), events) }
+    }
+
+    @Test fun parakeetHasRemoveAndWhistleHasNone() {
+        val events = mutableListOf<SettingsEvent>()
+        val state = BoardFixtures.settings.copy(speechChecking = false, speechModel = SpeechModelUi.PARAKEET)
+        setThemed { SettingsScreen(state, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onAllNodesWithContentDescription("Options for Whistle").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Options for Parakeet Ultra").performClick()
+        rule.onNodeWithText("Remove…").performClick()
+        rule.runOnIdle { assertEquals(listOf<SettingsEvent>(SettingsEvent.RemoveModel(ModelPartUi.SPEECH)), events) }
+    }
+
+    @Test fun confirmation6CancelKeepsAndOnlyRemoveConfirms() {
+        // D117 step 2: HARMONY §7 confirmation 6 with the manifest size; Cancel dismisses, Remove confirms.
+        val events = mutableListOf<SettingsEvent>()
+        val speech = BoardFixtures.settings.models.first { it.part == ModelPartUi.SPEECH }
+        val state = BoardFixtures.settings.copy(speechChecking = false, removeConfirm = speech)
+        setThemed { SettingsScreen(state, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onNodeWithText("Remove Parakeet Ultra?").assertExists()
+        rule.onNodeWithText("Its files (440 MB) are deleted. You can download it again later.").assertExists()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.runOnIdle { assertEquals(listOf<SettingsEvent>(SettingsEvent.DismissRemoveModel), events) }
+        rule.onNodeWithText("Remove").performClick()
+        rule.runOnIdle {
+            assertEquals(listOf(SettingsEvent.DismissRemoveModel, SettingsEvent.ConfirmRemoveModel), events)
+        }
+    }
+
+    @Test fun theRemovedFallbackLineShowsOnlyWhenSet() {
+        val state = BoardFixtures.settings.copy(speechChecking = false, speechRemovedFallback = true)
+        setThemed { SettingsScreen(state, onEvent = {}, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onNodeWithText("Parakeet Ultra was removed. New meetings use Whistle.").assertExists()
     }
 
     @Test fun unavailableWhistleHasNoActionAndParakeetCanBeSelected() {

@@ -9,9 +9,11 @@ import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.data.CassiniDispatchers
 import io.codemyriad.cassini.data.db.offMain
 import io.codemyriad.cassini.data.settings.SettingsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -422,5 +424,111 @@ class ModelRepositoryTest {
         repo.clearProgress(ModelPart.SPEECH)
         assertEquals(ModelStatus.Missing(consented = false), repo.status.value[ModelPart.SPEECH])
         assertTrue(runCatching { repo.publishProgress(ModelPart.SPEECH, ModelStatus.Ready) }.isFailure)
+    }
+
+    @Test fun removingADownloadedSpeechModelDeletesItsFilesAndItsConsentOnly() = runTest {
+        // D117 step 2: Parakeet and its speech detector go; the speaker models and other files stay.
+        ModelPart.entries.flatMap { it.models }.forEach { install(it) }
+        val unrelated = File(paths.modelRoot, "models/other/keep").apply {
+            parentFile!!.mkdirs()
+            writeText("keep")
+        }
+        val repo = repository()
+        repo.recordConsent()
+        repo.refresh()
+        assertEquals(ModelStatus.Ready, repo.status.value[ModelPart.SPEECH])
+
+        val status = repo.remove(ModelPart.SPEECH)
+
+        ModelPart.SPEECH.models.forEach { assertFalse(it.directory(paths.modelRoot).exists()) }
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+        assertTrue(ModelCatalog.VOICEPRINT.ready(paths.modelRoot))
+        assertEquals("keep", unrelated.readText())
+        // No transcription downloads it again on its own: the row offers the download instead.
+        assertEquals(ModelStatus.Missing(consented = false), status[ModelPart.SPEECH])
+        assertFalse(repo.speechConsented())
+        assertEquals(ModelStatus.Ready, status[ModelPart.SPEAKERS])
+        assertTrue(repo.consented(ModelPart.SPEAKERS))
+    }
+
+    @Test fun removingOneSpeakerModelUnderTheLegacyGroupConsentKeepsTheOther() = runTest {
+        install(ModelCatalog.DIARIZATION)
+        install(ModelCatalog.VOICEPRINT)
+        settings.recordConsent(7, includeSpeech = false, includeOptional = true)
+        val repo = repository()
+        repo.refresh()
+
+        val status = repo.remove(ModelPart.VOICES)
+
+        assertFalse(ModelCatalog.VOICEPRINT.directory(paths.modelRoot).exists())
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+        assertEquals(ModelStatus.Missing(consented = false), status[ModelPart.VOICES])
+        assertEquals(ModelStatus.Ready, status[ModelPart.SPEAKERS])
+        assertTrue(repo.consented(ModelPart.SPEAKERS))
+        assertFalse(repo.consented(ModelPart.VOICES))
+    }
+
+    @Test fun aPartBeingDownloadedIsNeverRemoved() = runTest {
+        install(ModelCatalog.DIARIZATION)
+        val repo = repository()
+        repo.refresh()
+        repo.publishProgress(ModelPart.SPEAKERS, ModelStatus.Downloading(10, 1, 10))
+
+        assertTrue(runCatching { repo.remove(ModelPart.SPEAKERS) }.exceptionOrNull() is IllegalStateException)
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+    }
+
+    @Test fun removalBetweenWindowsOfARunningJobIsRefusedAndTheJobFinishes() = runTest {
+        // D117 review: Parakeet opens the speech detector again for every window. A removal asked between two
+        // windows must not delete it under the job; the job reads it again and finishes.
+        ModelPart.SPEECH.models.forEach { install(it) }
+        val repo = repository()
+        repo.recordConsent()
+        val vad = File(ModelCatalog.VAD.directory(paths.modelRoot), ModelCatalog.VAD.artifacts.single().name)
+        val betweenWindows = CompletableDeferred<Unit>()
+        val removalAsked = CompletableDeferred<Unit>()
+        val job = async(Dispatchers.IO) {
+            repo.withModels {
+                assertTrue(vad.exists()) // window 1
+                betweenWindows.complete(Unit)
+                removalAsked.await()
+                assertTrue(vad.exists()) // window 2 opens the detector again
+                ModelCatalog.VAD.ready(paths.modelRoot)
+            }
+        }
+        betweenWindows.await()
+        assertTrue(repo.inUse.value)
+
+        val refused = runCatching { repo.remove(ModelPart.SPEECH) }.exceptionOrNull()
+        removalAsked.complete(Unit)
+
+        assertTrue(refused is ModelsInUseException)
+        assertTrue(job.await())
+        assertFalse(repo.inUse.value)
+        // Nothing changed: files, marker and consent all stay.
+        ModelPart.SPEECH.models.forEach { assertTrue(it.ready(paths.modelRoot)) }
+        assertTrue(repo.speechConsented())
+
+        // Once the job released the models, the confirmed removal goes through.
+        repo.remove(ModelPart.SPEECH)
+        ModelPart.SPEECH.models.forEach { assertFalse(it.directory(paths.modelRoot).exists()) }
+    }
+
+    @Test fun everyUseMustBeClosedBeforeRemovalAndClosingTwiceCountsOnce() = runTest {
+        install(ModelCatalog.DIARIZATION)
+        val repo = repository()
+        repo.refresh()
+        val first = repo.use()
+        val second = repo.use()
+        first.close()
+        first.close()
+        assertTrue(repo.inUse.value)
+        assertTrue(runCatching { repo.remove(ModelPart.SPEAKERS) }.exceptionOrNull() is ModelsInUseException)
+        assertTrue(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
+
+        second.close()
+        assertFalse(repo.inUse.value)
+        repo.remove(ModelPart.SPEAKERS)
+        assertFalse(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
     }
 }

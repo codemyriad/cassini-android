@@ -385,5 +385,9 @@
   {"screen": "d112-unfolded-transcript-opened", "label": "Unfolded — background voices opened (D112)", "scheme": "light", "lang": "en", "device": "phone", "path": "d112-unfolded/transcript-opened.png"},
   {"screen": "d112-unfolded-transcript-opened", "label": "Unfolded — background voices opened (D112)", "scheme": "dark", "lang": "en", "device": "phone", "path": "d112-unfolded-dark/transcript-opened.png"},
   {"screen": "d112-unfolded-snackbar", "label": "Unfolded — Undo snackbar (D112)", "scheme": "light", "lang": "en", "device": "phone", "path": "d112-unfolded/snackbar.png"},
-  {"screen": "d112-unfolded-snackbar", "label": "Unfolded — Undo snackbar (D112)", "scheme": "dark", "lang": "en", "device": "phone", "path": "d112-unfolded-dark/snackbar.png"}
+  {"screen": "d112-unfolded-snackbar", "label": "Unfolded — Undo snackbar (D112)", "scheme": "dark", "lang": "en", "device": "phone", "path": "d112-unfolded-dark/snackbar.png"},
+  {"screen": "d117-remove-menu", "label": "Model removal — Remove… menu (D117)", "scheme": "light", "lang": "en", "device": "phone", "path": "light/d117-remove-menu.png"},
+  {"screen": "d117-remove-menu", "label": "Model removal — Remove… menu (D117)", "scheme": "dark", "lang": "en", "device": "phone", "path": "dark/d117-remove-menu.png"},
+  {"screen": "d117-remove-confirm", "label": "Model removal — confirmation 6 (D117)", "scheme": "light", "lang": "en", "device": "phone", "path": "light/d117-remove-confirm.png"},
+  {"screen": "d117-remove-confirm", "label": "Model removal — confirmation 6 (D117)", "scheme": "dark", "lang": "en", "device": "phone", "path": "dark/d117-remove-confirm.png"}
 ]}
