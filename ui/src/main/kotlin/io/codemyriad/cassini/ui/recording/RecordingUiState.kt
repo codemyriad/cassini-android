@@ -2,7 +2,10 @@ package io.codemyriad.cassini.ui.recording
 
 import androidx.compose.runtime.Immutable
 import io.codemyriad.cassini.ui.banner.BannerSpec
+import io.codemyriad.cassini.ui.components.TurnUi
 import io.codemyriad.cassini.ui.components.WaveformLevels
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * The Recording screen (board 01, features.md section 2; ui.md section 7). [levels] are the 56 waveform bars
@@ -24,6 +27,7 @@ data class RecordingUiState(
     val sampleRateHz: Int,
     val hint: RecordingHint? = null,
     val banner: BannerSpec? = null,
+    val liveTurns: ImmutableList<TurnUi> = persistentListOf(),
 )
 
 /** Where the capture is. */

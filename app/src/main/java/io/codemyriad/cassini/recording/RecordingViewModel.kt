@@ -8,27 +8,39 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.core.audio.RecordingSpace
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.nav.ModelDownloadKey
 import io.codemyriad.cassini.nav.NoteKey
+import io.codemyriad.cassini.note.NoteTranscripts
 import io.codemyriad.cassini.notices.Notices
 import io.codemyriad.cassini.ui.banner.BannerAction
+import io.codemyriad.cassini.ui.components.TurnUi
 import io.codemyriad.cassini.ui.components.WaveformLevels
 import io.codemyriad.cassini.ui.recording.RecordingEvent
 import io.codemyriad.cassini.ui.recording.RecordingHint
 import io.codemyriad.cassini.ui.recording.RecordingPhase
 import io.codemyriad.cassini.ui.recording.RecordingUiState
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,6 +53,15 @@ interface RecordingPorts {
 
     /** The 56 waveform bars and the captured time of their newest sample; sampled only while collected. */
     val levels: Flow<WaveformLevels>
+
+    /** Live provisional words from recording-time precomputation, or null when none. */
+    val liveTranscript: Flow<RecordingLiveTranscript?> get() = flowOf(null)
+
+    /** Dispatcher for building draft turns off the main thread. */
+    val compute: CoroutineDispatcher get() = Dispatchers.Default
+
+    /** "Speaker N" in the app language. */
+    fun placeholderLabel(number: Int): String = "Speaker $number"
 
     fun start(title: String): Boolean
 
@@ -75,6 +96,10 @@ class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
 
     override val state: StateFlow<RecordingState> get() = controller.state
     override val levels: Flow<WaveformLevels> = flow { emitAll(controller.levels) }
+    override val liveTranscript: Flow<RecordingLiveTranscript?> get() = graph.recordingLiveBoard.state
+    override val compute: CoroutineDispatcher get() = graph.dispatchers.default
+
+    override fun placeholderLabel(number: Int): String = graph.speakerLabel(number)
 
     override fun start(title: String): Boolean = controller.start(title)
 
@@ -156,8 +181,22 @@ class RecordingViewModel(
         Flags(denied, pending, ended, format)
     }
 
-    val state: StateFlow<RecordingUiState> = combine(ports.state, ports.levels, flags) { recorder, levels, flags ->
-        build(recorder, levels, flags)
+    private val liveTurns: Flow<ImmutableList<TurnUi>> = combine(
+        ports.state.map(::liveTarget).distinctUntilChanged(),
+        ports.liveTranscript,
+    ) { target, live -> target to live }
+        .scan(LiveFrame()) { frame, (target, live) -> nextLiveTurns(frame, target, live) }
+        .map { it.turns }
+        .distinctUntilChanged()
+        .flowOn(ports.compute)
+
+    val state: StateFlow<RecordingUiState> = combine(
+        ports.state,
+        ports.levels,
+        flags,
+        liveTurns,
+    ) { recorder, levels, flags, turns ->
+        build(recorder, levels, flags, turns)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initial())
 
     private data class Flags(
@@ -166,6 +205,47 @@ class RecordingViewModel(
         val ended: Pair<RecordingOutcome, String?>?,
         val format: CaptureFormat?,
     )
+
+    private data class LiveTarget(val noteId: String?, val active: Boolean)
+
+    private data class LiveFrame(
+        val noteId: String? = null,
+        val words: List<Word> = emptyList(),
+        val tentativeFromMs: Long? = null,
+        val turns: ImmutableList<TurnUi> = persistentListOf(),
+    )
+
+    private fun liveTarget(recorder: RecordingState): LiveTarget = when (recorder) {
+        is RecordingState.Active -> LiveTarget(recorder.noteId, active = recorder.pause == null)
+        is RecordingState.Finishing -> LiveTarget(recorder.noteId, active = false)
+        else -> LiveTarget(noteId = null, active = false)
+    }
+
+    private fun nextLiveTurns(frame: LiveFrame, target: LiveTarget, live: RecordingLiveTranscript?): LiveFrame {
+        val noteId = target.noteId
+        val sameNote = noteId != null && frame.noteId == noteId
+        val matching = live?.takeIf { noteId != null && it.noteId == noteId && it.words.isNotEmpty() }
+        return when {
+            noteId == null -> LiveFrame()
+            matching == null -> if (sameNote) frame else LiveFrame(noteId = noteId)
+            else -> {
+                val tentativeFromMs = if (target.active) (matching.doneMs - SETTLE_MS).coerceAtLeast(0L) else null
+                val turns = if (sameNote && matching.words === frame.words && tentativeFromMs == frame.tentativeFromMs) {
+                    frame.turns
+                } else {
+                    NoteTranscripts.draft(
+                        matching.words,
+                        labels = emptyMap(),
+                        automatic = emptySet(),
+                        suggestions = emptyMap(),
+                        tentativeFromMs = tentativeFromMs,
+                        placeholderLabel = ports::placeholderLabel,
+                    ).turns
+                }
+                LiveFrame(noteId = noteId, words = matching.words, tentativeFromMs = tentativeFromMs, turns = turns)
+            }
+        }
+    }
 
     init {
         viewModelScope.launch { format.value = guarded { ports.lastFormat() } }
@@ -180,7 +260,12 @@ class RecordingViewModel(
         sampleRateHz = SAMPLE_RATE_HZ,
     )
 
-    private fun build(recorder: RecordingState, levels: WaveformLevels, flags: Flags): RecordingUiState {
+    private fun build(
+        recorder: RecordingState,
+        levels: WaveformLevels,
+        flags: Flags,
+        liveTurns: ImmutableList<TurnUi>,
+    ): RecordingUiState {
         val active = recorder as? RecordingState.Active
         val format = active?.format ?: flags.format ?: defaultFormat()
         return RecordingUiState(
@@ -196,6 +281,7 @@ class RecordingViewModel(
                 micOff = flags.micDenied && !recorder.inProgress,
                 ended = flags.ended?.first,
             ).firstOrNull(),
+            liveTurns = liveTurns,
         )
     }
 
@@ -381,6 +467,7 @@ class RecordingViewModel(
 
         private const val TAG = "CassiniRecordingScreen"
         private const val STOP_TIMEOUT_MS = 5_000L
+        private const val SETTLE_MS = 2_000L
         private const val SAMPLE_RATE_HZ = 48_000
         private const val TIRAMISU = 33
         private const val OPUS_API = 29

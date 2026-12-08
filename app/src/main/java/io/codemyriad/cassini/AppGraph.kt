@@ -87,6 +87,7 @@ import io.codemyriad.cassini.processing.ProcessingJobFactory
 import io.codemyriad.cassini.processing.ProcessingNotices
 import io.codemyriad.cassini.processing.ProcessingNotifications
 import io.codemyriad.cassini.processing.RecordingPrecomputeController
+import io.codemyriad.cassini.processing.RecordingResourceGuard
 import io.codemyriad.cassini.processing.ServiceStarter
 import io.codemyriad.cassini.processing.ThermalMonitor
 import io.codemyriad.cassini.processing.TranscriptionJobFactory
@@ -101,6 +102,7 @@ import io.codemyriad.cassini.recording.FactoryCaptureSource
 import io.codemyriad.cassini.recording.ProcessingHandoff
 import io.codemyriad.cassini.recording.RecordingConsent
 import io.codemyriad.cassini.recording.RecordingController
+import io.codemyriad.cassini.recording.RecordingLiveBoard
 import io.codemyriad.cassini.recording.RecordingNotes
 import io.codemyriad.cassini.recording.RecordingPlatform
 import io.codemyriad.cassini.recording.RecordingState
@@ -154,7 +156,7 @@ import java.util.concurrent.atomic.AtomicReference
  * job, an import or a recording awaits [ready]. When the database cannot be opened (a full disk, an I/O, lock or
  * permission error; architecture 3.3) both complete with that error, the file stays, and the next start tries again.
  */
-@Suppress("TooManyFunctions") // wiring: one property or binding per component of architecture 5.1
+@Suppress("LargeClass", "TooManyFunctions") // wiring: one property or binding per component of architecture 5.1
 class AppGraph(context: Context, val config: Config) {
     /**
      * What a graph is built from. [fetcher] fetches model files (tests and the download screen checks pass a scripted
@@ -333,6 +335,9 @@ class AppGraph(context: Context, val config: Config) {
     private val thermalHolder = lazy<ThermalMonitor> { config.processing.thermal ?: AndroidThermalMonitor(app) }
     private val foregroundBusy = MutableStateFlow(false)
     private val recordingPrecompute = AtomicReference<RecordingPrecomputeController?>(null)
+    internal val recordingLiveBoard = RecordingLiveBoard()
+
+    internal fun speakerLabel(number: Int): String = InstalledEngines.speakerLabel(app, number)
     private val recorderLivePrecompute = AtomicReference<RecorderLivePrecomputer?>(null)
     private val recordingHolder = lazy { createRecording() }
 
@@ -721,6 +726,12 @@ class AppGraph(context: Context, val config: Config) {
             onStopping = { recordingPrecompute.get()?.stopAndJoin() },
         )
         val controller = RecordingController(parts)
+        val resourceConstrained = RecordingResourceGuard.observe(
+            context = app,
+            scope = appScope,
+            recordingState = controller.state,
+            thermalThrottled = thermalHolder.value.throttled,
+        )
         val precomputer = RecordingPrecomputeController(
             RecordingPrecomputeController.Parts(
                 scope = appScope,
@@ -731,6 +742,8 @@ class AppGraph(context: Context, val config: Config) {
                 foregroundBusy = foregroundBusy,
                 speechModel = speech.state.map { it.selected },
                 deviceTotalRamBytes = ::deviceTotalRamBytes,
+                resourceConstrained = resourceConstrained,
+                onRecordingEnded = { recordingLiveBoard.clear() },
                 runPrecompute = ::runRecordingPrecompute,
             ),
         )
@@ -970,6 +983,7 @@ class AppGraph(context: Context, val config: Config) {
                 shouldContinue()
             },
             onCheckpointed = { doneMs -> config.processing.onPrecomputeCheckpointed?.invoke(noteId, doneMs) },
+            onWords = { doneMs, words -> recordingLiveBoard.publish(noteId, doneMs, words) },
         ).run()
     }
 

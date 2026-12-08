@@ -9,6 +9,7 @@ import io.codemyriad.cassini.core.checkpoint.WhistleCachedSegment
 import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.OggOpus
 import io.codemyriad.cassini.core.format.OggOpusPrefixScanner
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -807,5 +808,55 @@ class RecordingPrecomputerEquivalenceTest {
         val batchEngines = parakeetEngines(batch.script, track, totalSeconds)
         assertEquals(JobOutcome.Done, runBatchJob(batch, SpeechModel.PARAKEET, batchEngines))
         assertEquivalentSealedOutputs(batch, lane)
+    }
+
+    @Test fun livePrecomputeEmitsIncrementalWordsForWhistleAndReusesSegmentsAtStop() = runBlocking {
+        val totalSeconds = 23
+        val totalPackets = totalSeconds * 50
+        val precomputePackets = 14 * 50 + 5
+        val track = FloatArray(totalSeconds * Limits.ASR_RATE) { i ->
+            val sec = i / Limits.ASR_RATE
+            if (sec in 0..4 || sec in 7..11 || sec in 14..18) (((i % 389) - 194) / 1024f) else 0f
+        }
+        val (audioFile, out, muxer) = openLiveOpus("live-words-whistle.opus", precomputePackets)
+
+        val pre = newLane("pre-lw", "note-lw", audioFile, SpeechModel.INCLUDED, "diar_lw_")
+        val preCalls = AtomicInteger()
+        val preEngines = whistleEngines(pre.storage.whistleCacheFile, pre.script, track, totalSeconds, preCalls)
+        val emittedBatches = mutableListOf<Pair<Long, List<Word>>>()
+
+        val reason = RecordingPrecomputer(
+            noteId = pre.noteId,
+            audioFile = audioFile,
+            speechModel = SpeechModel.INCLUDED,
+            storage = pre.storage,
+            voices = pre.voices,
+            models = pre.precomputeModels,
+            engines = preEngines,
+            env = pre.env,
+            openDecoder = { file, _, start -> ScriptedOggPrefixDecoder(file, track, start) },
+            onWords = { doneMs, words -> emittedBatches += doneMs to words },
+        ).run()
+
+        assertEquals(PrecomputeStopReason.YIELDED, reason)
+        assertEquals(2, preCalls.get())
+        assertTrue("Whistle precompute must emit live words during recording", emittedBatches.isNotEmpty())
+        assertTrue("Emitted live words must be non-empty", emittedBatches.last().second.isNotEmpty())
+        val monotonic = emittedBatches.zipWithNext().all { (a, b) -> b.first >= a.first }
+        assertTrue("Done timestamp must advance monotonically", monotonic)
+
+        finishLiveOpus(out, muxer, precomputePackets, totalPackets)
+
+        val postStopCalls = AtomicInteger()
+        val resumeEngines = whistleEngines(pre.storage.whistleCacheFile, pre.script, track, totalSeconds, postStopCalls)
+        assertEquals(JobOutcome.Done, runBatchJob(pre, SpeechModel.INCLUDED, resumeEngines))
+        assertEquals("Post-Stop must reuse precomputed segments and only decode the tail", 1, postStopCalls.get())
+        assertEquals(0, pre.storage.discardedCount)
+
+        val batch = newLane("batch-lw", "note-lw", audioFile, SpeechModel.INCLUDED, "diar_lw_")
+        val batchCalls = AtomicInteger()
+        val batchEngines = whistleEngines(batch.storage.whistleCacheFile, batch.script, track, totalSeconds, batchCalls)
+        assertEquals(JobOutcome.Done, runBatchJob(batch, SpeechModel.INCLUDED, batchEngines))
+        assertEquivalentSealedOutputs(batch, pre)
     }
 }

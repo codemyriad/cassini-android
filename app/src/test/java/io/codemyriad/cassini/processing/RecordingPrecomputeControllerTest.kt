@@ -7,6 +7,7 @@ import io.codemyriad.cassini.core.models.ParakeetSuggestion
 import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.engine.job.PrecomputeStopReason
 import io.codemyriad.cassini.recording.CaptureFormat
+import io.codemyriad.cassini.recording.RecordingOutcome
 import io.codemyriad.cassini.recording.RecordingPause
 import io.codemyriad.cassini.recording.RecordingState
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,6 +39,8 @@ class RecordingPrecomputeControllerTest {
             fellBackToDefault = false,
         ),
         deviceTotalRamBytes: Long = ParakeetSuggestion.MIN_TOTAL_BYTES,
+        initialResourceConstrained: Boolean = false,
+        onRecordingEnded: () -> Unit = {},
         run: suspend (String, () -> Boolean) -> PrecomputeStopReason,
     ) {
         val recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
@@ -45,6 +49,7 @@ class RecordingPrecomputeControllerTest {
         val throttled = MutableStateFlow(false)
         val busy = MutableStateFlow(false)
         val speech = MutableStateFlow<SpeechModel?>(SpeechModel.PARAKEET)
+        val resourceConstrained = MutableStateFlow(initialResourceConstrained)
         val controller = RecordingPrecomputeController(
             RecordingPrecomputeController.Parts(
                 scope = scope,
@@ -55,6 +60,8 @@ class RecordingPrecomputeControllerTest {
                 foregroundBusy = busy,
                 speechModel = speech,
                 deviceTotalRamBytes = { deviceTotalRamBytes },
+                resourceConstrained = resourceConstrained,
+                onRecordingEnded = onRecordingEnded,
                 runPrecompute = run,
             ),
         )
@@ -301,6 +308,83 @@ class RecordingPrecomputeControllerTest {
         h.throttled.value = false
         runCurrent()
         assertEquals("Thermal yield must resume once unthrottled", 3, starts.get())
+        h.controller.close()
+    }
+
+    @Test fun resourceConstraintBacksOffAndResumesWhenHeadroomRecovers() = runTest(UnconfinedTestDispatcher()) {
+        val starts = AtomicInteger()
+        val continueChecks = Channel<Boolean>(Channel.UNLIMITED)
+        val cleared = AtomicInteger()
+        val h = Harness(
+            backgroundScope,
+            initialResourceConstrained = true,
+            onRecordingEnded = { cleared.incrementAndGet() },
+        ) { _, shouldContinue ->
+            starts.incrementAndGet()
+            continueChecks.trySend(shouldContinue())
+            awaitCancellation()
+        }
+
+        h.recording.value = active(noteId = "note-rg", elapsedMs = 1_000L)
+        runCurrent()
+        assertEquals("Constrained resources must block precompute start", 0, starts.get())
+
+        // Clearing the StateFlow triggers reconcile directly without needing a clock tick.
+        h.resourceConstrained.value = false
+        runCurrent()
+        assertEquals("Recovering headroom must start precompute", 1, starts.get())
+        assertTrue(continueChecks.receive())
+
+        val clearedBeforeFinishing = cleared.get()
+        h.recording.value = RecordingState.Finishing("note-rg", "Meeting", 2_000L)
+        runCurrent()
+        assertEquals("Finishing must keep live transcript visible until Ended", clearedBeforeFinishing, cleared.get())
+
+        h.recording.value = RecordingState.Ended(null, RecordingOutcome.CouldNotStart)
+        runCurrent()
+        assertEquals("Ended must clear live transcript board", clearedBeforeFinishing + 1, cleared.get())
+        h.controller.close()
+    }
+
+    @Test fun flappingResourceGuardDoesNotRestartWorkerInALoop() = runTest(UnconfinedTestDispatcher()) {
+        val starts = AtomicInteger()
+        val started = Channel<Int>(Channel.UNLIMITED)
+        val stopped = Channel<Int>(Channel.UNLIMITED)
+        val h = Harness(backgroundScope) { _, _ ->
+            val n = starts.incrementAndGet()
+            started.trySend(n)
+            try {
+                awaitCancellation()
+            } finally {
+                stopped.trySend(n)
+            }
+        }
+
+        h.recording.value = active(noteId = "note-flap", elapsedMs = 1_000L)
+        assertEquals(1, started.receive())
+
+        // Guard trips while worker is running -> yields and enters cooldown.
+        h.resourceConstrained.value = true
+        assertEquals(1, stopped.receive())
+
+        // Rapidly flapping the guard and ticking elapsedMs during cooldown must NOT restart the worker.
+        repeat(5) { step ->
+            h.resourceConstrained.value = false
+            h.recording.value = active(noteId = "note-flap", elapsedMs = (step + 2) * 1_000L)
+            runCurrent()
+            h.resourceConstrained.value = true
+            runCurrent()
+        }
+        h.resourceConstrained.value = false
+        runCurrent()
+        assertEquals("Flapping guard within cooldown must not restart worker", 1, starts.get())
+
+        // Once the cooldown expires with headroom clear, the worker resumes automatically without a clock tick.
+        advanceTimeBy(RecordingPrecomputeController.DEFAULT_RESOURCE_COOLDOWN_MS)
+        runCurrent()
+        assertEquals(2, started.receive())
+        assertEquals(2, starts.get())
+
         h.controller.close()
     }
 }
