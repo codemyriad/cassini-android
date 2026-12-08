@@ -37,9 +37,12 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
     SettingsGroup(Modifier.selectableGroup()) {
         SpeechChoiceRow(state, SpeechModelUi.INCLUDED, onEvent)
         SpeechChoiceRow(state, SpeechModelUi.PARAKEET, onEvent)
+        SpeechChoiceRow(state, SpeechModelUi.COHERE_NANO, onEvent)
     }
     // D117: after Remove of the speech model in use, where Whistle is supported.
     if (state.speechRemovedFallback) HelperText(stringResource(R.string.ui_models_parakeet_removed_fallback))
+    // D-1341: the tradeoffs of the optional Cohere Transcribe 2 Nano against Parakeet Ultra (shared draft copy).
+    HelperText(stringResource(R.string.ui_model_cohere_nano_tradeoff))
     HelperText(stringResource(R.string.ui_models_keep_transcript))
     SectionHeader(stringResource(R.string.ui_transcription_after_recording), topPadding = 30.dp)
     SettingsGroup {
@@ -62,18 +65,48 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
     HelperText(stringResource(R.string.ui_transcription_online))
 }
 
+/** The bold name of each speech model (Cohere Transcribe 2 Nano is a proper name, never translated). */
+internal val SpeechModelUi.label: Int
+    get() = when (this) {
+        SpeechModelUi.INCLUDED -> R.string.ui_model_whistle
+        SpeechModelUi.PARAKEET -> R.string.ui_model_parakeet
+        SpeechModelUi.COHERE_NANO -> R.string.ui_model_cohere_nano
+    }
+
+private val SpeechModelUi.description: Int
+    get() = when (this) {
+        SpeechModelUi.INCLUDED -> R.string.ui_model_whistle_short
+        SpeechModelUi.PARAKEET -> R.string.ui_model_parakeet_short
+        SpeechModelUi.COHERE_NANO -> R.string.ui_model_cohere_nano_short
+    }
+
+/**
+ * A downloaded model's install status and size: Parakeet's from its model part, Cohere Transcribe 2 Nano's from its own
+ * download (D-1341). Null for Whistle, which is in the app, for Parakeet before its part is read, and for Cohere on
+ * a phone that cannot run it.
+ */
+private fun SettingsUiState.downloaded(model: SpeechModelUi): Pair<ModelStatusUi, Long>? = when (model) {
+    SpeechModelUi.INCLUDED -> null
+    SpeechModelUi.PARAKEET -> models.firstOrNull { it.part == ModelPartUi.SPEECH }?.let { it.status to it.bytes }
+    SpeechModelUi.COHERE_NANO -> cohereNano?.let { it to cohereNanoBytes }
+}
+
 @Composable
+@Suppress("CyclomaticComplexMethod") // The model choices share availability and install states.
 private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEvent: (SettingsEvent) -> Unit) {
     val included = model == SpeechModelUi.INCLUDED
-    val part = state.models.firstOrNull { it.part == ModelPartUi.SPEECH }
-    val ready = if (included) state.includedAvailable else part?.status == ModelStatusUi.Ready
-    val enabled = !state.speechChecking && if (included) ready else part?.status?.isInstalling != true
+    val download = state.downloaded(model)
+    val status = download?.first
+    // Whistle runs only where it is available; Cohere only where its runtime is (a null row status).
+    val available = if (included) state.includedAvailable else model == SpeechModelUi.PARAKEET || status != null
+    val enabled = !state.speechChecking && available && (included || status?.isInstalling != true)
     val selected = state.speechModel == model && !state.speechChecking
     val choose = { onEvent(SettingsEvent.ChooseSpeech(model)) }
     // D117: a downloaded Parakeet has its options menu ("Remove…") after the radio row; Whistle is bundled, so none.
-    val removable = !included && !state.speechChecking && !state.modelsInUse && part?.status?.canRemove == true
+    val removable = model == SpeechModelUi.PARAKEET &&
+        !state.speechChecking && !state.modelsInUse && status?.canRemove == true
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        SpeechChoiceContent(state, model, part, selected, enabled, choose, Modifier.weight(1f))
+        SpeechChoiceContent(state, model, download, available, selected, enabled, choose, Modifier.weight(1f))
         if (removable) ModelOptions(ModelPartUi.SPEECH, onEvent, Modifier.padding(top = 4.dp, end = 4.dp))
     }
 }
@@ -83,14 +116,16 @@ private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEven
 private fun SpeechChoiceContent(
     state: SettingsUiState,
     model: SpeechModelUi,
-    part: ModelRowUi?,
+    download: Pair<ModelStatusUi, Long>?,
+    available: Boolean,
     selected: Boolean,
     enabled: Boolean,
     choose: () -> Unit,
     modifier: Modifier,
 ) {
     val included = model == SpeechModelUi.INCLUDED
-    val ready = if (included) state.includedAvailable else part?.status == ModelStatusUi.Ready
+    val status = download?.first
+    val ready = if (included) available else status == ModelStatusUi.Ready
     Row(
         modifier
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = choose)
@@ -99,31 +134,31 @@ private fun SpeechChoiceContent(
     ) {
         Radio(selected)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(stringResource(model.label), style = CassiniTheme.type.button, color = CassiniTheme.colors.ink)
             Text(
-                stringResource(if (included) R.string.ui_model_whistle else R.string.ui_model_parakeet),
-                style = CassiniTheme.type.button,
-                color = CassiniTheme.colors.ink,
-            )
-            Text(
-                stringResource(if (included) R.string.ui_model_whistle_short else R.string.ui_model_parakeet_short),
+                stringResource(model.description),
                 style = CassiniTheme.type.caption,
                 color = CassiniTheme.colors.text2,
             )
         }
         Column(Modifier.weight(0.6f).padding(start = 12.dp), horizontalAlignment = Alignment.End) {
-            val status = when {
+            val label = when {
                 state.speechChecking -> stringResource(R.string.ui_settings_model_checking)
                 included && ready -> stringResource(R.string.ui_model_built_in)
-                included -> stringResource(R.string.ui_settings_unavailable)
-                else -> modelStatusLabel(part?.status ?: ModelStatusUi.Checking)
+                !available -> stringResource(R.string.ui_settings_unavailable)
+                else -> modelStatusLabel(status ?: ModelStatusUi.Checking)
             }
-            if (!included && part?.status?.canOpenDownload == true) {
+            if (status?.canOpenDownload == true) {
                 SecondaryButton(stringResource(R.string.ui_model_download), choose, enabled = enabled)
             } else {
-                Text(status, style = CassiniTheme.type.caption, color = CassiniTheme.colors.text2)
+                Text(label, style = CassiniTheme.type.caption, color = CassiniTheme.colors.text2)
             }
-            if (!included && part != null) {
-                Text(Sizes.megabytes(part.bytes), style = CassiniTheme.type.caption, color = CassiniTheme.colors.text2)
+            if (download != null) {
+                Text(
+                    Sizes.megabytes(download.second),
+                    style = CassiniTheme.type.caption,
+                    color = CassiniTheme.colors.text2,
+                )
             }
         }
     }

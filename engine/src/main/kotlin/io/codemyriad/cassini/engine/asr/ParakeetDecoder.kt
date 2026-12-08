@@ -7,7 +7,6 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.asr.TokenWords
-import io.codemyriad.cassini.core.asr.WordDecoder
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.format.TimedWord
 import io.codemyriad.cassini.core.requireUser
@@ -23,7 +22,7 @@ data class ParakeetFiles(val encoder: String, val decoder: String, val joiner: S
  * One native recognizer, owned and closed by the decoding thread. The caller holds
  * [io.codemyriad.cassini.engine.job.NativeBudget] from before construction until after [close].
  */
-class ParakeetDecoder(models: ParakeetFiles) : WordDecoder, AutoCloseable {
+class ParakeetDecoder(models: ParakeetFiles) : NativeWordDecoder {
     companion object {
         fun config(models: ParakeetFiles) = OfflineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = 16000, featureDim = 128, dither = 0f),

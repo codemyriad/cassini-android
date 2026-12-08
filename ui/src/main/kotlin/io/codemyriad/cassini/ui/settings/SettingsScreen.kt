@@ -111,9 +111,7 @@ private fun SettingsMap(
     SettingsGroup {
         MapRow(
             stringResource(R.string.ui_transcription_title),
-            stringResource(
-                if (state.speechModel == SpeechModelUi.INCLUDED) R.string.ui_model_whistle else R.string.ui_model_parakeet,
-            ),
+            stringResource(state.speechModel.label),
             Glyph.Wave,
         ) { open(SettingsPage.TRANSCRIPTION) }
         MapRow(

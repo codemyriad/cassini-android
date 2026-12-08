@@ -1,0 +1,99 @@
+package io.codemyriad.cassini.engine.cohere
+
+import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereWords
+import io.codemyriad.cassini.core.audio.PcmAudio
+import io.codemyriad.cassini.core.format.TimedWord
+import io.codemyriad.cassini.core.requireUser
+import io.codemyriad.cassini.engine.asr.NativeWordDecoder
+import java.io.File
+
+/**
+ * Cohere Transcribe 2 Nano Q4_K_M behind the `WordDecoder` seam of the Parakeet pipeline (D-1341), so the same
+ * Silero VAD v6.3 spans, 28 s windows and seam merging feed it. Each [decode] is one `transcribe_run` over the span
+ * with its zero padding; the words keep transcribe.cpp's 10 ms boundaries and punctuation ([CohereWords]).
+ *
+ * The model loads in the constructor (memory-mapped, about 0.15 s warm) on `min(4, physical cores)` threads. The caller
+ * holds [io.codemyriad.cassini.engine.job.NativeBudget] from before construction until after [close], so one run at a
+ * time reaches the library. [language] is passed as the hint when known; null lets the model detect it.
+ */
+class CohereDecoder(
+    model: String,
+    private val runtime: TranscribeRuntime = TranscribeNative,
+    threads: Int = CohereWords.threads(physicalCores()),
+    private val language: String? = null,
+    private val warn: (String) -> Unit = {},
+) : NativeWordDecoder {
+    private val session: TranscribeSession
+
+    init {
+        requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
+        requireUser(runtime.available, Failure.MODEL)
+        // The loader maps the file; a missing one is a missing model, never a native crash.
+        requireUser(File(model).isFile, Failure.MODEL)
+        session = try {
+            runtime.open(model, threads)
+        } catch (refused: TranscribeException) {
+            throw UserFacingException(Failure.MODEL, refused.message ?: "transcribe.cpp load").apply { initCause(refused) }
+        }
+    }
+
+    private var closed = false
+
+    override fun decode(audio: PcmAudio, start: Int, length: Int, headPad: Int, tailPad: Int): List<TimedWord> {
+        requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
+        val whole = headPad == 0 && tailPad == 0 && start == 0 && length == audio.samples.size
+        val pcm = if (whole) {
+            audio.samples
+        } else {
+            FloatArray(headPad + length + tailPad).also { audio.samples.copyInto(it, headPad, start, start + length) }
+        }
+        if (pcm.isEmpty()) return emptyList()
+        val status = session.run(pcm, pcm.size, language)
+        requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
+        if (!CohereWords.resultBearing(status)) {
+            throw UserFacingException(Failure.UNKNOWN, "transcribe_run: ${session.describe(status)} ($status)")
+        }
+        if (status != CohereWords.STATUS_OK) {
+            warn("transcribe_run kept a partial transcript: ${session.describe(status)}")
+        }
+        val words = session.words()
+        return CohereWords.fromRun(words.texts, words.startsMs, words.endsMs)
+    }
+
+    /** Stops a run in flight on the inference thread (a cancelled job); the next [decode] fails as CANCELLED. */
+    fun abort() = session.abort()
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        session.close()
+    }
+
+    companion object {
+        /**
+         * Physical cores as Linux lists them (distinct `core_id` per package in sysfs), falling back to the JVM's count.
+         * ggml's spin barriers regress badly when threads exceed physical cores (cassini-ux POC doc, section 1).
+         */
+        fun physicalCores(root: File = File("/sys/devices/system/cpu")): Int {
+            val cores = root.listFiles { file -> file.name.matches(CPU) }.orEmpty().mapNotNull { cpu ->
+                val topology = File(cpu, "topology")
+                val core = read(File(topology, "core_id"))
+                core?.let { "${read(File(topology, "physical_package_id")) ?: "0"}:$it" }
+            }.toSet()
+            return if (cores.isEmpty()) Runtime.getRuntime().availableProcessors() else cores.size
+        }
+
+        /** A sysfs value, or null where SELinux or the kernel hides it. */
+        private fun read(file: File): String? = try {
+            file.takeIf { it.isFile }?.readText()?.trim()
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+
+        private val CPU = Regex("cpu[0-9]+")
+    }
+}

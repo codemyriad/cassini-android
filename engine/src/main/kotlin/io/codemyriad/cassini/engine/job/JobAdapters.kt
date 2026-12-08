@@ -14,6 +14,9 @@ import io.codemyriad.cassini.core.speakers.SpeakerTurn
 import io.codemyriad.cassini.engine.asr.IncrementalRecognizer
 import io.codemyriad.cassini.engine.asr.Parakeet
 import io.codemyriad.cassini.engine.asr.ParakeetFiles
+import io.codemyriad.cassini.engine.cohere.CohereDecoder
+import io.codemyriad.cassini.engine.cohere.TranscribeNative
+import io.codemyriad.cassini.engine.cohere.TranscribeRuntime
 import io.codemyriad.cassini.engine.decode.AudioDecoder
 import io.codemyriad.cassini.engine.opus.StreamingOpusEncoder
 import io.codemyriad.cassini.engine.speakers.SortformerStream
@@ -47,6 +50,33 @@ class ParakeetRecognizers(
     }
 }
 
+/**
+ * [Recognizer]s over Cohere Transcribe 2 Nano (D-1341): the same `IncrementalRecognizer` windows and Silero VAD spans
+ * as Parakeet, each decoded by a transcribe.cpp session ([CohereDecoder]). [model] is the installed GGUF and
+ * [detector] the speech detector, both read at each [open]; [runtime] stands in for the native library in tests.
+ */
+class CohereRecognizers(
+    private val model: () -> String,
+    private val detector: () -> String?,
+    private val runtime: TranscribeRuntime = TranscribeNative,
+    private val warn: (String) -> Unit = {},
+) : RecognizerFactory {
+    override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
+        require(restored?.whistle == null) { "Whistle progress cannot resume through Cohere Transcribe 2 Nano" }
+        val detectorModel = detector()
+        val path = model()
+        val recognizer = IncrementalRecognizer(
+            { CohereDecoder(path, runtime, warn = warn) },
+            detectorModel,
+            restored,
+            callbacks.onChunk,
+            callbacks.onStage,
+            callbacks.onProgress,
+        )
+        return IncrementalRecognizerSeam(recognizer, Parakeet.incrementalProvenance(detectorModel))
+    }
+}
+
 private class IncrementalRecognizerSeam(
     private val recognizer: IncrementalRecognizer,
     override val segmentation: String,
@@ -60,7 +90,7 @@ private class IncrementalRecognizerSeam(
     override val positionSamples: Long get() = recognizer.positionSamples
     override val doneMs: Long get() = recognizer.doneMs
 
-    /** Parakeet recognizes 25 languages without saying which one it heard. */
+    /** Neither Parakeet nor this Cohere build says which language it heard: no hint, no detected tag. */
     override val language: String = Transcript.UNDETERMINED
 
     override fun accept(samples: FloatArray, count: Int) = recognizer.accept(samples, count)

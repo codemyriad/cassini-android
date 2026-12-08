@@ -49,3 +49,9 @@ still comes from one catalog revision.
 L-86), pinned in its own `UPSTREAM.json` entry. `scripts/generate-d112-strings.py` generates `d112.xml` in all six
 languages: the Background voice switch, its folded transcript row and snackbars, and the speaker dialog's "Save"
 (was "Save name", so `ui_sp_save` left `phase1.xml`).
+
+`cohere/strings.json` (D-1341) is the catalog at cassini-ux `9288b4a53cd25e29f5bca3aaad64c884ad5445c6` (D-1287 /
+D-1338: the live Cohere Transcribe 2 Nano Q4_K_M pin), pinned in its own `UPSTREAM.json` entry. Its Cohere entries are
+`status: "draft"` (awaiting copy review). `scripts/generate-cohere-strings.py` generates `cohere_nano.xml` in all six
+languages: the model's name, its short description and the tradeoff line against Parakeet Ultra in Settings ›
+Transcription.

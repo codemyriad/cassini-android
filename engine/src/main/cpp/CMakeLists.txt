@@ -27,3 +27,6 @@ target_include_directories(cassini_whistle_jni PRIVATE "${WHISTLE_INCLUDES}")
 target_compile_options(cassini_whistle_jni PRIVATE -Wall -Wextra -Werror -fvisibility=hidden -ffp-contract=off)
 target_link_libraries(cassini_whistle_jni PRIVATE dl m)
 target_link_options(cassini_whistle_jni PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--no-undefined")
+
+# Cohere Transcribe 2 Nano's runtime (D-1341): arm64-v8a only, and only when the pinned transcribe.cpp source is there.
+add_subdirectory(transcribe)

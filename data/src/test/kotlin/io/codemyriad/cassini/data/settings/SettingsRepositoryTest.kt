@@ -225,6 +225,19 @@ class SettingsRepositoryTest {
         }
     }
 
+    @Test fun anExplicitCohereNanoChoiceIsNeverReplacedByTheParakeetPromotion() = runTest {
+        // D-1341: Cohere Transcribe 2 Nano is optional and never auto-promoted, but an explicit choice stays.
+        withStore { store ->
+            store.setSpeechModel(SpeechModel.COHERE_NANO)
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true))
+            assertFalse(store.parakeetDefaultNotice.first())
+        }
+        withStore { store ->
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true))
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(false))
+        }
+    }
+
     @Test fun parakeetOnlyDevicesNeverAnnounceATransitionFromWhistle() = runTest {
         withStore { store ->
             assertNull(store.resolveSpeechModel(false, includedAvailable = false))

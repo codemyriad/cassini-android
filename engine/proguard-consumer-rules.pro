@@ -6,6 +6,8 @@
 -keep class com.github.luben.zstd.** { *; }
 # libcassini_opus binds Java_io_codemyriad_cassini_NativeOpus_* by name.
 -keep class io.codemyriad.cassini.NativeOpus { *; }
+# libcassini_transcribe binds Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_* by name (D-1341).
+-keep class io.codemyriad.cassini.engine.cohere.TranscribeNative { native <methods>; }
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }

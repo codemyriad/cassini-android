@@ -411,7 +411,8 @@ class RecorderLivePrecomputer(
     private suspend fun preflightOk(): Boolean {
         if (!parts.shouldContinue() || !allowed.get() || parts.env.lowMemory(null)) return false
         val ready = withContext(parts.env.io) {
-            parts.speechModel == SpeechModel.INCLUDED || parts.models.ready(ModelPart.SPEECH)
+            parts.speechModel == SpeechModel.INCLUDED ||
+                (parts.speechModel.needsParakeet && parts.models.ready(ModelPart.SPEECH))
         }
         return ready && parts.shouldContinue() && allowed.get() && !parts.env.lowMemory(null)
     }

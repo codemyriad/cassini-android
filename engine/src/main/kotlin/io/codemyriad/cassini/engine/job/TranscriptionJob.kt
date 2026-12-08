@@ -249,10 +249,11 @@ class TranscriptionJob(
     /**
      * Installs the missing models; null when the job can go on. Consent is checked again here (section 5.6). A
      * Parakeet without its speech detector asks for SPEECH again while online, so the installer fetches the detector
-     * alone (best effort), as 0.1.0 retried it at every start.
+     * alone (best effort), as 0.1.0 retried it at every start. Whistle and Cohere Transcribe 2 Nano need neither
+     * Parakeet nor its consent: Cohere was downloaded from Settings, and its recognizer fails as MODEL without it.
      */
     private suspend fun installModels(): JobOutcome? = withContext(env.io) {
-        val included = speechModel == SpeechModel.INCLUDED
+        val included = !speechModel.needsParakeet
         val plan = models.plan().let { available ->
             if (included) ModelPlan(available.missing.filterNot { it.part == ModelPart.SPEECH }) else available
         }

@@ -13,6 +13,7 @@ import io.codemyriad.cassini.data.settings.ExperimentalChoices
 import io.codemyriad.cassini.data.settings.SpeakerChoices
 import io.codemyriad.cassini.models.SpeechChoice
 import io.codemyriad.cassini.notices.NoticeFacts
+import io.codemyriad.cassini.processing.CohereNanoStatus
 import io.codemyriad.cassini.ui.banner.BannerKind
 import io.codemyriad.cassini.ui.settings.LanguageChoice
 import kotlinx.coroutines.flow.Flow
@@ -89,6 +90,12 @@ interface SettingsPorts {
     /** The status of each model part. */
     val models: Flow<Map<ModelPart, ModelStatus>>
 
+    /** The optional Cohere Transcribe 2 Nano download (D-1341); unavailable unless the phone can run it. */
+    val cohereNano: Flow<CohereNanoStatus> get() = flowOf(CohereNanoStatus.Unavailable)
+
+    /** Download on the Cohere Transcribe 2 Nano row: the press is the consent for this one model. */
+    fun downloadCohereNano() {}
+
     /** Reads the installed models and the consent again. */
     suspend fun refreshModels()
 
@@ -163,8 +170,15 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
 
     override val models: Flow<Map<ModelPart, ModelStatus>> get() = graph.models.status
 
+    override val cohereNano: Flow<CohereNanoStatus> get() = graph.cohere.status
+
+    override fun downloadCohereNano() {
+        graph.cohere.install()
+    }
+
     override suspend fun refreshModels() {
         graph.models.refresh()
+        graph.cohere.refresh()
     }
 
     override suspend fun removeModel(part: ModelPart) {

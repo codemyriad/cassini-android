@@ -230,9 +230,11 @@ class RecordingPrecomputeController(
         return decision.spawnWorkerDuringRecording
     }
 
+    // Cohere Transcribe 2 Nano (D-1341) has no recording-time head start yet: it transcribes after Stop.
     private fun isEligible(snap: Snapshot, active: RecordingState.Active): Boolean {
         val inCooldown = cooldownNoteId == active.noteId && (snap.cooldownActive || cooldownActive.value)
-        return active.pause == null &&
+        return snap.speechModel != SpeechModel.COHERE_NANO &&
+            active.pause == null &&
             suppressedNoteId != active.noteId &&
             snap.visible &&
             !snap.throttled &&

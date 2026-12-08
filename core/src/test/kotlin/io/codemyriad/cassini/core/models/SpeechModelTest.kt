@@ -17,6 +17,31 @@ class SpeechModelTest {
         assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(SpeechModel.INCLUDED, false))
     }
 
+    @Test fun cohereNanoIsUsedOnlyWhenChosenAndInstalled() {
+        assertEquals(SpeechModel.COHERE_NANO, SpeechModel.chosen(SpeechModel.COHERE_NANO, true, cohereReady = true))
+        assertEquals(
+            SpeechModel.COHERE_NANO,
+            SpeechModel.chosen(SpeechModel.COHERE_NANO, false, parakeetReady = true, cohereReady = true),
+        )
+        // Never auto-promoted, even when it is the only downloaded model.
+        assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(null, true, cohereReady = true))
+        assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(null, true, parakeetReady = true, cohereReady = true))
+        assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(SpeechModel.INCLUDED, true, cohereReady = true))
+        // Removed or damaged: new meetings fall back to Whistle, or to Parakeet when it is installed.
+        assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(SpeechModel.COHERE_NANO, true))
+        assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(SpeechModel.COHERE_NANO, true, parakeetReady = true))
+        assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(SpeechModel.COHERE_NANO, false))
+    }
+
+    @Test fun cohereNanoHasItsOwnSettingAndJobIdentity() {
+        assertEquals(SpeechModel.COHERE_NANO, SpeechModel.setting("cohere-nano"))
+        assertEquals(SpeechModel.COHERE_NANO, SpeechModel.identity(SpeechModel.COHERE_NANO.identity))
+        assertTrue(ModelCatalog.COHERE_NANO_REVISION in SpeechModel.COHERE_NANO.identity)
+        assertTrue(ModelCatalog.TRANSCRIBE_CPP_REVISION in SpeechModel.COHERE_NANO.identity)
+        assertEquals(listOf(SpeechModel.PARAKEET), SpeechModel.entries.filter { it.needsParakeet })
+        assertEquals(SpeechModel.entries.size, SpeechModel.entries.map { it.identity }.toSet().size)
+    }
+
     @Test fun unknownJobPinsDoNotFallBackToAnotherEngine() {
         assertThrows(IllegalArgumentException::class.java) { SpeechModel.identity("unknown-model") }
         assertEquals(SpeechModel.INCLUDED, SpeechModel.identity(SpeechModel.INCLUDED.identity))

@@ -16,6 +16,7 @@ import io.codemyriad.cassini.nav.ModelDownloadKey
 import io.codemyriad.cassini.nav.SavedVoicesKey
 import io.codemyriad.cassini.nav.TrashKey
 import io.codemyriad.cassini.notices.NoticeFacts
+import io.codemyriad.cassini.processing.CohereNanoStatus
 import io.codemyriad.cassini.ui.format.ModelPartUi
 import io.codemyriad.cassini.ui.settings.LanguageChoice
 import io.codemyriad.cassini.ui.settings.ModelStatusUi
@@ -41,6 +42,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -407,6 +409,37 @@ class SettingsViewModelTest {
         assertEquals(SpeechModel.INCLUDED, ports.speech.value.selected)
     }
 
+    @Test fun cohereNanoDownloadsOnItsOwnAndIsChosenOnlyByALaterPress() = runTest(dispatcher) {
+        // D-1341: unavailable on this phone, nothing happens; missing, the press downloads; installed, it is chosen.
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertNull(viewModel.now().cohereNano)
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(0, ports.cohereDownloads)
+        ports.cohereNano.value = CohereNanoStatus.NotDownloaded
+        advanceUntilIdle()
+        assertEquals(ModelStatusUi.NotDownloaded, viewModel.now().cohereNano)
+        assertEquals(297_453_684L, viewModel.now().cohereNanoBytes)
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(1, ports.cohereDownloads)
+        assertEquals(ModelStatusUi.Downloading(0), viewModel.now().cohereNano)
+        assertEquals(SpeechModel.PARAKEET, ports.speech.value.selected)
+        // A press while it downloads does nothing.
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(1, ports.cohereDownloads)
+        ports.cohereNano.value = CohereNanoStatus.Ready
+        advanceUntilIdle()
+        assertEquals(SpeechModel.PARAKEET, ports.speech.value.selected)
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(SpeechModel.COHERE_NANO, ports.speech.value.selected)
+        assertEquals(SpeechModelUi.COHERE_NANO, viewModel.now().speechModel)
+        assertTrue(effects.isEmpty())
+    }
+
     @Test fun includedChoiceNeverOpensDownloadAndUnavailableChoiceIsRefused() = runTest(dispatcher) {
         val viewModel = viewModel()
         val included = SpeechModelUi.INCLUDED
@@ -770,7 +803,6 @@ class SettingsViewModelTest {
             speech.value = speech.value.copy(selected = model)
         }
         override val models = MutableStateFlow<Map<ModelPart, ModelStatus>>(emptyMap())
-
         /** D117: each part's files on disk; [removeModel] deletes them as ModelRepository.remove does. */
         val modelFiles = mutableMapOf<ModelPart, java.io.File>()
         val removed = mutableListOf<ModelPart>()
@@ -785,6 +817,12 @@ class SettingsViewModelTest {
                 val selected = SpeechModel.chosen(null, now.includedAvailable, parakeetReady = false)
                 speech.value = now.copy(selected = selected)
             }
+        }
+        override val cohereNano = MutableStateFlow<CohereNanoStatus>(CohereNanoStatus.Unavailable)
+        var cohereDownloads = 0
+        override fun downloadCohereNano() {
+            cohereDownloads++
+            cohereNano.value = CohereNanoStatus.Downloading(0)
         }
         val voices = MutableStateFlow(0)
         val trash = MutableStateFlow(0)

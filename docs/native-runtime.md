@@ -102,6 +102,21 @@ The same pass that recognizes the words also encodes the Opus audio with libopus
 
 Each variant, debug included, compiles with the CMake Release flags (`-O3 -DNDEBUG`). Thus the encoder gives the same output in each build. If the source is not there, the `checkOpusSource` task stops the build with the message "Missing libopus source … Run scripts/setup.sh."
 
+## transcribe.cpp (Cohere Transcribe 2 Nano)
+
+The optional Cohere Transcribe 2 Nano model (D-1341) runs on [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0 (commit `fcdf11ce`, MIT, with ggml 1.1.0). `scripts/fetch-transcribe-source.sh` downloads the source that the `transcribe.cpp` entry of `scripts/native-dependencies.json` pins into `.tools/transcribe/source`, and `scripts/setup.sh` runs it. `engine/src/main/cpp/transcribe/` compiles it with a small JNI shim into `libcassini_transcribe.so`, for arm64-v8a only: a static, portable CPU build (no `-march=native`, no OpenMP, no GPU or dynamic backend modules) with Release flags. Without the source, or on x86_64, the library is not built and Settings shows the model as unavailable. The build does not fail.
+
+transcribe.cpp names its public headers from `CMAKE_SOURCE_DIR`, so the CMake file adds `include/` to its `transcribe` target when it builds as a subdirectory. The shim follows the C API call order of cassini-ux `docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md`, section 2. It uses the CPU backend and memory-maps the weights. It runs with `n_threads = min(4, physical cores)`, word timestamps and verbatim style. A process-wide lock allows one `transcribe_run` at a time. It treats statuses 18 (truncated) and 19 (repetition) as partial results. Word texts cross JNI as UTF-8 bytes.
+
+On the JVM, `CohereDecoder` is a `WordDecoder`. The model therefore gets the same Silero VAD v6.3 spans, 28 s windows and seam merging as Parakeet (`IncrementalRecognizer`). JVM tests use a fake `TranscribeRuntime`, so CI never loads the library or the model.
+
+These are the differences from the desktop runtime (GNOME loads a shared `libtranscribe` through ctypes):
+
+- The phone passes no language hint. The model detects the language, and the transcript language is `und`, as it is for Parakeet.
+- There is no transcription while recording. Cohere Transcribe 2 Nano starts after Stop.
+- ggml builds for baseline armv8-a, without dotprod or i8mm kernels, so the library runs on every arm64 phone.
+- The model is a separate download from Settings › Transcription (Download on its row) and is never part of the model download consent screen. It brings the Silero VAD detector with it when that is missing.
+
 ## Resumable encoding
 
 The checkpoint does not keep the libopus encoder state, because that state holds absolute pointers into the library. It keeps these items:

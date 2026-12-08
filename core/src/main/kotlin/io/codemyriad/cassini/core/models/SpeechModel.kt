@@ -1,6 +1,9 @@
 package io.codemyriad.cassini.core.models
 
-/** Saved user choice and immutable job identity. Unknown job identities must never select another engine. */
+/**
+ * Saved user choice and immutable job identity. Unknown job identities must never select another engine.
+ * [COHERE_NANO] (D-1341) is optional: only an explicit choice selects it, and only while it is installed.
+ */
 enum class SpeechModel(val setting: String, val identity: String) {
     INCLUDED(
         "included",
@@ -9,14 +12,29 @@ enum class SpeechModel(val setting: String, val identity: String) {
             "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;decoder=1;gate=1",
     ),
     PARAKEET("parakeet", ModelCatalog.PARAKEET_REVISION),
+    COHERE_NANO(
+        "cohere-nano",
+        "cohere-nano:transcribe=${ModelCatalog.TRANSCRIBE_CPP_REVISION};weights=${ModelCatalog.COHERE_NANO_REVISION};" +
+            "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;decoder=1",
+    ),
     ;
 
+    /** Whether a job on this model needs the downloaded Parakeet (the SPEECH part and its consent). */
+    val needsParakeet: Boolean get() = this == PARAKEET
+
     companion object {
+        /**
+         * The model of new meetings. Cohere Transcribe 2 Nano is used only when it was [saved] explicitly and is
+         * [cohereReady]; otherwise the saved choice falls back as if it were absent (Parakeet stays the recommended
+         * default, Whistle the starter), and nothing ever promotes Cohere by itself.
+         */
         fun chosen(
             saved: SpeechModel?,
             includedAvailable: Boolean,
             parakeetReady: Boolean = false,
+            cohereReady: Boolean = false,
         ): SpeechModel = when {
+            saved == COHERE_NANO && cohereReady -> COHERE_NANO
             !includedAvailable -> PARAKEET
             saved == INCLUDED -> INCLUDED
             parakeetReady -> PARAKEET

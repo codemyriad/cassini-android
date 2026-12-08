@@ -47,6 +47,10 @@ data class SettingsUiState(
     val speechRemovedFallback: Boolean = false,
     /** D117: a transcription or precomputation is reading the model files, so no model row offers "Remove…". */
     val modelsInUse: Boolean = false,
+    /** The optional Cohere Transcribe 2 Nano row (D-1341): its install status, null when the phone cannot run it. */
+    val cohereNano: ModelStatusUi? = null,
+    /** Bytes the Cohere Transcribe 2 Nano download fetches, shown on its row. */
+    val cohereNanoBytes: Long = 0,
 )
 
 /**
@@ -98,7 +102,7 @@ sealed interface ModelStatusUi {
 }
 
 /** Engine labels for Settings; engine and storage types stay outside :ui. */
-enum class SpeechModelUi { INCLUDED, PARAKEET }
+enum class SpeechModelUi { INCLUDED, PARAKEET, COHERE_NANO }
 
 /** A missing or failed part can start from Settings, including after Cancel or restart. */
 val ModelStatusUi.canOpenDownload: Boolean
