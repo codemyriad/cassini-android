@@ -60,4 +60,29 @@ class RecordingResourceGuardTest {
             ),
         )
     }
+
+    @Test fun hysteresisRequiresHigherRamHeadroomToResumeAfterBackoff() {
+        val midFloor = healthy.copy(
+            availableRamBytes = RecordingResourceGuard.MIN_AVAILABLE_RAM_BYTES,
+            lowMemoryThresholdBytes = 0L,
+        )
+        assertFalse(RecordingResourceGuard.shouldBackOff(midFloor, currentlyConstrained = false))
+        assertTrue(RecordingResourceGuard.shouldBackOff(midFloor, currentlyConstrained = true))
+
+        val recoveredFloor = midFloor.copy(
+            availableRamBytes = RecordingResourceGuard.RESUME_AVAILABLE_RAM_BYTES,
+        )
+        assertFalse(RecordingResourceGuard.shouldBackOff(recoveredFloor, currentlyConstrained = true))
+
+        val threshold = 400L * 1024L * 1024L
+        val betweenThresholds = healthy.copy(
+            availableRamBytes = threshold / 2L * 3L, // 600 MiB (>= 1.5x, < 2.0x)
+            lowMemoryThresholdBytes = threshold,
+        )
+        assertFalse(RecordingResourceGuard.shouldBackOff(betweenThresholds, currentlyConstrained = false))
+        assertTrue(RecordingResourceGuard.shouldBackOff(betweenThresholds, currentlyConstrained = true))
+
+        val recoveredThreshold = betweenThresholds.copy(availableRamBytes = threshold * 2L)
+        assertFalse(RecordingResourceGuard.shouldBackOff(recoveredThreshold, currentlyConstrained = true))
+    }
 }

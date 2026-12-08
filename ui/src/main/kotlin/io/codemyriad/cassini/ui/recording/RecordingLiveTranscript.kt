@@ -43,6 +43,7 @@ import io.codemyriad.cassini.ui.theme.LocalCassiniColors
 @Composable
 internal fun RecordingMiddleWithTranscript(
     state: RecordingUiState,
+    titleFocused: Boolean,
     headerContent: @Composable () -> Unit,
     meterContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -50,7 +51,8 @@ internal fun RecordingMiddleWithTranscript(
     val turns = state.liveTurns
     val listState = rememberLazyListState()
     val lastWords = remember(turns) { turns.lastOrNull()?.words?.size ?: 0 }
-    LaunchedEffect(turns.size, lastWords) {
+    LaunchedEffect(turns.size, lastWords, titleFocused) {
+        if (titleFocused) return@LaunchedEffect
         val info = listState.layoutInfo
         val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
         if (info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 2) {
@@ -62,7 +64,7 @@ internal fun RecordingMiddleWithTranscript(
         state = listState,
         contentPadding = PaddingValues(bottom = 16.dp),
     ) {
-        item(key = "title-and-banner", contentType = "title-and-banner") { headerContent() }
+        item(key = "title", contentType = "title") { headerContent() }
         item(key = "meter", contentType = "meter") { meterContent() }
         item(key = "live-transcript-header", contentType = "live-transcript-header") {
             LiveTranscriptHeader()

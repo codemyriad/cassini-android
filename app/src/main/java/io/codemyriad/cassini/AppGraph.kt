@@ -726,6 +726,12 @@ class AppGraph(context: Context, val config: Config) {
             onStopping = { recordingPrecompute.get()?.stopAndJoin() },
         )
         val controller = RecordingController(parts)
+        val resourceConstrained = RecordingResourceGuard.observe(
+            context = app,
+            scope = appScope,
+            recordingState = controller.state,
+            thermalThrottled = thermalHolder.value.throttled,
+        )
         val precomputer = RecordingPrecomputeController(
             RecordingPrecomputeController.Parts(
                 scope = appScope,
@@ -736,9 +742,7 @@ class AppGraph(context: Context, val config: Config) {
                 foregroundBusy = foregroundBusy,
                 speechModel = speech.state.map { it.selected },
                 deviceTotalRamBytes = ::deviceTotalRamBytes,
-                resourceConstrained = {
-                    RecordingResourceGuard.isConstrained(app, thermalHolder.value.throttled.value)
-                },
+                resourceConstrained = resourceConstrained,
                 onRecordingEnded = { recordingLiveBoard.clear() },
                 runPrecompute = ::runRecordingPrecompute,
             ),

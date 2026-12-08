@@ -10,7 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -29,9 +31,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   `transcribeWhileRecording` overrides still run),
  * - the app is visible (per [ForegroundPolicy]),
  * - device thermal status is below `THERMAL_STATUS_SEVERE`,
+ * - cached resource pressure is clear and any post-yield cooldown has elapsed,
  * - no foreground saved-audio job or manual preemption is active.
  *
- * Yields immediately on pause, backgrounding, thermal throttling, OOM/low memory, model switch,
+ * Yields immediately on pause, backgrounding, thermal throttling, OOM/low memory, resource constraint, model switch,
  * preemption, or recording Stop without ever disturbing `OpusCapture`.
  */
 class RecordingPrecomputeController(
@@ -48,7 +51,8 @@ class RecordingPrecomputeController(
         val foregroundBusy: StateFlow<Boolean>,
         val speechModel: Flow<SpeechModel?>,
         val deviceTotalRamBytes: () -> Long = { ParakeetSuggestion.MIN_TOTAL_BYTES },
-        val resourceConstrained: () -> Boolean = { false },
+        val resourceConstrained: StateFlow<Boolean> = MutableStateFlow(false),
+        val resourceBackoffCooldownMs: Long = DEFAULT_RESOURCE_COOLDOWN_MS,
         val onRecordingEnded: () -> Unit = {},
         val runPrecompute: suspend (noteId: String, shouldContinue: () -> Boolean) -> PrecomputeStopReason,
     )
@@ -60,15 +64,22 @@ class RecordingPrecomputeController(
         val throttled: Boolean,
         val foregroundBusy: Boolean,
         val speechModel: SpeechModel?,
+        val resourceConstrained: Boolean,
+        val cooldownActive: Boolean,
     )
 
     private val lock = Mutex()
+    private val cooldownLock = Any()
     private val allowed = AtomicBoolean(false)
+    private val cooldownActive = MutableStateFlow(false)
     private var worker: Job? = null
+    private var cooldownJob: Job? = null
     private var activeNoteId: String? = null
     private var activeSpeechModel: SpeechModel? = null
 
     @Volatile private var suppressedNoteId: String? = null
+
+    @Volatile private var cooldownNoteId: String? = null
 
     private val watcher: Job = parts.scope.launch {
         val inputs = combine(
@@ -78,10 +89,11 @@ class RecordingPrecomputeController(
             parts.throttled,
             parts.foregroundBusy,
         ) { r, m, v, t, f ->
-            Snapshot(r, m, v, t, f, speechModel = null)
+            Snapshot(r, m, v, t, f, speechModel = null, resourceConstrained = false, cooldownActive = false)
         }
-        combine(inputs, parts.speechModel) { snap, model -> snap.copy(speechModel = model) }
-            .collect { snap -> reconcile(snap) }
+        combine(inputs, parts.speechModel, parts.resourceConstrained, cooldownActive) { snap, model, constrained, cooling ->
+            snap.copy(speechModel = model, resourceConstrained = constrained, cooldownActive = cooling)
+        }.collect { snap -> reconcile(snap) }
     }
 
     /** Immediately signals and cancels any running precompute follower (non-blocking). */
@@ -106,36 +118,51 @@ class RecordingPrecomputeController(
     /** Stops observing and cancels any running precompute follower. */
     fun close() {
         allowed.set(false)
+        clearCooldown()
         watcher.cancel()
         worker?.cancel()
     }
 
     private suspend fun reconcile(snap: Snapshot) {
         val active = snap.recording as? RecordingState.Active
-        if (active == null) {
-            suppressedNoteId = null
-            if (snap.recording is RecordingState.Idle || snap.recording is RecordingState.Ended) {
-                parts.onRecordingEnded()
-            }
-        }
-        val canRun = shouldRun(snap)
-        val targetNote = active?.noteId
-        val targetModel = snap.speechModel
+        updateLifecycleState(snap, active)
 
-        if (!canRun || targetNote == null) {
+        val targetNote = active?.noteId
+        val wasRunningForTarget = lock.withLock {
+            worker?.isActive == true && activeNoteId == targetNote
+        }
+        if (targetNote != null && snap.resourceConstrained && wasRunningForTarget) {
+            startResourceCooldown(targetNote)
+        }
+
+        val targetModel = snap.speechModel
+        if (!shouldRun(snap) || targetNote == null) {
             stopAndJoin()
             return
         }
 
         val needsRestart = lock.withLock {
-            val same = worker?.isActive == true &&
-                activeNoteId == targetNote &&
-                activeSpeechModel == targetModel
-            !same
+            worker?.isActive != true || activeNoteId != targetNote || activeSpeechModel != targetModel
         }
         if (!needsRestart) return
 
         stopAndJoin()
+        launchWorker(snap, targetNote, targetModel)
+    }
+
+    private fun updateLifecycleState(snap: Snapshot, active: RecordingState.Active?) {
+        if (active == null) {
+            suppressedNoteId = null
+            clearCooldown()
+            if (snap.recording is RecordingState.Idle || snap.recording is RecordingState.Ended) {
+                parts.onRecordingEnded()
+            }
+        } else if (cooldownNoteId != null && cooldownNoteId != active.noteId) {
+            clearCooldown()
+        }
+    }
+
+    private suspend fun launchWorker(snap: Snapshot, targetNote: String, targetModel: SpeechModel?) {
         lock.withLock {
             if (!shouldRun(snap)) return@withLock
             allowed.set(true)
@@ -143,38 +170,73 @@ class RecordingPrecomputeController(
             activeSpeechModel = targetModel
             worker = parts.scope.launch {
                 val reason = try {
-                    parts.runPrecompute(targetNote) { allowed.get() && !parts.resourceConstrained() }
+                    parts.runPrecompute(targetNote) { allowed.get() && !parts.resourceConstrained.value }
                 } catch (_: CancellationException) {
                     PrecomputeStopReason.CANCELLED
                 }
                 if (reason == PrecomputeStopReason.OUT_OF_MEMORY || reason == PrecomputeStopReason.LOW_MEMORY) {
                     suppressedNoteId = targetNote
+                } else if (reason == PrecomputeStopReason.YIELDED && parts.resourceConstrained.value) {
+                    startResourceCooldown(targetNote)
                 }
             }
+        }
+    }
+
+    private fun startResourceCooldown(noteId: String) {
+        if (parts.resourceBackoffCooldownMs <= 0L) return
+        synchronized(cooldownLock) {
+            if (cooldownNoteId == noteId && cooldownActive.value) return
+            cooldownJob?.cancel()
+            cooldownNoteId = noteId
+            cooldownActive.value = true
+            cooldownJob = parts.scope.launch {
+                delay(parts.resourceBackoffCooldownMs)
+                synchronized(cooldownLock) {
+                    if (cooldownNoteId == noteId) {
+                        cooldownActive.value = false
+                    }
+                }
+            }
+        }
+    }
+
+    private fun clearCooldown() {
+        synchronized(cooldownLock) {
+            cooldownJob?.cancel()
+            cooldownJob = null
+            cooldownNoteId = null
+            cooldownActive.value = false
         }
     }
 
     private fun shouldRun(snap: Snapshot): Boolean {
         val active = snap.recording as? RecordingState.Active
         if (active == null || !isEligible(snap, active)) return false
+        val deviceSupportsPrecompute = snap.speechModel != SpeechModel.PARAKEET ||
+            !snap.mode.fellBackToDefault ||
+            parts.deviceTotalRamBytes() >= ParakeetSuggestion.MIN_TOTAL_BYTES
         val decision = TranscriptionMode.evaluate(
             rawMode = if (snap.mode.fellBackToDefault) null else snap.mode.mode.canonical,
             hasForegroundSavedJob = snap.foregroundBusy,
             manualTranscribeRequested = false,
-            platformSupportsPrecompute = active.format == CaptureFormat.OPUS && deviceSupportsPrecompute(snap),
+            platformSupportsPrecompute = active.format == CaptureFormat.OPUS && deviceSupportsPrecompute,
         )
         return decision.spawnWorkerDuringRecording
     }
 
-    private fun deviceSupportsPrecompute(snap: Snapshot): Boolean =
-        snap.speechModel != SpeechModel.PARAKEET ||
-            !snap.mode.fellBackToDefault ||
-            parts.deviceTotalRamBytes() >= ParakeetSuggestion.MIN_TOTAL_BYTES
-
-    private fun isEligible(snap: Snapshot, active: RecordingState.Active): Boolean =
-        active.pause == null &&
+    private fun isEligible(snap: Snapshot, active: RecordingState.Active): Boolean {
+        val inCooldown = cooldownNoteId == active.noteId && (snap.cooldownActive || cooldownActive.value)
+        return active.pause == null &&
             suppressedNoteId != active.noteId &&
             snap.visible &&
             !snap.throttled &&
-            !parts.resourceConstrained()
+            !snap.resourceConstrained &&
+            !inCooldown
+    }
+
+    companion object {
+        /** Cooldown before restarting precomputation after a resource-guard yield, preventing thrashing. */
+        const val DEFAULT_RESOURCE_COOLDOWN_MS: Long = 30_000L
+    }
 }

@@ -30,11 +30,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
@@ -56,11 +64,13 @@ import androidx.compose.ui.unit.sp
 import io.codemyriad.cassini.ui.R
 import io.codemyriad.cassini.ui.banner.BannerAction
 import io.codemyriad.cassini.ui.banner.BannerKind
+import io.codemyriad.cassini.ui.banner.BannerSpec
 import io.codemyriad.cassini.ui.components.Banner
 import io.codemyriad.cassini.ui.components.IconButton44
 import io.codemyriad.cassini.ui.components.RecordingControls
 import io.codemyriad.cassini.ui.components.RecordingStatus
 import io.codemyriad.cassini.ui.components.RecordingTimer
+import io.codemyriad.cassini.ui.components.SyncedText
 import io.codemyriad.cassini.ui.components.TITLE_MAX_LENGTH
 import io.codemyriad.cassini.ui.components.Waveform
 import io.codemyriad.cassini.ui.components.rememberSyncedText
@@ -176,22 +186,78 @@ private fun MarkMomentPill(
 /** Title, alerts, meter, and optional live transcript share the bounded space between header and controls. */
 @Composable
 private fun RecordingMiddle(state: RecordingUiState, onEvent: (RecordingEvent) -> Unit, modifier: Modifier) {
-    if (state.liveTurns.isNotEmpty()) {
-        RecordingMiddleWithTranscript(
-            state = state,
-            headerContent = { RecordingTitleAndBanner(state, onEvent) },
-            meterContent = { RecordingMeter(state) },
-            modifier = modifier,
+    // Hoist title text state and focus tracking above the empty/live branch so arriving words never drop typed text
+    // or keyboard focus, and suspend transcript auto-follow while the user is editing the title.
+    val titleText = rememberSyncedText(state.title)
+    val titleFocusRequester = remember { FocusRequester() }
+    var titleFocused by remember { mutableStateOf(false) }
+    var pendingRefocus by remember { mutableStateOf(false) }
+    val hasLiveTurns = state.liveTurns.isNotEmpty()
+    var prevHasLiveTurns by remember { mutableStateOf(hasLiveTurns) }
+    if (hasLiveTurns != prevHasLiveTurns) {
+        if (titleFocused) {
+            pendingRefocus = true
+        }
+        prevHasLiveTurns = hasLiveTurns
+    }
+    LaunchedEffect(pendingRefocus) {
+        if (pendingRefocus) {
+            titleFocusRequester.requestFocus()
+            pendingRefocus = false
+        }
+    }
+
+    val titleContent: @Composable () -> Unit = {
+        TitleField(
+            text = titleText,
+            onTitle = { onEvent(RecordingEvent.Title(it)) },
+            focusRequester = titleFocusRequester,
+            onFocusChanged = { titleFocused = it },
         )
+    }
+
+    if (hasLiveTurns) {
+        Column(modifier) {
+            state.banner?.let { spec ->
+                RecordingBanner(spec = spec, onEvent = onEvent, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            }
+            RecordingMiddleWithTranscript(
+                state = state,
+                titleFocused = titleFocused || pendingRefocus,
+                headerContent = titleContent,
+                meterContent = { RecordingMeter(state) },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
         return
     }
+    RecordingMiddleEmpty(
+        state = state,
+        titleContent = titleContent,
+        onEvent = onEvent,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun RecordingMiddleEmpty(
+    state: RecordingUiState,
+    titleContent: @Composable () -> Unit,
+    onEvent: (RecordingEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     BoxWithConstraints(modifier) {
         val viewportHeight = maxHeight
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewportHeight),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            RecordingTitleAndBanner(state, onEvent)
+            Column(Modifier.fillMaxWidth()) {
+                titleContent()
+                state.banner?.let { spec ->
+                    RecordingBanner(spec = spec, onEvent = onEvent, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
             RecordingMeter(state)
             Spacer(Modifier.height(0.dp))
         }
@@ -199,26 +265,21 @@ private fun RecordingMiddle(state: RecordingUiState, onEvent: (RecordingEvent) -
 }
 
 @Composable
-private fun RecordingTitleAndBanner(state: RecordingUiState, onEvent: (RecordingEvent) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        TitleField(state.title, onTitle = { onEvent(RecordingEvent.Title(it)) })
-        state.banner?.let { spec ->
-            Banner(
-                spec = spec,
-                onAction = { action ->
-                    onEvent(
-                        if (action == BannerAction.OPEN_SETTINGS) {
-                            RecordingEvent.OpenSettings
-                        } else {
-                            RecordingEvent.BannerAction(spec.id, action)
-                        },
-                    )
+private fun RecordingBanner(spec: BannerSpec, onEvent: (RecordingEvent) -> Unit, modifier: Modifier = Modifier) {
+    Banner(
+        spec = spec,
+        onAction = { action ->
+            onEvent(
+                if (action == BannerAction.OPEN_SETTINGS) {
+                    RecordingEvent.OpenSettings
+                } else {
+                    RecordingEvent.BannerAction(spec.id, action)
                 },
-                modifier = Modifier.padding(top = 8.dp),
-                colors = recordingBannerColors(spec.kind),
             )
-        }
-    }
+        },
+        modifier = modifier,
+        colors = recordingBannerColors(spec.kind),
+    )
 }
 
 /** Symmetric padding supplies a scrolling gap without moving the centred meter on tall windows. */
@@ -292,19 +353,24 @@ private fun RecordingHeader(state: RecordingUiState, onEvent: (RecordingEvent) -
  * title shows "Add a title" (QA 25 Nov).
  */
 @Composable
-private fun TitleField(title: String, onTitle: (String) -> Unit) {
+private fun TitleField(
+    text: SyncedText,
+    onTitle: (String) -> Unit,
+    focusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
+) {
     val rec = CassiniTheme.recording
     val t = CassiniTheme.type
     val focus = LocalFocusManager.current
     val description = stringResource(R.string.ui_title_label)
-    // The field shows its own copy of the title and sends each change; a late state keeps the typed text.
-    val text = rememberSyncedText(title)
     BasicTextField(
         value = text.value,
         onValueChange = { text.edit(it, TITLE_MAX_LENGTH, onTitle) },
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 4.dp, top = 18.dp, end = 4.dp)
+            .focusRequester(focusRequester)
+            .onFocusChanged { onFocusChanged(it.isFocused) }
             .semantics { contentDescription = description },
         textStyle = t.screenTitle.copy(fontSize = 20.sp, color = rec.text),
         keyboardOptions = KeyboardOptions(

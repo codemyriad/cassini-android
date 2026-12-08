@@ -14,7 +14,9 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -49,6 +52,7 @@ import io.codemyriad.cassini.ui.theme.DarkColors
 import io.codemyriad.cassini.ui.theme.LightColors
 import io.codemyriad.cassini.ui.theme.SpeakerTone
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -258,6 +262,77 @@ class Phase1RecordingTest {
         rule.onNodeWithText("Transcript so far").assertIsDisplayed()
         rule.onNode(hasText("Good morning everyone", substring = true)).assertIsDisplayed()
         assertControlTargets()
+    }
+
+    @Test fun titleFocusAndTypedTextSurviveWhenFirstLiveTurnsArrive() {
+        var state by mutableStateOf(BoardFixtures.recording.copy(title = ""))
+        rule.setContent {
+            CassiniTheme {
+                ProvideFixedFormat(locale = Locale.ENGLISH) {
+                    RecordingScreen(state, onEvent = {}, modifier = Modifier.testTag("recording-viewport"))
+                }
+            }
+        }
+        val title = rule.onNodeWithContentDescription("Title")
+        title.performClick()
+        // Intentionally leave state.title lagging behind to verify hoisted SyncedText keeps typed text.
+        title.performTextInput("Quarterly sync")
+        title.assertIsFocused()
+        title.assertTextContains("Quarterly sync")
+
+        // Publish many turns so auto-follow would scroll the title away if not suspended while focused.
+        val turns = (1..20).map { i ->
+            TurnUi(
+                id = "live-$i",
+                speakerId = "speaker_0",
+                name = SpeakerNameUi.Placeholder(1, "Speaker 1"),
+                tone = SpeakerTone.One,
+                startMs = i * 2_000L,
+                words = persistentListOf(
+                    WordUi("Sentence", i * 2_000L),
+                    WordUi("number", i * 2_000L + 300L),
+                    WordUi("$i", i * 2_000L + 600L),
+                ),
+            )
+        }.toPersistentList()
+        rule.runOnIdle { state = state.copy(liveTurns = turns) }
+        rule.waitForIdle()
+
+        title.assertIsDisplayed()
+        title.assertIsFocused()
+        title.assertTextContains("Quarterly sync")
+    }
+
+    @Test fun warningBannerStaysPinnedInViewWhileFollowingLiveTranscript() {
+        val turns = (1..25).map { i ->
+            TurnUi(
+                id = "live-banner-$i",
+                speakerId = "speaker_0",
+                name = SpeakerNameUi.Placeholder(1, "Speaker 1"),
+                tone = SpeakerTone.One,
+                startMs = i * 2_000L,
+                words = persistentListOf(
+                    WordUi("Turn", i * 2_000L),
+                    WordUi("$i", i * 2_000L + 300L),
+                ),
+            )
+        }.toPersistentList()
+        val storageBanner = requireNotNull(VariantFixtures.recording.getValue("recording-storage-low").banner)
+        var state by mutableStateOf(BoardFixtures.recording.copy(liveTurns = turns))
+        rule.setContent {
+            CassiniTheme {
+                ProvideFixedFormat(locale = Locale.ENGLISH) {
+                    RecordingScreen(state, onEvent = {}, modifier = Modifier.testTag("recording-viewport"))
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // Appear mid-recording while the transcript is scrolled to the bottom.
+        rule.runOnIdle { state = state.copy(banner = storageBanner) }
+        rule.waitForIdle()
+
+        rule.onNodeWithText(storageBanner.title).assertIsDisplayed()
     }
 
     private fun nightGround(dark: Boolean) {

@@ -3,6 +3,18 @@ package io.codemyriad.cassini.processing
 import android.app.ActivityManager
 import android.content.Context
 import android.os.PowerManager
+import io.codemyriad.cassini.recording.RecordingState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Point-in-time resource snapshot evaluated before starting or continuing recording-time live transcription
@@ -26,23 +38,46 @@ data class RecordingResourceSnapshot(
  * - the OS flags low memory or the device is a low-RAM device, or
  * - available RAM headroom falls below [MIN_AVAILABLE_RAM_BYTES] or below
  *   `lowMemoryThresholdBytes * HEADROOM_NUMERATOR / HEADROOM_DENOMINATOR`.
+ *
+ * Once constrained, hysteresis requires higher RAM headroom ([RESUME_AVAILABLE_RAM_BYTES] and
+ * `lowMemoryThresholdBytes * RESUME_HEADROOM_MULTIPLIER`) before resuming, avoiding rapid model
+ * load/unload thrashing near the threshold.
  */
 object RecordingResourceGuard {
     /** Minimum free RAM headroom required to keep live preview running (256 MiB). */
     const val MIN_AVAILABLE_RAM_BYTES: Long = 256L * 1024L * 1024L
 
+    /** Higher free RAM headroom required to resume after a resource backoff (384 MiB). */
+    const val RESUME_AVAILABLE_RAM_BYTES: Long = 384L * 1024L * 1024L
+
+    /** Periodic sampling interval while a recording is active (5 seconds). */
+    const val SAMPLE_INTERVAL_MS: Long = 5_000L
+
     /** Back off at 1.5x the OS low-memory threshold before Android begins killing background work. */
     private const val HEADROOM_NUMERATOR = 3L
     private const val HEADROOM_DENOMINATOR = 2L
 
-    /** True when live preview should back off to protect capture durability, thermals, and battery. */
-    fun shouldBackOff(snapshot: RecordingResourceSnapshot): Boolean {
+    /** Require 2.0x the OS low-memory threshold to resume after backing off. */
+    private const val RESUME_HEADROOM_MULTIPLIER = 2L
+
+    /**
+     * True when live preview should back off to protect capture durability, thermals, and battery.
+     *
+     * Pass [currentlyConstrained] = true when already backed off so hysteresis applies a higher RAM
+     * threshold before clearing the constraint.
+     */
+    fun shouldBackOff(snapshot: RecordingResourceSnapshot, currentlyConstrained: Boolean = false): Boolean {
+        val minFloor = if (currentlyConstrained) RESUME_AVAILABLE_RAM_BYTES else MIN_AVAILABLE_RAM_BYTES
         val thresholdHeadroom = if (snapshot.lowMemoryThresholdBytes > 0L) {
-            snapshot.lowMemoryThresholdBytes / HEADROOM_DENOMINATOR * HEADROOM_NUMERATOR
+            if (currentlyConstrained) {
+                snapshot.lowMemoryThresholdBytes * RESUME_HEADROOM_MULTIPLIER
+            } else {
+                snapshot.lowMemoryThresholdBytes / HEADROOM_DENOMINATOR * HEADROOM_NUMERATOR
+            }
         } else {
             0L
         }
-        val requiredRam = maxOf(MIN_AVAILABLE_RAM_BYTES, thresholdHeadroom)
+        val requiredRam = maxOf(minFloor, thresholdHeadroom)
         return snapshot.thermalThrottled ||
             snapshot.powerSaveMode ||
             snapshot.lowMemory ||
@@ -51,7 +86,11 @@ object RecordingResourceGuard {
     }
 
     /** Samples Android's `ActivityManager` and `PowerManager` and evaluates [shouldBackOff]. */
-    fun isConstrained(context: Context, thermalThrottled: Boolean): Boolean {
+    fun isConstrained(
+        context: Context,
+        thermalThrottled: Boolean,
+        currentlyConstrained: Boolean = false,
+    ): Boolean {
         val app = context.applicationContext
         val activity = app.getSystemService(ActivityManager::class.java)
         val memInfo = activity?.let { ActivityManager.MemoryInfo().also(it::getMemoryInfo) }
@@ -64,6 +103,42 @@ object RecordingResourceGuard {
             availableRamBytes = memInfo?.availMem ?: Long.MAX_VALUE,
             lowMemoryThresholdBytes = memInfo?.threshold ?: 0L,
         )
-        return shouldBackOff(snapshot)
+        return shouldBackOff(snapshot, currentlyConstrained = currentlyConstrained)
+    }
+
+    /**
+     * Samples system resource state periodically on [scope] only while [recordingState] is
+     * [RecordingState.Active], exposing the cached result as a [StateFlow] so inference hot paths
+     * never make binder calls.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(
+        context: Context,
+        scope: CoroutineScope,
+        recordingState: StateFlow<RecordingState>,
+        thermalThrottled: StateFlow<Boolean>,
+        sampleIntervalMs: Long = SAMPLE_INTERVAL_MS,
+    ): StateFlow<Boolean> {
+        val constrained = MutableStateFlow(false)
+        scope.launch {
+            recordingState
+                .map { it is RecordingState.Active }
+                .distinctUntilChanged()
+                .collectLatest { active ->
+                    if (!active) {
+                        constrained.value = false
+                        return@collectLatest
+                    }
+                    while (isActive) {
+                        constrained.value = isConstrained(
+                            context = context,
+                            thermalThrottled = thermalThrottled.value,
+                            currentlyConstrained = constrained.value,
+                        )
+                        delay(sampleIntervalMs)
+                    }
+                }
+        }
+        return constrained.asStateFlow()
     }
 }
