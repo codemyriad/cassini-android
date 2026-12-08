@@ -87,6 +87,7 @@ class GlyphMarkupTest {
                 Glyph.Star,
                 Glyph.StarFilled,
                 Glyph.Calendar,
+                Glyph.Bookmark,
             ),
             noBoard,
         )

@@ -1,5 +1,5 @@
 // Composables are nouns in PascalCase; the numbers are the board values of docs/design/ui.md sections 6 and 8.
-@file:Suppress("FunctionNaming", "MagicNumber")
+@file:Suppress("FunctionNaming", "MagicNumber", "TooManyFunctions")
 
 package io.codemyriad.cassini.ui.note
 

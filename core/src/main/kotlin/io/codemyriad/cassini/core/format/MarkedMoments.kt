@@ -239,7 +239,7 @@ object MarkedMoments {
     private fun projectSpeakers(manifestSpeakers: JSONArray?): JSONArray {
         val out = JSONArray()
         if (manifestSpeakers == null) return out
-        (0 until manifestSpeakers.length()).forEach { i ->
+        for (i in 0 until manifestSpeakers.length()) {
             val sp = manifestSpeakers.optJSONObject(i)
             val id = sp?.optString("id").orEmpty()
             if (sp != null && id.isNotEmpty()) {
