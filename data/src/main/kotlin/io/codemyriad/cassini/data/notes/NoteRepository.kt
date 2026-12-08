@@ -243,6 +243,53 @@ class NoteRepository(
     }
 
     /**
+     * D116 (D-1289, D-1290): marks a moment at [atMs] on [id] following the 1 s dedupe rule. Returns true when a new
+     * moment was added, false when no note exists or an existing moment is already within 1000 ms. An OK document
+     * with no running job persists the updated moments in the background (`DocumentRepository.writeMoments`).
+     */
+    suspend fun markMoment(id: String, atMs: Long): Boolean {
+        val row = notes.note(id) ?: return false
+        val existing = notes.moments(id).map {
+            io.codemyriad.cassini.core.format.MarkedMoment(
+                id = it.id,
+                atMs = it.atMs,
+                label = it.label,
+                extraJson = it.extraJson,
+            )
+        }
+        val result = io.codemyriad.cassini.core.format.MarkedMoments.mark(existing, atMs)
+        if (!result.added) return false
+        val existingIds = existing.mapTo(HashSet()) { it.id }
+        val added = result.moments.first { it.id !in existingIds }
+        notes.insertMoment(
+            io.codemyriad.cassini.data.db.NoteMomentEntity(
+                noteId = id,
+                id = added.id,
+                atMs = added.atMs,
+                label = added.label,
+                extraJson = added.extraJson,
+            ),
+        )
+        if (row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK && jobs.job(id) == null) {
+            background.launch(dispatchers.io) { documents.writeMoments(id) }
+        }
+        return true
+    }
+
+    /**
+     * D116 (D-1289, D-1290): removes the marked moment with [momentId] from [id]. Returns true when a row was
+     * deleted. An OK document with no running job persists the removal in the background.
+     */
+    suspend fun removeMoment(id: String, momentId: String): Boolean {
+        val row = notes.note(id) ?: return false
+        if (notes.deleteMoment(id, momentId) == 0) return false
+        if (row.audioKind == AudioKind.DOCUMENT && row.documentState == DocumentState.OK && jobs.job(id) == null) {
+            background.launch(dispatchers.io) { documents.writeMoments(id) }
+        }
+        return true
+    }
+
+    /**
      * Saves the playback position. With [final] (on pause and on leaving the note) it also stores the Library preview
      * excerpt, `PreviewText` at [positionMs] over the selected variant's cached words, leaving out background voices.
      */

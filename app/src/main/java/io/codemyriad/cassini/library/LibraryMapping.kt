@@ -114,6 +114,7 @@ object LibraryMapping {
             transcriptionMinutes = context.transcriptionMinutes.takeIf { row.id == context.runningNoteId },
             imported = row.origin.imported,
             starred = row.starred,
+            momentCount = row.momentCount,
         )
     }
 

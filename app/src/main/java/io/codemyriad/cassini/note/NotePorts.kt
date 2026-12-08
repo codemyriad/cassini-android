@@ -187,6 +187,12 @@ interface NotePorts {
     /** Stars or unstars the note on this device (L-34); never written into its Cassini file (D53.1). */
     suspend fun setStarred(id: String, starred: Boolean)
 
+    /** D116 (D-1290): marks a moment at [atMs] (1 s dedupe, sorted ascending, persisted to `.opus`). */
+    suspend fun markMoment(id: String, atMs: Long): Boolean = false
+
+    /** D116 (D-1290): removes the marked moment with [momentId] (persisted to `.opus`). */
+    suspend fun removeMoment(id: String, momentId: String): Boolean = false
+
     suspend fun selectVariant(id: String, variantId: String): Boolean
 
     suspend fun acknowledgeTrust(id: String)
@@ -389,6 +395,12 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
     override suspend fun setStartedAt(id: String, startedAt: String): Boolean = library.setStartedAt(id, startedAt)
 
     override suspend fun setStarred(id: String, starred: Boolean) = library.setStarred(id, starred)
+
+    override suspend fun markMoment(id: String, atMs: Long): Boolean =
+        graph.awaitCatalogue().notes.markMoment(id, atMs)
+
+    override suspend fun removeMoment(id: String, momentId: String): Boolean =
+        graph.awaitCatalogue().notes.removeMoment(id, momentId)
 
     override suspend fun selectVariant(id: String, variantId: String): Boolean =
         graph.awaitCatalogue().notes.selectVariant(id, variantId)

@@ -5,6 +5,7 @@ import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.backgroundSpeakers
+import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.PreviewText
 import io.codemyriad.cassini.core.library.VariantKind
@@ -12,10 +13,12 @@ import io.codemyriad.cassini.core.speakers.DefaultLabels
 import io.codemyriad.cassini.core.speakers.SpeakerStats
 import io.codemyriad.cassini.data.db.NoteCache
 import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.NoteMomentEntity
 import io.codemyriad.cassini.data.db.SpeakerEntity
 import io.codemyriad.cassini.data.db.VariantEntity
 import io.codemyriad.cassini.data.db.WordEntity
 import org.json.JSONObject
+import java.util.UUID
 
 /**
  * Builds every cache row of a note from its document (docs/architecture.md, sections 3.1 and 3.3): the derived
@@ -83,6 +86,21 @@ internal object DocumentDerivation {
                 }
             },
             body = ReadingText.body(heard, { labels[it] ?: it }, bounded),
+            moments = document.manifest?.let {
+                document.markedMoments.mapIndexed { index, moment ->
+                    val stableId = moment.id.ifBlank {
+                        UUID.nameUUIDFromBytes("cassini-moment:${row.id}:$index:${moment.atMs}".toByteArray())
+                            .toString()
+                    }
+                    NoteMomentEntity(
+                        noteId = row.id,
+                        id = stableId,
+                        atMs = moment.atMs,
+                        label = moment.label,
+                        extraJson = moment.extraJson,
+                    )
+                }
+            },
         )
     }
 

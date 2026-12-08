@@ -3,6 +3,7 @@ package io.codemyriad.cassini.note
 import io.codemyriad.cassini.core.export.ReadingText
 import io.codemyriad.cassini.core.export.ReadingTurns
 import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.library.MomentPreviewIndex
 import io.codemyriad.cassini.core.speakers.DefaultLabels
 import io.codemyriad.cassini.core.speakers.Match
 import io.codemyriad.cassini.core.speakers.NameMatch
@@ -43,6 +44,7 @@ class NoteTranscript(
     val turns: ImmutableList<TurnUi>,
     internal val index: WordIndex,
     val speakerMetadata: Map<String, TranscriptSpeaker> = emptyMap(),
+    val momentPreviews: MomentPreviewIndex? = null,
 ) {
     /** The word playing at [positionMs]: the last word that started at or before it; null before the first. */
     fun activeWord(positionMs: Long): WordRef? = index.at(positionMs)
@@ -231,7 +233,7 @@ object NoteTranscripts {
             )
         }
         val metadata = transcript.speakerMetadata.mapValues { (id, speaker) -> speaker.copy(auto = id in automatic) }
-        return NoteTranscript(turns.toImmutableList(), transcript.index, metadata)
+        return NoteTranscript(turns.toImmutableList(), transcript.index, metadata, transcript.momentPreviews)
     }
 
     // Building. ---------------------------------------------------------------------------------------------------
@@ -316,7 +318,11 @@ object NoteTranscripts {
         val metadata = words.map { it.speaker }.distinct().associateWith { id ->
             made(id).let { TranscriptSpeaker(it.name, it.tone, it.auto, it.background) }
         }
-        return NoteTranscript(turns.toImmutableList(), WordIndex(starts, turnIds, inTurn), metadata)
+        val backgroundIds = metadata.filterValues { it.background }.keys
+        val heardWords = if (backgroundIds.isEmpty()) words else words.filter { it.speaker !in backgroundIds }
+        val displayLabels = metadata.mapValues { (_, sp) -> displayName(sp.name, placeholderLabel) }
+        val momentPreviews = MomentPreviewIndex.build(heardWords, displayLabels, endsBoundedByAudio)
+        return NoteTranscript(turns.toImmutableList(), WordIndex(starts, turnIds, inTurn), metadata, momentPreviews)
     }
 
     private fun displayName(name: SpeakerNameUi, placeholder: (Int) -> String): String = when (name) {

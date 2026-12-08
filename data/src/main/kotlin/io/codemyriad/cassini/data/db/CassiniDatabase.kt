@@ -26,6 +26,7 @@ import androidx.room.TypeConverters
         JobEntity::class,
         NoteVoiceLinkEntity::class,
         NoteStarEntity::class,
+        NoteMomentEntity::class,
     ],
     version = CassiniDatabase.VERSION,
     exportSchema = true,
@@ -33,7 +34,7 @@ import androidx.room.TypeConverters
 @TypeConverters(Converters::class)
 abstract class CassiniDatabase : RoomDatabase() {
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
 
         /** Schema 3: the file-derived speaker colour slot. */
         private const val SPEAKER_COLOUR_VERSION = 3
@@ -44,12 +45,35 @@ abstract class CassiniDatabase : RoomDatabase() {
         /** Schema 5: the start a person set and an import's last-saved time. */
         private const val STARTED_AT_VERSION = 5
 
+        /** Schema 6: the file-derived background-voice flag of a speaker. */
+        private const val BACKGROUND_VOICE_VERSION = 6
+
+        /**
+         * Schema 7 (D116 / D-1290): portable marked moments (`note_moments`). Existing documents have their cached
+         * signatures cleared so startup derives any moments already stored in their `.opus` files off-main.
+         */
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(BACKGROUND_VOICE_VERSION, VERSION) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `note_moments` (`note_id` TEXT NOT NULL, `id` TEXT NOT NULL, " +
+                        "`at_ms` INTEGER NOT NULL, `label` TEXT, `extra_json` TEXT, " +
+                        "PRIMARY KEY(`note_id`, `id`), FOREIGN KEY(`note_id`) REFERENCES `notes`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_note_moments_note_id_at_ms` " +
+                        "ON `note_moments` (`note_id`, `at_ms`)",
+                )
+                db.execSQL("UPDATE notes SET document_signature = NULL WHERE audio_kind = 'DOCUMENT'")
+            }
+        }
+
         /**
          * Schema 6: background voices are a file fact like the colour slot. The column starts false, and the document
          * signatures are cleared so startup derives the speakers, the searchable body and the preview from the files
          * again.
          */
-        val MIGRATION_5_6 = object : androidx.room.migration.Migration(STARTED_AT_VERSION, VERSION) {
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(STARTED_AT_VERSION, BACKGROUND_VOICE_VERSION) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE speakers ADD COLUMN background INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE notes SET document_signature = NULL WHERE audio_kind = 'DOCUMENT'")

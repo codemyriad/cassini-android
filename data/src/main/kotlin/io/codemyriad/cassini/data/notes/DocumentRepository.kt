@@ -14,10 +14,13 @@ import io.codemyriad.cassini.core.export.TextExport
 import io.codemyriad.cassini.core.export.VttWriter
 import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
+import io.codemyriad.cassini.core.format.MarkedMoment
+import io.codemyriad.cassini.core.format.MarkedMoments
 import io.codemyriad.cassini.core.format.MeetingTime
 import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.data.CassiniDispatchers
@@ -28,6 +31,7 @@ import io.codemyriad.cassini.data.db.CassiniDatabase
 import io.codemyriad.cassini.data.db.JobEntity
 import io.codemyriad.cassini.data.db.NoteCache
 import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.NoteMomentEntity
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -212,6 +216,7 @@ class DocumentRepository(
                 val row = notes.noteBlocking(noteId)
                 val start = row?.takeIf { it.audioKind != AudioKind.DOCUMENT || existing != null }
                     ?.knownCaptureStart()
+                val storedMoments = notes.momentsBlocking(noteId).map { it.toMarkedMoment() }
                 val document = CassiniDocument.create(
                     audio,
                     transcript,
@@ -222,6 +227,7 @@ class DocumentRepository(
                     sealed,
                     recordedAtUtc = start,
                     createdAtUtc = Instant.ofEpochMilli(clock()),
+                    moments = storedMoments.takeIf { it.isNotEmpty() || existing?.markedMoments?.isNotEmpty() == true },
                 )
                 NoteFiles.syncFile(sealed)
                 marker.createNewFile()
@@ -328,6 +334,11 @@ class DocumentRepository(
         writeStartDocument(noteId, row, document)
     }
 
+    /** D116: writes the note's marked moments from Room into `x["codemyriad.io"].meeting.moments`. */
+    suspend fun writeMoments(noteId: String): EditOutcome = edit(noteId) { _, document ->
+        writeMomentsDocument(noteId, document)
+    }
+
     /**
      * Writes the start of every OK document note whose file does not carry the start the person set (D112), after a
      * job, a failed write or process death. A startup step beside [retitleDirty]. Returns the notes written.
@@ -383,6 +394,9 @@ class DocumentRepository(
         notes.note(noteId)?.takeIf(::needsRetitle)?.let { retitle(noteId) }
         // D112: the copy carries the start the person set.
         notes.note(noteId)?.takeIf { it.startNotInDocument() }?.let { writeStart(noteId) }
+        // D116: the copy carries any marked moments stored in Room.
+        notes.note(noteId)?.takeIf { it.audioKind == AudioKind.DOCUMENT && it.documentState == DocumentState.OK }
+            ?.let { writeMoments(noteId) }
         return copyAudio(noteId, dest)
     }
 
@@ -410,6 +424,8 @@ class DocumentRepository(
         }
         val ok = document?.takeIf { it.documentState == DocumentState.OK }
         val pendingStart = ok?.let { doc -> row.userStart()?.takeIf { doc.meetingTime != it } }
+        val roomMoments = if (ok != null) notes.momentsBlocking(row.id).map { it.toMarkedMoment() } else emptyList()
+        val pendingMoments = ok != null && roomMoments != ok.markedMoments
         val captureStart = if (ok != null && ok.meetingTime?.source !in STATED_STARTS) {
             row.captureProvenance(ok).start?.let(Instant::ofEpochMilli)
         } else {
@@ -418,6 +434,9 @@ class DocumentRepository(
         return when {
             ok != null && pendingStart != null -> exportStaged(dest) { output ->
                 CassiniDocument.withStartedAt(file, ok, pendingStart.value, output)
+            }
+            ok != null && pendingMoments -> exportStaged(dest) { output ->
+                CassiniDocument.withMoments(file, ok, roomMoments, output)
             }
             ok != null && captureStart != null -> exportStaged(dest) { output ->
                 CassiniDocument.withRecordedAtUtc(file, ok, captureStart, output)
@@ -653,6 +672,19 @@ class DocumentRepository(
         }
         return EditOutcome.Done()
     }
+
+    private fun writeMomentsDocument(noteId: String, document: CassiniDocument): EditOutcome {
+        val stored = notes.momentsBlocking(noteId).map { it.toMarkedMoment() }
+        val hasPassthrough = document.manifest?.optJSONObject("x")?.optJSONObject(MeetingTime.UX_NAMESPACE)
+            ?.optJSONObject("passthrough")?.has(MarkedMoments.KEY) == true
+        if (document.markedMoments != stored || hasPassthrough) {
+            rewrite(noteId) { source, target -> CassiniDocument.withMoments(source, document, stored, target) }
+        }
+        return EditOutcome.Done()
+    }
+
+    private fun NoteMomentEntity.toMarkedMoment(): MarkedMoment =
+        MarkedMoment(id = id, atMs = atMs, label = label, extraJson = extraJson)
 
     /** The value of the first `TITLE` tag of [document], or null without one. */
     private fun titleTag(document: CassiniDocument): String? = document.comments

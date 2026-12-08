@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from cassini-ux 8943f3728910f57af2925f935cbf36a140b71076; do not edit. -->
+<!-- Generated from cassini-ux 2cfb69fcb8a285bfed6971961d9e92786dc6b718; do not edit. -->
 <resources>
     <string name="ui_badge_recording">Grabando %1$s</string>
     <string name="ui_badge_importing">Importando…</string>
@@ -104,6 +104,22 @@
     <string name="ui_row_starred_a11y">Destacada</string>
     <string name="ui_search_filter_starred">Destacadas</string>
     <string name="ui_search_filter_date_year">Este año</string>
+    <string name="ui_moments_mark_recording">Marcar un momento</string>
+    <string name="ui_moments_mark_this">Marcar este momento</string>
+    <plurals name="ui_moments_card_heading">
+        <item quantity="one">%1$s momento marcado</item>
+        <item quantity="many">%1$s momentos marcados</item>
+        <item quantity="other">%1$s momentos marcados</item>
+    </plurals>
+    <string name="ui_moments_remove">Quitar momento marcado</string>
+    <string name="ui_moments_card_toggle_a11y">Mostrar u ocultar los momentos marcados</string>
+    <string name="ui_moments_seek_a11y">Ir al momento marcado en %1$s</string>
+    <plurals name="ui_moments_row_count_a11y">
+        <item quantity="one">%1$s momento marcado</item>
+        <item quantity="many">%1$s momentos marcados</item>
+        <item quantity="other">%1$s momentos marcados</item>
+    </plurals>
+    <string name="ui_moments_marked_at_a11y">Momento marcado en %1$s</string>
     <string name="ui_subtitle_imported">Importada</string>
     <string name="ui_subtitle_imported_other_device">Importada · Transcrita en otro dispositivo</string>
 </resources>

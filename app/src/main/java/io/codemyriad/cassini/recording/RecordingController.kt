@@ -141,6 +141,15 @@ class RecordingController(private val parts: Parts) {
     /** The captured time now (the notification's chronometer); 0 without a capture. */
     val elapsedNowMs: Long get() = capture?.elapsedMs ?: 0L
 
+    /** D116 (D-1290): marks a moment at the current recording timestamp while actively recording or paused. */
+    fun markMoment() {
+        val current = mutableState.value as? RecordingState.Active ?: return
+        val atMs = (capture?.elapsedMs ?: current.elapsedMs).coerceAtLeast(0L)
+        parts.scope.launch(parts.dispatcher) {
+            parts.notes().markMoment(current.noteId, atMs)
+        }
+    }
+
     // Actions. ----------------------------------------------------------------------------------------------------
 
     /** Starts a recording titled [title] (blank: the default). False when one is already in progress. */

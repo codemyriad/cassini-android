@@ -51,6 +51,8 @@ interface RecordingPorts {
 
     fun finish(title: String?)
 
+    fun markMoment() = Unit
+
     fun dismissEnded()
 
     /** Whether the model plan has missing parts: then Finish without consent opens Model download too. */
@@ -81,6 +83,8 @@ class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
     override fun resume() = controller.resume()
 
     override fun finish(title: String?) = controller.finish(title)
+
+    override fun markMoment() = controller.markMoment()
 
     override fun dismissEnded() = controller.dismissEnded()
 
@@ -286,6 +290,7 @@ class RecordingViewModel(
                 val active = ports.state.value as? RecordingState.Active ?: return
                 ports.finish(active.title)
             }
+            RecordingEvent.MarkMoment -> ports.markMoment()
             RecordingEvent.Minimise, RecordingEvent.OpenLibrary -> close()
             RecordingEvent.OpenSettings -> emit(RecordingEffect.OpenAppSettings)
             is RecordingEvent.BannerAction -> bannerAction(event.action)

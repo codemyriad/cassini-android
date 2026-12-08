@@ -4,6 +4,8 @@
 package io.codemyriad.cassini.ui.recording
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,14 +32,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -100,12 +109,66 @@ fun RecordingScreen(
         RecordingHeader(state, onEvent)
         RecordingMiddle(state, onEvent, Modifier.weight(1f).fillMaxWidth())
         val capturing = state.phase == RecordingPhase.Recording || state.phase == RecordingPhase.Paused
+        MarkMomentPill(
+            enabled = capturing,
+            elapsedMs = state.elapsedMs,
+            onClick = { onEvent(RecordingEvent.MarkMoment) },
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 16.dp),
+        )
         RecordingControls(
             paused = state.phase == RecordingPhase.Paused,
             onLibrary = { onEvent(RecordingEvent.OpenLibrary) },
             onPauseResume = { onEvent(RecordingEvent.PauseResume) },
             onFinish = { onEvent(RecordingEvent.Finish) },
             captureEnabled = capturing,
+        )
+    }
+}
+
+/**
+ * D116 (D-1289, D-1290): "Mark a moment" pill button above the bottom recording controls, matching the iOS
+ * always-dark recording layout. Disabled unless actively recording or paused, with haptic feedback on tap.
+ */
+@Composable
+private fun MarkMomentPill(
+    enabled: Boolean,
+    elapsedMs: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val rec = CassiniTheme.recording
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    val announced = stringResource(R.string.ui_moments_marked_at_a11y, Durations.clock(elapsedMs))
+    Row(
+        modifier = modifier
+            .testTag("recording-mark-moment")
+            .heightIn(min = 48.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(CircleShape)
+            .background(rec.surface)
+            .border(1.dp, rec.line, CircleShape)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    view.announceForAccessibility(announced)
+                    onClick()
+                },
+            )
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CassiniIcon(Glyph.Bookmark, 16.dp, 1.8f, rec.text, contentDescription = null)
+        Text(
+            text = stringResource(R.string.ui_moments_mark_recording),
+            style = CassiniTheme.type.body14,
+            color = rec.text,
+            maxLines = 1,
         )
     }
 }

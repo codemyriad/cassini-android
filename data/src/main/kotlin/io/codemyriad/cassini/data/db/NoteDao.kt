@@ -283,4 +283,19 @@ abstract class NoteDao {
         restoreBlocking(id, now)
         return row
     }
+
+    /** D116: marked moments of [noteId], ordered ascending by `at_ms`. */
+    @Query("SELECT * FROM note_moments WHERE note_id = :noteId ORDER BY at_ms ASC, id ASC")
+    abstract suspend fun moments(noteId: String): List<NoteMomentEntity>
+
+    /** [moments] for a caller on a worker thread that holds the note's lock (seal / export). */
+    @WorkerThread
+    @Query("SELECT * FROM note_moments WHERE note_id = :noteId ORDER BY at_ms ASC, id ASC")
+    abstract fun momentsBlocking(noteId: String): List<NoteMomentEntity>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    abstract suspend fun insertMoment(moment: NoteMomentEntity)
+
+    @Query("DELETE FROM note_moments WHERE note_id = :noteId AND id = :id")
+    abstract suspend fun deleteMoment(noteId: String, id: String): Int
 }

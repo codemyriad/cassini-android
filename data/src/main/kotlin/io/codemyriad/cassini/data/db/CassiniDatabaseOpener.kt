@@ -82,6 +82,7 @@ class CassiniDatabaseOpener(
                 CassiniDatabase.MIGRATION_3_4,
                 CassiniDatabase.MIGRATION_4_5,
                 CassiniDatabase.MIGRATION_5_6,
+                CassiniDatabase.MIGRATION_6_7,
             )
             .openHelperFactory(
                 SetAsideOnCorruption(FrameworkSQLiteOpenHelperFactory()) { path ->

@@ -5,6 +5,7 @@ package io.codemyriad.cassini.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -52,6 +53,16 @@ internal fun RowMeta(row: NoteRowUi, day: DayLabel, status: RowStatus, onAction:
             FinishedDetail(row.status)
         } else {
             status.kind?.let { StatusChip(status.text, it) }
+        }
+        // D116 / L-76: plain grey bookmark icon + count when > 0 (not a pill).
+        if (row.momentCount > 0) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CassiniIcon(Glyph.Bookmark, 13.dp, 1.8f, c.text2, contentDescription = null)
+                Text(row.momentCount.toString(), style = t.chip, color = c.text2)
+            }
         }
         RecoveryAction(status, row.title, onAction)
     }

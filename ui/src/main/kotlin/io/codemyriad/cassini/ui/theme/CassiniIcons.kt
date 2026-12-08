@@ -122,6 +122,9 @@ enum class Glyph(internal val parts: List<GlyphPart>, val filled: Boolean = fals
 
     /** No board: "Set date and time" in the Note actions sheet (D112, L-87). */
     Calendar(listOf(GlyphPart.Rect(4f, 5f, 16f, 15f, 2f)) + paths("M4 10h16M8 3v4M16 3v4")),
+
+    /** No board: Marked moments during recording, player bar, collapsible card and Library row (D116, D-1290). */
+    Bookmark(paths("M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z")),
     ;
 
     companion object {

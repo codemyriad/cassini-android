@@ -54,6 +54,21 @@ sealed interface NoteEvent {
     /** The speed button: the next playback speed (coordination D53). */
     data object NextSpeed : NoteEvent
 
+    /** D116 (D-1290): "Mark this moment" on the player bar (marks current playback position / playhead). */
+    data object MarkCurrentMoment : NoteEvent
+
+    /** D116 (D-1290): "Mark this moment" in a transcript turn context menu (marks turn's first word `startMs`). */
+    @Immutable
+    data class MarkTurnMoment(val turnId: String) : NoteEvent
+
+    /** D116 (D-1290): tap a row in the collapsible marked moments card to seek playback to [atMs]. */
+    @Immutable
+    data class SeekToMoment(val atMs: Long) : NoteEvent
+
+    /** D116 (D-1290): remove the marked moment with [id] from the collapsible card. */
+    @Immutable
+    data class RemoveMoment(val id: String) : NoteEvent
+
     /** The user scrolled the transcript away from the active word: pause auto-follow. */
     data object PauseFollowing : NoteEvent
 

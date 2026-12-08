@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -86,9 +87,10 @@ fun PlaybackBar(
     modifier: Modifier = Modifier,
     onSeekFinished: (() -> Unit)? = null,
     speed: SpeedControl? = null,
+    onMarkMoment: (() -> Unit)? = null,
 ) {
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val fixedWidth = compactFixedWidth(durationMs, speed)
+    val fixedWidth = compactFixedWidth(durationMs, speed, onMarkMoment != null)
     Surface(modifier = modifier, color = CassiniTheme.colors.surface) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (windowHeight < COMPACT_HEIGHT && maxWidth - fixedWidth >= COMPACT_MIN_SLIDER) {
@@ -102,6 +104,7 @@ fun PlaybackBar(
                     onPlayPause,
                     onSeekFinished,
                     speed,
+                    onMarkMoment,
                 )
             } else {
                 TwoRowPlaybackBar(
@@ -114,6 +117,7 @@ fun PlaybackBar(
                     onPlayPause,
                     onSeekFinished,
                     speed,
+                    onMarkMoment,
                 )
             }
         }
@@ -133,6 +137,7 @@ private fun TwoRowPlaybackBar(
     onPlayPause: () -> Unit,
     onSeekFinished: (() -> Unit)?,
     speed: SpeedControl?,
+    onMarkMoment: (() -> Unit)?,
 ) {
     val c = CassiniTheme.colors
     val group = stringResource(R.string.ui_player_group)
@@ -176,15 +181,17 @@ private fun TwoRowPlaybackBar(
             )
         }
         Spacer(Modifier.height(6.dp))
-        PlaybackControls(playing, speed, onSkipBack, onSkipForward, onPlayPause)
+        PlaybackControls(playing, speed, onMarkMoment, onSkipBack, onSkipForward, onPlayPause)
     }
 }
 
-/** Keep transport centred; move speed to its own row when larger text cannot fit beside it. */
+/** Keep transport centred; move speed/bookmark to their own row when larger text cannot fit beside it. */
 @Composable
+@Suppress("LongParameterList")
 private fun PlaybackControls(
     playing: Boolean,
     speed: SpeedControl?,
+    onMarkMoment: (() -> Unit)?,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onPlayPause: () -> Unit,
@@ -192,9 +199,18 @@ private fun PlaybackControls(
     val speedWidth = speed?.let { speedControlWidth(it) } ?: 0.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val side = (maxWidth - SkipSize * 2 - PlayPauseSize - 56.dp) / 2
+        val speedOverflow = speed != null && speedWidth > side
+        val markOverflow = onMarkMoment != null && MarkButtonSize > side
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (speed != null && speedWidth > side) {
-                Box(Modifier.fillMaxWidth()) { SpeedButton(speed) }
+            if (speedOverflow || markOverflow) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (speedOverflow) SpeedButton(speed) else Spacer(Modifier.size(0.dp))
+                    if (markOverflow) MarkMomentButton(onMarkMoment)
+                }
             }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Row(
@@ -205,10 +221,29 @@ private fun PlaybackControls(
                     PlayPauseButton(playing = playing, onClick = onPlayPause)
                     SkipButton(forward = true, onClick = onForward)
                 }
-                if (speed != null && speedWidth <= side) SpeedButton(speed, Modifier.align(Alignment.CenterStart))
+                if (speed != null && !speedOverflow) SpeedButton(speed, Modifier.align(Alignment.CenterStart))
+                if (onMarkMoment != null && !markOverflow) {
+                    MarkMomentButton(onMarkMoment, Modifier.align(Alignment.CenterEnd))
+                }
             }
         }
     }
+}
+
+private val MarkButtonSize = 48.dp
+
+/** D116 / L-56: right-side "Mark this moment" bookmark button, symmetric with the left-side speed chip. */
+@Composable
+private fun MarkMomentButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton44(
+        glyph = Glyph.Bookmark,
+        contentDescription = stringResource(R.string.ui_moments_mark_this),
+        onClick = onClick,
+        modifier = modifier.testTag("player-mark-moment"),
+        iconSize = 20.dp,
+        stroke = 1.8f,
+        tint = CassiniTheme.colors.ink,
+    )
 }
 
 /**
@@ -239,7 +274,7 @@ internal const val COMPACT_LENGTH_TAG = "player-length"
  * never shorter than the position, so the layout does not change while the note plays.
  */
 @Composable
-private fun compactFixedWidth(durationMs: Long, speed: SpeedControl?): Dp {
+private fun compactFixedWidth(durationMs: Long, speed: SpeedControl?, hasMarkMoment: Boolean): Dp {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val insets = WindowInsets.navigationBars
@@ -250,8 +285,9 @@ private fun compactFixedWidth(durationMs: Long, speed: SpeedControl?): Dp {
         measurer.measure(Durations.clock(durationMs), style, maxLines = 1, softWrap = false).size.width
     }
     val speedWidth = if (speed != null) CompactGap + speedControlWidth(speed) else 0.dp
+    val markWidth = if (hasMarkMoment) CompactGap + MarkButtonSize else 0.dp
     return with(density) { (2 * time + sides).toDp() } + CompactPadding * 2 + CompactGap * 5 + SkipSize * 2 +
-        PlayPauseSize + speedWidth
+        PlayPauseSize + speedWidth + markWidth
 }
 
 /**
@@ -271,6 +307,7 @@ private fun CompactPlaybackBar(
     onPlayPause: () -> Unit,
     onSeekFinished: (() -> Unit)?,
     speed: SpeedControl?,
+    onMarkMoment: (() -> Unit)?,
 ) {
     val c = CassiniTheme.colors
     val group = stringResource(R.string.ui_player_group)
@@ -309,6 +346,7 @@ private fun CompactPlaybackBar(
             softWrap = false,
             modifier = Modifier.clearAndSetSemantics { testTag = COMPACT_LENGTH_TAG },
         )
+        if (onMarkMoment != null) MarkMomentButton(onMarkMoment)
     }
 }
 
