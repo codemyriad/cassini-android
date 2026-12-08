@@ -91,7 +91,12 @@ class RecordingPrecomputeController(
         ) { r, m, v, t, f ->
             Snapshot(r, m, v, t, f, speechModel = null, resourceConstrained = false, cooldownActive = false)
         }
-        combine(inputs, parts.speechModel, parts.resourceConstrained, cooldownActive) { snap, model, constrained, cooling ->
+        combine(
+            inputs,
+            parts.speechModel,
+            parts.resourceConstrained,
+            cooldownActive,
+        ) { snap, model, constrained, cooling ->
             snap.copy(speechModel = model, resourceConstrained = constrained, cooldownActive = cooling)
         }.collect { snap -> reconcile(snap) }
     }

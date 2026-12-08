@@ -332,7 +332,7 @@ class Phase1RecordingTest {
         rule.runOnIdle { state = state.copy(banner = storageBanner) }
         rule.waitForIdle()
 
-        rule.onNodeWithText(storageBanner.title).assertIsDisplayed()
+        rule.onNode(hasText("Storage almost full", substring = true)).assertIsDisplayed()
     }
 
     private fun nightGround(dark: Boolean) {

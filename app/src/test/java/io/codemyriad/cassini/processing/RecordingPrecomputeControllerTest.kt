@@ -40,7 +40,6 @@ class RecordingPrecomputeControllerTest {
         ),
         deviceTotalRamBytes: Long = ParakeetSuggestion.MIN_TOTAL_BYTES,
         initialResourceConstrained: Boolean = false,
-        resourceBackoffCooldownMs: Long = RecordingPrecomputeController.DEFAULT_RESOURCE_COOLDOWN_MS,
         onRecordingEnded: () -> Unit = {},
         run: suspend (String, () -> Boolean) -> PrecomputeStopReason,
     ) {
@@ -62,7 +61,6 @@ class RecordingPrecomputeControllerTest {
                 speechModel = speech,
                 deviceTotalRamBytes = { deviceTotalRamBytes },
                 resourceConstrained = resourceConstrained,
-                resourceBackoffCooldownMs = resourceBackoffCooldownMs,
                 onRecordingEnded = onRecordingEnded,
                 runPrecompute = run,
             ),
@@ -352,10 +350,7 @@ class RecordingPrecomputeControllerTest {
         val starts = AtomicInteger()
         val started = Channel<Int>(Channel.UNLIMITED)
         val stopped = Channel<Int>(Channel.UNLIMITED)
-        val h = Harness(
-            backgroundScope,
-            resourceBackoffCooldownMs = 30_000L,
-        ) { _, _ ->
+        val h = Harness(backgroundScope) { _, _ ->
             val n = starts.incrementAndGet()
             started.trySend(n)
             try {
@@ -385,7 +380,7 @@ class RecordingPrecomputeControllerTest {
         assertEquals("Flapping guard within cooldown must not restart worker", 1, starts.get())
 
         // Once the cooldown expires with headroom clear, the worker resumes automatically without a clock tick.
-        advanceTimeBy(30_000L)
+        advanceTimeBy(RecordingPrecomputeController.DEFAULT_RESOURCE_COOLDOWN_MS)
         runCurrent()
         assertEquals(2, started.receive())
         assertEquals(2, starts.get())
