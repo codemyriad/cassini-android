@@ -526,6 +526,119 @@ class CohereFinalPipelineTest {
         assertEquals(italianA.size + italianB.size, resumedTranscript.words.size)
     }
 
+    @Test
+    fun checkpointSnapshotsDoNotMutateFinalLanguageAcrossMultiGroupBoundaries() {
+        // Group 1 has 8 tokens (< 32-token block) that confidently classify as "en" on their own; Group 2 adds 24
+        // Italian tokens so the single 32-token block classifies as "it". Mutating evidence at Group 1 would
+        // permanently record "en" and force the final language to "und" on an uninterrupted run.
+        val group1 = "Good morning everyone thank you for joining today".split(" ")
+            .mapIndexed { i, text -> Word("source", i * 100L, i * 100L + 90L, text) }
+        val group2 = List(24) { i ->
+            Word("source", i * 30L, i * 30L + 20L, if (i % 2 == 0) "buongiorno" else "riunione")
+        }
+        val span1 = CohereSpan(0L, 16_000L, "speech")
+        val span2 = CohereSpan(64_000L, 80_000L, "speech")
+        val decode: (FloatArray) -> List<Word> = { pcm ->
+            if (pcm.contentEquals(slice(0L, 16_000L))) group1 else group2
+        }
+
+        val referenceEvidence = io.codemyriad.cassini.core.asr.CohereLanguage.Evidence().apply {
+            addWords(0, group1)
+            addWords(0, group2)
+        }
+        val referenceLang = referenceEvidence.finish()
+        assertEquals("it", referenceLang)
+
+        val checkpointLangs = ArrayList<String>()
+        val uninterrupted = CohereFinalPipeline.finalizeTrack(
+            originalSpans = listOf(span1, span2),
+            readSlice = ::slice,
+            decodeRaw = decode,
+            profile = CohereFinalProfile.VAD_FINAL,
+            onGroupComplete = { _, _, lang -> checkpointLangs += lang },
+        )
+        assertEquals(referenceLang, uninterrupted.transcript.language)
+        assertEquals(listOf("en", "it"), checkpointLangs)
+
+        val resumed = CohereFinalPipeline.finalizeTrack(
+            originalSpans = listOf(span1, span2),
+            readSlice = ::slice,
+            decodeRaw = decode,
+            profile = CohereFinalProfile.VAD_FINAL,
+            skipGroups = 1,
+            initialWords = uninterrupted.transcript.words.take(group1.size),
+        )
+        assertEquals(referenceLang, resumed.transcript.language)
+        assertEquals(uninterrupted.transcript, resumed.transcript)
+    }
+
+    @Test
+    fun cancellationDuringResumeReplayClosesVadAndDeletesScratchFile() {
+        val totalSamples = 16_000 * 2
+        val audio = FloatArray(totalSamples) { 0.2f }
+        val scratchFile = folder.newFile("cohere-replay-cancel.f32")
+        val vadOpened = AtomicBoolean(false)
+        val vadClosed = AtomicBoolean(false)
+        val chunksReplayed = AtomicInteger(0)
+
+        class ReplayCancelled : RuntimeException("stop during replay")
+
+        val checkpoint = io.codemyriad.cassini.core.checkpoint.RecognitionState(
+            inferenceMs = 0L,
+            chunks = io.codemyriad.cassini.core.asr.IncrementalState(
+                start = totalSamples.toLong(),
+                end = totalSamples.toLong(),
+                window = FloatArray(0),
+                words = emptyList(),
+            ),
+            cohere = io.codemyriad.cassini.core.checkpoint.CohereResume(
+                profile = CohereFinalProfile.VAD_FINAL.id,
+                finished = false,
+                completedGroups = 0,
+                language = Transcript.UNDETERMINED,
+            ),
+        )
+
+        val thrown = assertThrows(ReplayCancelled::class.java) {
+            CohereFinalRecognizer(
+                openDecoder = { error("Decoder must not open during replay") },
+                openVad = {
+                    vadOpened.set(true)
+                    object : FrameProbabilityVad {
+                        override fun probability(frame512: FloatArray): Float = 0.9f
+
+                        override fun reset() = Unit
+
+                        override fun close() {
+                            vadClosed.set(true)
+                        }
+                    }
+                },
+                profile = CohereFinalProfile.VAD_FINAL,
+                callbacks = Recognizer.Callbacks(
+                    checkReplayActive = {
+                        if (chunksReplayed.get() >= 1) throw ReplayCancelled()
+                    },
+                    onChunk = { _, _, words -> words },
+                    onStage = { _, _, _ -> },
+                    onProgress = {},
+                ),
+                pcmScratch = scratchFile,
+                restored = checkpoint,
+                replay = { limit, sink ->
+                    val half = (limit / 2).toInt()
+                    sink(audio.copyOfRange(0, half), half)
+                    chunksReplayed.incrementAndGet()
+                    sink(audio.copyOfRange(half, limit.toInt()), limit.toInt() - half)
+                },
+            )
+        }
+        assertEquals("stop during replay", thrown.message)
+        assertTrue("VAD must have been opened during first replay chunk", vadOpened.get())
+        assertTrue("VAD must be closed when constructor replay fails", vadClosed.get())
+        assertFalse("Scratch PCM file must be deleted when constructor replay fails", scratchFile.exists())
+    }
+
     private fun fakeDecoder(words: List<Word>): NativeWordDecoder = object : NativeWordDecoder {
         override fun decode(
             audio: io.codemyriad.cassini.core.audio.PcmAudio,

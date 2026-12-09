@@ -238,9 +238,9 @@ object CohereLanguage {
         private val pending = LinkedHashMap<Any, MutableList<String>>()
         private val labels = LinkedHashSet<String>()
 
-        private fun vote(block: List<String>) {
-            if (block.size >= MIN_REMAINDER && labels.size < 2) {
-                provider()?.label(block)?.let { labels += it }
+        private fun vote(block: List<String>, target: MutableSet<String> = labels) {
+            if (block.size >= MIN_REMAINDER && target.size < 2) {
+                provider()?.label(block)?.let { target += it }
             }
         }
 
@@ -277,6 +277,15 @@ object CohereLanguage {
                     if (labels.size >= 2) return
                 }
             }
+        }
+
+        /** Non-mutating language snapshot for intermediate checkpoints; never modifies [labels] or [pending]. */
+        fun snapshot(): String {
+            val copy = LinkedHashSet(labels)
+            for (block in pending.values) {
+                vote(block, copy)
+            }
+            return if (copy.size == 1) copy.first() else Transcript.UNDETERMINED
         }
 
         fun finish(): String {

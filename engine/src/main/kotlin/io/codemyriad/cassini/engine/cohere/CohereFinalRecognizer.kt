@@ -77,7 +77,17 @@ class CohereFinalRecognizer(
     override val language: String get() = detectedLanguage
 
     init {
-        if (restored != null) restoreState(restored, replay)
+        if (restored != null) {
+            try {
+                restoreState(restored, replay)
+            } catch (
+                @Suppress("TooGenericExceptionCaught")
+                error: Throwable,
+            ) {
+                runCatching { close() }.onFailure { error.addSuppressed(it) }
+                throw error
+            }
+        }
     }
 
     private fun restoreState(

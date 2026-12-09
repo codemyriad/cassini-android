@@ -145,7 +145,7 @@ object CohereFinalPipeline {
                     emitOriginalParts(joinedSpan, pcm, parts)
                 }
             }
-            onGroupComplete(index + 1, allWords.toList(), evidence.finish())
+            onGroupComplete(index + 1, allWords.toList(), evidence.snapshot())
             checkActive()
         }
 
