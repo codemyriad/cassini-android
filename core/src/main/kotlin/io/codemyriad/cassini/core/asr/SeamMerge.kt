@@ -52,7 +52,13 @@ object SeamMerge {
         // here, in exchange for never doubling a word the decodes timed 220-240 ms apart (measured on the phone). This
         // forced-cut join is a documented delta from cassini-ux TRANSCRIPTION-PARITY.md section 3.2
         // (docs/transcription-parity.md); the window merge below follows the contract.
-        val agreed = confidentMatches(aligned, acc, next, overlapEndMs).ifEmpty { aligned }
+        val agreed = confidentMatches(
+            aligned,
+            acc,
+            next,
+            overlapEndMs,
+            requireTemporalOverlap = false,
+        ).ifEmpty { aligned }
         val anchor = agreed.minByOrNull { Math.abs((midpointMs(acc[it.acc]) + midpointMs(next[it.next])) / 2 - cutMs) }
         if (anchor != null) {
             // A copy with duration beats a zero-length one, as in merge: a word stamped in padding and clamped to the
@@ -79,7 +85,13 @@ object SeamMerge {
         val acc = items.map(word)
         val next = more.map(word)
         val overlapEndMs = windowStartMs + overlapMs
-        val matches = confidentMatches(align(acc, next, windowStartMs, overlapEndMs, DUPLICATE_TOLERANCE_MS), acc, next, overlapEndMs)
+        val matches = confidentMatches(
+            align(acc, next, windowStartMs, overlapEndMs, DUPLICATE_TOLERANCE_MS),
+            acc,
+            next,
+            overlapEndMs,
+            requireTemporalOverlap = true,
+        )
         if (midpointOnDisagreement && matches.isEmpty() &&
             hasWordInOverlap(acc, windowStartMs, overlapEndMs) && hasWordInOverlap(next, windowStartMs, overlapEndMs)) {
             // One owner per instant: the earlier decode keeps starts before the overlap midpoint, the later one the rest.
@@ -165,17 +177,24 @@ object SeamMerge {
     /**
      * Narrows the permissive alignment so two distinct, rapidly repeated words are not
      * collapsed merely because they share text (cassini-ux `TRANSCRIPTION-PARITY.md` section 3.2).
-     * A lone pair needs temporal evidence: the copies overlap in time ([temporallyAligned]) and
-     * start within [SINGLETON_TOLERANCE_MS]. The wider shift is accepted only as alignment
-     * evidence of its own, an adjacent run with a consistent shift, or when replacing a
-     * zero-length token clamped at the overlap end.
+     * A lone pair must start within [SINGLETON_TOLERANCE_MS] (and overlap in time via
+     * [temporallyAligned] when [requireTemporalOverlap] is set). The wider shift is accepted only
+     * as alignment evidence of its own, an adjacent run with a consistent shift, or when replacing
+     * a zero-length token clamped at the overlap end.
      */
-    fun confidentMatches(matches: List<Match>, acc: List<Word>, next: List<Word>, overlapEndMs: Long): List<Match> {
+    fun confidentMatches(
+        matches: List<Match>,
+        acc: List<Word>,
+        next: List<Word>,
+        overlapEndMs: Long,
+        requireTemporalOverlap: Boolean = false,
+    ): List<Match> {
         if (matches.isEmpty()) return emptyList()
         val keep = BooleanArray(matches.size) { i ->
             val old = acc[matches[i].acc]
             val new = next[matches[i].next]
-            (Math.abs(old.startMs - new.startMs) <= SINGLETON_TOLERANCE_MS && temporallyAligned(old, new)) ||
+            (Math.abs(old.startMs - new.startMs) <= SINGLETON_TOLERANCE_MS &&
+                (!requireTemporalOverlap || temporallyAligned(old, new))) ||
                 (old.startMs == overlapEndMs && old.endMs == overlapEndMs)
         }
         for (i in 0 until matches.size - 1) {
