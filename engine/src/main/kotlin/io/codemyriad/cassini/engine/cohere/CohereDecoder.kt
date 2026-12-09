@@ -5,18 +5,20 @@ import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.asr.CohereWords
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.format.TimedWord
+import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.requireUser
 import io.codemyriad.cassini.engine.asr.NativeWordDecoder
 import java.io.File
 
 /**
- * Cohere Transcribe 2 Nano Q4_K_M behind the `WordDecoder` seam of the Parakeet pipeline (D-1341), so the same
- * Silero VAD v6.3 spans, 28 s windows and seam merging feed it. Each [decode] is one `transcribe_run` over the span
- * with its zero padding; the words keep transcribe.cpp's 10 ms boundaries and punctuation ([CohereWords]).
+ * Cohere Transcribe 2 Nano Q4_K_M behind the `WordDecoder` seam of the Parakeet pipeline (D-1341) and the
+ * `CohereFinalPipeline` (D-1352). Each [decode] is one `transcribe_run` over the span; the words keep
+ * transcribe.cpp's 10 ms boundaries and punctuation ([CohereWords]).
  *
  * The model loads in the constructor (memory-mapped, about 0.15 s warm) on `min(4, physical cores)` threads. The caller
  * holds [io.codemyriad.cassini.engine.job.NativeBudget] from before construction until after [close], so one run at a
  * time reaches the library. [language] is passed as the hint when known; null lets the model detect it.
+ * [expectedSha256] verifies the GGUF weight hash before loading (D-1352).
  */
 class CohereDecoder(
     model: String,
@@ -24,14 +26,19 @@ class CohereDecoder(
     threads: Int = CohereWords.threads(physicalCores()),
     private val language: String? = null,
     private val warn: (String) -> Unit = {},
+    expectedSha256: String? = ModelCatalog.COHERE_NANO_REVISION,
 ) : NativeWordDecoder {
     private val session: TranscribeSession
 
     init {
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         requireUser(runtime.available, Failure.MODEL)
-        // The loader maps the file; a missing one is a missing model, never a native crash.
-        requireUser(File(model).isFile, Failure.MODEL)
+        // The loader maps the file; a missing or tampered one is a missing model, never a native crash.
+        val file = File(model)
+        requireUser(file.isFile, Failure.MODEL)
+        if (expectedSha256 != null) {
+            WeightVerification.verifyFileSha256(file, expectedSha256, "Cohere Transcribe 2 Nano")
+        }
         session = try {
             runtime.open(model, threads)
         } catch (refused: TranscribeException) {

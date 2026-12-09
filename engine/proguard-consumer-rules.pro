@@ -8,6 +8,8 @@
 -keep class io.codemyriad.cassini.NativeOpus { *; }
 # libcassini_transcribe binds Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_* by name (D-1341).
 -keep class io.codemyriad.cassini.engine.cohere.TranscribeNative { native <methods>; }
+# libcassini_silero_vad binds Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_* by name (D-1352).
+-keep class io.codemyriad.cassini.engine.cohere.SileroFrameVadNative { native <methods>; }
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }

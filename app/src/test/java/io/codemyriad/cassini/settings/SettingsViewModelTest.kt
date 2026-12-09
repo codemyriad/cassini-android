@@ -51,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.IOException
 
 /** The Settings ViewModel over fake ports (features.md section 11). */
+@Suppress("LargeClass") // Covers all SettingsViewModel flows (D103, D117, D-1341).
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class SettingsViewModelTest {
@@ -803,6 +804,7 @@ class SettingsViewModelTest {
             speech.value = speech.value.copy(selected = model)
         }
         override val models = MutableStateFlow<Map<ModelPart, ModelStatus>>(emptyMap())
+
         /** D117: each part's files on disk; [removeModel] deletes them as ModelRepository.remove does. */
         val modelFiles = mutableMapOf<ModelPart, java.io.File>()
         val removed = mutableListOf<ModelPart>()

@@ -1,5 +1,6 @@
 package io.codemyriad.cassini.engine.job
 
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.format.SpeakerAttribution
 import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Word
@@ -22,16 +23,19 @@ object JobProvenance {
     val PRINT_MODEL: String = ModelCatalog.voiceprintModel.sha256
 
     /** The recognition record: the engine, then `x-inferenceMs`, `x-segmentation` and `x-resumedFromMs`. */
+    @Suppress("LongParameterList")
     fun recognition(
         language: String,
         inferenceMs: Long,
         segmentation: String,
         resumedFromMs: Long,
         speechModel: SpeechModel = SpeechModel.PARAKEET,
+        recognitionProfile: CohereFinalProfile? = null,
     ): JSONObject =
         processing(speechModel).put("language", language)
             .put("x-inferenceMs", inferenceMs).put("x-segmentation", segmentation)
             .put("x-resumedFromMs", resumedFromMs)
+            .apply { if (recognitionProfile != null) put("x-recognitionProfile", recognitionProfile.id) }
 
     /** [recognition] plus `x-speakerDiarization` (SpeakerAttribution.record) and `x-incrementalDiarization`. */
     fun diarization(

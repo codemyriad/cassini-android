@@ -18,6 +18,7 @@ import io.codemyriad.cassini.adapters.RepositoryModelInstallBackend
 import io.codemyriad.cassini.adapters.SelectedModelAccess
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
@@ -279,11 +280,12 @@ class AppGraph(context: Context, val config: Config) {
         file: java.io.File,
         segmentCacheFile: java.io.File? = null,
         precompute: Boolean = false,
+        cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
     ): JobEngines {
         val raw = if (model == SpeechModel.PARAKEET) {
             engines
         } else if (model == SpeechModel.COHERE_NANO) {
-            InstalledEngines.withCohere(engines, paths.modelRoot, ::checkModel)
+            InstalledEngines.withCohere(engines, paths.modelRoot, ::checkModel) { cohereFinalProfile }
         } else {
             requireUser(speech.included.await(), Failure.INCLUDED_UNAVAILABLE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

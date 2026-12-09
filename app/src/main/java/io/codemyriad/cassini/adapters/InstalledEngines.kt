@@ -6,6 +6,7 @@ import android.os.Process
 import android.util.Log
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
@@ -56,7 +57,11 @@ object InstalledEngines {
      * load, with the speech detector when installed. A missing model fails the job as MODEL; the user downloads it again
      * from Settings, never through a job's consent.
      */
-    fun cohere(modelRoot: File, check: (ModelDescriptor) -> Unit): CohereRecognizers = CohereRecognizers(
+    fun cohere(
+        modelRoot: File,
+        check: (ModelDescriptor) -> Unit,
+        profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
+    ): CohereRecognizers = CohereRecognizers(
         model = {
             check(ModelCatalog.COHERE_NANO)
             requireUser(ModelCatalog.COHERE_NANO.ready(modelRoot), Failure.MODEL)
@@ -64,11 +69,22 @@ object InstalledEngines {
         },
         detector = { detector(modelRoot, check) },
         warn = { message -> Log.w(TAG, message) },
+        profile = profile,
     )
 
-    /** [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341); the other seams stay Parakeet's. */
-    fun withCohere(engines: JobEngines, modelRoot: File, check: (ModelDescriptor) -> Unit): JobEngines =
-        JobEngines(cohere(modelRoot, check), engines.diarizers, engines.prints, engines.audio, engines.encoders)
+    /** [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352); the other seams stay Parakeet's. */
+    fun withCohere(
+        engines: JobEngines,
+        modelRoot: File,
+        check: (ModelDescriptor) -> Unit,
+        profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
+    ): JobEngines = JobEngines(
+        recognizers = cohere(modelRoot, check, profile),
+        diarizers = engines.diarizers,
+        prints = engines.prints,
+        audio = engines.audio,
+        encoders = engines.encoders,
+    )
 
     /** Parakeet's four files, as 0.1.0 `InstalledModels.parakeet` named them. */
     fun parakeet(modelRoot: File): ParakeetFiles = ModelCatalog.PARAKEET.let {

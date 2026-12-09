@@ -3,6 +3,7 @@ package io.codemyriad.cassini.engine.job
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.ProcessingPaused
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionProgress.Stage
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.audio.PcmAudio
@@ -96,6 +97,7 @@ class TranscriptionJob(
     private val env: JobEnvironment,
     private val speechModel: SpeechModel = SpeechModel.PARAKEET,
     private val autoNameVoices: Boolean = true,
+    private val cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
 ) {
     private val channel = Channel<JobEvent>(Channel.UNLIMITED)
     private val stopReason = AtomicReference<PauseReason?>(null)
@@ -627,12 +629,14 @@ class TranscriptionJob(
         val transcript = SpeakerMerges.apply(decoded.transcript, names.merges)
         val turns = decoded.turns
         checkActive()
+        val recognitionProfile = cohereFinalProfile.takeIf { speechModel == SpeechModel.COHERE_NANO }
         val recognition = JobProvenance.recognition(
             transcript.language,
             decoded.inferenceMs,
             decoded.segmentation,
             decoded.run.resumed?.doneMs ?: 0L,
             speechModel,
+            recognitionProfile,
         )
         val diarization = if (turns.isNullOrEmpty() || transcript.words.isEmpty()) {
             null
@@ -752,6 +756,7 @@ class TranscriptionJob(
                         voices.noteVoicesBlocking(noteId),
                     ),
                     moments = storedMoments.takeIf { it.isNotEmpty() || current?.markedMoments?.isNotEmpty() == true },
+                    recognitionProfile = cohereFinalProfile.takeIf { speechModel == SpeechModel.COHERE_NANO },
                 )
             }
             env.syncFile(target) { sync(target) }

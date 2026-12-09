@@ -28,5 +28,12 @@ target_compile_options(cassini_whistle_jni PRIVATE -Wall -Wextra -Werror -fvisib
 target_link_libraries(cassini_whistle_jni PRIVATE dl m)
 target_link_options(cassini_whistle_jni PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--no-undefined")
 
+# Frame-by-frame Silero VAD v6.3 via the bundled libonnxruntime.so for Cohere finalization (D-1352).
+add_library(cassini_silero_vad SHARED silero-vad-jni.c)
+target_include_directories(cassini_silero_vad PRIVATE "${WHISTLE_INCLUDES}")
+target_compile_options(cassini_silero_vad PRIVATE -Wall -Wextra -Werror -fvisibility=hidden -ffp-contract=off)
+target_link_libraries(cassini_silero_vad PRIVATE dl m)
+target_link_options(cassini_silero_vad PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--no-undefined")
+
 # Cohere Transcribe 2 Nano's runtime (D-1341): arm64-v8a only, and only when the pinned transcribe.cpp source is there.
 add_subdirectory(transcribe)
