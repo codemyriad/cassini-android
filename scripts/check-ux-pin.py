@@ -30,8 +30,8 @@ OWN_COMMIT = {
     'vectors/library-vectors/round-trip/legacy-import-time-date.expected.json',
 }
 # D-1357: the D-1353 cross-app transcription parity contract vectors (TranscriptionParityVectorTest and the Cohere
-# golden tests), replacing the ad-hoc third_party/cassini-gnome/cohere-final-v1 pin.
-OWN_COMMIT |= {
+# golden tests), replacing the ad-hoc third_party/cassini-gnome/cohere-final-v1 pin, and the contract they pin.
+OWN_COMMIT |= {'contract/TRANSCRIPTION-PARITY.md'} | {
     f'vectors/transcription-parity/{name}' for name in (
         'README.md', 'SHA256SUMS', 'cohere-policy-vectors.json', 'formatting-and-language-vectors.json',
         'parakeet-policy-vectors.json', 'vad-and-silence-vectors.json', 'whistle-policy-vectors.json',

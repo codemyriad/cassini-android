@@ -1,6 +1,6 @@
 # Cross-app transcription parity (D-1357)
 
-This document audits Android against cassini-ux [`contract/TRANSCRIPTION-PARITY.md`](https://github.com/codemyriad/cassini-ux/blob/0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b/contract/TRANSCRIPTION-PARITY.md) (D-1353). The goal is that the same recording, with the same model and settings, gives the same saved `cassini.words.v1` items, document `language` and `recordingDetails.writingDown` as the other Cassini apps.
+This document audits Android against cassini-ux [`contract/TRANSCRIPTION-PARITY.md`](../third_party/cassini-ux/contract/TRANSCRIPTION-PARITY.md) (D-1353, vendored at the vectors' commit). The goal is that the same recording, with the same model and settings, gives the same saved `cassini.words.v1` items, document `language` and `recordingDetails.writingDown` as the other Cassini apps.
 
 ## Vectors and tests
 

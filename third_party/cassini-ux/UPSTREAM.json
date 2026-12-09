@@ -194,6 +194,11 @@
       "source": "vectors/transcription-parity/cohere-final-v1/italian-final.json",
       "sha256": "d1f3dece0dfe95bd746cbea175da1572d2a5159954f7e60b85a0618a1d257c91",
       "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "contract/TRANSCRIPTION-PARITY.md": {
+      "source": "contract/TRANSCRIPTION-PARITY.md",
+      "sha256": "33c49e9cc59159f4bf4c39b9037a4913745b07f5815d6ff8f2acf6cc1cb01310",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
     }
   }
 }
