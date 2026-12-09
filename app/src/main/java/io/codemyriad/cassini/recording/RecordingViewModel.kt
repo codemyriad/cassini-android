@@ -25,7 +25,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +57,7 @@ interface RecordingPorts {
     val liveTranscript: Flow<RecordingLiveTranscript?> get() = flowOf(null)
 
     /** Dispatcher for building draft turns off the main thread. */
-    val compute: CoroutineDispatcher get() = Dispatchers.Default
+    val compute: CoroutineDispatcher
 
     /** "Speaker N" in the app language. */
     fun placeholderLabel(number: Int): String = "Speaker $number"
