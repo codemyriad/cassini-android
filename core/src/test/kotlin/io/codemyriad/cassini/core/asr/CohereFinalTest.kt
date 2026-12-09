@@ -32,7 +32,8 @@ class CohereFinalTest {
         val files = JSONObject(File(vendor, "UPSTREAM.json").readText()).getJSONObject("files")
         for (name in listOf("policy.json", "italian.wav", "italian-final.json")) {
             val entry = files.getJSONObject("vectors/transcription-parity/cohere-final-v1/$name")
-            assertEquals("Fixture $name hash mismatch", entry.getString("sha256"), sha256(File(fixtureDir(), name).readBytes()))
+            val actual = sha256(File(fixtureDir(), name).readBytes())
+            assertEquals("Fixture $name hash mismatch", entry.getString("sha256"), actual)
         }
 
         val formatting = File(vendor, "vectors/transcription-parity/formatting-and-language-vectors.json")

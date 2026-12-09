@@ -9,7 +9,6 @@ import io.codemyriad.cassini.core.format.Word
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
@@ -120,7 +119,8 @@ class TranscriptionParityVectorTest {
             "whistle-malformed-cache-empty-word-object" to false,
             "whistle-malformed-cache-invalid-timing-types" to false,
         )
-        val cases = vectors("whistle-policy-vectors.json").getJSONArray("cases").objects().associateBy { it.getString("id") }
+        val cases = vectors("whistle-policy-vectors.json").getJSONArray("cases").objects()
+            .associateBy { it.getString("id") }
         for ((id, valid) in androidVerdicts) {
             val words = cachedRelativeWords(checkNotNull(cases[id]))
             val android = JSONArray()
@@ -128,8 +128,8 @@ class TranscriptionParityVectorTest {
                 android.put(
                     JSONObject()
                         .putOpt("word", word.opt("text"))
-                        .putOpt("start", (word.opt("startMs") as? Number)?.let { it.toDouble() / MS } ?: word.opt("startMs"))
-                        .putOpt("end", (word.opt("endMs") as? Number)?.let { it.toDouble() / MS } ?: word.opt("endMs")),
+                        .putOpt("start", seconds(word.opt("startMs")))
+                        .putOpt("end", seconds(word.opt("endMs"))),
                 )
             }
             val json = JSONObject().put("words", android).toString().toByteArray()
@@ -172,7 +172,8 @@ class TranscriptionParityVectorTest {
             case.getJSONArray("windows").objects().forEachIndexed { index, window ->
                 val overlapStart = window.getLong("overlapStartMs")
                 val overlapMs = window.getLong("overlapEndMs") - overlapStart
-                merged = SeamMerge.merge(merged, items(window.getJSONArray("words")), index == 0, overlapStart, overlapMs)
+                val words = items(window.getJSONArray("words"))
+                merged = SeamMerge.merge(merged, words, index == 0, overlapStart, overlapMs)
             }
             assertEquals(id, items(case.getJSONArray("expected")), merged)
         }
@@ -195,11 +196,14 @@ class TranscriptionParityVectorTest {
         val cases = vectors("cohere-policy-vectors.json").getJSONArray("repetitionAndRateCases")
         assertEquals(8, cases.length())
         for (case in cases.objects()) {
-            val parts = case.getJSONArray("parts").objects().map { CohereSpan(it.getLong("startSample"), it.getLong("endSample")) }
+            val parts = case.getJSONArray("parts").objects().map {
+                CohereSpan(it.getLong("startSample"), it.getLong("endSample"))
+            }
             val words = case.getJSONArray("words").objects().map {
                 Word("source", it.getLong("startMs"), it.getLong("endMs"), it.getString("text"))
             }
-            assertEquals(case.getString("id"), case.getBoolean("expectedAccept"), CohereFinal.accept(words, parts, case.getDouble("offsetMs")))
+            val accepted = CohereFinal.accept(words, parts, case.getDouble("offsetMs"))
+            assertEquals(case.getString("id"), case.getBoolean("expectedAccept"), accepted)
         }
     }
 
@@ -208,17 +212,15 @@ class TranscriptionParityVectorTest {
         val cases = vectors("cohere-policy-vectors.json").getJSONArray("extraGroupCases")
         assertEquals(1, cases.length())
         for (case in cases.objects()) {
-            val spans = case.getJSONArray("spans").let { array ->
-                List(array.length()) { CohereSpan(array.getJSONArray(it).getLong(0), array.getJSONArray(it).getLong(1)) }
-            }
+            val spans = case.getJSONArray("spans").pairs().map { (start, end) -> CohereSpan(start, end) }
             val physical = case.getJSONObject("track").getJSONArray("spans").objects()
             val context = CohereTrackContext(
                 offsetMs = case.getDouble("offsetMs"),
                 presence = presence(case),
                 multiFile = physical.size > 1,
-                physicalSpanHasOwnership = physical.any { it.has("ownershipWindows") && !it.isNull("ownershipWindows") },
+                physicalSpanHasOwnership = physical.any { it.optJSONArray("ownershipWindows") != null },
             )
-            val lengths = case.getJSONArray("expectedLengths").let { array -> List(array.length()) { array.getInt(it) } }
+            val lengths = ints(case.getJSONArray("expectedLengths"))
             assertEquals(case.getString("id"), lengths, CohereFinal.groups(spans, context).map { it.size })
         }
     }
@@ -232,12 +234,17 @@ class TranscriptionParityVectorTest {
         for (case in cases.objects()) {
             val id = case.getString("id")
             val texts = case.getJSONArray("words").objects().map { it.getString("text") }
-            assertEquals("$id: tokens", strings(case.getJSONArray("expectedTokens")), texts.flatMap(CohereLanguage::tokens))
+            val tokens = texts.flatMap(CohereLanguage::tokens)
+            assertEquals("$id: tokens", strings(case.getJSONArray("expectedTokens")), tokens)
             val blocks = ArrayList<Int>()
-            val evidence = CohereLanguage.Evidence { CohereLanguage.BlockLabeler { block -> blocks += block.size; null } }
+            val recorder = CohereLanguage.BlockLabeler { block ->
+                blocks += block.size
+                null
+            }
+            val evidence = CohereLanguage.Evidence { recorder }
             evidence.addWords(0, texts.map { Word("source", 0, 0, it) })
             assertEquals("$id: abstains", Transcript.UNDETERMINED, evidence.finish())
-            val expected = case.getJSONArray("expectedBlockLengths").let { array -> List(array.length()) { array.getInt(it) } }
+            val expected = ints(case.getJSONArray("expectedBlockLengths"))
             assertEquals("$id: scored blocks", expected, blocks)
         }
     }
@@ -246,18 +253,25 @@ class TranscriptionParityVectorTest {
     fun languageAggregationAbstainsAndDegradesToUnd() {
         val root = vectors("formatting-and-language-vectors.json")
         assertEquals(CohereLanguage.PIN, root.getString("lidAssetSha256"))
-        val bundled = checkNotNull(CohereLanguage::class.java.getResourceAsStream(CohereLanguage.RESOURCE_PATH)).use { it.readBytes() }
+        val resource = CohereLanguage::class.java.getResourceAsStream(CohereLanguage.RESOURCE_PATH)
+        val bundled = checkNotNull(resource).use { it.readBytes() }
         val corrupt = bundled.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
         val cases = root.getJSONArray("lidAggregationCases")
         assertEquals(5, cases.length())
         for (case in cases.objects()) {
             val id = case.getString("id")
-            val tracks = case.getJSONArray("trackBlockPredictions").let { array -> List(array.length()) { array.getJSONArray(it).objects() } }
-            // Each block's first token names its track and block, so the labeler answers with that block's prediction.
-            val predictions = tracks.flatMapIndexed { t, blocks -> blocks.mapIndexed { b, p -> "t${t}b$b" to p } }.toMap()
+            val tracks = case.getJSONArray("trackBlockPredictions").let { array ->
+                List(array.length()) { array.getJSONArray(it).objects() }
+            }
+            // Each block's first token names its track and block, so the labeler answers with that block's
+            // prediction.
+            val predictions = tracks.flatMapIndexed { t, blocks ->
+                blocks.mapIndexed { b, p -> "t${t}b$b" to p }
+            }.toMap()
             val scripted = CohereLanguage.BlockLabeler { block ->
                 val prediction = checkNotNull(predictions[block.first()])
-                prediction.optString("label").takeIf { prediction.getDouble("probability") >= CohereLanguage.THRESHOLD }
+                val confident = prediction.getDouble("probability") >= CohereLanguage.THRESHOLD
+                prediction.optString("label").takeIf { confident }
             }
             val provider: () -> CohereLanguage.BlockLabeler? = when {
                 !case.getBoolean("assetAvailable") -> { -> null }
@@ -269,7 +283,9 @@ class TranscriptionParityVectorTest {
             }
             val evidence = CohereLanguage.Evidence(provider)
             tracks.forEachIndexed { t, blocks ->
-                val words = blocks.indices.flatMap { b -> List(CohereLanguage.BLOCK) { i -> if (i == 0) "t${t}b$b" else "w$i" } }
+                val words = blocks.indices.flatMap { b ->
+                    List(CohereLanguage.BLOCK) { i -> if (i == 0) "t${t}b$b" else "w$i" }
+                }
                 evidence.addTexts(t, words)
             }
             assertEquals(id, case.getString("expectedLabel"), evidence.finish())
@@ -294,11 +310,16 @@ class TranscriptionParityVectorTest {
                     last.put("wordCount", last.getInt("wordCount") + 1)
                     last.put("text", last.getString("text") + " " + word.text)
                 } else {
-                    turns += JSONObject().put("speaker", word.speaker).put("startMs", word.startMs).put("endMs", word.endMs)
-                        .put("wordCount", 1).put("text", word.text)
+                    turns += JSONObject()
+                        .put("speaker", word.speaker)
+                        .put("startMs", word.startMs)
+                        .put("endMs", word.endMs)
+                        .put("wordCount", 1)
+                        .put("text", word.text)
                 }
             }
-            assertEquals("$id: turns", case.getJSONArray("expectedTurns").objects().map { it.toString() }, turns.map { it.toString() })
+            val expectedTurns = case.getJSONArray("expectedTurns").objects().map { it.toString() }
+            assertEquals("$id: turns", expectedTurns, turns.map { it.toString() })
         }
     }
 
@@ -323,25 +344,32 @@ class TranscriptionParityVectorTest {
     /** `HEAD-START-TRANSCRIPTION.md` section 4.2 key of [segment]'s raw result. */
     private fun cacheKey(model: String, segment: JSONObject): String {
         val count = segment.getLong("endSample") - segment.getLong("startSample")
-        return sha256("cassini.recognition-cache.v2\n$model\n${segment.getString("pcmF32Sha256")}\n$count".toByteArray())
+        val preimage = "cassini.recognition-cache.v2\n$model\n${segment.getString("pcmF32Sha256")}\n$count"
+        return sha256(preimage.toByteArray())
     }
 
     private fun presence(case: JSONObject): List<SampleRange>? =
-        if (!case.has("presence") || case.isNull("presence")) null
-        else case.getJSONArray("presence").let { array ->
-            List(array.length()) { SampleRange(array.getJSONArray(it).getLong(0), array.getJSONArray(it).getLong(1)) }
-        }
+        case.optJSONArray("presence")?.pairs()?.map { (start, end) -> SampleRange(start, end) }
 
     private fun ownership(case: JSONObject): List<OwnershipWindow>? =
-        if (!case.has("ownershipWindows") || case.isNull("ownershipWindows")) null
-        else case.getJSONArray("ownershipWindows").let { array ->
+        case.optJSONArray("ownershipWindows")?.let { array ->
             List(array.length()) {
                 val pair = array.getJSONArray(it)
                 OwnershipWindow(pair.getDouble(0), if (pair.isNull(1)) null else pair.getDouble(1))
             }
         }
 
-    private fun JSONObject.optLongOrNull(name: String): Long? = if (has(name) && !isNull(name)) getLong(name) else null
+    private fun ints(array: JSONArray) = List(array.length()) { array.getInt(it) }
+
+    private fun JSONArray.pairs(): List<Pair<Long, Long>> = List(length()) {
+        getJSONArray(it).getLong(0) to getJSONArray(it).getLong(1)
+    }
+
+    /** A millisecond number in seconds, as Android's segment JSON stores it; anything else passes through. */
+    private fun seconds(value: Any?): Any? = (value as? Number)?.let { it.toDouble() / MS } ?: value
+
+    private fun JSONObject.optLongOrNull(name: String): Long? =
+        if (has(name) && !isNull(name)) getLong(name) else null
 
     private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
 

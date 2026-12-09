@@ -37,13 +37,18 @@ class TrackPlacementTest {
         assertTrue(TokenWords.speechBearing("𐐀"))
         assertFalse(TokenWords.speechBearing(".,!?"))
         // "x²" gets its end from the superscript piece too.
-        val got = TokenWords.timedWordsFromTokens(arrayOf("▁x", "²", "."), floatArrayOf(1f, 1.2f, 1.5f), floatArrayOf(.2f, .2f, .1f))
+        val got = TokenWords.timedWordsFromTokens(
+            arrayOf("▁x", "²", "."),
+            floatArrayOf(1f, 1.2f, 1.5f),
+            floatArrayOf(.2f, .2f, .1f),
+        )
         assertEquals(listOf(w("x².", 1_000, 1_400, "spk_1")), got.map { it.word })
     }
 
     @Test fun quotePairingLeavesQuoteFreeWordsUntouched() {
         val words = listOf(w("plain", 0, 100), w("text", 100, 200, "t"))
         assertTrue(words === QuotePairing.apply(words))
-        assertEquals(listOf(w("“one", 0, 100), w("two”", 100, 200)), QuotePairing.apply(listOf(w("\"one", 0, 100), w("two\"\"", 100, 200))))
+        val quoted = listOf(w("\"one", 0, 100), w("two\"\"", 100, 200))
+        assertEquals(listOf(w("\u201Cone", 0, 100), w("two\u201D", 100, 200)), QuotePairing.apply(quoted))
     }
 }

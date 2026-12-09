@@ -134,10 +134,9 @@ object TrackPlacement {
 
         /** True when one window covers all of `[first, end)` (`FrameMask.sections(first, n) == [(0, n)]`). */
         fun coversSingleRange(first: Long, end: Long): Boolean {
-            val list = ranges ?: return true
-            val match = list.firstOrNull { (_, rEnd) -> rEnd == null || rEnd > first } ?: return false
-            val matchEnd = match.second
-            return match.first <= first && (matchEnd == null || matchEnd >= end)
+            val match = ranges?.let { list -> list.firstOrNull { (_, rEnd) -> rEnd == null || rEnd > first } }
+            val matchEnd = match?.second
+            return ranges == null || (match != null && match.first <= first && (matchEnd == null || matchEnd >= end))
         }
 
         /**

@@ -79,15 +79,9 @@ object InstalledEngines {
     )
 
     /**
-     * The canonical 16 kHz decoder of cassini-ux `TRANSCRIPTION-PARITY.md` Stage 1: decodes from the origin, so 48 kHz
-     * goes through the desktop `cassini-fir-48k-16k-v1` FIR, as for Whistle (D-1357).
-     */
-    fun canonicalAudio(context: Context, cache: File): AudioSource =
-        DecoderAudioSource(AudioDecoder(context.contentResolver, cache, included = true))
-
-    /**
-     * [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352) over [audio], which should be
-     * [canonicalAudio] so its PCM matches the desktop's; the diarizer, prints and encoder seams stay Parakeet's.
+     * [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352) over [audio], which should be the
+     * canonical decoder of cassini-ux `TRANSCRIPTION-PARITY.md` Stage 1 (`AudioDecoder(included = true)`: 48 kHz goes
+     * through the desktop `cassini-fir-48k-16k-v1` FIR, as for Whistle, D-1357); the other seams stay Parakeet's.
      */
     @Suppress("LongParameterList")
     fun withCohere(
