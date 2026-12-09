@@ -42,7 +42,9 @@ class CohereFinalParityDeviceTest {
         val wavBytes = assets.open(WAV_ASSET).use { it.readBytes() }
         assertTrue("italian.wav fixture must be non-empty", wavBytes.size > WAV_HEADER_BYTES)
         val expected = JSONObject(assets.open(EXPECTED_ASSET).bufferedReader().use { it.readText() })
-        assertEquals("it", expected.getString("language"))
+        val expectedTranscript = expected.getJSONObject("transcript")
+        assertEquals("it", expectedTranscript.getString("language"))
+        assertTrue(expectedTranscript.getJSONArray("items").length() > 0)
         assertTrue(expected.getJSONArray("segments").length() > 0)
     }
 
@@ -62,8 +64,9 @@ class CohereFinalParityDeviceTest {
         val testContext = InstrumentationRegistry.getInstrumentation().context
         val pcm = readWavAsset(testContext, WAV_ASSET)
         val expected = JSONObject(testContext.assets.open(EXPECTED_ASSET).bufferedReader().use { it.readText() })
-        val expectedLang = expected.getString("language")
-        val expectedSegments = expected.getJSONArray("segments")
+        val expectedTranscript = expected.getJSONObject("transcript")
+        val expectedLang = expectedTranscript.getString("language")
+        val expectedItems = expectedTranscript.getJSONArray("items")
         val durationMs = pcm.size * MILLIS_PER_SECOND / CohereFinal.RATE
 
         val recognizer = CohereFinalRecognizer(
@@ -77,7 +80,9 @@ class CohereFinalParityDeviceTest {
             openVad = { SileroFrameVad(vadPath) },
             profile = CohereFinalProfile.CONTEXT_FINAL,
             callbacks = Recognizer.Callbacks(
-                onChunk = { _, _, words -> words },
+                onChunk = { _, _, words ->
+                    words.copy(words = words.words.map { it.copy(speaker = "source") })
+                },
                 onStage = { _, _, _ -> },
                 onProgress = {},
             ),
@@ -90,26 +95,21 @@ class CohereFinalParityDeviceTest {
 
         assertEquals(expectedLang, transcript.language)
         val actualWords = transcript.words.map { w ->
-            listOf(w.text, w.startMs.toString(), w.endMs.toString(), w.speaker ?: "spk_1")
+            listOf(w.text, w.startMs.toString(), w.endMs.toString(), w.speaker ?: "source")
         }
-        assertEquals(parseExpectedWords(expectedSegments), actualWords)
+        assertEquals(parseExpectedWords(expectedItems), actualWords)
     }
 
-    private fun parseExpectedWords(expectedSegments: JSONArray): List<List<String>> = buildList {
-        for (i in 0 until expectedSegments.length()) {
-            val seg = expectedSegments.getJSONObject(i)
-            val speaker = seg.optString("speaker", "spk_1")
-            val words = seg.getJSONArray("words")
-            for (w in 0 until words.length()) {
-                val word = words.getJSONObject(w)
-                val row = listOf(
-                    word.getString("text"),
-                    word.getLong("startMs").toString(),
-                    word.getLong("endMs").toString(),
-                    speaker,
-                )
-                add(row)
-            }
+    private fun parseExpectedWords(expectedItems: JSONArray): List<List<String>> = buildList {
+        for (i in 0 until expectedItems.length()) {
+            val word = expectedItems.getJSONObject(i)
+            val row = listOf(
+                word.getString("text"),
+                word.getLong("startMs").toString(),
+                word.getLong("endMs").toString(),
+                word.optString("speaker", "source"),
+            )
+            add(row)
         }
     }
 
