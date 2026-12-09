@@ -12,6 +12,7 @@ import io.codemyriad.cassini.ui.recording.RecordingEvent
 import io.codemyriad.cassini.ui.recording.RecordingHint
 import io.codemyriad.cassini.ui.recording.RecordingPhase
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -39,7 +40,7 @@ import io.codemyriad.cassini.ui.recording.CaptureFormat as CaptureFormatUi
 @RunWith(RobolectricTestRunner::class)
 class RecordingViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    private val ports = FakeRecordingPorts()
+    private val ports = FakeRecordingPorts(dispatcher)
     private val saved = SavedStateHandle()
 
     @Before
@@ -314,7 +315,9 @@ class RecordingViewModelTest {
 }
 
 /** A recorder that records the calls; [start] moves to Starting as the controller does. */
-private class FakeRecordingPorts : RecordingPorts {
+private class FakeRecordingPorts(
+    override val compute: CoroutineDispatcher,
+) : RecordingPorts {
     override val state = MutableStateFlow<RecordingState>(RecordingState.Idle)
     override val levels: Flow<WaveformLevels> = MutableStateFlow(WaveformLevels(List(56) { 0.5f }.toImmutableList()))
     val actions = mutableListOf<String>()
