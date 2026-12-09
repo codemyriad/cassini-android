@@ -58,6 +58,7 @@ Cassini downloads all models from one host, `dist.gocassini.com`, the model host
 - Speech detection (Silero VAD)
 - Telling speakers apart (NVIDIA Nemotron-3-Diarization, INT8)
 - Recognising saved voices (3D-Speaker CAM++)
+- Optional speech recognition (Cohere Transcribe 2 Nano, Q4_K_M), only when you push "Download" on its row in Settings › Transcription
 
 Before a download, Cassini reads the list of models on this host (`https://dist.gocassini.com/manifest.json`). Cassini uses this list only to find the files. The app contains the exact version of each model and the hash of each file. If the list does not give these versions and these files, Cassini downloads nothing. Cassini never downloads a newer version of a model that it does not know.
 

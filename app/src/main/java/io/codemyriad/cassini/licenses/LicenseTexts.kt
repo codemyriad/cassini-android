@@ -21,7 +21,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * - Model notices: the models section of the notices, then the model host's `NOTICE.txt` (a pinned copy of
  *   https://dist.gocassini.com/NOTICE.txt) and the OpenMDW licence of the diarizer.
  * - Where the models come from: the Network section of `PRIVACY.md` (the model host and the redirect allow-list,
- *   architecture 5.6), then each model's pinned pair on the host and the URL of every file that the app downloads.
+ *   architecture 5.6), then each model's pinned pair on the host and the URL of every file that the app downloads,
+ *   the optional Cohere Transcribe 2 Nano (D-1341) last.
  *
  * [read] gives the text of an asset path; [list] gives the names in an asset directory (empty for a file).
  */
@@ -77,7 +78,7 @@ class LicenseTexts(private val read: (String) -> String, private val list: (Stri
      * with its URL on the model host, part by part.
      */
     private fun downloads(): List<String> = listOf(ModelCatalog.DIST_MANIFEST_URL) +
-        ModelPart.entries.flatMap { part -> part.models }.map { model ->
+        (ModelPart.entries.flatMap { part -> part.models } + ModelCatalog.COHERE_NANO).map { model ->
             val files = model.artifacts.mapNotNull { it.download }.map { "${it.name}\n${it.url}" }
             (listOf("${model.id} ${model.sourceSha256}") + files).joinToString("\n")
         }

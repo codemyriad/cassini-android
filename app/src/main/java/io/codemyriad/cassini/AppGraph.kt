@@ -10,6 +10,7 @@ import androidx.core.net.toUri
 import io.codemyriad.cassini.adapters.InstalledEngines
 import io.codemyriad.cassini.adapters.NamingGate
 import io.codemyriad.cassini.adapters.NetworkCheck
+import io.codemyriad.cassini.adapters.RepositoryCohereNanoStore
 import io.codemyriad.cassini.adapters.RepositoryJobStorage
 import io.codemyriad.cassini.adapters.RepositoryJobVoices
 import io.codemyriad.cassini.adapters.RepositoryModelAccess
@@ -17,10 +18,12 @@ import io.codemyriad.cassini.adapters.RepositoryModelInstallBackend
 import io.codemyriad.cassini.adapters.SelectedModelAccess
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.models.ModelCheck
+import io.codemyriad.cassini.core.models.ModelDescriptor
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.ModelPlan
 import io.codemyriad.cassini.core.models.ParakeetSuggestion
@@ -79,6 +82,7 @@ import io.codemyriad.cassini.playback.SessionPlayer
 import io.codemyriad.cassini.playback.SettingsSpeedStore
 import io.codemyriad.cassini.processing.AndroidThermalMonitor
 import io.codemyriad.cassini.processing.AppVisibility
+import io.codemyriad.cassini.processing.CohereNanoStore
 import io.codemyriad.cassini.processing.ForegroundServiceStarter
 import io.codemyriad.cassini.processing.ModelInstallOwner
 import io.codemyriad.cassini.processing.ProcessVisibility
@@ -162,7 +166,8 @@ class AppGraph(context: Context, val config: Config) {
      * What a graph is built from. [fetcher] fetches model files (tests and the download screen checks pass a scripted
      * one, so nothing is downloaded); [network] answers the validated-network check (null: the connectivity
      * service); [onStartupStep] sees the name of each startup step before it runs, for tests. [processing] and
-     * [recording] replace parts of the coordinator and the recording controller in tests.
+     * [recording] replace parts of the coordinator and the recording controller in tests. [cohereStore] replaces the
+     * Cohere Transcribe 2 Nano files and runtime (D-1341), so JVM tests never load the native library.
      */
     data class Config(
         val paths: AppPaths,
@@ -177,6 +182,7 @@ class AppGraph(context: Context, val config: Config) {
         val recording: RecordingHooks = RecordingHooks(),
         val recorder: ((Context, AppGraph) -> RecorderFeature)? = null,
         val audioPlayer: (Context) -> AudioPlayer = ::ExoAudioPlayer,
+        val cohereStore: ((AppGraph) -> CohereNanoStore)? = null,
     )
 
     /**
@@ -229,7 +235,10 @@ class AppGraph(context: Context, val config: Config) {
     val settings: SettingsRepository =
         SettingsRepository.create(paths, CoroutineScope(appScope.coroutineContext + dispatchers.io))
     val models = ModelRepository(paths, settings, dispatchers, config.fetcher, config.clock)
-    val speech = SpeechSelection(app, settings, models, appScope, dispatchers.io)
+
+    /** The optional Cohere Transcribe 2 Nano download of Settings (D-1341), apart from the consented models. */
+    val cohere = RepositoryCohereNanoStore.install(config.cohereStore?.invoke(this), this)
+    val speech = SpeechSelection(app, settings, models, appScope, dispatchers.io, cohere)
     val parakeetRecommendation = ParakeetRecommendation(
         app,
         paths,
@@ -252,14 +261,14 @@ class AppGraph(context: Context, val config: Config) {
     val modelCheck = ModelCheck()
 
     /** The native seams of every job, over the models installed in [AppPaths.modelRoot], each checked first. */
-    val engines: JobEngines by lazy {
-        InstalledEngines.of(app, paths.modelRoot, paths.cache) { model ->
-            try {
-                modelCheck.require(model, paths.modelRoot)
-            } catch (damaged: UserFacingException) {
-                if (damaged.failure == Failure.VERIFY) appScope.launch { models.refresh() }
-                throw damaged
-            }
+    val engines: JobEngines by lazy { InstalledEngines.of(app, paths.modelRoot, paths.cache, ::checkModel) }
+
+    private fun checkModel(model: ModelDescriptor) {
+        try {
+            modelCheck.require(model, paths.modelRoot)
+        } catch (damaged: UserFacingException) {
+            if (damaged.failure == Failure.VERIFY) appScope.launch { models.refresh().also { cohere.refresh() } }
+            throw damaged
         }
     }
     private val baseJobEnvironment: JobEnvironment by lazy { InstalledEngines.environment(app) }
@@ -271,9 +280,19 @@ class AppGraph(context: Context, val config: Config) {
         file: java.io.File,
         segmentCacheFile: java.io.File? = null,
         precompute: Boolean = false,
+        cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
     ): JobEngines {
         val raw = if (model == SpeechModel.PARAKEET) {
             engines
+        } else if (model == SpeechModel.COHERE_NANO) {
+            InstalledEngines.withCohere(
+                engines = engines,
+                modelRoot = paths.modelRoot,
+                check = ::checkModel,
+                profile = { cohereFinalProfile },
+                audioFile = file,
+                scratchDir = segmentCacheFile?.parentFile?.takeIf { it.isDirectory || it.mkdirs() },
+            )
         } else {
             requireUser(speech.included.await(), Failure.INCLUDED_UNAVAILABLE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -306,7 +325,7 @@ class AppGraph(context: Context, val config: Config) {
 
     suspend fun downloadPlan(model: SpeechModel? = null): ModelPlan {
         val plan = models.plan()
-        return if ((model ?: speech.selected()) == SpeechModel.INCLUDED) {
+        return if (!(model ?: speech.selected()).needsParakeet) {
             ModelPlan(plan.missing.filterNot { it.part == ModelPart.SPEECH })
         } else {
             plan
@@ -629,7 +648,7 @@ class AppGraph(context: Context, val config: Config) {
         val active = activeRecording.get()
         val rebuild = bestEffort(STEP_REBUILD, failed) { catalogue.rebuilder.rebuildIfNeeded(setAside) }
         bestEffort(STEP_METADATA, failed) { catalogue.documents.refreshInvalidatedMetadata() }
-        bestEffort(STEP_MODELS, failed) { models.refresh() }
+        bestEffort(STEP_MODELS, failed) { models.refresh().also { cohere.refresh() } }
         val recovered = bestEffort(STEP_RECOVER, failed) { catalogue.recovery.recover(active()) }
         val reconcile = bestEffort(STEP_RECONCILE, failed) { catalogue.jobs.reconcileOnStart(active()) }
         val links = bestEffort(STEP_LINKS, failed) { catalogue.voices.syncLinks() }
@@ -717,7 +736,7 @@ class AppGraph(context: Context, val config: Config) {
             capture = hooks.capture ?: FactoryCaptureSource(app),
             platform = hooks.platform ?: AndroidRecordingPlatform(app),
             handoff = handoff,
-            consent = hooks.consent ?: SettingsConsent(models, settings) { speech.selected() == SpeechModel.INCLUDED },
+            consent = hooks.consent ?: SettingsConsent(models, settings) { !speech.selected().needsParakeet },
             defaultTitle = ::defaultTitle,
             clock = config.clock,
             timing = hooks.timing,
@@ -778,9 +797,12 @@ class AppGraph(context: Context, val config: Config) {
         ready.await()
         val parsedMode = settings.transcriptionModeResolution.first()
         val model = speech.selected()
-        val ramOk = model != SpeechModel.PARAKEET ||
-            !parsedMode.fellBackToDefault ||
-            deviceTotalRamBytes() >= ParakeetSuggestion.MIN_TOTAL_BYTES
+        // Cohere Transcribe 2 Nano (D-1341) has no recording-time head start yet: it transcribes after Stop.
+        val ramOk = model != SpeechModel.COHERE_NANO && (
+            model != SpeechModel.PARAKEET ||
+                !parsedMode.fellBackToDefault ||
+                deviceTotalRamBytes() >= ParakeetSuggestion.MIN_TOTAL_BYTES
+            )
         val decision = TranscriptionMode.evaluate(
             rawMode = if (parsedMode.fellBackToDefault) null else parsedMode.mode.canonical,
             hasForegroundSavedJob = foregroundBusy.value,

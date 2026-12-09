@@ -386,6 +386,9 @@ internal object BoardFixtures {
         trash = 2,
         version = "0.1.0",
         backup = BackupSettingsUi(transfer = true, transferAvailable = true, quotaExceeded = false),
+        // D-1341: the optional Cohere Transcribe 2 Nano row, not downloaded (297,453,684 bytes on the model host).
+        cohereNano = ModelStatusUi.NotDownloaded,
+        cohereNanoBytes = 297_453_684L,
     )
 
     // Board 09: Trash, with the fixture-only "moved to trash" snackbar (ui.md section 11, item 11).

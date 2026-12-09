@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from cassini-ux 9288b4a53cd25e29f5bca3aaad64c884ad5445c6; do not edit. -->
+<resources>
+    <string name="ui_model_cohere_nano">Cohere Transcribe 2 Nano</string>
+    <string name="ui_model_cohere_nano_short">Compacto, menos memória e marcação de palavras mais precisa. 14 idiomas (adiciona árabe, grego, japonês, coreano, vietnamita e chinês).</string>
+    <string name="ui_model_cohere_nano_tradeoff">Em comparação com o Parakeet Ultra: download menor, menos RAM, marcação de palavras mais precisa e 6 idiomas não europeus, mas 9 idiomas europeus em vez de 25.</string>
+</resources>

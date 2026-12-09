@@ -116,7 +116,11 @@ object ModelCatalog {
      * The name the app shows for each speech model id that a document's provenance can name. Only this build's model:
      * the Parakeet TDT 0.6B v3 of 0.1.0 to 0.2.0 made only development-build documents (D51), which show its id.
      */
-    val SPEECH_MODEL_NAMES = mapOf(PARAKEET_MODEL_ID to PARAKEET_DISPLAY_NAME, "whistle" to "Whistle")
+    val SPEECH_MODEL_NAMES = mapOf(
+        PARAKEET_MODEL_ID to PARAKEET_DISPLAY_NAME,
+        "whistle" to "Whistle",
+        COHERE_NANO_MODEL_ID to COHERE_NANO_DISPLAY_NAME,
+    )
 
     val parakeetArtifacts = listOf(
         dist(
@@ -150,6 +154,40 @@ object ModelCatalog {
     )
 
     val PARAKEET = ModelDescriptor(PARAKEET_DIST_ID, PARAKEET_REVISION, parakeetArtifacts)
+
+    /**
+     * Cohere Transcribe 2 Nano Q4_K_M on the model host (`cohere-transcribe-2-nano-q4km-v1`, D-1341): the
+     * `handy-computer/cohere-transcribe-2.0-nano-gguf` GGUF (`general.architecture = "cohere_v2"`, revision e964315c) of
+     * `CohereLabs/cohere-transcribe-2.0-nano` (revision 5c711e69), run by `transcribe.cpp` 0.6.0. Optional, offered
+     * alongside Whistle and Parakeet Ultra; it never becomes the default by itself (cassini-ux `contract/MODELS.md`).
+     * Cassini Live's `cohere-transcribe-2.0-nano-q4_k` entry (8e1c4f48) uses another GGUF schema that transcribe.cpp
+     * refuses, so it is never used here. The revision is the decoded GGUF's SHA-256, also its marker value.
+     */
+    const val COHERE_NANO_DIST_ID = "cohere-transcribe-2-nano-q4km-v1"
+    const val COHERE_NANO_REVISION = "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81"
+    const val COHERE_NANO_PRECISION = "Q4_K_M"
+    const val COHERE_NANO_FILE = "cohere-transcribe-2.0-nano-Q4_K_M.gguf"
+
+    /** The model id that a document's provenance names, and the name the app shows for it. */
+    const val COHERE_NANO_MODEL_ID = "CohereLabs/cohere-transcribe-2.0-nano"
+    const val COHERE_NANO_DISPLAY_NAME = "Cohere Transcribe 2 Nano"
+
+    /** The pinned `transcribe.cpp` runtime (MIT, bundles ggml 1.1.0); `scripts/fetch-transcribe-source.sh` fetches it. */
+    const val TRANSCRIBE_CPP_VERSION = "0.6.0"
+    const val TRANSCRIBE_CPP_REVISION = "fcdf11ce393741db1bf7a84c9d3b6d74c6684866"
+
+    val cohereNanoModel = dist(
+        COHERE_NANO_FILE,
+        334728224,
+        COHERE_NANO_REVISION,
+        297453684,
+        "6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7",
+    )
+
+    val COHERE_NANO = ModelDescriptor(COHERE_NANO_DIST_ID, COHERE_NANO_REVISION, listOf(cohereNanoModel))
+
+    /** Bytes fetched over the network for Cohere Transcribe 2 Nano alone (its row in Settings quotes them). */
+    val cohereNanoBytes get() = COHERE_NANO.downloadBytes
 
     /**
      * Silero VAD v6.3 for chunked decoding (`silero-vad-6.3`, `snakers4/silero-vad` at 63d4a2a7), installed on its own:

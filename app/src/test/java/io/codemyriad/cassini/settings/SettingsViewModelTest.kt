@@ -16,6 +16,7 @@ import io.codemyriad.cassini.nav.ModelDownloadKey
 import io.codemyriad.cassini.nav.SavedVoicesKey
 import io.codemyriad.cassini.nav.TrashKey
 import io.codemyriad.cassini.notices.NoticeFacts
+import io.codemyriad.cassini.processing.CohereNanoStatus
 import io.codemyriad.cassini.ui.format.ModelPartUi
 import io.codemyriad.cassini.ui.settings.LanguageChoice
 import io.codemyriad.cassini.ui.settings.ModelStatusUi
@@ -41,6 +42,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -49,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.IOException
 
 /** The Settings ViewModel over fake ports (features.md section 11). */
+@Suppress("LargeClass") // Covers all SettingsViewModel flows (D103, D117, D-1341).
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class SettingsViewModelTest {
@@ -405,6 +408,54 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertEquals(null, viewModel.now().parakeetSuggestion)
         assertEquals(SpeechModel.INCLUDED, ports.speech.value.selected)
+    }
+
+    @Test fun cohereNanoDownloadsOnItsOwnAndIsChosenOnlyByALaterPress() = runTest(dispatcher) {
+        // D-1341: unavailable on this phone, nothing happens; missing, the press downloads; installed, it is chosen.
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertNull(viewModel.now().cohereNano)
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(0, ports.cohereDownloads)
+        ports.cohereNano.value = CohereNanoStatus.NotDownloaded
+        advanceUntilIdle()
+        assertEquals(ModelStatusUi.NotDownloaded, viewModel.now().cohereNano)
+        assertEquals(297_453_684L, viewModel.now().cohereNanoBytes)
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(1, ports.cohereDownloads)
+        assertEquals(ModelStatusUi.Downloading(0), viewModel.now().cohereNano)
+        assertEquals(SpeechModel.PARAKEET, ports.speech.value.selected)
+        // A press while it downloads does nothing.
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(1, ports.cohereDownloads)
+        ports.cohereNano.value = CohereNanoStatus.Ready
+        advanceUntilIdle()
+        assertEquals(SpeechModel.PARAKEET, ports.speech.value.selected)
+        viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
+        advanceUntilIdle()
+        assertEquals(SpeechModel.COHERE_NANO, ports.speech.value.selected)
+        assertEquals(SpeechModelUi.COHERE_NANO, viewModel.now().speechModel)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test fun cohereContextProfileSelectionPersistsThroughSettingsPorts() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        ports.cohereNano.value = CohereNanoStatus.Ready
+        advanceUntilIdle()
+        assertEquals(false, viewModel.now().cohereContextProfile)
+
+        viewModel.onEvent(SettingsEvent.CohereContextProfile(true))
+        advanceUntilIdle()
+        assertEquals(io.codemyriad.cassini.core.asr.CohereFinalProfile.CONTEXT_FINAL, ports.cohereFinalProfile.value)
+        assertEquals(true, viewModel.now().cohereContextProfile)
+
+        viewModel.onEvent(SettingsEvent.CohereContextProfile(false))
+        advanceUntilIdle()
+        assertEquals(io.codemyriad.cassini.core.asr.CohereFinalProfile.VAD_FINAL, ports.cohereFinalProfile.value)
+        assertEquals(false, viewModel.now().cohereContextProfile)
     }
 
     @Test fun includedChoiceNeverOpensDownloadAndUnavailableChoiceIsRefused() = runTest(dispatcher) {
@@ -785,6 +836,16 @@ class SettingsViewModelTest {
                 val selected = SpeechModel.chosen(null, now.includedAvailable, parakeetReady = false)
                 speech.value = now.copy(selected = selected)
             }
+        }
+        override val cohereNano = MutableStateFlow<CohereNanoStatus>(CohereNanoStatus.Unavailable)
+        override val cohereFinalProfile = MutableStateFlow(io.codemyriad.cassini.core.asr.CohereFinalProfile.DEFAULT)
+        override suspend fun setCohereFinalProfile(profile: io.codemyriad.cassini.core.asr.CohereFinalProfile) {
+            cohereFinalProfile.value = profile
+        }
+        var cohereDownloads = 0
+        override fun downloadCohereNano() {
+            cohereDownloads++
+            cohereNano.value = CohereNanoStatus.Downloading(0)
         }
         val voices = MutableStateFlow(0)
         val trash = MutableStateFlow(0)

@@ -139,6 +139,11 @@
     "vectors/library-vectors/round-trip/mark-moment.json": {
       "source": "vectors/library-vectors/round-trip/mark-moment.json",
       "sha256": "74a2237998afa0715f4f605c015446add7f82950afad2b35524eb8c70acb5a98"
+    },
+    "cohere/strings.json": {
+      "source": "strings/strings.json",
+      "sha256": "cc7f524aec1412619802c147bef25d4d4e7442b6cf4d2a98beb6bab00877dfe9",
+      "commit": "9288b4a53cd25e29f5bca3aaad64c884ad5445c6"
     }
   }
 }

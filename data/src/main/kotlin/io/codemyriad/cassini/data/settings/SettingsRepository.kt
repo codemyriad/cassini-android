@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -166,6 +167,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         }
     }
 
+    /** Selected Cohere final transcription profile (D-1352); defaults to `cohere-vad-final-v1`. */
+    val cohereFinalProfile: Flow<CohereFinalProfile> = preferences.map { prefs ->
+        CohereFinalProfile.of(prefs[Keys.COHERE_FINAL_PROFILE]) ?: CohereFinalProfile.DEFAULT
+    }.distinctUntilChanged()
+
+    suspend fun setCohereFinalProfile(profile: CohereFinalProfile) = set(Keys.COHERE_FINAL_PROFILE, profile.id)
+
     /** Every setting at once. */
     val settings: Flow<Settings> = preferences.map(::settings).distinctUntilChanged()
 
@@ -289,16 +297,20 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setSpeechModel(model: SpeechModel) {
         store.edit {
             it[Keys.SPEECH_MODEL] = model.setting
-            if (model == SpeechModel.INCLUDED) it[Keys.PARAKEET_DEFAULT_NOTICE] = false
+            if (model != SpeechModel.PARAKEET) it[Keys.PARAKEET_DEFAULT_NOTICE] = false
         }
     }
 
-    /** Promote once per verified installation; a later explicit Whistle choice is kept across restarts. */
+    /**
+     * Promote once per verified installation; a later explicit Whistle choice is kept across restarts. An explicit
+     * Cohere Transcribe 2 Nano choice (D-1341) is never replaced by the promotion.
+     */
     suspend fun resolveSpeechModel(parakeetReady: Boolean, includedAvailable: Boolean = true): SpeechModel? {
         var selected: SpeechModel? = null
         store.edit { prefs ->
             val activated = prefs[Keys.PARAKEET_ACTIVATED] ?: false
-            if (parakeetReady && !activated) {
+            val cohereChosen = SpeechModel.setting(prefs[Keys.SPEECH_MODEL]) == SpeechModel.COHERE_NANO
+            if (parakeetReady && !activated && !cohereChosen) {
                 prefs[Keys.SPEECH_MODEL] = SpeechModel.PARAKEET.setting
                 prefs[Keys.PARAKEET_DEFAULT_NOTICE] = includedAvailable
             } else if (!parakeetReady && activated && SpeechModel.setting(prefs[Keys.SPEECH_MODEL]) == SpeechModel.PARAKEET) {
@@ -352,7 +364,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setExperimentalFeatures(enabled: Boolean) {
         store.edit { prefs ->
             prefs[Keys.EXPERIMENTAL_UNLOCKED] = enabled
-            if (!enabled) prefs[Keys.VOICE_RECORDER] = false
+            if (!enabled) {
+                prefs[Keys.VOICE_RECORDER] = false
+                prefs.remove(Keys.COHERE_FINAL_PROFILE)
+            }
         }
     }
 
@@ -424,6 +439,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val PARAKEET_SUGGESTION_DISMISSED = booleanPreferencesKey("notices.parakeetSuggestionDismissed")
         val PARAKEET_ACTIVATED = booleanPreferencesKey("recognition.parakeetActivated")
         val SPEECH_MODEL = stringPreferencesKey("recognition.model")
+        val COHERE_FINAL_PROFILE = stringPreferencesKey("recognition.cohereFinalProfile")
         val SPEECH_CONSENT_AT = longPreferencesKey("models.speechConsentAt")
         val CONSENT_AT = longPreferencesKey("models.consentAt")
         val SPEAKERS_CONSENT_AT = longPreferencesKey("models.speakersConsentAt")

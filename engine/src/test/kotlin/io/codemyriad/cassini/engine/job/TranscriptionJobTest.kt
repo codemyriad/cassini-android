@@ -3,12 +3,16 @@
 package io.codemyriad.cassini.engine.job
 
 import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.asr.CohereFinal
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionProgress.Stage
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.checkpoint.CheckpointNames
 import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
+import io.codemyriad.cassini.core.format.RecordingDetails
+import io.codemyriad.cassini.core.format.TimedWord
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WordBodyBudget
@@ -18,6 +22,9 @@ import io.codemyriad.cassini.core.models.ModelPlan
 import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.core.speakers.Match
 import io.codemyriad.cassini.core.speakers.SpeakerPrint
+import io.codemyriad.cassini.engine.asr.NativeWordDecoder
+import io.codemyriad.cassini.engine.cohere.CohereFinalRecognizer
+import io.codemyriad.cassini.engine.cohere.FrameProbabilityVad
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -89,6 +96,96 @@ class TranscriptionJobTest {
         val json = JobProvenance.recognition("und", 1, "desktop-gate", 0, SpeechModel.INCLUDED)
         assertEquals("needle", json.getString("backend"))
         assertEquals("Whistle", json.getString("engine"))
+    }
+
+    @Suppress("LongMethod") // End-to-end job pause, Settings profile flip, resume, and seal provenance assertion.
+    @Test
+    fun pausedCohereJobResumesWithOriginalProfileAfterSettingsChange() = runBlocking {
+        var settingsProfile = CohereFinalProfile.CONTEXT_FINAL
+        val jobRef = AtomicReference<TranscriptionJob?>()
+        val pauseAfterFirstCheckpoint = AtomicBoolean(true)
+        val groupWords = listOf(
+            listOf(Word("spk_1", 0, 400, "Buongiorno"), Word("spk_1", 400, 800, "tutti")),
+            listOf(Word("spk_1", 0, 400, "iniziamo"), Word("spk_1", 400, 800, "subito")),
+        )
+        var decodedGroups = 0
+        val factory = RecognizerFactory { restored, callbacks ->
+            val wrapped = Recognizer.Callbacks(
+                checkReplayActive = callbacks.checkReplayActive,
+                onChunk = callbacks.onChunk,
+                onStage = callbacks.onStage,
+                onProgress = callbacks.onProgress,
+                onCheckpoint = {
+                    callbacks.onCheckpoint()
+                    if (pauseAfterFirstCheckpoint.compareAndSet(true, false)) {
+                        jobRef.get()?.stop(PauseReason.USER)
+                    }
+                },
+            )
+            CohereFinalRecognizer(
+                openDecoder = {
+                    object : NativeWordDecoder {
+                        override fun decode(
+                            audio: io.codemyriad.cassini.core.audio.PcmAudio,
+                            start: Int,
+                            length: Int,
+                            headPad: Int,
+                            tailPad: Int,
+                        ): List<TimedWord> = groupWords[decodedGroups++].map { TimedWord(it, 0) }
+
+                        override fun close() = Unit
+                    }
+                },
+                openVad = {
+                    var frame = 0
+                    object : FrameProbabilityVad {
+                        override fun probability(frame512: FloatArray): Float {
+                            val sample = frame * 512
+                            frame++
+                            return if (sample < 16_000 || (sample >= 16_000 * 4 && sample < 16_000 * 5)) 0.95f else 0.01f
+                        }
+
+                        override fun reset() = Unit
+
+                        override fun close() = Unit
+                    }
+                },
+                profile = restored?.cohere?.profile?.let(CohereFinalProfile::of) ?: settingsProfile,
+                callbacks = wrapped,
+                pcmScratch = File.createTempFile("cohere-job-resume-", ".f32", temp.root),
+                restored = restored,
+                replay = { limit, sink ->
+                    val pcm = FloatArray(limit.toInt()) { 0.1f }
+                    sink(pcm, pcm.size)
+                },
+            )
+        }
+        val h = Harness(
+            speechModel = SpeechModel.COHERE_NANO,
+            totalMs = 6_000L,
+        )
+        h.recognizerFactory = factory
+        h.models.readyParts = emptySet()
+        h.cohereFinalProfile = settingsProfile
+
+        val firstJob = h.job()
+        jobRef.set(firstJob)
+        val (firstOutcome, _) = h.run(firstJob)
+        assertEquals(JobOutcome.Paused(PauseReason.USER), firstOutcome)
+        assertEquals(1, decodedGroups)
+
+        // Flip Settings profile before resume (e.g. toggling off selective context or Experimental features).
+        settingsProfile = CohereFinalProfile.VAD_FINAL
+        h.cohereFinalProfile = settingsProfile
+        val resumedJob = h.job()
+        jobRef.set(resumedJob)
+        val (secondOutcome, _) = h.run(resumedJob)
+        assertEquals(JobOutcome.Done, secondOutcome)
+        assertEquals(2, decodedGroups)
+
+        val sealed = h.sealed()
+        assertEquals(CohereFinal.PROFILE, RecordingDetails.recognitionProfile(sealed.manifest))
+        assertEquals(CohereFinal.PROFILE, h.provenance().getString("x-recognitionProfile"))
     }
 
     @Test fun includedInstallsAuthorisedSpeakerModelsWithoutSpeechConsentOrParakeet() = runBlocking {
@@ -1048,6 +1145,7 @@ class TranscriptionJobTest {
         val voices = FakeVoices(log)
         val models = FakeModels()
         val audioSource = FakeAudio(totalMs, reportsTotal)
+        var cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT
         private val syncLog = log.takeIf { recordSyncs }
         private val clock = AtomicLong(1_000_000_000L)
         private val engines = JobEngines(
@@ -1091,6 +1189,7 @@ class TranscriptionJobTest {
             ),
             speechModel,
             autoNameVoices,
+            cohereFinalProfile = cohereFinalProfile,
         )
 
         suspend fun run(job: TranscriptionJob = job()): Pair<JobOutcome, List<JobEvent>> {

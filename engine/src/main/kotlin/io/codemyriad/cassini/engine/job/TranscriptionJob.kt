@@ -3,6 +3,7 @@ package io.codemyriad.cassini.engine.job
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.ProcessingPaused
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionProgress.Stage
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.audio.PcmAudio
@@ -17,6 +18,7 @@ import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WordBodyBudget
+import io.codemyriad.cassini.core.format.WritingDownFacts
 import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.PauseReason
 import io.codemyriad.cassini.core.models.ModelCatalog
@@ -96,6 +98,7 @@ class TranscriptionJob(
     private val env: JobEnvironment,
     private val speechModel: SpeechModel = SpeechModel.PARAKEET,
     private val autoNameVoices: Boolean = true,
+    private val cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
 ) {
     private val channel = Channel<JobEvent>(Channel.UNLIMITED)
     private val stopReason = AtomicReference<PauseReason?>(null)
@@ -249,10 +252,11 @@ class TranscriptionJob(
     /**
      * Installs the missing models; null when the job can go on. Consent is checked again here (section 5.6). A
      * Parakeet without its speech detector asks for SPEECH again while online, so the installer fetches the detector
-     * alone (best effort), as 0.1.0 retried it at every start.
+     * alone (best effort), as 0.1.0 retried it at every start. Whistle and Cohere Transcribe 2 Nano need neither
+     * Parakeet nor its consent: Cohere was downloaded from Settings, and its recognizer fails as MODEL without it.
      */
     private suspend fun installModels(): JobOutcome? = withContext(env.io) {
-        val included = speechModel == SpeechModel.INCLUDED
+        val included = !speechModel.needsParakeet
         val plan = models.plan().let { available ->
             if (included) ModelPlan(available.missing.filterNot { it.part == ModelPart.SPEECH }) else available
         }
@@ -340,7 +344,10 @@ class TranscriptionJob(
         var decoded: Decoded? = null
         try {
             restore(run)
-            decoded = engines.recognizers.open(run.resumed?.recognition, callbacks(run)).use { recognizer ->
+            var activeRecognizer: Recognizer? = null
+            val callbacks = callbacks(run) { activeRecognizer?.let { saveCheckpoint(run, it) } }
+            decoded = engines.recognizers.open(run.resumed?.recognition, callbacks).use { recognizer ->
+                activeRecognizer = recognizer
                 finish(run, recognizer, decodeLoop(run, recognizer))
             }
             return decoded
@@ -416,7 +423,7 @@ class TranscriptionJob(
         emit(JobEvent.Started(run.initialTotalMs, restored, speakers, run.printsReady, lowMemory, matching))
     }
 
-    private fun callbacks(run: Run) = Recognizer.Callbacks(
+    private fun callbacks(run: Run, onCheckpoint: () -> Unit = {}) = Recognizer.Callbacks(
         checkReplayActive = {
             checkActive()
             if (stopReason.get() != null) throw ProcessingPaused()
@@ -431,6 +438,7 @@ class TranscriptionJob(
             requireWordsFit(progress.words)
             emit(JobEvent.WindowDone(progress.doneMs, progress.totalMs, progress.words))
         },
+        onCheckpoint = onCheckpoint,
     )
 
     /**
@@ -626,12 +634,14 @@ class TranscriptionJob(
         val transcript = SpeakerMerges.apply(decoded.transcript, names.merges)
         val turns = decoded.turns
         checkActive()
+        val recognitionProfile = effectiveCohereProfile(decoded).takeIf { speechModel == SpeechModel.COHERE_NANO }
         val recognition = JobProvenance.recognition(
             transcript.language,
             decoded.inferenceMs,
             decoded.segmentation,
             decoded.run.resumed?.doneMs ?: 0L,
             speechModel,
+            recognitionProfile,
         )
         val diarization = if (turns.isNullOrEmpty() || transcript.words.isEmpty()) {
             null
@@ -751,6 +761,7 @@ class TranscriptionJob(
                         voices.noteVoicesBlocking(noteId),
                     ),
                     moments = storedMoments.takeIf { it.isNotEmpty() || current?.markedMoments?.isNotEmpty() == true },
+                    writingDown = cohereWritingDown(decoded, draft, labels.size),
                 )
             }
             env.syncFile(target) { sync(target) }
@@ -771,6 +782,23 @@ class TranscriptionJob(
         }
         return Sealed(labels, draft.names)
     }
+
+    private fun effectiveCohereProfile(decoded: Decoded): CohereFinalProfile =
+        decoded.run.resumed?.recognition?.cohere?.profile?.let(CohereFinalProfile::of) ?: cohereFinalProfile
+
+    private fun cohereWritingDown(decoded: Decoded, draft: Draft, speakersFound: Int): WritingDownFacts? =
+        if (speechModel == SpeechModel.COHERE_NANO) {
+            WritingDownFacts(
+                wallDurationMs = ((env.nanoTime() - decoded.run.began) / NANOS_PER_MS).coerceAtLeast(0L),
+                resumed = decoded.run.resumed != null,
+                recognitionProfile = effectiveCohereProfile(decoded),
+                diarizationRan = draft.diarization != null,
+                speakersFound = speakersFound,
+                diarizationFailed = decoded.run.speakerFailure && models.ready(ModelPart.SPEAKERS),
+            )
+        } else {
+            null
+        }
 
     // Step 10 ---------------------------------------------------------------------------------------------------
 

@@ -10,6 +10,8 @@ import io.codemyriad.cassini.data.models.ModelStatus
 import io.codemyriad.cassini.data.settings.SettingsRepository
 import io.codemyriad.cassini.engine.asr.WhistleDeviceCapability
 import io.codemyriad.cassini.engine.whistle.WhistleAssets
+import io.codemyriad.cassini.processing.CohereNanoInstall
+import io.codemyriad.cassini.processing.CohereNanoStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +37,8 @@ class SpeechSelection(
     private val models: ModelRepository,
     scope: CoroutineScope,
     io: CoroutineDispatcher,
+    /** The optional Cohere Transcribe 2 Nano (D-1341); null where a test leaves it out. */
+    private val cohere: CohereNanoInstall? = null,
 ) {
     private val selectionLock = Mutex()
     val included = scope.async(io) {
@@ -53,7 +58,8 @@ class SpeechSelection(
     }
 
     val state: Flow<SpeechChoice> = flow {
-        emitAll(combine(settings.speechModel, models.status) { _, _ -> resolveChoice() })
+        val cohereStatus = cohere?.status ?: flowOf(CohereNanoStatus.Unavailable)
+        emitAll(combine(settings.speechModel, models.status, cohereStatus) { _, _, _ -> resolveChoice() })
     }.distinctUntilChanged().shareIn(scope, SharingStarted.Eagerly, replay = 1)
 
     private suspend fun resolveChoice(): SpeechChoice = selectionLock.withLock {
@@ -64,17 +70,25 @@ class SpeechSelection(
         } else {
             settings.speechModel.first()
         }
-        SpeechChoice(SpeechModel.chosen(saved, available, status[ModelPart.SPEECH] == ModelStatus.Ready), available)
+        val cohereReady = cohere?.status?.value == CohereNanoStatus.Ready
+        SpeechChoice(
+            SpeechModel.chosen(saved, available, status[ModelPart.SPEECH] == ModelStatus.Ready, cohereReady),
+            available,
+        )
     }
 
     suspend fun selected(): SpeechModel {
         // A newly queued job must see an already installed model even before a Settings collector exists.
         models.refresh()
+        cohere?.refresh()
         return resolveChoice().selected
     }
 
     suspend fun choose(model: SpeechModel) {
         require(model != SpeechModel.INCLUDED || included.await()) { "Included unavailable on this device" }
+        if (model == SpeechModel.COHERE_NANO) {
+            require(cohere?.refresh() == CohereNanoStatus.Ready) { "Cohere Transcribe 2 Nano is not installed" }
+        }
         models.refresh()
         resolveChoice()
         settings.setSpeechModel(model)
@@ -87,6 +101,6 @@ class SpeechSelection(
         } else {
             SpeechModel.identityOrNull(identity) ?: return true
         }
-        return model == SpeechModel.INCLUDED || models.speechConsented()
+        return !model.needsParakeet || models.speechConsented()
     }
 }

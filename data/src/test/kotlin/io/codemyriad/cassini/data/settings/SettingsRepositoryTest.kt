@@ -2,6 +2,7 @@ package io.codemyriad.cassini.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -225,6 +226,19 @@ class SettingsRepositoryTest {
         }
     }
 
+    @Test fun anExplicitCohereNanoChoiceIsNeverReplacedByTheParakeetPromotion() = runTest {
+        // D-1341: Cohere Transcribe 2 Nano is optional and never auto-promoted, but an explicit choice stays.
+        withStore { store ->
+            store.setSpeechModel(SpeechModel.COHERE_NANO)
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true))
+            assertFalse(store.parakeetDefaultNotice.first())
+        }
+        withStore { store ->
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true))
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(false))
+        }
+    }
+
     @Test fun parakeetOnlyDevicesNeverAnnounceATransitionFromWhistle() = runTest {
         withStore { store ->
             assertNull(store.resolveSpeechModel(false, includedAvailable = false))
@@ -257,6 +271,17 @@ class SettingsRepositoryTest {
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
             assertNull(store.resolveSpeechModel(false))
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
+        }
+    }
+
+    @Test fun cohereFinalProfileDefaultsToVadFinalAndPersistsSelection() = runTest {
+        withStore { store ->
+            assertEquals(CohereFinalProfile.VAD_FINAL, store.cohereFinalProfile.first())
+            store.setCohereFinalProfile(CohereFinalProfile.CONTEXT_FINAL)
+            assertEquals(CohereFinalProfile.CONTEXT_FINAL, store.cohereFinalProfile.first())
+        }
+        withStore { store ->
+            assertEquals(CohereFinalProfile.CONTEXT_FINAL, store.cohereFinalProfile.first())
         }
     }
 

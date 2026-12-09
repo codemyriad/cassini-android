@@ -29,6 +29,7 @@ runs:
         path: |
           native/m2/org
           .tools/opus/source.tar.gz
+          .tools/transcribe/source.tar.gz
         key: native-${{ hashFiles('scripts/native-dependencies.json', 'scripts/streaming-diarization.patch', 'gradle/libs.versions.toml') }}
     - name: Fetch the pinned native runtime
       shell: bash

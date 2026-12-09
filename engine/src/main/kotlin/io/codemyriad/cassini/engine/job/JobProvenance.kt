@@ -1,5 +1,6 @@
 package io.codemyriad.cassini.engine.job
 
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.format.SpeakerAttribution
 import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Word
@@ -22,16 +23,19 @@ object JobProvenance {
     val PRINT_MODEL: String = ModelCatalog.voiceprintModel.sha256
 
     /** The recognition record: the engine, then `x-inferenceMs`, `x-segmentation` and `x-resumedFromMs`. */
+    @Suppress("LongParameterList")
     fun recognition(
         language: String,
         inferenceMs: Long,
         segmentation: String,
         resumedFromMs: Long,
         speechModel: SpeechModel = SpeechModel.PARAKEET,
+        recognitionProfile: CohereFinalProfile? = null,
     ): JSONObject =
         processing(speechModel).put("language", language)
             .put("x-inferenceMs", inferenceMs).put("x-segmentation", segmentation)
             .put("x-resumedFromMs", resumedFromMs)
+            .apply { if (recognitionProfile != null) put("x-recognitionProfile", recognitionProfile.id) }
 
     /** [recognition] plus `x-speakerDiarization` (SpeakerAttribution.record) and `x-incrementalDiarization`. */
     fun diarization(
@@ -79,9 +83,22 @@ object JobProvenance {
                 "needle 3.3.0; engine revision 93e88ede867e4311c39151285e74df513e4b835b; " +
                     "model revision ca5287601bef25af26dcf2e1b2bdc0843a7c19e5",
             )
+    } else if (speechModel == SpeechModel.COHERE_NANO) {
+        cohereNano()
     } else {
         parakeet()
     }
+
+    private fun cohereNano(): JSONObject = JSONObject()
+        .put("backend", "transcribe.cpp").put("engine", "Cohere Transcribe 2")
+        .put("model", "${ModelCatalog.COHERE_NANO_MODEL_ID} ${ModelCatalog.COHERE_NANO_PRECISION}")
+        .put("device", "Android CPU")
+        .put("source", "recording")
+        .put(
+            "version",
+            "transcribe.cpp ${ModelCatalog.TRANSCRIBE_CPP_VERSION} (${ModelCatalog.TRANSCRIBE_CPP_REVISION}); " +
+                "model revision ${ModelCatalog.COHERE_NANO_REVISION}",
+        )
 
     private fun parakeet(): JSONObject = JSONObject()
         .put("backend", "sherpa-onnx").put("engine", "Parakeet TDT")

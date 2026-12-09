@@ -9,7 +9,6 @@ import androidx.navigation3.runtime.NavKey
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.core.audio.RecordingSpace
 import io.codemyriad.cassini.core.format.Word
-import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.nav.ModelDownloadKey
 import io.codemyriad.cassini.nav.NoteKey
 import io.codemyriad.cassini.note.NoteTranscripts
@@ -115,7 +114,7 @@ class GraphRecordingPorts(private val graph: AppGraph) : RecordingPorts {
     override fun dismissEnded() = controller.dismissEnded()
 
     override suspend fun modelsMissing(): Boolean = withContext(graph.dispatchers.io) {
-        graph.speech.selected() != SpeechModel.INCLUDED && !graph.modelAccess.plan().isEmpty
+        graph.speech.selected().needsParakeet && !graph.modelAccess.plan().isEmpty
     }
 
     override suspend fun lastFormat(): CaptureFormat? =

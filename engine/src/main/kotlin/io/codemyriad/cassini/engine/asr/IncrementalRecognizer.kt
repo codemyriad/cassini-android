@@ -3,14 +3,22 @@ package io.codemyriad.cassini.engine.asr
 import io.codemyriad.cassini.core.asr.DecodePolicy
 import io.codemyriad.cassini.core.asr.IncrementalTranscript
 import io.codemyriad.cassini.core.asr.TrackSileroInput
+import io.codemyriad.cassini.core.asr.WordDecoder
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.checkpoint.RecognitionState
 import io.codemyriad.cassini.core.format.Transcript
 
 /**
+ * A native [WordDecoder] that the decoding thread owns and closes: Parakeet's sherpa-onnx recognizer or Cohere
+ * Transcribe 2 Nano's transcribe.cpp session (D-1341).
+ */
+interface NativeWordDecoder : WordDecoder, AutoCloseable
+
+/**
  * One recognizer reused while the container decoder supplies short PCM blocks: [IncrementalTranscript] cuts the
  * windows and each window is decoded through [Parakeet.transcribeWithDecoder]. The recognizer is loaded with the
- * first window. The caller holds [io.codemyriad.cassini.engine.job.NativeBudget] from construction until after [close].
+ * first window, by [openDecoder]. The caller holds [io.codemyriad.cassini.engine.job.NativeBudget] from construction
+ * until after [close].
  *
  * [restored] and [checkpoint] are the typed `recognition` member of checkpoint.json: no JSON at each window.
  * [onChunk] receives each decoded window (its audio, its start on the recording clock and its words) and returns
@@ -18,14 +26,24 @@ import io.codemyriad.cassini.core.format.Transcript
  * [onStage] reports a window's span and whether the recognizer is still loading for it.
  */
 class IncrementalRecognizer(
-    private val models: ParakeetFiles,
+    private val openDecoder: () -> NativeWordDecoder,
     private val detectorModel: String?,
     restored: RecognitionState? = null,
     private val onChunk: (PcmAudio, Long, Transcript) -> Transcript = { _, _, transcript -> transcript },
     private val onStage: (Long, Long, Boolean) -> Unit = { _, _, _ -> },
     private val onProgress: (Parakeet.Progress) -> Unit,
 ) : AutoCloseable {
-    private var decoder: ParakeetDecoder? = null
+    /** Parakeet's recognizer over its installed [models]. */
+    constructor(
+        models: ParakeetFiles,
+        detectorModel: String?,
+        restored: RecognitionState? = null,
+        onChunk: (PcmAudio, Long, Transcript) -> Transcript = { _, _, transcript -> transcript },
+        onStage: (Long, Long, Boolean) -> Unit = { _, _, _ -> },
+        onProgress: (Parakeet.Progress) -> Unit,
+    ) : this({ ParakeetDecoder(models) }, detectorModel, restored, onChunk, onStage, onProgress)
+
+    private var decoder: NativeWordDecoder? = null
     private val began = System.nanoTime()
     var totalMs = 0L
     var inferenceMs = restored?.inferenceMs ?: 0L
@@ -35,7 +53,7 @@ class IncrementalRecognizer(
     private val vadInput = TrackSileroInput()
     private val chunks = IncrementalTranscript(restored?.chunks) { audio, startMs ->
         onStage(startMs, startMs + audio.durationMs, decoder == null)
-        val recognizer = decoder ?: ParakeetDecoder(models).also { decoder = it }
+        val recognizer = decoder ?: openDecoder().also { decoder = it }
         onStage(startMs, startMs + audio.durationMs, false)
         val started = System.nanoTime()
         val start = startMs * audio.sampleRate / MS_PER_SECOND

@@ -112,7 +112,10 @@ class RecordingPrecomputer(
 
     private suspend fun preflight(): PrecomputeStopReason? {
         val modelReady = if (shouldContinue() && !env.lowMemory(null)) {
-            withContext(env.io) { speechModel == SpeechModel.INCLUDED || models.ready(ModelPart.SPEECH) }
+            withContext(env.io) {
+                // Cohere Transcribe 2 Nano (D-1341) has no recording-time head start yet: it transcribes after Stop.
+                speechModel == SpeechModel.INCLUDED || (speechModel.needsParakeet && models.ready(ModelPart.SPEECH))
+            }
         } else {
             false
         }

@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.BuildConfig
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.backup.BackupChoices
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -13,6 +14,7 @@ import io.codemyriad.cassini.data.settings.ExperimentalChoices
 import io.codemyriad.cassini.data.settings.SpeakerChoices
 import io.codemyriad.cassini.models.SpeechChoice
 import io.codemyriad.cassini.notices.NoticeFacts
+import io.codemyriad.cassini.processing.CohereNanoStatus
 import io.codemyriad.cassini.ui.banner.BannerKind
 import io.codemyriad.cassini.ui.settings.LanguageChoice
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +80,11 @@ interface SettingsPorts {
     /** "Voice recorder" in Settings › Experimental features. */
     suspend fun setVoiceRecorder(enabled: Boolean) { error("Experimental features are unavailable") }
 
+    /** Selected Cohere final transcription profile (`cohere-vad-final-v1` or `cohere-final-v1`, D-1352). */
+    val cohereFinalProfile: Flow<CohereFinalProfile> get() = flowOf(CohereFinalProfile.DEFAULT)
+
+    suspend fun setCohereFinalProfile(profile: CohereFinalProfile) {}
+
     fun meetings(): Flow<Int> = flowOf(0)
 
     fun audioDuration(): Flow<Long> = flowOf(0L)
@@ -88,6 +95,12 @@ interface SettingsPorts {
 
     /** The status of each model part. */
     val models: Flow<Map<ModelPart, ModelStatus>>
+
+    /** The optional Cohere Transcribe 2 Nano download (D-1341); unavailable unless the phone can run it. */
+    val cohereNano: Flow<CohereNanoStatus> get() = flowOf(CohereNanoStatus.Unavailable)
+
+    /** Download on the Cohere Transcribe 2 Nano row: the press is the consent for this one model. */
+    fun downloadCohereNano() {}
 
     /** Reads the installed models and the consent again. */
     suspend fun refreshModels()
@@ -153,6 +166,11 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
 
     override suspend fun setVoiceRecorder(enabled: Boolean) = graph.settings.setVoiceRecorderEnabled(enabled)
 
+    override val cohereFinalProfile: Flow<CohereFinalProfile> get() = graph.settings.cohereFinalProfile
+
+    override suspend fun setCohereFinalProfile(profile: CohereFinalProfile) =
+        graph.settings.setCohereFinalProfile(profile)
+
     override fun meetings(): Flow<Int> = flow { emitAll(graph.awaitCatalogue().notes.counts()) }.map { it.live }
 
     override fun audioDuration(): Flow<Long> = flow { emitAll(graph.awaitCatalogue().notes.audioDuration()) }
@@ -163,8 +181,15 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
 
     override val models: Flow<Map<ModelPart, ModelStatus>> get() = graph.models.status
 
+    override val cohereNano: Flow<CohereNanoStatus> get() = graph.cohere.status
+
+    override fun downloadCohereNano() {
+        graph.cohere.install()
+    }
+
     override suspend fun refreshModels() {
         graph.models.refresh()
+        graph.cohere.refresh()
     }
 
     override suspend fun removeModel(part: ModelPart) {

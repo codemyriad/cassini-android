@@ -107,6 +107,7 @@ jobs:
           python3 -I scripts/generate-phase1-strings.py --check
           python3 -I scripts/generate-wave5-strings.py --check
           python3 -I scripts/generate-d112-strings.py --check
+          python3 -I scripts/generate-cohere-strings.py --check
           python3 third_party/cassini-ux/vectors/states/verify.py
           python3 -I scripts/generate-brand-colors.py --check
           python3 -I scripts/check-brand-color-literals.py
@@ -231,6 +232,7 @@ jobs:
           path: |
             native/m2/org
             .tools/opus/source.tar.gz
+            .tools/transcribe/source.tar.gz
           key: native-${{ hashFiles('scripts/native-dependencies.json', 'scripts/streaming-diarization.patch', 'gradle/libs.versions.toml') }}
       - name: Fetch the pinned native runtime
         run: ./scripts/setup.sh --prebuilt-only
@@ -241,6 +243,7 @@ jobs:
           path: |
             native/m2/org
             .tools/opus/source.tar.gz
+            .tools/transcribe/source.tar.gz
           key: native-${{ hashFiles('scripts/native-dependencies.json', 'scripts/streaming-diarization.patch', 'gradle/libs.versions.toml') }}
       # Robolectric downloads one android-all jar for each SDK the tests use (robolectric.properties and @Config).
       # The entry follows the Robolectric version only, not the whole catalog, and main saves a new one only when the

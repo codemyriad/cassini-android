@@ -531,4 +531,20 @@ class ModelRepositoryTest {
         repo.remove(ModelPart.SPEAKERS)
         assertFalse(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
     }
+
+    @Test fun removingParakeetPreservesSileroVadWhenCohereNanoIsInstalled() = runTest {
+        ModelPart.SPEECH.models.forEach { install(it) }
+        install(ModelCatalog.COHERE_NANO)
+        val repo = repository()
+        repo.recordConsent()
+
+        repo.remove(ModelPart.SPEECH)
+
+        assertFalse(ModelCatalog.PARAKEET.ready(paths.modelRoot))
+        assertTrue(
+            "Silero VAD must stay installed while Cohere Nano is installed",
+            ModelCatalog.VAD.ready(paths.modelRoot),
+        )
+        assertTrue(ModelCatalog.COHERE_NANO.ready(paths.modelRoot))
+    }
 }

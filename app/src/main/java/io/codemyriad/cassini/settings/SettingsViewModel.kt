@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
+import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.data.models.ModelStatus
@@ -14,6 +16,7 @@ import io.codemyriad.cassini.nav.ModelDownloadKey
 import io.codemyriad.cassini.nav.SavedVoicesKey
 import io.codemyriad.cassini.nav.TrashKey
 import io.codemyriad.cassini.notices.Notices
+import io.codemyriad.cassini.processing.CohereNanoStatus
 import io.codemyriad.cassini.ui.format.ModelPartUi
 import io.codemyriad.cassini.ui.licenses.LicenseEntry
 import io.codemyriad.cassini.ui.licenses.SOURCE_CODE_URL
@@ -90,26 +93,29 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
 
     private val baseState = combine(
         combine(language, backup) { language, backup -> language to backup },
-        ports.models.onStart { emit(emptyMap()) }.combine(ports.speech) { models, speech -> models to speech },
+        ports.models.onStart { emit(emptyMap()) }.combine(ports.speech) { models, speech -> models to speech }
+            .combine(ports.cohereNano) { (models, speech), cohere -> Triple(models, speech, cohere) },
         ports.voices().guarded("voices"),
         ports.trash().guarded("trash"),
         ports.notices,
     ) { preferences, modelState, voices, trash, facts ->
         val (language, backup) = preferences
-        val (models, speech) = modelState
+        val (models, speech, cohere) = modelState
         val speechStatus = models[ModelPart.SPEECH]
         val canStartParakeet = speechStatus == ModelStatus.Ready || (speechStatus as? ModelStatus.Missing)?.consented == true
         SettingsUiState(
             language = language,
             backup = backup,
             models = rows(models).map {
-                if ((speech.selected == SpeechModel.INCLUDED || !canStartParakeet) && it.status == ModelStatusUi.Pending) {
+                if ((!speech.selected.needsParakeet || !canStartParakeet) && it.status == ModelStatusUi.Pending) {
                     it.copy(status = ModelStatusUi.NotDownloaded)
                 } else {
                     it
                 }
             }.toImmutableList(),
-            speechModel = if (speech.selected == SpeechModel.INCLUDED) SpeechModelUi.INCLUDED else SpeechModelUi.PARAKEET,
+            speechModel = speechUi(speech.selected),
+            cohereNano = cohereRow(cohere),
+            cohereNanoBytes = ModelCatalog.cohereNanoBytes,
             includedAvailable = speech.includedAvailable,
             speechChecking = false,
             voices = voices,
@@ -143,10 +149,16 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         ports.modelsInUse.onStart { emit(false) }.catch { emit(false) },
     ) { confirm, fallback, inUse -> Triple(confirm, fallback, inUse) }
 
-    private val experimental = ports.experimental.onStart { emit(ExperimentalChoices()) }.catch { error ->
-        Log.w(TAG, "Cannot read the experimental features", error)
-        emit(ExperimentalChoices())
-    }
+    private val experimental = combine(
+        ports.experimental.onStart { emit(ExperimentalChoices()) }.catch { error ->
+            Log.w(TAG, "Cannot read the experimental features", error)
+            emit(ExperimentalChoices())
+        },
+        ports.cohereFinalProfile.onStart { emit(CohereFinalProfile.DEFAULT) }.catch { error ->
+            Log.w(TAG, "Cannot read the Cohere final profile", error)
+            emit(CohereFinalProfile.DEFAULT)
+        },
+    ) { choices, profile -> choices to profile }
     val state: StateFlow<SettingsUiState> = combine(
         baseState,
         speakerState,
@@ -155,6 +167,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         removal,
     ) { base, speakers, totals, experimental, removal ->
         val (confirm, fallback, inUse) = removal
+        val (choices, cohereProfile) = experimental
         val speechRow = base.models.firstOrNull { it.part == ModelPartUi.SPEECH }
         base.copy(
             // The dialog closes by itself if the part stops being removable (a reinstall started elsewhere) or a
@@ -164,8 +177,9 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             // Shown until the speech model is downloaded again, and only while new meetings really use Whistle.
             speechRemovedFallback = fallback && speechRow?.status?.canRemove != true &&
                 base.speechModel == SpeechModelUi.INCLUDED && base.includedAvailable,
-            experimentalUnlocked = experimental.unlocked,
-            voiceRecorderEnabled = experimental.voiceRecorder,
+            experimentalUnlocked = choices.unlocked,
+            voiceRecorderEnabled = choices.voiceRecorder,
+            cohereContextProfile = cohereProfile == CohereFinalProfile.CONTEXT_FINAL,
             tellSpeakersApart = speakers.first.tellApart,
             recogniseVoices = speakers.first.recognise,
             rememberVoices = speakers.first.remember,
@@ -222,6 +236,10 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             is SettingsEvent.ExperimentalFeatures ->
                 saveChoice("experimental features") { ports.setExperimentalFeatures(event.enabled) }
             is SettingsEvent.VoiceRecorder -> saveChoice("voice recorder") { ports.setVoiceRecorder(event.enabled) }
+            is SettingsEvent.CohereContextProfile -> saveChoice("Cohere final profile") {
+                val profile = if (event.enabled) CohereFinalProfile.CONTEXT_FINAL else CohereFinalProfile.VAD_FINAL
+                ports.setCohereFinalProfile(profile)
+            }
         }
     }
 
@@ -347,6 +365,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
 
     private fun chooseSpeech(model: SpeechModelUi) {
         if (state.value.speechChecking || (model == SpeechModelUi.INCLUDED && !state.value.includedAvailable)) return
+        if (model == SpeechModelUi.COHERE_NANO) return chooseCohereNano()
         viewModelScope.launch {
             try {
                 val status = state.value.models.firstOrNull { it.part == ModelPartUi.SPEECH }?.status
@@ -364,6 +383,26 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 Log.w(TAG, "Cannot save the model choice", error)
             }
+        }
+    }
+
+    /**
+     * Cohere Transcribe 2 Nano (D-1341): an installed model becomes the choice for new meetings; a missing or failed one
+     * starts its own download (the press is the consent), and it is chosen only by a later press, never by itself.
+     */
+    private fun chooseCohereNano() {
+        val status = state.value.cohereNano ?: return
+        when {
+            status == ModelStatusUi.Ready -> viewModelScope.launch {
+                try {
+                    ports.chooseSpeech(SpeechModel.COHERE_NANO)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                    Log.w(TAG, "Cannot save the model choice", error)
+                }
+            }
+            status.canOpenDownload -> ports.downloadCohereNano()
         }
     }
 
@@ -420,4 +459,21 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             is ModelStatus.Failed -> ModelStatusUi.Failed
         }
     }
+}
+
+private fun speechUi(model: SpeechModel): SpeechModelUi = when (model) {
+    SpeechModel.INCLUDED -> SpeechModelUi.INCLUDED
+    SpeechModel.PARAKEET -> SpeechModelUi.PARAKEET
+    SpeechModel.COHERE_NANO -> SpeechModelUi.COHERE_NANO
+}
+
+/** Cohere Transcribe 2 Nano's row status; null hides its actions on a phone that cannot run it. */
+private fun cohereRow(status: CohereNanoStatus): ModelStatusUi? = when (status) {
+    CohereNanoStatus.Unavailable -> null
+    CohereNanoStatus.Checking -> ModelStatusUi.Checking
+    CohereNanoStatus.NotDownloaded -> ModelStatusUi.NotDownloaded
+    is CohereNanoStatus.Downloading -> ModelStatusUi.Downloading(status.percent)
+    is CohereNanoStatus.Verifying -> ModelStatusUi.Checking
+    CohereNanoStatus.Ready -> ModelStatusUi.Ready
+    is CohereNanoStatus.Failed -> ModelStatusUi.Failed
 }

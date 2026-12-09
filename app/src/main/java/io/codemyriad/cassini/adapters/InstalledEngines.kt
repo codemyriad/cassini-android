@@ -6,16 +6,21 @@ import android.os.Process
 import android.util.Log
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
+import io.codemyriad.cassini.core.requireUser
 import io.codemyriad.cassini.engine.asr.ParakeetFiles
 import io.codemyriad.cassini.engine.decode.AudioDecoder
+import io.codemyriad.cassini.engine.job.AudioSource
+import io.codemyriad.cassini.engine.job.CohereRecognizers
 import io.codemyriad.cassini.engine.job.DecoderAudioSource
 import io.codemyriad.cassini.engine.job.JobEngines
 import io.codemyriad.cassini.engine.job.JobEnvironment
 import io.codemyriad.cassini.engine.job.OpusEncoders
 import io.codemyriad.cassini.engine.job.ParakeetRecognizers
+import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 import io.codemyriad.cassini.engine.job.SortformerDiarizers
 import io.codemyriad.cassini.engine.job.VoiceprintPrints
 import io.codemyriad.cassini.inAppLanguage
@@ -47,6 +52,53 @@ object InstalledEngines {
         }),
         audio = DecoderAudioSource(AudioDecoder(context.contentResolver, cache)),
         encoders = OpusEncoders(),
+    )
+
+    /**
+     * Cohere Transcribe 2 Nano's recognizers (D-1341) over the installed GGUF, checked against its pins before its first
+     * load, with the speech detector when installed. A missing model fails the job as MODEL; the user downloads it again
+     * from Settings, never through a job's consent.
+     */
+    fun cohere(
+        modelRoot: File,
+        check: (ModelDescriptor) -> Unit,
+        profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
+        replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
+        scratchDir: File? = null,
+    ): CohereRecognizers = CohereRecognizers(
+        model = {
+            check(ModelCatalog.COHERE_NANO)
+            requireUser(ModelCatalog.COHERE_NANO.ready(modelRoot), Failure.MODEL)
+            only(ModelCatalog.COHERE_NANO, modelRoot)
+        },
+        detector = { detector(modelRoot, check) },
+        warn = { message -> Log.w(TAG, message) },
+        profile = profile,
+        replay = replay,
+        scratchDir = scratchDir,
+    )
+
+    /** [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352); the other seams stay Parakeet's. */
+    @Suppress("LongParameterList")
+    fun withCohere(
+        engines: JobEngines,
+        modelRoot: File,
+        check: (ModelDescriptor) -> Unit,
+        profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
+        audioFile: File? = null,
+        scratchDir: File? = null,
+    ): JobEngines = JobEngines(
+        recognizers = cohere(
+            modelRoot = modelRoot,
+            check = check,
+            profile = profile,
+            replay = audioFile?.let { file -> { samples, sink -> replayPrefix(engines.audio, file, samples, sink) } },
+            scratchDir = scratchDir,
+        ),
+        diarizers = engines.diarizers,
+        prints = engines.prints,
+        audio = engines.audio,
+        encoders = engines.encoders,
     )
 
     /** Parakeet's four files, as 0.1.0 `InstalledModels.parakeet` named them. */
@@ -135,3 +187,21 @@ object InstalledEngines {
 
     private const val TAG = "CassiniJob"
 }
+
+private fun replayPrefix(source: AudioSource, file: File, samples: Long, sink: (FloatArray, Int) -> Unit) {
+    if (samples == 0L) return
+    var remaining = samples
+    try {
+        source.stream(file, 0L, { block, count ->
+            val size = minOf(remaining, count.toLong()).toInt()
+            sink(block, size)
+            remaining -= size
+            if (remaining == 0L) throw PrefixComplete()
+        }, { _, _ -> })
+    } catch (_: PrefixComplete) {
+        // Reached the saved sample boundary.
+    }
+    if (remaining != 0L) throw RecognitionCheckpointMismatch("Source ended before saved Cohere progress")
+}
+
+private class PrefixComplete : RuntimeException()

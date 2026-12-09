@@ -296,6 +296,33 @@ class SettingsBehaviourTest {
         }
     }
 
+    @Test fun cohereNanoOffersItsDownloadAndExplainsItsTradeoffs() {
+        // D-1341: an optional third model; Download sends the choice, which the ViewModel turns into its download.
+        val events = mutableListOf<SettingsEvent>()
+        setThemed {
+            SettingsScreen(BoardFixtures.settings, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION)
+        }
+        rule.onNodeWithText("Cohere Transcribe 2 Nano").assertExists()
+        rule.onNode(hasText("Compared with Parakeet Ultra", substring = true)).assertExists()
+        rule.onNode(hasText("Download") and hasClickAction()).performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(listOf(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO)), events) }
+    }
+
+    @Test fun cohereNanoIsUnavailableWhereThePhoneCannotRunIt() {
+        val events = mutableListOf<SettingsEvent>()
+        val state = BoardFixtures.settings.copy(cohereNano = null)
+        setThemed { SettingsScreen(state, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onNode(hasText("Cohere Transcribe 2 Nano") and hasText("Unavailable")).assertIsNotEnabled()
+    }
+
+    @Test fun anInstalledCohereNanoCanBeChosen() {
+        val events = mutableListOf<SettingsEvent>()
+        val state = BoardFixtures.settings.copy(cohereNano = ModelStatusUi.Ready)
+        setThemed { SettingsScreen(state, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onNodeWithText("Cohere Transcribe 2 Nano").performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(listOf(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO)), events) }
+    }
+
     @Test fun aModelRowReadsItsStatusWithItsName() {
         setThemed { SettingsScreen(BoardFixtures.settings, onEvent = {}, initialPage = SettingsPage.TRANSCRIPTION) }
         rule.onNode(hasText("Whistle") and hasText("Built in")).assertExists()

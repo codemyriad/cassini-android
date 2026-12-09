@@ -57,7 +57,13 @@ class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactor
             throw UserFacingException(Failure.INCLUDED_UNAVAILABLE).apply { initCause(error) }
         }
         val source = catalogue.jobStorage.audioFile(noteId)
-        val engines = graph.jobEngines(model, source, catalogue.jobStorage.whistleSegmentCache(noteId))
+        val cohereFinalProfile = graph.settings.cohereFinalProfile.first()
+        val engines = graph.jobEngines(
+            model,
+            source,
+            catalogue.jobStorage.whistleSegmentCache(noteId),
+            cohereFinalProfile = cohereFinalProfile,
+        )
         val choices = graph.settings.speakerChoices.first()
         val job = TranscriptionJob(
             noteId,
@@ -68,6 +74,7 @@ class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactor
             graph.jobEnvironment,
             model,
             autoNameVoices = choices.autoName,
+            cohereFinalProfile = cohereFinalProfile,
         )
         return object : ProcessingJob {
             override val noteId: String = noteId

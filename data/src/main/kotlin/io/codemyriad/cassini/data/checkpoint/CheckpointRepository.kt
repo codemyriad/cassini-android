@@ -99,7 +99,6 @@ class CheckpointRepository(
     }
 
     private fun savedModel(noteId: String): String {
-        val included = SpeechModel.INCLUDED.identity
         val file = File(work(noteId), WorkFiles.CHECKPOINT)
         val saved = try {
             if (WorkFiles.exists(file)) JSONObject(WorkFiles.read(file)).optString("model") else null
@@ -107,7 +106,12 @@ class CheckpointRepository(
             Log.w("CassiniCheckpoint", "Cannot read saved model identity", error)
             null // The full checkpoint validator reports corruption; it never opens an engine.
         }
-        return if (saved != null && SpeechModel.current(saved) == included) included else ModelCatalog.PARAKEET_REVISION
+        // A known engine's identity (Whistle, Cohere Transcribe 2 Nano or Parakeet) stays; anything else is Parakeet's.
+        return if (saved != null && SpeechModel.identityOrNull(saved) != null) {
+            SpeechModel.current(saved)
+        } else {
+            ModelCatalog.PARAKEET_REVISION
+        }
     }
 
     /**

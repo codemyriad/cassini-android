@@ -15,10 +15,23 @@ import java.io.File
 import java.security.MessageDigest
 
 /** `recognition`: decode time so far and the incremental transcript's window. */
-data class RecognitionState(val inferenceMs: Long, val chunks: IncrementalState, val whistle: WhistleResume? = null)
+data class RecognitionState(
+    val inferenceMs: Long,
+    val chunks: IncrementalState,
+    val whistle: WhistleResume? = null,
+    val cohere: CohereResume? = null,
+)
 
 /** Whistle rebuilds native state from the exact source prefix; [finished] also replays the true EOF flush. */
 data class WhistleResume(val pipeline: String, val finished: Boolean, val pcmSha256: String)
+
+/** Cohere resumable finalization progress: finalized group count, completion flag, and offline language label. */
+data class CohereResume(
+    val profile: String,
+    val finished: Boolean,
+    val completedGroups: Int,
+    val language: String,
+)
 
 /** `encoder`: the Ogg clock, the unencoded tail and the last two encoded frames of the resumable Opus encoder. */
 @Suppress("LongParameterList") // One property per checkpoint member.
@@ -310,6 +323,18 @@ data class CheckpointState(
             } else {
                 null
             },
+            if (json.has("cohere")) {
+                json.getJSONObject("cohere").let {
+                    CohereResume(
+                        it.getString("profile"),
+                        it.getBoolean("finished"),
+                        it.getInt("completedGroups"),
+                        it.getString("language"),
+                    )
+                }
+            } else {
+                null
+            },
         )
 
         /** `recognition`, without its first [logged] words, which are in `words.log`. */
@@ -324,6 +349,14 @@ data class CheckpointState(
                         .put("finished", it.finished)
                         .put("pcmSha256", it.pcmSha256)
                     put("whistle", marker)
+                }
+                recognition.cohere?.let {
+                    val marker = JSONObject()
+                        .put("profile", it.profile)
+                        .put("finished", it.finished)
+                        .put("completedGroups", it.completedGroups)
+                        .put("language", it.language)
+                    put("cohere", marker)
                 }
             }
         }

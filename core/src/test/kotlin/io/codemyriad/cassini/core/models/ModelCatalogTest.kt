@@ -45,9 +45,36 @@ class ModelCatalogTest {
 
     @Test fun theSpeechModelOfThisBuildHasAName() {
         assertEquals(
-            mapOf(ModelCatalog.PARAKEET_MODEL_ID to "Parakeet Ultra", "whistle" to "Whistle"),
+            mapOf(
+                ModelCatalog.PARAKEET_MODEL_ID to "Parakeet Ultra",
+                "whistle" to "Whistle",
+                "CohereLabs/cohere-transcribe-2.0-nano" to "Cohere Transcribe 2 Nano",
+            ),
             ModelCatalog.SPEECH_MODEL_NAMES,
         )
+    }
+
+    @Test fun cohereNanoIsTheLiveDistQ4KMArtifact() {
+        // cassini-ux contract/MODELS.md (D-1338): the transcribe.cpp `cohere_v2` GGUF, never Cassini Live's 8e1c4f48.
+        val nano = ModelCatalog.COHERE_NANO
+        assertEquals("cohere-transcribe-2-nano-q4km-v1", nano.id)
+        assertEquals("96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81", nano.sourceSha256)
+        assertEquals("models/cohere-transcribe-2-nano-q4km-v1/${nano.sourceSha256}", nano.directory)
+        val file = nano.artifacts.single()
+        assertEquals("cohere-transcribe-2.0-nano-Q4_K_M.gguf", file.name)
+        assertEquals(334728224L, file.size)
+        assertEquals(nano.sourceSha256, file.sha256)
+        val download = file.download!!
+        assertEquals(297453684L, download.size)
+        assertEquals("6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7", download.sha256)
+        assertEquals(
+            "https://dist.gocassini.com/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/" +
+                "cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst",
+            download.url,
+        )
+        assertEquals(297453684L, ModelCatalog.cohereNanoBytes)
+        // Optional: never part of the consented download.
+        assertTrue(nano !in ModelCatalog.consented)
     }
 
     @Test fun theDetectorAndSpeakerModelsLiveInTheirOwnDirectories() {

@@ -6,7 +6,6 @@ import androidx.core.app.NotificationManagerCompat
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.ModelPlan
-import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.models.ModelStatus
 import io.codemyriad.cassini.data.notes.ImportOutcome
@@ -72,7 +71,7 @@ class NoticeCenter(private val graph: AppGraph, context: Context, val imports: I
 
     private val consented: Flow<Boolean> =
         combine(settings.speechConsentAt, graph.models.status, graph.speech.state) { consentAt, status, speech ->
-            speech.selected == SpeechModel.INCLUDED || consentAt != null || status[ModelPart.SPEECH] == ModelStatus.Ready
+            !speech.selected.needsParakeet || consentAt != null || status[ModelPart.SPEECH] == ModelStatus.Ready
         }
 
     private val encoder: Flow<Pair<Boolean, Boolean>> =

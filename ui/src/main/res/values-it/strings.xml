@@ -507,6 +507,8 @@
     <string name="ui_experimental_note">Queste funzioni sono anteprime. Potrebbero cambiare, smettere di funzionare o sparire in una versione futura.</string>
     <string name="ui_experimental_voice_recorder">Registratore vocale</string>
     <string name="ui_experimental_voice_recorder_subtitle">Copia le registrazioni dal tuo registratore vocale Bluetooth e gli rimanda le trascrizioni.</string>
+    <string name="ui_experimental_cohere_context">Contesto selettivo Cohere</string>
+    <string name="ui_experimental_cohere_context_subtitle">Usa il profilo cohere-final-v1 per unire brevi tratti di parlato vicini prima della trascrizione.</string>
     <string name="ui_experimental_switch_subtitle">Disattivale per nascondere questa pagina e spegnere tutte le funzioni sperimentali. Le riunioni e la cronologia del registratore restano.</string>
     <plurals name="ui_experimental_taps_away">
         <item quantity="one">Ancora %1$s tocco per le funzioni sperimentali</item>

@@ -83,4 +83,7 @@ sealed interface SettingsEvent {
 
     /** "Voice recorder" in Experimental features. */
     data class VoiceRecorder(val enabled: Boolean) : SettingsEvent
+
+    /** Cohere selective context final profile (`cohere-final-v1` vs `cohere-vad-final-v1`, D-1352). */
+    data class CohereContextProfile(val enabled: Boolean) : SettingsEvent
 }

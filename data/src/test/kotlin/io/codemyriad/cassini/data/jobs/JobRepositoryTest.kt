@@ -87,7 +87,7 @@ class JobRepositoryTest {
             jobs,
             h.ports,
         ) { h.now }
-        val ids = notes(2)
+        val ids = notes(SpeechModel.entries.size)
         for ((index, original) in SpeechModel.entries.withIndex()) {
             val id = ids[index]
             choice = original
