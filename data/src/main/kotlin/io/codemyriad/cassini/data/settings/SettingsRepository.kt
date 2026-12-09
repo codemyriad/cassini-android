@@ -169,7 +169,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     /** Selected Cohere final transcription profile (D-1352); defaults to `cohere-vad-final-v1`. */
     val cohereFinalProfile: Flow<CohereFinalProfile> = preferences.map { prefs ->
-        CohereFinalProfile.of(prefs[Keys.COHERE_FINAL_PROFILE]) ?: CohereFinalProfile.DEFAULT
+        CohereFinalProfile.select(prefs[Keys.COHERE_FINAL_PROFILE])
     }.distinctUntilChanged()
 
     suspend fun setCohereFinalProfile(profile: CohereFinalProfile) = set(Keys.COHERE_FINAL_PROFILE, profile.id)

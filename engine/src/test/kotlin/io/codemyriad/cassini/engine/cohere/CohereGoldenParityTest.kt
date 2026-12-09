@@ -3,6 +3,7 @@ package io.codemyriad.cassini.engine.cohere
 import io.codemyriad.cassini.core.asr.CohereFinal
 import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.CohereSpan
+import io.codemyriad.cassini.core.asr.TrackPlacement
 import io.codemyriad.cassini.core.audio.WavDecoder
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.models.ModelCatalog
@@ -15,8 +16,9 @@ import java.io.RandomAccessFile
 import java.security.MessageDigest
 
 /**
- * Golden parity test against the pinned GNOME `cohere-final-v1` fixtures
- * (`codemyriad/cassini-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9/tests/fixtures/cohere-final-v1`).
+ * Golden parity test against the pinned `cohere-final-v1` fixtures, promoted from
+ * `codemyriad/cassini-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9/tests/fixtures/cohere-final-v1` into cassini-ux
+ * `vectors/transcription-parity/cohere-final-v1/` (D-1353) and vendored in `third_party/cassini-ux` (D-1357).
  *
  * Always verifies the pinned WAV/VAD/model hashes and replays the exact reference `italian.wav` audio through
  * [CohereFinalPipeline] for both `cohere-vad-final-v1` and `cohere-final-v1`, comparing the exact final language
@@ -24,8 +26,8 @@ import java.security.MessageDigest
  */
 class CohereGoldenParityTest {
     private fun fixtureDir(): File {
-        val dir = File("../third_party/cassini-gnome/cohere-final-v1")
-        assertTrue("Pinned GNOME cohere-final-v1 fixtures missing at $dir", dir.isDirectory)
+        val dir = File("../third_party/cassini-ux/vectors/transcription-parity/cohere-final-v1")
+        assertTrue("Pinned cassini-ux cohere-final-v1 vectors missing at $dir", dir.isDirectory)
         return dir
     }
 
@@ -97,7 +99,7 @@ class CohereGoldenParityTest {
                 when (samples.size) {
                     28_672 -> expectedWords.take(3)
                     else -> expectedWords.drop(3).map { w ->
-                        val offsetMs = CohereFinal.wordMs(0.0, span2.startSample)
+                        val offsetMs = TrackPlacement.wordMs(0.0, span2.startSample)
                         w.copy(startMs = maxOf(0L, w.startMs - offsetMs), endMs = maxOf(0L, w.endMs - offsetMs))
                     }
                 }

@@ -144,6 +144,61 @@
       "source": "strings/strings.json",
       "sha256": "cc7f524aec1412619802c147bef25d4d4e7442b6cf4d2a98beb6bab00877dfe9",
       "commit": "9288b4a53cd25e29f5bca3aaad64c884ad5445c6"
+    },
+    "vectors/transcription-parity/README.md": {
+      "source": "vectors/transcription-parity/README.md",
+      "sha256": "e50700b3163759346066f840d521d411a2b53f0b9dfeb1c10f190808d5d6d53d",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/SHA256SUMS": {
+      "source": "vectors/transcription-parity/SHA256SUMS",
+      "sha256": "b343e2b6f077d5be04daea3b3376f58db803b6ef97e0b73ab595a9d277fd727a",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/cohere-policy-vectors.json": {
+      "source": "vectors/transcription-parity/cohere-policy-vectors.json",
+      "sha256": "85cba697c8e6b332abdff929501d1519fc48a855906b8239ada1968c4845af40",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/formatting-and-language-vectors.json": {
+      "source": "vectors/transcription-parity/formatting-and-language-vectors.json",
+      "sha256": "3a9e5805454928ee2fd85bd97176f4dac3ce755dd83ab6474181770d58de94f0",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/parakeet-policy-vectors.json": {
+      "source": "vectors/transcription-parity/parakeet-policy-vectors.json",
+      "sha256": "97f4e8e9b361f4903ef50ccd5b18e613dc51500cfff63dbe29563eac00da0516",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/vad-and-silence-vectors.json": {
+      "source": "vectors/transcription-parity/vad-and-silence-vectors.json",
+      "sha256": "6cb73d6d4d06d0fe72800aef5f8c9b1e957e71c84c624e21f69764bf89ce5e6b",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/whistle-policy-vectors.json": {
+      "source": "vectors/transcription-parity/whistle-policy-vectors.json",
+      "sha256": "9787be9f7be64cc92a4e9f0e9749a32df6e579e19a9528932a2e457c6029aa5f",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/cohere-final-v1/policy.json": {
+      "source": "vectors/transcription-parity/cohere-final-v1/policy.json",
+      "sha256": "ea6f312089f3058438aa37012f0e553335096efa476d788dfb693c38188968c5",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/cohere-final-v1/italian.wav": {
+      "source": "vectors/transcription-parity/cohere-final-v1/italian.wav",
+      "sha256": "6575c10f6d9525512c1baee698ccd34e025deb22467b62067dfe754e69870b2e",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "vectors/transcription-parity/cohere-final-v1/italian-final.json": {
+      "source": "vectors/transcription-parity/cohere-final-v1/italian-final.json",
+      "sha256": "d1f3dece0dfe95bd746cbea175da1572d2a5159954f7e60b85a0618a1d257c91",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
+    },
+    "contract/TRANSCRIPTION-PARITY.md": {
+      "source": "contract/TRANSCRIPTION-PARITY.md",
+      "sha256": "33c49e9cc59159f4bf4c39b9037a4913745b07f5815d6ff8f2acf6cc1cb01310",
+      "commit": "0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b"
     }
   }
 }

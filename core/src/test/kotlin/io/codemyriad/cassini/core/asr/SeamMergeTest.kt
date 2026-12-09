@@ -121,10 +121,18 @@ class SeamMergeTest {
         assertEquals(listOf("first", "it's,", "after"), merge(acc, next, 9500, 500).map { it.text })
     }
 
-    @Test fun keepsStableSourceOrderForEqualStarts() {
-        val acc = listOf(w("old", 9800, 10000))
-        val next = listOf(w("new", 9800, 9900))
-        assertEquals(listOf(acc[0], next[0]), merge(acc, next, 9500, 500))
+    @Test fun ordersEqualStartsByEndThenSource() {
+        // Stable timeline order (startMs, endMs): cassini-ux TRANSCRIPTION-PARITY.md section 3.2.
+        val acc = listOf(w("old", 9800, 10000), w("same", 10100, 10200))
+        val next = listOf(w("new", 9800, 9900), w("again", 10100, 10200))
+        assertEquals(listOf(next[0], acc[0], acc[1], next[1]), merge(acc, next, 9500, 500))
+    }
+
+    @Test fun keepsDistinctRepetitionsWithoutTimeInCommon() {
+        // A lone pair 200 ms apart with no overlap is two words, not one word heard twice (D-1353 vectors).
+        val acc = listOf(w("before", 9000, 9400), w("yes", 9700, 9800))
+        val next = listOf(w("yes", 9900, 10000), w("after", 10100, 10300))
+        assertEquals(listOf("before", "yes", "yes", "after"), merge(acc, next, 9500, 500).map { it.text })
     }
 
     @Test fun firstWindowVerbatim() {

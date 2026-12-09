@@ -25,13 +25,25 @@ data class RecognitionState(
 /** Whistle rebuilds native state from the exact source prefix; [finished] also replays the true EOF flush. */
 data class WhistleResume(val pipeline: String, val finished: Boolean, val pcmSha256: String)
 
-/** Cohere resumable finalization progress: finalized group count, completion flag, and offline language label. */
+/**
+ * Cohere resumable finalization progress: finalized group count, completion flag, offline language label, and the
+ * canonical PCM decoding pipeline version that produced the checkpointed spans.
+ */
 data class CohereResume(
     val profile: String,
     val finished: Boolean,
     val completedGroups: Int,
     val language: String,
-)
+    val pcmVersion: Int = CURRENT_PCM_VERSION,
+) {
+    companion object {
+        /** Checkpoints written before Stage 1 FIR 48 kHz decoding omitted `pcmVersion`. */
+        const val LEGACY_PCM_VERSION = 1
+
+        /** Stage 1 canonical PCM decoding pipeline (48 kHz FIR resampler, parity contract D-1357). */
+        const val CURRENT_PCM_VERSION = 2
+    }
+}
 
 /** `encoder`: the Ogg clock, the unencoded tail and the last two encoded frames of the resumable Opus encoder. */
 @Suppress("LongParameterList") // One property per checkpoint member.
@@ -330,6 +342,7 @@ data class CheckpointState(
                         it.getBoolean("finished"),
                         it.getInt("completedGroups"),
                         it.getString("language"),
+                        it.optInt("pcmVersion", CohereResume.LEGACY_PCM_VERSION),
                     )
                 }
             } else {
@@ -356,6 +369,7 @@ data class CheckpointState(
                         .put("finished", it.finished)
                         .put("completedGroups", it.completedGroups)
                         .put("language", it.language)
+                        .put("pcmVersion", it.pcmVersion)
                     put("cohere", marker)
                 }
             }

@@ -56,7 +56,9 @@ import io.codemyriad.cassini.data.recorder.RecorderStore
 import io.codemyriad.cassini.data.settings.ExperimentalChoices
 import io.codemyriad.cassini.data.settings.SettingsRepository
 import io.codemyriad.cassini.data.voices.VoiceRepository
+import io.codemyriad.cassini.engine.decode.AudioDecoder
 import io.codemyriad.cassini.engine.job.BatterySource
+import io.codemyriad.cassini.engine.job.DecoderAudioSource
 import io.codemyriad.cassini.engine.job.JobEngines
 import io.codemyriad.cassini.engine.job.JobEnvironment
 import io.codemyriad.cassini.engine.job.JobStorage
@@ -292,6 +294,8 @@ class AppGraph(context: Context, val config: Config) {
                 profile = { cohereFinalProfile },
                 audioFile = file,
                 scratchDir = segmentCacheFile?.parentFile?.takeIf { it.isDirectory || it.mkdirs() },
+                // Stage 1 canonical PCM: decode from the origin through the desktop 48 kHz FIR, as Whistle does.
+                audio = DecoderAudioSource(AudioDecoder(app.contentResolver, paths.cache, included = true)),
             )
         } else {
             requireUser(speech.included.await(), Failure.INCLUDED_UNAVAILABLE)

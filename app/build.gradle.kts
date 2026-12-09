@@ -160,7 +160,7 @@ android {
         // committed. The private meeting clips (tools/private-fixtures) go into the :bench APK only.
         getByName("androidTest") {
             assets.directories.add(rootDir.resolve("fixtures/audio").path)
-            assets.directories.add(rootDir.resolve("third_party/cassini-gnome").path)
+            assets.directories.add(rootDir.resolve("third_party/cassini-ux/vectors/transcription-parity").path)
         }
         // The loopback network configuration and the test files provider of the instrumented build types
         // (src/instrumented).

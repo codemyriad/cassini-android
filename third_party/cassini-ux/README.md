@@ -55,3 +55,9 @@ D-1338: the live Cohere Transcribe 2 Nano Q4_K_M pin), pinned in its own `UPSTRE
 `status: "draft"` (awaiting copy review). `scripts/generate-cohere-strings.py` generates `cohere_nano.xml` in all six
 languages: the model's name, its short description and the tradeoff line against Parakeet Ultra in Settings ›
 Transcription.
+
+`vectors/transcription-parity/` (D-1357) is the D-1353 cross-app transcription parity vector set at cassini-ux
+`0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b`, each file pinned in its own `UPSTREAM.json` entry. It replaces the
+`third_party/cassini-gnome/cohere-final-v1` pin: cassini-ux promoted those three fixtures unchanged into
+`cohere-final-v1/`. `TranscriptionParityVectorTest`, `CohereFinalTest`, `CohereGoldenParityTest` and the
+`CohereFinalParityDeviceTest` assets read it; `docs/transcription-parity.md` is the audit.

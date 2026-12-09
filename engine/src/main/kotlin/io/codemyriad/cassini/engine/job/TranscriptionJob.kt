@@ -14,6 +14,7 @@ import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
 import io.codemyriad.cassini.core.format.OggOpus
+import io.codemyriad.cassini.core.format.QuotePairing
 import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
@@ -631,7 +632,9 @@ class TranscriptionJob(
     private fun attribute(decoded: Decoded): Draft {
         checkActive()
         val names = storage.closeNames(noteId)
-        val transcript = SpeakerMerges.apply(decoded.transcript, names.merges)
+        // D47 quote pairing runs at write time on the final speaker runs, after the recognizer's language label
+        // (cassini-ux TRANSCRIPTION-PARITY.md section 4.3, Stage 6).
+        val transcript = QuotePairing.apply(SpeakerMerges.apply(decoded.transcript, names.merges))
         val turns = decoded.turns
         checkActive()
         val recognitionProfile = effectiveCohereProfile(decoded).takeIf { speechModel == SpeechModel.COHERE_NANO }

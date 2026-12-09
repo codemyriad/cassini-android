@@ -254,4 +254,29 @@ class CheckpointStateTest {
         val window = CheckpointState.json(IncrementalState(0, 0, samples, emptyList()))
         assertThrows(IllegalArgumentException::class.java) { CheckpointState.incremental(window) }
     }
+
+    @Test fun cohereResumeRoundTripsPcmVersionAndDefaultsLegacyCheckpoints() {
+        val current = RecognitionState(
+            inferenceMs = 42L,
+            chunks = IncrementalState(16_000L, 16_000L, FloatArray(0), words),
+            cohere = CohereResume(
+                profile = "cohere-vad-final-v1",
+                finished = false,
+                completedGroups = 1,
+                language = "en",
+                pcmVersion = CohereResume.CURRENT_PCM_VERSION,
+            ),
+        )
+        val encoded = JSONObject(CheckpointState.json(current).toString())
+        assertEquals(CohereResume.CURRENT_PCM_VERSION, encoded.getJSONObject("cohere").getInt("pcmVersion"))
+        assertEquals(current.cohere, CheckpointState.recognition(encoded).cohere)
+
+        val legacy = JSONObject(encoded.toString()).apply {
+            getJSONObject("cohere").remove("pcmVersion")
+        }
+        assertEquals(
+            current.cohere?.copy(pcmVersion = CohereResume.LEGACY_PCM_VERSION),
+            CheckpointState.recognition(legacy).cohere,
+        )
+    }
 }

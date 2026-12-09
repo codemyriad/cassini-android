@@ -11,13 +11,14 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Portable policy vectors and offline language labeling conformance tests for D-1352
- * (pinned to `codemyriad/cassini-gnome` commit `c555771345984cd1cd4d2a4b66906658ea5324e9`).
+ * Portable policy vectors and offline language labeling conformance tests for D-1352: the
+ * `codemyriad/cassini-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9` fixtures as cassini-ux promoted them into
+ * `vectors/transcription-parity/cohere-final-v1/` (D-1353), vendored in `third_party/cassini-ux` (D-1357).
  */
 class CohereFinalTest {
     private fun fixtureDir(): File {
-        val dir = File("../third_party/cassini-gnome/cohere-final-v1")
-        assertTrue("Pinned GNOME cohere-final-v1 fixtures missing at $dir", dir.isDirectory)
+        val dir = File("../third_party/cassini-ux/vectors/transcription-parity/cohere-final-v1")
+        assertTrue("Pinned cassini-ux cohere-final-v1 vectors missing at $dir", dir.isDirectory)
         return dir
     }
 
@@ -26,19 +27,17 @@ class CohereFinalTest {
 
     @Test
     fun pinnedFixturesMatchUpstreamManifest() {
-        val dir = fixtureDir()
-        val pin = JSONObject(File(dir, "UPSTREAM.json").readText())
-        assertEquals("codemyriad/cassini-gnome", pin.getString("repository"))
-        assertEquals("c555771345984cd1cd4d2a4b66906658ea5324e9", pin.getString("commit"))
-
-        val files = pin.getJSONObject("files")
-        for (name in files.keys()) {
-            val expected = files.getJSONObject(name).getString("sha256")
-            val actual = sha256(File(dir, name).readBytes())
-            assertEquals("Fixture $name hash mismatch", expected, actual)
+        // The D-1353 vectors promote the cassini-gnome@c5557713 fixtures byte for byte into cassini-ux (D-1357).
+        val vendor = File("../third_party/cassini-ux")
+        val files = JSONObject(File(vendor, "UPSTREAM.json").readText()).getJSONObject("files")
+        for (name in listOf("policy.json", "italian.wav", "italian-final.json")) {
+            val entry = files.getJSONObject("vectors/transcription-parity/cohere-final-v1/$name")
+            val actual = sha256(File(fixtureDir(), name).readBytes())
+            assertEquals("Fixture $name hash mismatch", entry.getString("sha256"), actual)
         }
 
-        val lidPin = pin.getJSONObject("languageModel").getString("sha256")
+        val formatting = File(vendor, "vectors/transcription-parity/formatting-and-language-vectors.json")
+        val lidPin = JSONObject(formatting.readText()).getString("lidAssetSha256")
         assertEquals(CohereLanguage.PIN, lidPin)
         val lidBytes = CohereLanguage::class.java
             .getResourceAsStream(CohereLanguage.RESOURCE_PATH)!!
