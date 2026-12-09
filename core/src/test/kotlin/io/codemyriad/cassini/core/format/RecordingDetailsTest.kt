@@ -76,4 +76,47 @@ class RecordingDetailsTest {
         assertEquals(false, sep.getBoolean("reused"))
         assertNull(sep.opt("reason"))
     }
+
+    @Test
+    fun applyWritingDownReplacesStaleFieldsAndClearRemovesCohereWritingDownOnly() {
+        val manifest = JSONObject()
+            .put("meeting", JSONObject().put("id", "mtg_11111111-1111-1111-1111-111111111111").put("title", "Retest"))
+            .put("speakers", JSONArray())
+
+        RecordingDetails.applyWritingDown(
+            manifest,
+            WritingDownFacts(
+                wallDurationMs = 500L,
+                resumed = false,
+                recognitionProfile = CohereFinalProfile.CONTEXT_FINAL,
+                diarizationRan = false,
+                speakersFound = 0,
+            ),
+        )
+        val meeting = manifest.getJSONObject("x").getJSONObject("codemyriad.io").getJSONObject("meeting")
+        meeting.getJSONObject("recordingDetails").getJSONObject("writingDown").put("staleField", "remove-me")
+        meeting.put("moments", JSONArray().put(JSONObject().put("atMs", 100)))
+
+        // Re-applying Cohere writingDown replaces the writingDown object (no stale fields survive).
+        RecordingDetails.applyWritingDown(
+            manifest,
+            WritingDownFacts(
+                wallDurationMs = 900L,
+                resumed = true,
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
+                diarizationRan = true,
+                speakersFound = 1,
+            ),
+        )
+        val replaced = meeting.getJSONObject("recordingDetails").getJSONObject("writingDown")
+        assertTrue(!replaced.has("staleField"))
+        assertEquals(CohereFinal.DEFAULT, replaced.getString("recognitionProfile"))
+        assertEquals(900L, replaced.getLong("wallDurationMs"))
+
+        // Re-transcribing with a non-Cohere engine clears stale Cohere writingDown while keeping moments intact.
+        RecordingDetails.clearCohereWritingDown(manifest)
+        assertNull(RecordingDetails.recognitionProfile(manifest))
+        assertNull(meeting.optJSONObject("recordingDetails"))
+        assertEquals(1, meeting.getJSONArray("moments").length())
+    }
 }

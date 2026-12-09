@@ -12,6 +12,7 @@ import io.codemyriad.cassini.core.asr.whistle.WhistleSpeechGate
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.models.SpeechModel
+import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 
 /** Result of finalizing one track through [CohereFinalPipeline]. */
 data class CohereFinalResult(
@@ -55,7 +56,7 @@ object CohereFinalPipeline {
      * [decodeRaw] runs `transcribe.cpp` (`VERBATIM`, word timestamps, `language = null`, zero padding = 0)
      * and returns segment-relative words.
      */
-    @Suppress("LongParameterList", "LongMethod")
+    @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
     fun finalizeTrack(
         originalSpans: List<CohereSpan>,
         readSlice: (startSample: Long, endSample: Long) -> FloatArray,
@@ -77,7 +78,9 @@ object CohereFinalPipeline {
             CohereFinalProfile.VAD_FINAL -> originalSpans.map { listOf(it) }
             CohereFinalProfile.CONTEXT_FINAL -> CohereFinal.groups(originalSpans, trackContext)
         }
-        require(skipGroups in 0..plannedGroups.size) { "Invalid skipGroups=$skipGroups for ${plannedGroups.size}" }
+        if (skipGroups !in 0..plannedGroups.size) {
+            throw RecognitionCheckpointMismatch("Invalid skipGroups=$skipGroups for ${plannedGroups.size}")
+        }
         val evidence = CohereLanguage.Evidence(languageProvider)
         val allWords = ArrayList<Word>(initialWords)
         if (initialWords.isNotEmpty()) evidence.addWords(0, initialWords)

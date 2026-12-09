@@ -64,6 +64,7 @@ class CohereFinalRecognizer(
     private var closed = false
     private var finalizedWords: List<Word> = emptyList()
     private var detectedLanguage: String = Transcript.UNDETERMINED
+    private var activeProfile: CohereFinalProfile = profile
     private var completedGroups = 0
     private var finished = false
 
@@ -72,8 +73,8 @@ class CohereFinalRecognizer(
         private set
     override val positionSamples: Long get() = position
     override val doneMs: Long get() = settledMs
-    override val segmentation: String =
-        "desktop Silero v6.3 SpeechGate (${SileroInputFilter.STAGE}); profile ${profile.id}"
+    override val segmentation: String
+        get() = "desktop Silero v6.3 SpeechGate (${SileroInputFilter.STAGE}); profile ${activeProfile.id}"
     override val language: String get() = detectedLanguage
 
     init {
@@ -98,10 +99,9 @@ class CohereFinalRecognizer(
         val resume = restored.cohere
         requireMatch(resume != null, "Not a Cohere checkpoint")
         val checked = checkNotNull(resume)
-        requireMatch(
-            checked.profile == profile.id,
-            "Cohere profile changed from ${checked.profile} to ${profile.id}",
-        )
+        val restoredProfile = CohereFinalProfile.of(checked.profile)
+        requireMatch(restoredProfile != null, "Unknown Cohere profile: ${checked.profile}")
+        activeProfile = checkNotNull(restoredProfile)
         inferenceMs = restored.inferenceMs
         position = restored.chunks.end
         finalizedWords = restored.chunks.words
@@ -147,7 +147,7 @@ class CohereFinalRecognizer(
                 originalSpans = spans,
                 readSlice = ::readPcmSlice,
                 decodeRaw = ::decodeSpanPcm,
-                profile = profile,
+                profile = activeProfile,
                 modelIdentity = modelIdentity,
                 cache = cache,
                 speaker = DEFAULT_SPEAKER,
@@ -227,7 +227,7 @@ class CohereFinalRecognizer(
         inferenceMs = inferenceMs,
         chunks = IncrementalState(position, position, FloatArray(0), finalizedWords),
         cohere = CohereResume(
-            profile = profile.id,
+            profile = activeProfile.id,
             finished = finished,
             completedGroups = completedGroups,
             language = detectedLanguage,

@@ -291,6 +291,7 @@ class AppGraph(context: Context, val config: Config) {
                 check = ::checkModel,
                 profile = { cohereFinalProfile },
                 audioFile = file,
+                scratchDir = segmentCacheFile?.parentFile?.takeIf { it.isDirectory || it.mkdirs() },
             )
         } else {
             requireUser(speech.included.await(), Failure.INCLUDED_UNAVAILABLE)

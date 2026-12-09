@@ -634,7 +634,7 @@ class TranscriptionJob(
         val transcript = SpeakerMerges.apply(decoded.transcript, names.merges)
         val turns = decoded.turns
         checkActive()
-        val recognitionProfile = cohereFinalProfile.takeIf { speechModel == SpeechModel.COHERE_NANO }
+        val recognitionProfile = effectiveCohereProfile(decoded).takeIf { speechModel == SpeechModel.COHERE_NANO }
         val recognition = JobProvenance.recognition(
             transcript.language,
             decoded.inferenceMs,
@@ -783,12 +783,15 @@ class TranscriptionJob(
         return Sealed(labels, draft.names)
     }
 
+    private fun effectiveCohereProfile(decoded: Decoded): CohereFinalProfile =
+        decoded.run.resumed?.recognition?.cohere?.profile?.let(CohereFinalProfile::of) ?: cohereFinalProfile
+
     private fun cohereWritingDown(decoded: Decoded, draft: Draft, speakersFound: Int): WritingDownFacts? =
         if (speechModel == SpeechModel.COHERE_NANO) {
             WritingDownFacts(
                 wallDurationMs = ((env.nanoTime() - decoded.run.began) / NANOS_PER_MS).coerceAtLeast(0L),
                 resumed = decoded.run.resumed != null,
-                recognitionProfile = cohereFinalProfile,
+                recognitionProfile = effectiveCohereProfile(decoded),
                 diarizationRan = draft.diarization != null,
                 speakersFound = speakersFound,
                 diarizationFailed = decoded.run.speakerFailure && models.ready(ModelPart.SPEAKERS),

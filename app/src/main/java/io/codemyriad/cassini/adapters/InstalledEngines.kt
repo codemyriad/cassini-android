@@ -64,6 +64,7 @@ object InstalledEngines {
         check: (ModelDescriptor) -> Unit,
         profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
         replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
+        scratchDir: File? = null,
     ): CohereRecognizers = CohereRecognizers(
         model = {
             check(ModelCatalog.COHERE_NANO)
@@ -74,21 +75,25 @@ object InstalledEngines {
         warn = { message -> Log.w(TAG, message) },
         profile = profile,
         replay = replay,
+        scratchDir = scratchDir,
     )
 
     /** [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352); the other seams stay Parakeet's. */
+    @Suppress("LongParameterList")
     fun withCohere(
         engines: JobEngines,
         modelRoot: File,
         check: (ModelDescriptor) -> Unit,
         profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
         audioFile: File? = null,
+        scratchDir: File? = null,
     ): JobEngines = JobEngines(
         recognizers = cohere(
             modelRoot = modelRoot,
             check = check,
             profile = profile,
             replay = audioFile?.let { file -> { samples, sink -> replayPrefix(engines.audio, file, samples, sink) } },
+            scratchDir = scratchDir,
         ),
         diarizers = engines.diarizers,
         prints = engines.prints,

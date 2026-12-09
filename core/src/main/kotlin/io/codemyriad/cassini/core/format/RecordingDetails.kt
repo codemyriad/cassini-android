@@ -63,9 +63,7 @@ object RecordingDetails {
                 val meeting = existingUx.optJSONObject("meeting") ?: JSONObject().also { existingUx.put("meeting", it) }
                 val details = meeting.optJSONObject(KEY_RECORDING_DETAILS)
                     ?: JSONObject().also { meeting.put(KEY_RECORDING_DETAILS, it) }
-                val writingDown = details.optJSONObject(KEY_WRITING_DOWN)
-                    ?: JSONObject().also { details.put(KEY_WRITING_DOWN, it) }
-                writeFacts(writingDown, facts)
+                details.put(KEY_WRITING_DOWN, JSONObject().also { writeFacts(it, facts) })
             }
             existingUx == null -> {
                 val container = x ?: JSONObject().also { manifest.put("x", it) }
@@ -74,13 +72,24 @@ object RecordingDetails {
         }
     }
 
+    /** Clears stale Cohere `writingDown` when re-transcribing with a non-Cohere engine; preserves all other `x` data. */
+    fun clearCohereWritingDown(manifest: JSONObject) {
+        val meeting = manifest.optJSONObject("x")?.optJSONObject(X_DOMAIN)
+            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.optJSONObject("meeting")
+        val details = meeting?.optJSONObject(KEY_RECORDING_DETAILS)
+        val writingDown = details?.optJSONObject(KEY_WRITING_DOWN)
+        if (writingDown?.has(KEY_RECOGNITION_PROFILE) == true) {
+            details.remove(KEY_WRITING_DOWN)
+            if (details.length() == 0) meeting.remove(KEY_RECORDING_DETAILS)
+        }
+    }
+
     private fun writeFacts(writingDown: JSONObject, facts: WritingDownFacts) {
         writingDown.put("wallDurationMs", maxOf(0L, facts.wallDurationMs))
         writingDown.put("resumed", facts.resumed)
         writingDown.put(KEY_RECOGNITION_PROFILE, facts.recognitionProfile.id)
-        val existingSeparation = writingDown.optJSONObject(KEY_SPEAKER_SEPARATION)
-        val separation = existingSeparation?.let { JSONObject(it.toString()) } ?: JSONObject()
-        listOf("status", "modelId", "modelRevision", "speakersFound", "reused", "reason").forEach(separation::remove)
+        val separation = JSONObject()
         when {
             facts.diarizationRan -> {
                 separation.put("status", "completed")

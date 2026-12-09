@@ -691,7 +691,11 @@ data class CassiniDocument(
             val date = started ?: utc ?: start?.takeIf { it.source == MeetingTime.DATE }?.value
             comments += "DATE=${date ?: meeting.getString("createdAtUtc")}"
             if (moments != null) MarkedMoments.apply(manifest, moments)
-            if (writingDown != null) RecordingDetails.applyWritingDown(manifest, writingDown)
+            if (writingDown != null) {
+                RecordingDetails.applyWritingDown(manifest, writingDown)
+            } else {
+                RecordingDetails.clearCohereWritingDown(manifest)
+            }
             comments += bodyTags
             comments += CassiniPayload.encode(MANIFEST_PREFIX, CassiniPayload.MIME, manifest.toString()).second
             return comments to digest

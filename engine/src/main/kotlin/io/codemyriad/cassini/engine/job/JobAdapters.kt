@@ -78,16 +78,22 @@ class CohereRecognizers(
         SileroFrameVad(resolved)
     },
     private val replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
+    private val scratchDir: File? = null,
 ) : RecognizerFactory {
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
         val detectorModel = detector()
         val path = model()
+        val activeProfile = restored?.cohere?.profile?.let(CohereFinalProfile::of) ?: profile()
+        val scratch = scratchDir?.let { dir ->
+            File.createTempFile("cassini-cohere-pcm-", ".f32", dir)
+        } ?: File.createTempFile("cassini-cohere-pcm-", ".f32")
         return CohereFinalRecognizer(
             openDecoder = { CohereDecoder(path, runtime, warn = warn, expectedSha256 = expectedModelSha256) },
             openVad = { openVad(detectorModel) },
-            profile = profile(),
+            profile = activeProfile,
             callbacks = callbacks,
             cache = cache(),
+            pcmScratch = scratch,
             restored = restored,
             replay = replay,
         )
