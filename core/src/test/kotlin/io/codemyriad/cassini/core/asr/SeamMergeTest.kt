@@ -286,4 +286,22 @@ class SeamMergeTest {
         assertSame(kept, back[1])
         assertEquals(3, back.size)
     }
+
+    @Test fun shiftedCloserAnchorWithoutOverlapIsNotRejectedInFavorOfEarlierAnchor() {
+        // 26-28 s Parakeet cut (cut at 27 s): "do" overlaps earlier in the seam, while "stop" is
+        // shifted by 150 ms without overlap but sits right at the cut. Rejecting "stop" would
+        // splice at "do" and drop "not" ("do not stop" -> "do stop").
+        val acc = listOf(
+            w("do", 26_200, 26_300),
+            w("not", 26_500, 26_700),
+            w("stop", 26_900, 27_000),
+        )
+        val next = listOf(
+            w("do", 26_210, 26_310),
+            w("stop", 27_050, 27_150),
+            w("now", 27_400, 27_600),
+        )
+        val got = SeamMerge.splice(acc, next, 26_000, 2_000)
+        assertEquals(listOf("do", "not", "stop", "now"), got.map { it.text })
+    }
 }
