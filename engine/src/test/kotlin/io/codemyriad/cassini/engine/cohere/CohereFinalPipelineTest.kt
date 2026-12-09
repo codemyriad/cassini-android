@@ -9,8 +9,12 @@ import io.codemyriad.cassini.core.asr.CohereSpan
 import io.codemyriad.cassini.core.asr.CohereTrackContext
 import io.codemyriad.cassini.core.asr.FileCohereRawCache
 import io.codemyriad.cassini.core.asr.InMemoryCohereRawCache
+import io.codemyriad.cassini.core.asr.IncrementalState
 import io.codemyriad.cassini.core.asr.OwnershipWindow
 import io.codemyriad.cassini.core.asr.SampleRange
+import io.codemyriad.cassini.core.checkpoint.CheckpointState
+import io.codemyriad.cassini.core.checkpoint.CohereResume
+import io.codemyriad.cassini.core.checkpoint.RecognitionState
 import io.codemyriad.cassini.core.format.RecordingDetails
 import io.codemyriad.cassini.core.format.TimedWord
 import io.codemyriad.cassini.core.format.Transcript
@@ -18,6 +22,7 @@ import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WritingDownFacts
 import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.engine.asr.NativeWordDecoder
+import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 import io.codemyriad.cassini.engine.job.Recognizer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -637,6 +642,103 @@ class CohereFinalPipelineTest {
         assertTrue("VAD must have been opened during first replay chunk", vadOpened.get())
         assertTrue("VAD must be closed when constructor replay fails", vadClosed.get())
         assertFalse("Scratch PCM file must be deleted when constructor replay fails", scratchFile.exists())
+    }
+
+    @Test
+    fun legacyCohereCheckpointIsRejectedWhenUpgradeReplayMergesGroups() {
+        val totalSamples = 16_000 * 2
+        val audio = FloatArray(totalSamples) { 0.2f }
+        val first = Word("spk_1", 100L, 400L, "first")
+        val second = Word("spk_1", 1_100L, 1_400L, "second")
+        val callbacks = Recognizer.Callbacks(
+            onChunk = { _, _, words -> words },
+            onStage = { _, _, _ -> },
+            onProgress = {},
+        )
+        val mergedVad: () -> FrameProbabilityVad = {
+            object : FrameProbabilityVad {
+                override fun probability(frame512: FloatArray): Float = 0.9f
+                override fun reset() = Unit
+                override fun close() = Unit
+            }
+        }
+
+        // Cold post-upgrade run merges the whole clip into 1 group and emits both words.
+        val cold = CohereFinalRecognizer(
+            openDecoder = { fakeDecoder(listOf(first, second)) },
+            openVad = mergedVad,
+            profile = CohereFinalProfile.VAD_FINAL,
+            callbacks = callbacks,
+            pcmScratch = folder.newFile("cohere-cold.f32"),
+        ).use { recognizer ->
+            recognizer.accept(audio, audio.size)
+            recognizer.finish(2_000L)
+        }
+        assertEquals(listOf("first", "second"), cold.words.map { it.text })
+
+        // Pre-upgrade checkpoint saved after group 1 of 2 (missing pcmVersion). Post-upgrade replay yields 1 merged
+        // group so completedGroups == 1 still fits 0..1; it must still fail with RecognitionCheckpointMismatch.
+        val legacyCheckpoint = legacyCohereCheckpoint(totalSamples.toLong(), listOf(first))
+        assertEquals(CohereResume.LEGACY_PCM_VERSION, legacyCheckpoint.cohere?.pcmVersion)
+
+        val scratchFile = folder.newFile("cohere-legacy-resume.f32")
+        val replayed = AtomicBoolean(false)
+        assertThrows(RecognitionCheckpointMismatch::class.java) {
+            CohereFinalRecognizer(
+                openDecoder = { error("Decoder must not open for legacy checkpoint") },
+                openVad = { error("VAD must not open for legacy checkpoint") },
+                profile = CohereFinalProfile.VAD_FINAL,
+                callbacks = callbacks,
+                pcmScratch = scratchFile,
+                restored = legacyCheckpoint,
+                replay = { limit, sink ->
+                    replayed.set(true)
+                    sink(audio, limit.toInt())
+                },
+            )
+        }
+        assertFalse("Legacy checkpoint must fail before replaying audio", replayed.get())
+        assertFalse("Scratch PCM file must be deleted when version check fails", scratchFile.exists())
+    }
+
+    @Test
+    fun mismatchedCoherePcmVersionIsRejectedBeforeReplay() {
+        val base = legacyCohereCheckpoint(16_000L, listOf(Word("spk_1", 100L, 400L, "first")))
+        val mismatched = base.copy(
+            cohere = base.cohere?.copy(pcmVersion = CohereResume.CURRENT_PCM_VERSION + 1),
+        )
+        assertThrows(RecognitionCheckpointMismatch::class.java) {
+            CohereFinalRecognizer(
+                openDecoder = { error("Decoder must not open for mismatched version") },
+                openVad = { error("VAD must not open for mismatched version") },
+                profile = CohereFinalProfile.VAD_FINAL,
+                callbacks = Recognizer.Callbacks(
+                    onChunk = { _, _, words -> words },
+                    onStage = { _, _, _ -> },
+                    onProgress = {},
+                ),
+                pcmScratch = folder.newFile("cohere-mismatch-resume.f32"),
+                restored = mismatched,
+                replay = { _, _ -> error("Mismatched version must fail before replay") },
+            )
+        }
+    }
+
+    private fun legacyCohereCheckpoint(samples: Long, words: List<Word>): RecognitionState {
+        val state = RecognitionState(
+            inferenceMs = 50L,
+            chunks = IncrementalState(samples, samples, FloatArray(0), words),
+            cohere = CohereResume(
+                profile = CohereFinalProfile.VAD_FINAL.id,
+                finished = false,
+                completedGroups = 1,
+                language = Transcript.UNDETERMINED,
+            ),
+        )
+        val savedJson = JSONObject(CheckpointState.json(state).toString()).apply {
+            getJSONObject("cohere").remove("pcmVersion")
+        }
+        return CheckpointState.recognition(savedJson)
     }
 
     private fun fakeDecoder(words: List<Word>): NativeWordDecoder = object : NativeWordDecoder {

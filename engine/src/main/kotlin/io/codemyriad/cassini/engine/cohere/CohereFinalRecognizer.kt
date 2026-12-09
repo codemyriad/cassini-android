@@ -100,6 +100,10 @@ class CohereFinalRecognizer(
         val resume = restored.cohere
         requireMatch(resume != null, "Not a Cohere checkpoint")
         val checked = checkNotNull(resume)
+        requireMatch(
+            checked.pcmVersion == CohereResume.CURRENT_PCM_VERSION,
+            "Incompatible Cohere PCM pipeline version: ${checked.pcmVersion}",
+        )
         val restoredProfile = CohereFinalProfile.of(checked.profile)
         requireMatch(restoredProfile != null, "Unknown Cohere profile: ${checked.profile}")
         activeProfile = checkNotNull(restoredProfile)
@@ -232,6 +236,7 @@ class CohereFinalRecognizer(
             finished = finished,
             completedGroups = completedGroups,
             language = detectedLanguage,
+            pcmVersion = CohereResume.CURRENT_PCM_VERSION,
         ),
     )
 
