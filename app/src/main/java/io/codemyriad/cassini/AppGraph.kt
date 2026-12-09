@@ -53,6 +53,10 @@ import io.codemyriad.cassini.data.notes.RecoveryRepository
 import io.codemyriad.cassini.data.notes.SealedAdopter
 import io.codemyriad.cassini.data.notes.SweepReport
 import io.codemyriad.cassini.data.recorder.RecorderStore
+import io.codemyriad.cassini.data.search.InferenceGuard
+import io.codemyriad.cassini.data.search.PassageEmbedders
+import io.codemyriad.cassini.data.search.PassageIndex
+import io.codemyriad.cassini.data.search.PassageSearch
 import io.codemyriad.cassini.data.settings.ExperimentalChoices
 import io.codemyriad.cassini.data.settings.SettingsRepository
 import io.codemyriad.cassini.data.voices.VoiceRepository
@@ -115,6 +119,7 @@ import io.codemyriad.cassini.recording.RecordingState
 import io.codemyriad.cassini.recording.RepositoryRecordingNotes
 import io.codemyriad.cassini.recording.SettingsConsent
 import io.codemyriad.cassini.recording.TranscriptionHandoff
+import io.codemyriad.cassini.search.PassageIndexing
 import io.codemyriad.cassini.ui.format.Dates
 import io.codemyriad.cassini.ui.format.FormatSettings
 import io.codemyriad.cassini.whistle.WhistleJobs
@@ -130,6 +135,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -170,6 +176,8 @@ class AppGraph(context: Context, val config: Config) {
      * service); [onStartupStep] sees the name of each startup step before it runs, for tests. [processing] and
      * [recording] replace parts of the coordinator and the recording controller in tests. [cohereStore] replaces the
      * Cohere Transcribe 2 Nano files and runtime (D-1341), so JVM tests never load the native library.
+     * [passageIndexing] runs the background D119 passage indexing (the app sets it; tests opt in), and
+     * [passageEmbedders] is the installed EmbeddingGemma 2 model (none until MODELS.md publishes the q4 tier).
      */
     data class Config(
         val paths: AppPaths,
@@ -185,6 +193,8 @@ class AppGraph(context: Context, val config: Config) {
         val recorder: ((Context, AppGraph) -> RecorderFeature)? = null,
         val audioPlayer: (Context) -> AudioPlayer = ::ExoAudioPlayer,
         val cohereStore: ((AppGraph) -> CohereNanoStore)? = null,
+        val passageIndexing: Boolean = false,
+        val passageEmbedders: PassageEmbedders = PassageEmbedders.NONE,
     )
 
     /**
@@ -577,6 +587,28 @@ class AppGraph(context: Context, val config: Config) {
             processing
             followRecorderSwitch()
         }
+        if (config.passageIndexing) appScope.launch { indexPassages() }
+    }
+
+    /**
+     * D119: keeps the passage index in step with the library while the process lives. Inference waits for
+     * transcription, diarization, model downloads and recordings, memory pressure and serious heat.
+     */
+    private suspend fun indexPassages() {
+        val catalogue = awaitCatalogue()
+        val thermal = thermalHolder.value
+        val guard = InferenceGuard {
+            !foregroundBusy.value && !thermal.throttled.value && !isPhoneRecording() &&
+                recorderLivePrecompute.get() == null && !lowMemory()
+        }
+        val blocked = combine(foregroundBusy, thermal.throttled) { busy, hot -> busy || hot }
+        val versions = catalogue.database.notes().passageVersionsFlow().distinctUntilChanged()
+        PassageIndexing({ catalogue.passages.refresh(it) }, versions, blocked, guard).run()
+    }
+
+    private fun lowMemory(): Boolean {
+        val manager = app.getSystemService(ActivityManager::class.java) ?: return false
+        return ActivityManager.MemoryInfo().also(manager::getMemoryInfo).lowMemory
     }
 
     /**
@@ -624,6 +656,7 @@ class AppGraph(context: Context, val config: Config) {
             } != null
         }
         recorderThread.shutdownNow()
+        openedCatalogue?.passages?.close()
         openedCatalogue?.database?.close()
         check(ended) { "The work of the graph did not end in $CLOSE_WAIT_MS ms: ${work.children.toList()}" }
     }
@@ -1135,6 +1168,15 @@ class Catalogue internal constructor(
         dispatchers.io,
     )
     val jobVoices: JobVoices = RepositoryJobVoices(voices, notes, documents)
+
+    /** D119 local semantic passage search over the cached transcripts (`search_passages`). */
+    val passages = PassageSearch(
+        database.notes(),
+        database.cache(),
+        PassageIndex(paths.searchIndex),
+        graph.config.passageEmbedders,
+        dispatchers.io,
+    )
 }
 
 /** What the startup work of architecture 4.8 did. [failed] maps a step name to its error. */

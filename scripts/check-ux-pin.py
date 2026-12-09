@@ -39,6 +39,12 @@ OWN_COMMIT |= {'contract/TRANSCRIPTION-PARITY.md'} | {
     )
 }
 
+# D-1382: the D119 semantic passage search contract and its offline vectors (SemanticSearchVectorTest), pinned at the
+# cassini-ux D-1378 merge.
+OWN_COMMIT |= {'contract/SEMANTIC-SEARCH.md'} | {
+    f'vectors/semantic-search/{name}' for name in ('README.md', 'SHA256SUMS', 'cases.json', 'verify.py')
+}
+
 
 def check(root):
     pin = json.loads((root / VENDOR / 'UPSTREAM.json').read_text())

@@ -310,4 +310,28 @@ abstract class NoteDao {
     @WorkerThread
     @Query("UPDATE notes SET moments_dirty = :dirty, updated_at = :now WHERE id = :id")
     abstract fun setMomentsDirtyBlocking(id: String, dirty: Boolean, now: Long): Int
+
+    /**
+     * D119 passage search sources: every live note with its selected variant and document signature, read on each
+     * search and index refresh (current visibility, dates and selection; never cached in the passage index).
+     */
+    @Query(
+        "SELECT ${Sql.LIBRARY_COLUMNS}, n.document_signature FROM notes n ${Sql.LIBRARY_JOINS} " +
+            "WHERE n.trashed_at IS NULL",
+    )
+    abstract suspend fun passageSources(): List<PassageSourceRow>
+
+    /**
+     * What D119 passage indexing depends on, per note: its document version, selection and Trash state. Playback
+     * positions, titles and job progress do not change it (callers apply `distinctUntilChanged`).
+     */
+    @Query("SELECT id, document_signature, selected_variant, trashed_at IS NOT NULL AS trashed FROM notes ORDER BY id")
+    abstract fun passageVersionsFlow(): Flow<List<PassageVersion>>
+
+    /** The background voices (D112 / L-86) of the selected variant of every live note, for passage search. */
+    @Query(
+        "SELECT s.note_id, s.speaker_id FROM speakers s JOIN notes n ON n.id = s.note_id " +
+            "WHERE n.trashed_at IS NULL AND s.background = 1 AND s.variant_id = ${Sql.SELECTED_VARIANT}",
+    )
+    abstract suspend fun backgroundSpeakers(): List<NoteSpeaker>
 }
