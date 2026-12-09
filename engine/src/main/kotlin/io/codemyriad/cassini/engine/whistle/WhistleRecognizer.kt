@@ -1,7 +1,9 @@
 package io.codemyriad.cassini.engine.whistle
 
 import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.asr.CohereSpan
 import io.codemyriad.cassini.core.asr.IncrementalState
+import io.codemyriad.cassini.core.asr.TrackPlacement
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.checkpoint.RecognitionState
@@ -234,7 +236,7 @@ class WhistleRecognizer(
         require(result.end - result.start <= MAX_SEGMENT && result.start >= position - RING_SIZE)
         val relative = parse(result)
         if (replaying) {
-            val placed = place(relative.words, result.start)
+            val placed = place(relative.words, result)
             for (word in placed) {
                 val saved = words.getOrNull(replayed++)
                 val matches = saved != null && saved.text == word.text && saved.startMs == word.startMs && saved.endMs == word.endMs
@@ -251,7 +253,7 @@ class WhistleRecognizer(
                 raw[((result.start + it) and RING_MASK).toInt()]
             }
             val assigned = callbacks.onChunk(PcmAudio(pcm, RATE), startMs, relative)
-            words.addAll(place(assigned.words, result.start))
+            words.addAll(place(assigned.words, result))
             requireUser(WordBodyBudget.fits(words), Failure.LONG)
         }
         settled = result.end
@@ -279,10 +281,13 @@ class WhistleRecognizer(
         return Transcript(found, language)
     }
 
-    private fun place(found: List<Word>, start: Long): List<Word> {
-        val offset = start * MS / RATE
-        return found.map { it.copy(startMs = it.startMs + offset, endMs = it.endMs + offset) }
-    }
+    /**
+     * Stage 4 placement shared with Cohere (cassini-ux `TRANSCRIPTION-PARITY.md` section 4.1): the phone track starts
+     * at the session origin and its segment-relative words, already clamped to the segment by [parse], land in
+     * `[start, start + duration]`.
+     */
+    private fun place(found: List<Word>, result: WhistleResult): List<Word> =
+        TrackPlacement.placeWords(found, CohereSpan(result.start, result.end), result.end - result.start)
 
     private fun progress(done: Long) = callbacks.onProgress(
         Parakeet.Progress(

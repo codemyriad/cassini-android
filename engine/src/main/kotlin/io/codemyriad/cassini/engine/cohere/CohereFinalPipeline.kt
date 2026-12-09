@@ -8,6 +8,7 @@ import io.codemyriad.cassini.core.asr.CohereSegmentKey
 import io.codemyriad.cassini.core.asr.CohereSpan
 import io.codemyriad.cassini.core.asr.CohereTrackContext
 import io.codemyriad.cassini.core.asr.SileroInputFilter
+import io.codemyriad.cassini.core.asr.TrackPlacement
 import io.codemyriad.cassini.core.asr.whistle.WhistleSpeechGate
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
@@ -99,7 +100,7 @@ object CohereFinalPipeline {
                 decodedSegments++
                 decodeRaw(pcm).also { cache.put(modelIdentity, pcmHash, pcm.size, it) }
             }
-            val placed = CohereFinal.placeWords(
+            val placed = TrackPlacement.placeWords(
                 rawWords = rawWords,
                 span = span,
                 sampleCount = pcm.size.toLong(),
@@ -107,7 +108,12 @@ object CohereFinalPipeline {
                 audioEndMs = audioEndMs,
                 speaker = speaker,
             )
-            val present = CohereFinal.presentWords(placed, trackContext.presence)
+            val present = TrackPlacement.keepWords(
+                placed,
+                trackContext.presence,
+                trackContext.offsetMs,
+                trackContext.ownershipWindows,
+            )
             return pcm to present
         }
 

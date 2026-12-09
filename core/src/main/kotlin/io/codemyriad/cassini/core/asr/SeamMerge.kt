@@ -49,7 +49,9 @@ object SeamMerge {
         val aligned = align(acc, next, overlapStartMs, overlapEndMs, DUPLICATE_TOLERANCE_MS)
         // A lone pair further apart than the singleton tolerance is still the best evidence when nothing firmer exists.
         // Known trade-off: two distinct, quickly repeated words ("yes yes") inside the overlap can collapse into one
-        // here, in exchange for never doubling a word the decodes timed 220-240 ms apart (measured on the phone).
+        // here, in exchange for never doubling a word the decodes timed 220-240 ms apart (measured on the phone). This
+        // forced-cut join is a documented delta from cassini-ux TRANSCRIPTION-PARITY.md section 3.2
+        // (docs/transcription-parity.md); the window merge below follows the contract.
         val agreed = confidentMatches(aligned, acc, next, overlapEndMs).ifEmpty { aligned }
         val anchor = agreed.minByOrNull { Math.abs((midpointMs(acc[it.acc]) + midpointMs(next[it.next])) / 2 - cutMs) }
         if (anchor != null) {
@@ -102,7 +104,8 @@ object SeamMerge {
             if (newContext > oldContext) dropAcc[match.acc] = true else dropNext[match.next] = true
         }
         val merged = items.filterIndexed { i, _ -> !dropAcc[i] } + more.filterIndexed { i, _ -> !dropNext[i] }
-        return merged.sortedBy { word(it).startMs }
+        // Stable timeline order (startMs, endMs), so a recovered interior word lands in chronological position.
+        return merged.sortedWith(compareBy({ word(it).startMs }, { word(it).endMs }))
     }
 
     /** True when [words] positively populate the overlap; touching a boundary does not count. */
@@ -161,15 +164,18 @@ object SeamMerge {
 
     /**
      * Narrows the permissive alignment so two distinct, rapidly repeated words are not
-     * collapsed merely because they share text. A lone pair must start within
-     * [SINGLETON_TOLERANCE_MS]; the wider shift is accepted only for an adjacent run with a
-     * consistent shift, or when replacing a zero-length token clamped at the overlap end.
+     * collapsed merely because they share text (cassini-ux `TRANSCRIPTION-PARITY.md` section 3.2).
+     * A lone pair needs temporal evidence: the copies overlap in time ([temporallyAligned]) and
+     * start within [SINGLETON_TOLERANCE_MS]. The wider shift is accepted only as alignment
+     * evidence of its own, an adjacent run with a consistent shift, or when replacing a
+     * zero-length token clamped at the overlap end.
      */
     fun confidentMatches(matches: List<Match>, acc: List<Word>, next: List<Word>, overlapEndMs: Long): List<Match> {
         if (matches.isEmpty()) return emptyList()
         val keep = BooleanArray(matches.size) { i ->
             val old = acc[matches[i].acc]
-            Math.abs(old.startMs - next[matches[i].next].startMs) <= SINGLETON_TOLERANCE_MS ||
+            val new = next[matches[i].next]
+            (Math.abs(old.startMs - new.startMs) <= SINGLETON_TOLERANCE_MS && temporallyAligned(old, new)) ||
                 (old.startMs == overlapEndMs && old.endMs == overlapEndMs)
         }
         for (i in 0 until matches.size - 1) {
@@ -228,6 +234,22 @@ object SeamMerge {
     private fun isNumber(cp: Int) = when (Character.getType(cp).toByte()) {
         Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER -> true
         else -> false
+    }
+
+    /**
+     * Temporal overlap evidence for two copies of one word (cassini-ux `reference.py:_words_temporally_aligned`):
+     * two timed copies must share some time, two zero-length ones the same instant, and a zero-length copy must lie
+     * within the other. Equal text alone never makes a duplicate.
+     */
+    fun temporallyAligned(a: Word, b: Word): Boolean {
+        val aTimed = a.endMs > a.startMs
+        val bTimed = b.endMs > b.startMs
+        return when {
+            aTimed && bTimed -> minOf(a.endMs, b.endMs) > maxOf(a.startMs, b.startMs)
+            !aTimed && !bTimed -> a.startMs == b.startMs
+            !aTimed -> a.startMs in b.startMs..b.endMs
+            else -> b.startMs in a.startMs..a.endMs
+        }
     }
 
     fun midpointMs(word: Word): Long =

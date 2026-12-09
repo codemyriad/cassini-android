@@ -54,7 +54,7 @@ object TokenWords {
                 pieceEnd = maxOf(pieceEnd, end)
                 // Punctuation can be stamped at the NEXT acoustic onset. Preserve its text,
                 // but do not stretch the previous word across the intervening silence.
-                if (piece.any { it.isLetterOrDigit() }) {
+                if (speechBearing(piece)) {
                     spoken = true
                     speechEnd = maxOf(speechEnd, end)
                 }
@@ -62,5 +62,17 @@ object TokenWords {
         }
         flush()
         return words
+    }
+
+    /**
+     * D16: a piece carries speech when it has a Unicode letter (`L*`) or number (`N*`, including `Nl` and `No` such as
+     * `²` or `½`), judged per code point so supplementary-plane letters count (cassini-ux `TRANSCRIPTION-PARITY.md`
+     * section 3.2). Kotlin's `Char.isLetterOrDigit` misses both.
+     */
+    fun speechBearing(piece: String): Boolean = piece.codePoints().anyMatch { cp ->
+        Character.isLetter(cp) || when (Character.getType(cp).toByte()) {
+            Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER -> true
+            else -> false
+        }
     }
 }

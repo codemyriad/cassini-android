@@ -64,6 +64,19 @@ object CohereLanguage {
         null
     }
 
+    /** Labels one block of tokens: the confident ISO label, or null to abstain. */
+    fun interface BlockLabeler {
+        fun label(words: List<String>): String?
+    }
+
+    /**
+     * Stage 5 tokenization (cassini-ux `TRANSCRIPTION-PARITY.md` section 4.2): [text] split on Unicode whitespace,
+     * without tokens over [MAX_TOKEN_SCALARS] scalars, the exact `</s>` or any `__label__` prefix.
+     */
+    fun tokens(text: String): List<String> = Evidence.splitUnicodeWhitespace(text).filterNot { token ->
+        token.codePointCount(0, token.length) > MAX_TOKEN_SCALARS || token.startsWith("__label__") || token == "</s>"
+    }
+
     /** Narrow reader for the exact hash-pinned `lid.176.ftz` binary format. */
     class Classifier
     @Suppress("LongParameterList")
@@ -76,9 +89,9 @@ object CohereLanguage {
         private val output: FloatArray,
         private val treeLeft: IntArray,
         private val treeRight: IntArray,
-    ) {
+    ) : BlockLabeler {
         /** Returns the confident ISO label (posterior >= 0.8), or null to abstain. */
-        fun label(words: List<String>): String? {
+        override fun label(words: List<String>): String? {
             val ids = ArrayList<Int>(words.size * 6 + 1)
             for (word in words) {
                 collectFeatures(word, ids)
@@ -234,7 +247,7 @@ object CohereLanguage {
     }
 
     /** Independent per-track blocks; order of interleaving tracks is irrelevant (`cohere_language.py:Evidence`). */
-    class Evidence(private val provider: () -> Classifier? = CohereLanguage::defaultClassifier) {
+    class Evidence(private val provider: () -> BlockLabeler? = CohereLanguage::defaultClassifier) {
         private val pending = LinkedHashMap<Any, MutableList<String>>()
         private val labels = LinkedHashSet<String>()
 
@@ -263,13 +276,7 @@ object CohereLanguage {
         }
 
         private fun addTextToBlock(text: String, block: MutableList<String>) {
-            for (token in splitUnicodeWhitespace(text)) {
-                if (token.codePointCount(0, token.length) > MAX_TOKEN_SCALARS ||
-                    token.startsWith("__label__") ||
-                    token == "</s>"
-                ) {
-                    continue
-                }
+            for (token in tokens(text)) {
                 block += token
                 if (block.size == BLOCK) {
                     vote(block)

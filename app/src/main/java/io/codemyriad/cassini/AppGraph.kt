@@ -292,6 +292,7 @@ class AppGraph(context: Context, val config: Config) {
                 profile = { cohereFinalProfile },
                 audioFile = file,
                 scratchDir = segmentCacheFile?.parentFile?.takeIf { it.isDirectory || it.mkdirs() },
+                audio = InstalledEngines.canonicalAudio(app, paths.cache),
             )
         } else {
             requireUser(speech.included.await(), Failure.INCLUDED_UNAVAILABLE)

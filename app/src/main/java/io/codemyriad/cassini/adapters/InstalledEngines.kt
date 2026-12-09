@@ -78,7 +78,17 @@ object InstalledEngines {
         scratchDir = scratchDir,
     )
 
-    /** [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352); the other seams stay Parakeet's. */
+    /**
+     * The canonical 16 kHz decoder of cassini-ux `TRANSCRIPTION-PARITY.md` Stage 1: decodes from the origin, so 48 kHz
+     * goes through the desktop `cassini-fir-48k-16k-v1` FIR, as for Whistle (D-1357).
+     */
+    fun canonicalAudio(context: Context, cache: File): AudioSource =
+        DecoderAudioSource(AudioDecoder(context.contentResolver, cache, included = true))
+
+    /**
+     * [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352) over [audio], which should be
+     * [canonicalAudio] so its PCM matches the desktop's; the diarizer, prints and encoder seams stay Parakeet's.
+     */
     @Suppress("LongParameterList")
     fun withCohere(
         engines: JobEngines,
@@ -87,17 +97,18 @@ object InstalledEngines {
         profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
         audioFile: File? = null,
         scratchDir: File? = null,
+        audio: AudioSource = engines.audio,
     ): JobEngines = JobEngines(
         recognizers = cohere(
             modelRoot = modelRoot,
             check = check,
             profile = profile,
-            replay = audioFile?.let { file -> { samples, sink -> replayPrefix(engines.audio, file, samples, sink) } },
+            replay = audioFile?.let { file -> { samples, sink -> replayPrefix(audio, file, samples, sink) } },
             scratchDir = scratchDir,
         ),
         diarizers = engines.diarizers,
         prints = engines.prints,
-        audio = engines.audio,
+        audio = audio,
         encoders = engines.encoders,
     )
 

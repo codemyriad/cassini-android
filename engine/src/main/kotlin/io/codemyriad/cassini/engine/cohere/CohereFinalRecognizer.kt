@@ -8,6 +8,7 @@ import io.codemyriad.cassini.core.asr.CohereRawCache
 import io.codemyriad.cassini.core.asr.CohereSpan
 import io.codemyriad.cassini.core.asr.IncrementalState
 import io.codemyriad.cassini.core.asr.SileroInputFilter
+import io.codemyriad.cassini.core.asr.TrackPlacement
 import io.codemyriad.cassini.core.asr.whistle.WhistleSpeechGate
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.audio.PcmFile
@@ -200,8 +201,8 @@ class CohereFinalRecognizer(
         durationMs: Long,
         emittedSoFar: MutableList<Word>,
     ): List<Word> {
-        val startMs = CohereFinal.wordMs(0.0, span.startSample)
-        val endMs = CohereFinal.wordMs(0.0, span.endSample)
+        val startMs = TrackPlacement.wordMs(0.0, span.startSample)
+        val endMs = TrackPlacement.wordMs(0.0, span.endSample)
         callbacks.onStage(startMs, endMs, decoder == null)
         val relativeWords = placedWords.map { w ->
             w.copy(startMs = maxOf(0L, w.startMs - startMs), endMs = maxOf(0L, w.endMs - startMs))
