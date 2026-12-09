@@ -364,7 +364,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setExperimentalFeatures(enabled: Boolean) {
         store.edit { prefs ->
             prefs[Keys.EXPERIMENTAL_UNLOCKED] = enabled
-            if (!enabled) prefs[Keys.VOICE_RECORDER] = false
+            if (!enabled) {
+                prefs[Keys.VOICE_RECORDER] = false
+                prefs.remove(Keys.COHERE_FINAL_PROFILE)
+            }
         }
     }
 

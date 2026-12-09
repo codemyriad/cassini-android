@@ -539,6 +539,8 @@
     <string name="ui_experimental_note">These features are early previews. They may change, stop working or go away in a later version.</string>
     <string name="ui_experimental_voice_recorder">Voice recorder</string>
     <string name="ui_experimental_voice_recorder_subtitle">Copies recordings from your own Bluetooth voice recorder and sends their transcripts back to it.</string>
+    <string name="ui_experimental_cohere_context">Cohere selective context</string>
+    <string name="ui_experimental_cohere_context_subtitle">Uses the cohere-final-v1 profile to join short nearby speech spans before transcribing.</string>
     <string name="ui_experimental_switch_subtitle">Turn off to hide this page and turn off every experimental feature. Your meetings and recorder history stay.</string>
     <plurals name="ui_experimental_taps_away">
         <item quantity="one">%1$s tap away from Experimental features</item>

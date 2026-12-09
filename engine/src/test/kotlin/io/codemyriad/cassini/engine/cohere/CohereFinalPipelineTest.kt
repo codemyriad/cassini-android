@@ -12,17 +12,26 @@ import io.codemyriad.cassini.core.asr.InMemoryCohereRawCache
 import io.codemyriad.cassini.core.asr.OwnershipWindow
 import io.codemyriad.cassini.core.asr.SampleRange
 import io.codemyriad.cassini.core.format.RecordingDetails
+import io.codemyriad.cassini.core.format.TimedWord
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.format.WritingDownFacts
 import io.codemyriad.cassini.core.models.SpeechModel
+import io.codemyriad.cassini.engine.asr.NativeWordDecoder
+import io.codemyriad.cassini.engine.job.Recognizer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * End-to-end offline tests for D-1352:
@@ -306,25 +315,234 @@ class CohereFinalPipelineTest {
             .put("meeting", JSONObject().put("id", "mtg_11111111-1111-1111-1111-111111111111").put("title", "Test"))
             .put("speakers", org.json.JSONArray())
 
-        // Null profile (non-Cohere or legacy) does not create x["codemyriad.io"].
-        RecordingDetails.applyRecognitionProfile(manifest, null)
+        // Null facts (non-Cohere or legacy) does not create x["codemyriad.io"].
+        RecordingDetails.applyWritingDown(manifest, null)
         assertNull(manifest.optJSONObject("x"))
         assertNull(RecordingDetails.recognitionProfile(manifest))
 
-        // Default Cohere profile writes recordingDetails.writingDown.recognitionProfile.
-        RecordingDetails.applyRecognitionProfile(manifest, CohereFinalProfile.VAD_FINAL)
-        assertEquals(CohereFinal.DEFAULT, RecordingDetails.recognitionProfile(manifest))
-
-        // Selectable context profile updates the field while preserving existing x["codemyriad.io"] metadata.
-        val ux = manifest.getJSONObject("x").getJSONObject("codemyriad.io")
-        ux.getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
-            .put("wallDurationMs", 1234)
-        RecordingDetails.applyRecognitionProfile(manifest, CohereFinalProfile.CONTEXT_FINAL)
-        assertEquals(CohereFinal.PROFILE, RecordingDetails.recognitionProfile(manifest))
-        assertEquals(
-            1234,
-            ux.getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
-                .getInt("wallDurationMs"),
+        // Default Cohere profile writes schema-required writingDown facts + recognitionProfile.
+        RecordingDetails.applyWritingDown(
+            manifest,
+            WritingDownFacts(
+                wallDurationMs = 1234L,
+                resumed = false,
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
+                diarizationRan = false,
+                speakersFound = 0,
+                diarizationFailed = false,
+            ),
         )
+        assertEquals(CohereFinal.DEFAULT, RecordingDetails.recognitionProfile(manifest))
+        val wd = manifest.getJSONObject("x").getJSONObject("codemyriad.io")
+            .getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
+        assertEquals(1234L, wd.getLong("wallDurationMs"))
+        assertEquals(false, wd.getBoolean("resumed"))
+        assertEquals("skipped", wd.getJSONObject("speakerSeparation").getString("status"))
+
+        // Selectable context profile updates the field cleanly.
+        RecordingDetails.applyWritingDown(
+            manifest,
+            WritingDownFacts(
+                wallDurationMs = 2345L,
+                resumed = true,
+                recognitionProfile = CohereFinalProfile.CONTEXT_FINAL,
+                diarizationRan = true,
+                speakersFound = 2,
+                diarizationFailed = false,
+            ),
+        )
+        assertEquals(CohereFinal.PROFILE, RecordingDetails.recognitionProfile(manifest))
+        val updated = manifest.getJSONObject("x").getJSONObject("codemyriad.io")
+            .getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
+        assertEquals(2345L, updated.getLong("wallDurationMs"))
+        assertEquals(true, updated.getBoolean("resumed"))
+        assertEquals("completed", updated.getJSONObject("speakerSeparation").getString("status"))
+        assertEquals(2, updated.getJSONObject("speakerSeparation").getInt("speakersFound"))
+    }
+
+    @Test
+    fun finalCheckpointResumePreservesWordsAndLanguageAtEof() {
+        val audio = FloatArray(16_000 * 3) { 0.1f }
+        val decodeCalls = AtomicInteger(0)
+        val first = CohereFinalRecognizer(
+            openDecoder = {
+                decodeCalls.incrementAndGet()
+                fakeDecoder(italianA + italianB)
+            },
+            openVad = { constantVad(1.0f) },
+            profile = CohereFinalProfile.VAD_FINAL,
+            callbacks = Recognizer.Callbacks(
+                onChunk = { _, _, words -> words },
+                onStage = { _, _, _ -> },
+                onProgress = {},
+            ),
+            pcmScratch = folder.newFile("cohere-eof-1.f32"),
+        )
+        val initialTranscript = first.use { rec ->
+            rec.accept(audio, audio.size)
+            rec.finish(3_000L)
+        }
+        val savedCheckpoint = first.checkpoint()
+        assertEquals(1, decodeCalls.get())
+        assertEquals("it", initialTranscript.language)
+        assertTrue(initialTranscript.words.isNotEmpty())
+        assertTrue(savedCheckpoint.cohere?.finished == true)
+        assertEquals("it", savedCheckpoint.cohere?.language)
+
+        // Resuming at EOF after final checkpoint must not re-decode or overwrite with an empty transcript.
+        val resumed = CohereFinalRecognizer(
+            openDecoder = { error("Finished Cohere checkpoint must not re-decode") },
+            openVad = { error("Finished Cohere checkpoint must not re-run VAD") },
+            profile = CohereFinalProfile.VAD_FINAL,
+            callbacks = Recognizer.Callbacks(
+                onChunk = { _, _, words -> words },
+                onStage = { _, _, _ -> },
+                onProgress = {},
+            ),
+            pcmScratch = folder.newFile("cohere-eof-2.f32"),
+            restored = savedCheckpoint,
+        )
+        val resumedTranscript = resumed.use { rec -> rec.finish(3_000L) }
+        assertEquals(initialTranscript, resumedTranscript)
+        assertEquals("it", resumed.language)
+    }
+
+    @Suppress("LongMethod") // Event-gated stop + resume across two Cohere finalization groups.
+    @Test
+    fun midFinalizationStopCheckpointsAndResumesWithoutRedecodingCompletedGroups() {
+        // Two speech regions separated by 2.0 s silence (> 1.5 s join gap) -> 2 independent groups.
+        val totalSamples = 16_000 * 6
+        val audio = FloatArray(totalSamples) { idx ->
+            if (idx < 16_000 || idx >= 16_000 * 4) 0.2f else 0.0f
+        }
+        val vad: () -> FrameProbabilityVad = {
+            var frame = 0
+            object : FrameProbabilityVad {
+                override fun probability(frame512: FloatArray): Float {
+                    val sample = frame * 512
+                    frame++
+                    return if (sample < 16_000 || (sample >= 16_000 * 4 && sample < 16_000 * 5)) 0.95f else 0.01f
+                }
+
+                override fun reset() = Unit
+
+                override fun close() = Unit
+            }
+        }
+        val decodeIndex = AtomicInteger(0)
+        val groupWords = listOf(italianA, italianB)
+        val stopNow = AtomicBoolean(false)
+        val firstGroupCheckpointed = CountDownLatch(1)
+        var savedState: io.codemyriad.cassini.core.checkpoint.RecognitionState? = null
+
+        class PausedSignal : RuntimeException()
+
+        var firstRef: CohereFinalRecognizer? = null
+        val first = CohereFinalRecognizer(
+            openDecoder = {
+                object : NativeWordDecoder {
+                    override fun decode(
+                        audio: io.codemyriad.cassini.core.audio.PcmAudio,
+                        start: Int,
+                        length: Int,
+                        headPad: Int,
+                        tailPad: Int,
+                    ): List<TimedWord> {
+                        val idx = decodeIndex.getAndIncrement()
+                        return groupWords[idx].map { TimedWord(it, 0) }
+                    }
+
+                    override fun close() = Unit
+                }
+            },
+            openVad = vad,
+            profile = CohereFinalProfile.VAD_FINAL,
+            callbacks = Recognizer.Callbacks(
+                checkReplayActive = {
+                    if (stopNow.get()) throw PausedSignal()
+                },
+                onChunk = { _, _, words -> words },
+                onStage = { _, _, _ -> },
+                onProgress = {},
+                onCheckpoint = {
+                    savedState = firstRef?.checkpoint()
+                    stopNow.set(true)
+                    firstGroupCheckpointed.countDown()
+                },
+            ),
+            pcmScratch = folder.newFile("cohere-stop-1.f32"),
+        )
+        firstRef = first
+
+        var paused = false
+        first.use { rec ->
+            rec.accept(audio, audio.size)
+            try {
+                rec.finish(6_000L)
+            } catch (_: PausedSignal) {
+                paused = true
+            }
+        }
+        assertTrue("Expected stop after first finalized group", paused)
+        assertTrue(firstGroupCheckpointed.await(2, TimeUnit.SECONDS))
+        assertEquals("Decoder must stop before second group", 1, decodeIndex.get())
+        val checkpoint = checkNotNull(savedState)
+        assertEquals(1, checkpoint.cohere?.completedGroups)
+        assertEquals(false, checkpoint.cohere?.finished)
+
+        // Resume from checkpoint: group 0 is skipped, only group 1 is decoded, and final result matches full run.
+        val resumedDecodes = AtomicInteger(0)
+        val resumed = CohereFinalRecognizer(
+            openDecoder = {
+                object : NativeWordDecoder {
+                    override fun decode(
+                        audio: io.codemyriad.cassini.core.audio.PcmAudio,
+                        start: Int,
+                        length: Int,
+                        headPad: Int,
+                        tailPad: Int,
+                    ): List<TimedWord> {
+                        resumedDecodes.incrementAndGet()
+                        return italianB.map { TimedWord(it, 0) }
+                    }
+
+                    override fun close() = Unit
+                }
+            },
+            openVad = vad,
+            profile = CohereFinalProfile.VAD_FINAL,
+            callbacks = Recognizer.Callbacks(
+                onChunk = { _, _, words -> words },
+                onStage = { _, _, _ -> },
+                onProgress = {},
+            ),
+            pcmScratch = folder.newFile("cohere-stop-2.f32"),
+            restored = checkpoint,
+            replay = { limit, sink -> sink(audio, limit.toInt()) },
+        )
+        val resumedTranscript = resumed.use { rec -> rec.finish(6_000L) }
+        assertEquals("Resume must decode only remaining group", 1, resumedDecodes.get())
+        assertEquals("it", resumedTranscript.language)
+        assertEquals(italianA.size + italianB.size, resumedTranscript.words.size)
+    }
+
+    private fun fakeDecoder(words: List<Word>): NativeWordDecoder = object : NativeWordDecoder {
+        override fun decode(
+            audio: io.codemyriad.cassini.core.audio.PcmAudio,
+            start: Int,
+            length: Int,
+            headPad: Int,
+            tailPad: Int,
+        ): List<TimedWord> = words.map { TimedWord(it, 0) }
+
+        override fun close() = Unit
+    }
+
+    private fun constantVad(prob: Float): FrameProbabilityVad = object : FrameProbabilityVad {
+        override fun probability(frame512: FloatArray): Float = prob
+
+        override fun reset() = Unit
+
+        override fun close() = Unit
     }
 }

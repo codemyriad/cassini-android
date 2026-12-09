@@ -61,6 +61,7 @@ interface Recognizer : AutoCloseable {
         val onStage: (Long, Long, Boolean) -> Unit,
         val onProgress: (Parakeet.Progress) -> Unit,
         val checkReplayActive: () -> Unit = {},
+        val onCheckpoint: () -> Unit = {},
     )
 }
 

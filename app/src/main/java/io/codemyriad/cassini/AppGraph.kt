@@ -285,7 +285,13 @@ class AppGraph(context: Context, val config: Config) {
         val raw = if (model == SpeechModel.PARAKEET) {
             engines
         } else if (model == SpeechModel.COHERE_NANO) {
-            InstalledEngines.withCohere(engines, paths.modelRoot, ::checkModel) { cohereFinalProfile }
+            InstalledEngines.withCohere(
+                engines = engines,
+                modelRoot = paths.modelRoot,
+                check = ::checkModel,
+                profile = { cohereFinalProfile },
+                audioFile = file,
+            )
         } else {
             requireUser(speech.included.await(), Failure.INCLUDED_UNAVAILABLE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

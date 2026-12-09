@@ -68,13 +68,19 @@ object CohereFinalPipeline {
         audioEndMs: Long? = null,
         languageProvider: () -> CohereLanguage.Classifier? = CohereLanguage::defaultClassifier,
         onSegment: (span: CohereSpan, pcm: FloatArray, words: List<Word>) -> List<Word> = { _, _, words -> words },
+        skipGroups: Int = 0,
+        initialWords: List<Word> = emptyList(),
+        checkActive: () -> Unit = {},
+        onGroupComplete: (completedGroups: Int, allWords: List<Word>, language: String) -> Unit = { _, _, _ -> },
     ): CohereFinalResult {
         val plannedGroups = when (profile) {
             CohereFinalProfile.VAD_FINAL -> originalSpans.map { listOf(it) }
             CohereFinalProfile.CONTEXT_FINAL -> CohereFinal.groups(originalSpans, trackContext)
         }
+        require(skipGroups in 0..plannedGroups.size) { "Invalid skipGroups=$skipGroups for ${plannedGroups.size}" }
         val evidence = CohereLanguage.Evidence(languageProvider)
-        val allWords = ArrayList<Word>()
+        val allWords = ArrayList<Word>(initialWords)
+        if (initialWords.isNotEmpty()) evidence.addWords(0, initialWords)
         val emittedSegments = ArrayList<CohereSpan>()
         var rejectedJoins = 0
         var cacheHits = 0
@@ -122,7 +128,9 @@ object CohereFinalPipeline {
             }
         }
 
-        for (parts in plannedGroups) {
+        for (index in skipGroups until plannedGroups.size) {
+            checkActive()
+            val parts = plannedGroups[index]
             if (parts.size == 1) {
                 val span = parts[0]
                 val (pcm, words) = recognise(span)
@@ -137,6 +145,8 @@ object CohereFinalPipeline {
                     emitOriginalParts(joinedSpan, pcm, parts)
                 }
             }
+            onGroupComplete(index + 1, allWords.toList(), evidence.finish())
+            checkActive()
         }
 
         val finalLanguage = evidence.finish()

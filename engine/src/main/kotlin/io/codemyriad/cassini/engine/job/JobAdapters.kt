@@ -77,9 +77,9 @@ class CohereRecognizers(
         val resolved = vadPath ?: throw UserFacingException(Failure.MODEL, "Silero VAD is required for Cohere")
         SileroFrameVad(resolved)
     },
+    private val replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
 ) : RecognizerFactory {
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
-        require(restored?.whistle == null) { "Whistle progress cannot resume through Cohere Transcribe 2 Nano" }
         val detectorModel = detector()
         val path = model()
         return CohereFinalRecognizer(
@@ -88,6 +88,8 @@ class CohereRecognizers(
             profile = profile(),
             callbacks = callbacks,
             cache = cache(),
+            restored = restored,
+            replay = replay,
         )
     }
 }

@@ -56,11 +56,12 @@ interface CohereNanoStore {
 }
 
 /**
- * The explicit download of Cohere Transcribe 2 Nano from Settings (D-1341). It is optional and separate from the
- * consented download (`ModelPart`): pressing Download on its row is the consent, and nothing else ever fetches it.
- * The Silero VAD v6.3 detector comes with it, best effort, so its jobs cut by speech as Parakeet's do. Each file is
- * verified twice by the fetcher (the compressed download, then the decoded file) before its marker is written, so a
- * cancelled or failed install leaves no half-installed model (bug class 16).
+ * The explicit download of Cohere Transcribe 2 Nano from Settings (D-1341 / D-1352). It is optional and separate from
+ * the consented download (`ModelPart`): pressing Download on its row is the consent, and nothing else ever fetches it.
+ * Both the Cohere GGUF and the pinned Silero VAD v6.3 detector are required for readiness; if either is missing,
+ * [install] repairs only the missing model(s). Each file is verified twice by the fetcher (the compressed download,
+ * then the decoded file) before its marker is written, so a cancelled or failed install leaves no half-installed model
+ * (bug class 16).
  */
 class CohereNanoInstall(
     private val store: CohereNanoStore,
@@ -84,8 +85,9 @@ class CohereNanoInstall(
         return state.value
     }
 
-    /** Whether new meetings may use the model: installed and runnable. Blocking, IO. */
-    fun readyBlocking(): Boolean = store.runtimeAvailable && store.ready(ModelCatalog.COHERE_NANO)
+    /** Whether new meetings may use the model: runtime, GGUF, and Silero VAD are all ready. Blocking, IO. */
+    fun readyBlocking(): Boolean =
+        store.runtimeAvailable && store.ready(ModelCatalog.COHERE_NANO) && store.ready(ModelCatalog.VAD)
 
     /** Starts the download unless it is running, done or impossible on this phone. Returns the install, if any. */
     fun install(): Job? {
@@ -126,37 +128,30 @@ class CohereNanoInstall(
 
     private fun readState(): CohereNanoStatus = when {
         !store.runtimeAvailable -> CohereNanoStatus.Unavailable
-        store.ready(ModelCatalog.COHERE_NANO) -> CohereNanoStatus.Ready
+        store.ready(ModelCatalog.COHERE_NANO) && store.ready(ModelCatalog.VAD) -> CohereNanoStatus.Ready
         else -> CohereNanoStatus.NotDownloaded
     }
 
     private fun installBlocking() {
-        val model = ModelCatalog.COHERE_NANO
-        val detector = ModelCatalog.VAD.takeUnless(store::ready)
-        val needed = model.installBytes + (detector?.installBytes ?: 0L) + ArtifactFetcher.SLACK_BYTES
+        val missing = listOf(ModelCatalog.VAD, ModelCatalog.COHERE_NANO).filterNot(store::ready)
+        if (missing.isEmpty()) return
+        val needed = missing.sumOf { it.installBytes } + ArtifactFetcher.SLACK_BYTES
         if (store.usableBytes() < needed) throw UserFacingException(Failure.SPACE, "needs $needed bytes")
+        val total = missing.sumOf { it.downloadBytes }.coerceAtLeast(1)
         store.session {
-            if (detector != null) installDetector(detector)
-            val total = model.downloadBytes.coerceAtLeast(1)
-            store.installBlocking(model) { bytes, verifying ->
-                val percent = (bytes.coerceIn(0, total) * PERCENT / total).toInt()
-                state.value = if (verifying) CohereNanoStatus.Verifying(percent) else CohereNanoStatus.Downloading(percent)
+            var completed = 0L
+            for (model in missing) {
+                val done = completed
+                store.installBlocking(model) { bytes, verifying ->
+                    val percent = ((done + bytes).coerceIn(0, total) * PERCENT / total).toInt()
+                    state.value = if (verifying) {
+                        CohereNanoStatus.Verifying(percent)
+                    } else {
+                        CohereNanoStatus.Downloading(percent)
+                    }
+                }
+                completed += model.downloadBytes
             }
-        }
-    }
-
-    /** The detector is best effort: without it the recording is cut at quiet points. A cancel still stops the run. */
-    private fun installDetector(detector: ModelDescriptor) {
-        try {
-            store.installBlocking(detector) { _, _ -> }
-        } catch (failed: UserFacingException) {
-            if (failed.failure == Failure.CANCELLED) throw failed
-            warn("Speech detector skipped: ${failed.failure}", failed)
-        } catch (failed: IOException) {
-            if (Thread.currentThread().isInterrupted) {
-                throw UserFacingException(Failure.CANCELLED).apply { initCause(failed) }
-            }
-            warn("Speech detector skipped", failed)
         }
     }
 

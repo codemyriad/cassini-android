@@ -35,6 +35,14 @@ internal fun ExperimentalSettings(
         if (state.voiceRecorderEnabled && recorderRow != null) {
             MapRow(recorderRow.title, recorderRow.answer, Glyph.PhoneTransfer, onClick = onRecorderRow)
         }
+        if (state.cohereNano == ModelStatusUi.Ready) {
+            BackupSwitch(
+                stringResource(R.string.ui_experimental_cohere_context),
+                body = stringResource(R.string.ui_experimental_cohere_context_subtitle),
+                checked = state.cohereContextProfile,
+                enabled = state.experimentalUnlocked,
+            ) { onEvent(SettingsEvent.CohereContextProfile(it)) }
+        }
     }
     SettingsGroup(Modifier.padding(top = 22.dp)) {
         BackupSwitch(

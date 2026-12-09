@@ -1,6 +1,5 @@
 package io.codemyriad.cassini.core.format
 
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -259,7 +258,7 @@ data class CassiniDocument(
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
             moments: List<MarkedMoment>? = null,
-            recognitionProfile: CohereFinalProfile? = null,
+            writingDown: WritingDownFacts? = null,
         ): ByteArray {
             val (comments, digest) = seal(
                 OggOpus.scan(ByteArrayInputStream(audioBytes)),
@@ -272,7 +271,7 @@ data class CassiniDocument(
                 createdAtUtc = createdAtUtc,
                 colourIndices = colourIndices,
                 moments = moments,
-                recognitionProfile = recognitionProfile,
+                writingDown = writingDown,
             )
             val out = ByteArrayOutputStream()
             require(OggOpus.rewrite(ByteArrayInputStream(audioBytes), tagsPacket(comments), out).digest() == digest)
@@ -298,7 +297,7 @@ data class CassiniDocument(
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
             moments: List<MarkedMoment>? = null,
-            recognitionProfile: CohereFinalProfile? = null,
+            writingDown: WritingDownFacts? = null,
         ): CassiniDocument {
             val stream = OggOpus.scan(audio)
             val (comments, digest) = seal(
@@ -313,7 +312,7 @@ data class CassiniDocument(
                 createdAtUtc,
                 colourIndices,
                 moments,
-                recognitionProfile,
+                writingDown,
             )
             writeWithTags(audio, comments, digest, target)
             return read(target).also { verify(it, transcript) }
@@ -597,7 +596,7 @@ data class CassiniDocument(
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
             moments: List<MarkedMoment>? = null,
-            recognitionProfile: CohereFinalProfile? = null,
+            writingDown: WritingDownFacts? = null,
         ): Pair<List<String>, String> {
             val digest = stream.digest()
             require(existing == null || existing.state == "ok") // Never rebind stale transcripts to different audio.
@@ -692,7 +691,7 @@ data class CassiniDocument(
             val date = started ?: utc ?: start?.takeIf { it.source == MeetingTime.DATE }?.value
             comments += "DATE=${date ?: meeting.getString("createdAtUtc")}"
             if (moments != null) MarkedMoments.apply(manifest, moments)
-            if (recognitionProfile != null) RecordingDetails.applyRecognitionProfile(manifest, recognitionProfile)
+            if (writingDown != null) RecordingDetails.applyWritingDown(manifest, writingDown)
             comments += bodyTags
             comments += CassiniPayload.encode(MANIFEST_PREFIX, CassiniPayload.MIME, manifest.toString()).second
             return comments to digest

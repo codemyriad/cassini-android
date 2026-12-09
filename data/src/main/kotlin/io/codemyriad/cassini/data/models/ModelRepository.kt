@@ -282,7 +282,14 @@ class ModelRepository(
         }
         try {
             settings.revokeConsent(part)
-            withContext(dispatchers.io) { removeModels(paths.modelRoot, part.models) }
+            withContext(dispatchers.io) {
+                val modelsToRemove = if (part == ModelPart.SPEECH && ModelCatalog.COHERE_NANO.ready(paths.modelRoot)) {
+                    part.models.filterNot { it == ModelCatalog.VAD }
+                } else {
+                    part.models
+                }
+                removeModels(paths.modelRoot, modelsToRemove)
+            }
         } finally {
             lock.withLock { removing.value = false }
         }

@@ -11,6 +11,7 @@ import io.codemyriad.cassini.core.asr.SileroInputFilter
 import io.codemyriad.cassini.core.asr.whistle.WhistleSpeechGate
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.audio.PcmFile
+import io.codemyriad.cassini.core.checkpoint.CohereResume
 import io.codemyriad.cassini.core.checkpoint.RecognitionState
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
@@ -18,6 +19,7 @@ import io.codemyriad.cassini.core.models.SpeechModel
 import io.codemyriad.cassini.core.requireUser
 import io.codemyriad.cassini.engine.asr.NativeWordDecoder
 import io.codemyriad.cassini.engine.asr.Parakeet
+import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 import io.codemyriad.cassini.engine.job.Recognizer
 import java.io.File
 
@@ -41,6 +43,8 @@ class CohereFinalRecognizer(
     private val modelIdentity: String = SpeechModel.COHERE_NANO.identity,
     private val languageProvider: () -> CohereLanguage.Classifier? = CohereLanguage::defaultClassifier,
     private val pcmScratch: File = File.createTempFile("cassini-cohere-pcm-", ".f32"),
+    restored: RecognitionState? = null,
+    replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
 ) : Recognizer {
     private val pcmFile = PcmFile(pcmScratch, deleteOnClose = true)
     private val filter = SileroInputFilter()
@@ -60,6 +64,8 @@ class CohereFinalRecognizer(
     private var closed = false
     private var finalizedWords: List<Word> = emptyList()
     private var detectedLanguage: String = Transcript.UNDETERMINED
+    private var completedGroups = 0
+    private var finished = false
 
     override var totalMs: Long = 0L
     override var inferenceMs: Long = 0L
@@ -69,6 +75,43 @@ class CohereFinalRecognizer(
     override val segmentation: String =
         "desktop Silero v6.3 SpeechGate (${SileroInputFilter.STAGE}); profile ${profile.id}"
     override val language: String get() = detectedLanguage
+
+    init {
+        if (restored != null) restoreState(restored, replay)
+    }
+
+    private fun restoreState(
+        restored: RecognitionState,
+        replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)?,
+    ) {
+        requireMatch(restored.whistle == null, "Whistle progress cannot resume through Cohere Transcribe 2 Nano")
+        val resume = restored.cohere
+        requireMatch(resume != null, "Not a Cohere checkpoint")
+        val checked = checkNotNull(resume)
+        requireMatch(
+            checked.profile == profile.id,
+            "Cohere profile changed from ${checked.profile} to ${profile.id}",
+        )
+        inferenceMs = restored.inferenceMs
+        position = restored.chunks.end
+        finalizedWords = restored.chunks.words
+        detectedLanguage = checked.language
+        completedGroups = checked.completedGroups
+        finished = checked.finished
+        settledMs = finalizedWords.lastOrNull()?.endMs ?: 0L
+        if (!finished && position > 0L) {
+            requireMatch(replay != null, "Cohere resume requires audio replay")
+            checkNotNull(replay).invoke(position) { samples, count ->
+                callbacks.checkReplayActive()
+                pcmFile.append(samples, count)
+                gate.accept(samples, count)
+            }
+        }
+    }
+
+    private fun requireMatch(condition: Boolean, message: String) {
+        if (!condition) throw RecognitionCheckpointMismatch(message)
+    }
 
     override fun accept(samples: FloatArray, count: Int) {
         check(!closed) { "CohereFinalRecognizer is closed" }
@@ -83,25 +126,42 @@ class CohereFinalRecognizer(
     override fun finish(durationMs: Long): Transcript {
         check(!closed) { "CohereFinalRecognizer is closed" }
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
-        gate.finish()
-        vad?.close()
-        vad = null
-
-        val emittedSoFar = ArrayList<Word>()
-        val result = CohereFinalPipeline.finalizeTrack(
-            originalSpans = spans,
-            readSlice = ::readPcmSlice,
-            decodeRaw = ::decodeSpanPcm,
-            profile = profile,
-            modelIdentity = modelIdentity,
-            cache = cache,
-            speaker = DEFAULT_SPEAKER,
-            audioEndMs = durationMs.takeIf { it > 0L },
-            languageProvider = languageProvider,
-            onSegment = { span, pcm, placedWords -> emitSegment(span, pcm, placedWords, durationMs, emittedSoFar) },
-        )
-        finalizedWords = result.transcript.words
-        detectedLanguage = result.transcript.language
+        val transcript = if (finished) {
+            Transcript(finalizedWords, detectedLanguage)
+        } else {
+            gate.finish()
+            vad?.close()
+            vad = null
+            val emittedSoFar = ArrayList(finalizedWords)
+            val result = CohereFinalPipeline.finalizeTrack(
+                originalSpans = spans,
+                readSlice = ::readPcmSlice,
+                decodeRaw = ::decodeSpanPcm,
+                profile = profile,
+                modelIdentity = modelIdentity,
+                cache = cache,
+                speaker = DEFAULT_SPEAKER,
+                audioEndMs = durationMs.takeIf { it > 0L },
+                languageProvider = languageProvider,
+                onSegment = { span, pcm, placedWords -> emitSegment(span, pcm, placedWords, durationMs, emittedSoFar) },
+                skipGroups = completedGroups,
+                initialWords = finalizedWords,
+                checkActive = {
+                    requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
+                    callbacks.checkReplayActive()
+                },
+                onGroupComplete = { groupsDone, wordsSoFar, langSoFar ->
+                    completedGroups = groupsDone
+                    finalizedWords = wordsSoFar
+                    detectedLanguage = langSoFar
+                    callbacks.onCheckpoint()
+                },
+            )
+            finalizedWords = result.transcript.words
+            detectedLanguage = result.transcript.language
+            finished = true
+            result.transcript
+        }
         settledMs = durationMs
         callbacks.onProgress(
             Parakeet.Progress(
@@ -111,7 +171,7 @@ class CohereFinalRecognizer(
                 words = finalizedWords,
             ),
         )
-        return result.transcript
+        return transcript
     }
 
     private fun decodeSpanPcm(pcm: FloatArray): List<Word> {
@@ -156,6 +216,12 @@ class CohereFinalRecognizer(
     override fun checkpoint(): RecognitionState = RecognitionState(
         inferenceMs = inferenceMs,
         chunks = IncrementalState(position, position, FloatArray(0), finalizedWords),
+        cohere = CohereResume(
+            profile = profile.id,
+            finished = finished,
+            completedGroups = completedGroups,
+            language = detectedLanguage,
+        ),
     )
 
     override fun close() {

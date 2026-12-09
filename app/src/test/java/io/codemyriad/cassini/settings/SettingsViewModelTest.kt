@@ -441,6 +441,23 @@ class SettingsViewModelTest {
         assertTrue(effects.isEmpty())
     }
 
+    @Test fun cohereContextProfileSelectionPersistsThroughSettingsPorts() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        ports.cohereNano.value = CohereNanoStatus.Ready
+        advanceUntilIdle()
+        assertEquals(false, viewModel.now().cohereContextProfile)
+
+        viewModel.onEvent(SettingsEvent.CohereContextProfile(true))
+        advanceUntilIdle()
+        assertEquals(io.codemyriad.cassini.core.asr.CohereFinalProfile.CONTEXT_FINAL, ports.cohereFinalProfile.value)
+        assertEquals(true, viewModel.now().cohereContextProfile)
+
+        viewModel.onEvent(SettingsEvent.CohereContextProfile(false))
+        advanceUntilIdle()
+        assertEquals(io.codemyriad.cassini.core.asr.CohereFinalProfile.VAD_FINAL, ports.cohereFinalProfile.value)
+        assertEquals(false, viewModel.now().cohereContextProfile)
+    }
+
     @Test fun includedChoiceNeverOpensDownloadAndUnavailableChoiceIsRefused() = runTest(dispatcher) {
         val viewModel = viewModel()
         val included = SpeechModelUi.INCLUDED
@@ -821,6 +838,10 @@ class SettingsViewModelTest {
             }
         }
         override val cohereNano = MutableStateFlow<CohereNanoStatus>(CohereNanoStatus.Unavailable)
+        override val cohereFinalProfile = MutableStateFlow(io.codemyriad.cassini.core.asr.CohereFinalProfile.DEFAULT)
+        override suspend fun setCohereFinalProfile(profile: io.codemyriad.cassini.core.asr.CohereFinalProfile) {
+            cohereFinalProfile.value = profile
+        }
         var cohereDownloads = 0
         override fun downloadCohereNano() {
             cohereDownloads++

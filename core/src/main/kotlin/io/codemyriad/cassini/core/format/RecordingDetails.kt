@@ -1,16 +1,31 @@
 package io.codemyriad.cassini.core.format
 
 import io.codemyriad.cassini.core.asr.CohereFinalProfile
+import io.codemyriad.cassini.core.models.ModelCatalog
+import io.codemyriad.cassini.core.speakers.DefaultLabels
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Persists `recordingDetails.writingDown.recognitionProfile` inside the portable document's
- * `x["codemyriad.io"].meeting` object (D-1352, GNOME `capture_facts.py` / `docs/cohere-final.md`).
+ * Schema-compliant transcription attempt facts written into `x["codemyriad.io"].meeting.recordingDetails.writingDown`
+ * (`meeting.schema.json`, D-1352).
+ */
+data class WritingDownFacts(
+    val wallDurationMs: Long,
+    val resumed: Boolean,
+    val recognitionProfile: CohereFinalProfile,
+    val diarizationRan: Boolean,
+    val speakersFound: Int,
+    val diarizationFailed: Boolean = false,
+)
+
+/**
+ * Persists `recordingDetails.writingDown` (including `recognitionProfile`) inside the portable document's
+ * `x["codemyriad.io"].meeting` object (D-1352, GNOME `capture_facts.py` / `x-schema.json` / `meeting.schema.json`).
  *
  * - Never migrates existing transcripts in place.
- * - Leaves `x["codemyriad.io"]` untouched when [profile] is null or when an existing object has `schema != 1`.
+ * - Leaves `x["codemyriad.io"]` untouched when [facts] is null or when an existing object has `schema != 1`.
  * - Preserves all existing fields in `meeting`, `recordingDetails`, and `writingDown`.
  */
 object RecordingDetails {
@@ -19,6 +34,8 @@ object RecordingDetails {
     private const val KEY_RECORDING_DETAILS = "recordingDetails"
     private const val KEY_WRITING_DOWN = "writingDown"
     private const val KEY_RECOGNITION_PROFILE = "recognitionProfile"
+    private const val KEY_SPEAKER_SEPARATION = "speakerSeparation"
+    private const val MAX_SPEAKERS = 1000
 
     private val UUID_PATTERN =
         Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -36,9 +53,9 @@ object RecordingDetails {
         return (raw as? String)?.trim()?.ifEmpty { null }
     }
 
-    /** Writes [profile] into `x["codemyriad.io"].meeting.recordingDetails.writingDown.recognitionProfile` in place. */
-    fun applyRecognitionProfile(manifest: JSONObject, profile: CohereFinalProfile?) {
-        if (profile == null) return
+    /** Writes schema-compliant [facts] into `x["codemyriad.io"].meeting.recordingDetails.writingDown` in place. */
+    fun applyWritingDown(manifest: JSONObject, facts: WritingDownFacts?) {
+        if (facts == null) return
         val x = manifest.optJSONObject("x")
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
@@ -48,23 +65,50 @@ object RecordingDetails {
                     ?: JSONObject().also { meeting.put(KEY_RECORDING_DETAILS, it) }
                 val writingDown = details.optJSONObject(KEY_WRITING_DOWN)
                     ?: JSONObject().also { details.put(KEY_WRITING_DOWN, it) }
-                writingDown.put(KEY_RECOGNITION_PROFILE, profile.id)
+                writeFacts(writingDown, facts)
             }
             existingUx == null -> {
                 val container = x ?: JSONObject().also { manifest.put("x", it) }
-                container.put(X_DOMAIN, buildSchemaOneUx(manifest, profile.id))
+                container.put(X_DOMAIN, buildSchemaOneUx(manifest, facts))
             }
         }
     }
 
-    private fun buildSchemaOneUx(manifest: JSONObject, profileId: String): JSONObject {
+    private fun writeFacts(writingDown: JSONObject, facts: WritingDownFacts) {
+        writingDown.put("wallDurationMs", maxOf(0L, facts.wallDurationMs))
+        writingDown.put("resumed", facts.resumed)
+        writingDown.put(KEY_RECOGNITION_PROFILE, facts.recognitionProfile.id)
+        val existingSeparation = writingDown.optJSONObject(KEY_SPEAKER_SEPARATION)
+        val separation = existingSeparation?.let { JSONObject(it.toString()) } ?: JSONObject()
+        listOf("status", "modelId", "modelRevision", "speakersFound", "reused", "reason").forEach(separation::remove)
+        when {
+            facts.diarizationRan -> {
+                separation.put("status", "completed")
+                separation.put("modelId", ModelCatalog.DIARIZATION.id)
+                separation.put("modelRevision", ModelCatalog.diarizationModel.sha256)
+                separation.put("speakersFound", facts.speakersFound.coerceIn(0, MAX_SPEAKERS))
+                separation.put("reused", false)
+            }
+            facts.diarizationFailed -> {
+                separation.put("status", "failed")
+                separation.put("reason", "processingFailed")
+            }
+            else -> {
+                separation.put("status", "skipped")
+                separation.put("reason", "modelsNotInstalled")
+            }
+        }
+        writingDown.put(KEY_SPEAKER_SEPARATION, separation)
+    }
+
+    private fun buildSchemaOneUx(manifest: JSONObject, facts: WritingDownFacts): JSONObject {
         val meeting = manifest.optJSONObject("meeting")
         val rawId = meeting?.optString("id").orEmpty().removePrefix("mtg_")
         val sessionId = if (UUID_PATTERN.matches(rawId)) rawId else UUID.randomUUID().toString()
         val title = meeting?.optString("title")?.trim()?.ifEmpty { null } ?: "Recording"
         val namePrefix = deriveNamePrefix(meeting)
         val speakers = projectSpeakers(manifest.optJSONArray("speakers"))
-        val writingDown = JSONObject().put(KEY_RECOGNITION_PROFILE, profileId)
+        val writingDown = JSONObject().also { writeFacts(it, facts) }
         val recordingDetails = JSONObject().put(KEY_WRITING_DOWN, writingDown)
         val uxMeeting = JSONObject()
             .put("version", 1)
@@ -99,17 +143,36 @@ object RecordingDetails {
         }
     }
 
-    private fun projectSpeakers(manifestSpeakers: JSONArray?): JSONObject {
-        val out = JSONObject()
+    /** Projects manifest `speakers[]` into a schema-1 `meeting.speakers` array (`meeting.schema.json`). */
+    private fun projectSpeakers(manifestSpeakers: JSONArray?): JSONArray {
+        val out = JSONArray()
         if (manifestSpeakers == null) return out
         for (i in 0 until manifestSpeakers.length()) {
             val s = manifestSpeakers.optJSONObject(i)
             val id = s?.optString("id").orEmpty()
             if (id.isNotEmpty()) {
                 val label = s?.optString("label").orEmpty().ifEmpty { id }
-                out.put(id, JSONObject().put("label", label))
+                val explicitProv = s?.optString("provenance").orEmpty()
+                val unnamed = explicitProv == "unnamed" ||
+                    (explicitProv.isEmpty() && DefaultLabels.isDefault(id, label))
+                val provenance = when {
+                    unnamed -> "unnamed"
+                    explicitProv in VALID_PROVENANCES -> explicitProv
+                    else -> "user"
+                }
+                val colourIndex = s?.optionalInteger("colourIndex") ?: i.toLong()
+                out.put(
+                    JSONObject()
+                        .put("id", id)
+                        .put("name", if (unnamed) JSONObject.NULL else label)
+                        .put("provenance", provenance)
+                        .put("colourIndex", colourIndex)
+                        .put("label", label),
+                )
             }
         }
         return out
     }
+
+    private val VALID_PROVENANCES = setOf("user", "recognised", "unnamed", "source")
 }

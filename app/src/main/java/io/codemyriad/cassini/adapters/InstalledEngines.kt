@@ -13,12 +13,14 @@ import io.codemyriad.cassini.core.models.ModelDescriptor
 import io.codemyriad.cassini.core.requireUser
 import io.codemyriad.cassini.engine.asr.ParakeetFiles
 import io.codemyriad.cassini.engine.decode.AudioDecoder
+import io.codemyriad.cassini.engine.job.AudioSource
 import io.codemyriad.cassini.engine.job.CohereRecognizers
 import io.codemyriad.cassini.engine.job.DecoderAudioSource
 import io.codemyriad.cassini.engine.job.JobEngines
 import io.codemyriad.cassini.engine.job.JobEnvironment
 import io.codemyriad.cassini.engine.job.OpusEncoders
 import io.codemyriad.cassini.engine.job.ParakeetRecognizers
+import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 import io.codemyriad.cassini.engine.job.SortformerDiarizers
 import io.codemyriad.cassini.engine.job.VoiceprintPrints
 import io.codemyriad.cassini.inAppLanguage
@@ -61,6 +63,7 @@ object InstalledEngines {
         modelRoot: File,
         check: (ModelDescriptor) -> Unit,
         profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
+        replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
     ): CohereRecognizers = CohereRecognizers(
         model = {
             check(ModelCatalog.COHERE_NANO)
@@ -70,6 +73,7 @@ object InstalledEngines {
         detector = { detector(modelRoot, check) },
         warn = { message -> Log.w(TAG, message) },
         profile = profile,
+        replay = replay,
     )
 
     /** [engines] with Cohere Transcribe 2 Nano recognizing the words (D-1341 / D-1352); the other seams stay Parakeet's. */
@@ -78,8 +82,14 @@ object InstalledEngines {
         modelRoot: File,
         check: (ModelDescriptor) -> Unit,
         profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
+        audioFile: File? = null,
     ): JobEngines = JobEngines(
-        recognizers = cohere(modelRoot, check, profile),
+        recognizers = cohere(
+            modelRoot = modelRoot,
+            check = check,
+            profile = profile,
+            replay = audioFile?.let { file -> { samples, sink -> replayPrefix(engines.audio, file, samples, sink) } },
+        ),
         diarizers = engines.diarizers,
         prints = engines.prints,
         audio = engines.audio,
@@ -172,3 +182,21 @@ object InstalledEngines {
 
     private const val TAG = "CassiniJob"
 }
+
+private fun replayPrefix(source: AudioSource, file: File, samples: Long, sink: (FloatArray, Int) -> Unit) {
+    if (samples == 0L) return
+    var remaining = samples
+    try {
+        source.stream(file, 0L, { block, count ->
+            val size = minOf(remaining, count.toLong()).toInt()
+            sink(block, size)
+            remaining -= size
+            if (remaining == 0L) throw PrefixComplete()
+        }, { _, _ -> })
+    } catch (_: PrefixComplete) {
+        // Reached the saved sample boundary.
+    }
+    if (remaining != 0L) throw RecognitionCheckpointMismatch("Source ended before saved Cohere progress")
+}
+
+private class PrefixComplete : RuntimeException()

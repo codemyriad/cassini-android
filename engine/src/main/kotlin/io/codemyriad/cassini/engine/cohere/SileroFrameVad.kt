@@ -55,6 +55,8 @@ class SileroFrameVad(
 
     companion object {
         const val FRAME_SAMPLES: Int = 512
+
+        fun isAvailable(): Boolean = runCatching { SileroFrameVadNative.ensureLoaded() }.isSuccess
     }
 }
 

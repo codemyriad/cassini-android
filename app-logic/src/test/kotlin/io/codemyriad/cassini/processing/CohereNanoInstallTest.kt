@@ -13,7 +13,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 /** The explicit Settings download of Cohere Transcribe 2 Nano (D-1341), over a fake store: no network, no files. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,14 +84,29 @@ class CohereNanoInstallTest {
         assertEquals(listOf(ModelCatalog.COHERE_NANO_DIST_ID), store.fetched)
     }
 
-    @Test fun aFailedDetectorDoesNotStopTheModel() = runTest {
-        val store = FakeStore(failWith = { if (it == ModelCatalog.VAD) IOException("reset") else null })
+    @Test fun aFailedDetectorFailsTheInstallAndIsNotReady() = runTest {
+        val store = FakeStore(
+            failWith = { if (it == ModelCatalog.VAD) UserFacingException(Failure.DOWNLOAD) else null },
+        )
         val cohere = install(store)
         cohere.refresh()
         cohere.install()
         advanceUntilIdle()
-        assertEquals(CohereNanoStatus.Ready, cohere.status.value)
+        assertEquals(CohereNanoStatus.Failed(Failure.DOWNLOAD), cohere.status.value)
+        assertEquals(false, cohere.readyBlocking())
         assertTrue(ModelCatalog.VAD !in store.installed)
+    }
+
+    @Test fun missingDetectorWithInstalledModelIsNotReadyAndRepairsOnlyDetector() = runTest {
+        val store = FakeStore(installed = mutableSetOf(ModelCatalog.COHERE_NANO))
+        val cohere = install(store)
+        assertEquals(CohereNanoStatus.NotDownloaded, cohere.refresh())
+        assertEquals(false, cohere.readyBlocking())
+        cohere.install()
+        advanceUntilIdle()
+        assertEquals(listOf(ModelCatalog.VAD_DIST_ID), store.fetched)
+        assertEquals(CohereNanoStatus.Ready, cohere.status.value)
+        assertTrue(cohere.readyBlocking())
     }
 
     @Test fun aFailedModelIsShownUntilTheNextDownload() = runTest {

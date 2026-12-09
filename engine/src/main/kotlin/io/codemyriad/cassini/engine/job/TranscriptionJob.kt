@@ -18,6 +18,7 @@ import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.format.WordBodyBudget
+import io.codemyriad.cassini.core.format.WritingDownFacts
 import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.PauseReason
 import io.codemyriad.cassini.core.models.ModelCatalog
@@ -343,7 +344,10 @@ class TranscriptionJob(
         var decoded: Decoded? = null
         try {
             restore(run)
-            decoded = engines.recognizers.open(run.resumed?.recognition, callbacks(run)).use { recognizer ->
+            var activeRecognizer: Recognizer? = null
+            val callbacks = callbacks(run) { activeRecognizer?.let { saveCheckpoint(run, it) } }
+            decoded = engines.recognizers.open(run.resumed?.recognition, callbacks).use { recognizer ->
+                activeRecognizer = recognizer
                 finish(run, recognizer, decodeLoop(run, recognizer))
             }
             return decoded
@@ -419,7 +423,7 @@ class TranscriptionJob(
         emit(JobEvent.Started(run.initialTotalMs, restored, speakers, run.printsReady, lowMemory, matching))
     }
 
-    private fun callbacks(run: Run) = Recognizer.Callbacks(
+    private fun callbacks(run: Run, onCheckpoint: () -> Unit = {}) = Recognizer.Callbacks(
         checkReplayActive = {
             checkActive()
             if (stopReason.get() != null) throw ProcessingPaused()
@@ -434,6 +438,7 @@ class TranscriptionJob(
             requireWordsFit(progress.words)
             emit(JobEvent.WindowDone(progress.doneMs, progress.totalMs, progress.words))
         },
+        onCheckpoint = onCheckpoint,
     )
 
     /**
@@ -756,7 +761,7 @@ class TranscriptionJob(
                         voices.noteVoicesBlocking(noteId),
                     ),
                     moments = storedMoments.takeIf { it.isNotEmpty() || current?.markedMoments?.isNotEmpty() == true },
-                    recognitionProfile = cohereFinalProfile.takeIf { speechModel == SpeechModel.COHERE_NANO },
+                    writingDown = cohereWritingDown(decoded, draft, labels.size),
                 )
             }
             env.syncFile(target) { sync(target) }
@@ -777,6 +782,20 @@ class TranscriptionJob(
         }
         return Sealed(labels, draft.names)
     }
+
+    private fun cohereWritingDown(decoded: Decoded, draft: Draft, speakersFound: Int): WritingDownFacts? =
+        if (speechModel == SpeechModel.COHERE_NANO) {
+            WritingDownFacts(
+                wallDurationMs = ((env.nanoTime() - decoded.run.began) / NANOS_PER_MS).coerceAtLeast(0L),
+                resumed = decoded.run.resumed != null,
+                recognitionProfile = cohereFinalProfile,
+                diarizationRan = draft.diarization != null,
+                speakersFound = speakersFound,
+                diarizationFailed = decoded.run.speakerFailure && models.ready(ModelPart.SPEAKERS),
+            )
+        } else {
+            null
+        }
 
     // Step 10 ---------------------------------------------------------------------------------------------------
 
