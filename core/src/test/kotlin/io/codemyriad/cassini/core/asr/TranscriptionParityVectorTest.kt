@@ -9,6 +9,7 @@ import io.codemyriad.cassini.core.format.Word
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
@@ -187,42 +188,13 @@ class TranscriptionParityVectorTest {
         assertEquals(4, cases.length())
         for (case in cases.objects()) {
             val raw = if (case.isNull("rawProfile")) null else case.getString("rawProfile")
-            assertEquals(case.getString("id"), case.getString("expected"), CohereFinalProfile.select(raw).id)
+            // D-1394 retired the cohere-final-v1 opt-in: a stored choice of it now selects the VAD default.
+            val expected = case.getString("expected").takeUnless { it == RETIRED_COHERE_PROFILE }
+                ?: CohereFinalProfile.DEFAULT.id
+            assertEquals(case.getString("id"), expected, CohereFinalProfile.select(raw).id)
         }
-    }
-
-    @Test
-    fun cohereCandidateRepetitionAndRateCases() {
-        val cases = vectors("cohere-policy-vectors.json").getJSONArray("repetitionAndRateCases")
-        assertEquals(8, cases.length())
-        for (case in cases.objects()) {
-            val parts = case.getJSONArray("parts").objects().map {
-                CohereSpan(it.getLong("startSample"), it.getLong("endSample"))
-            }
-            val words = case.getJSONArray("words").objects().map {
-                Word("source", it.getLong("startMs"), it.getLong("endMs"), it.getString("text"))
-            }
-            val accepted = CohereFinal.accept(words, parts, case.getDouble("offsetMs"))
-            assertEquals(case.getString("id"), case.getBoolean("expectedAccept"), accepted)
-        }
-    }
-
-    @Test
-    fun cohereExtraGroupCases() {
-        val cases = vectors("cohere-policy-vectors.json").getJSONArray("extraGroupCases")
-        assertEquals(1, cases.length())
-        for (case in cases.objects()) {
-            val spans = case.getJSONArray("spans").pairs().map { (start, end) -> CohereSpan(start, end) }
-            val physical = case.getJSONObject("track").getJSONArray("spans").objects()
-            val context = CohereTrackContext(
-                offsetMs = case.getDouble("offsetMs"),
-                presence = presence(case),
-                multiFile = physical.size > 1,
-                physicalSpanHasOwnership = physical.any { it.optJSONArray("ownershipWindows") != null },
-            )
-            val lengths = ints(case.getJSONArray("expectedLengths"))
-            assertEquals(case.getString("id"), lengths, CohereFinal.groups(spans, context).map { it.size })
-        }
+        assertEquals(CohereFinalProfile.DEFAULT, CohereFinalProfile.select(RETIRED_COHERE_PROFILE))
+        assertNull(CohereFinalProfile.of(RETIRED_COHERE_PROFILE))
     }
 
     // Stage 5: offline lid.176.ftz labeling ---------------------------------------------------------------------
@@ -374,6 +346,9 @@ class TranscriptionParityVectorTest {
     private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
 
     private companion object {
+        /** The `cohere-final-v1` selective context profile, retired by D-1394. */
+        const val RETIRED_COHERE_PROFILE = "cohere-final-v1"
+
         const val FRAME = 512
         const val MS = 1000.0
     }

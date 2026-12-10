@@ -99,11 +99,11 @@ class CohereRecognizersTest {
             "s",
             0,
             SpeechModel.COHERE_NANO,
-            CohereFinalProfile.CONTEXT_FINAL,
+            CohereFinalProfile.VAD_FINAL,
         )
         assertEquals("transcribe.cpp", record.getString("backend"))
         assertEquals("CohereLabs/cohere-transcribe-2.0-nano Q4_K_M", record.getString("model"))
-        assertEquals(CohereFinalProfile.CONTEXT_FINAL.id, record.getString("x-recognitionProfile"))
+        assertEquals(CohereFinalProfile.VAD_FINAL.id, record.getString("x-recognitionProfile"))
         assertTrue(ModelCatalog.COHERE_NANO_REVISION in record.getString("version"))
         assertTrue(ModelCatalog.TRANSCRIBE_CPP_REVISION in record.getString("version"))
     }

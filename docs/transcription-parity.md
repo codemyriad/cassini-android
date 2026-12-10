@@ -8,12 +8,12 @@ This document audits Android against cassini-ux [`contract/TRANSCRIPTION-PARITY.
 
 | Test | What it runs |
 |---|---|
-| `core` `TranscriptionParityVectorTest` | `SHA256SUMS`; every SpeechGate case through `WhistleSpeechGate`; every Whistle placement case, cold and warm, through `TrackPlacement`; the malformed-cache words against `WhistleSegmentCache`; the Parakeet D16 token cases through `TokenWords` and `WordGate`'s placement; the 28 s window seam cases through `SeamMerge.merge`; Cohere profile selection, repetition and rate gates, and the physical-span ownership group; `lid.176.ftz` tokenization, blocking, aggregation and missing or corrupt asset degradation through `CohereLanguage`; D47 quotes and turn grouping through `QuotePairing` |
-| `core` `CohereFinalTest` | `cohere-final-v1/policy.json` (groups, candidate acceptance, language labels) |
-| `engine` `CohereGoldenParityTest` | `cohere-final-v1/italian.wav` through `CohereFinalPipeline` against `italian-final.json` |
-| `app` `CohereFinalParityDeviceTest` | The same golden on a device, using the real `transcribe.cpp` and Silero |
+| `core` `TranscriptionParityVectorTest` | `SHA256SUMS`; every SpeechGate case through `WhistleSpeechGate`; every Whistle placement case, cold and warm, through `TrackPlacement`; the malformed-cache words against `WhistleSegmentCache`; the Parakeet D16 token cases through `TokenWords` and `WordGate`'s placement; the 28 s window seam cases through `SeamMerge.merge`; Cohere profile selection (the retired `cohere-final-v1` now selects `cohere-vad-final-v1`, D-1394); `lid.176.ftz` tokenization, blocking, aggregation and missing or corrupt asset degradation through `CohereLanguage`; D47 quotes and turn grouping through `QuotePairing` |
+| `core` `CohereFinalTest` | `cohere-final-v1/policy.json` language labels and the fixture pins |
+| `engine` `CohereGoldenParityTest` | `cohere-final-v1/italian.wav` through `CohereFinalPipeline` (`cohere-vad-final-v1`) against `italian-final.json` |
+| `app` `CohereFinalParityDeviceTest` | The same golden's language and words on a device, using the real `transcribe.cpp` and Silero |
 
-Two vector groups are not run. `silentTrackD56Cases`: see "Remaining deltas" below. `divergenceTraceCases`: these pin the cassini-ux `diff_stages` tool, not app output.
+Two vector groups are not run. `cohere-policy-vectors.json` `repetitionAndRateCases` and `extraGroupCases`, and the `policy.json` `groups` and `candidate` cases, belong to the retired `cohere-final-v1` selective context joining (D-1394) and are no longer run either. `silentTrackD56Cases`: see "Remaining deltas" below. `divergenceTraceCases`: these pin the cassini-ux `diff_stages` tool, not app output.
 
 ## Divergences found and fixed
 

@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -149,16 +148,10 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         ports.modelsInUse.onStart { emit(false) }.catch { emit(false) },
     ) { confirm, fallback, inUse -> Triple(confirm, fallback, inUse) }
 
-    private val experimental = combine(
-        ports.experimental.onStart { emit(ExperimentalChoices()) }.catch { error ->
-            Log.w(TAG, "Cannot read the experimental features", error)
-            emit(ExperimentalChoices())
-        },
-        ports.cohereFinalProfile.onStart { emit(CohereFinalProfile.DEFAULT) }.catch { error ->
-            Log.w(TAG, "Cannot read the Cohere final profile", error)
-            emit(CohereFinalProfile.DEFAULT)
-        },
-    ) { choices, profile -> choices to profile }
+    private val experimental = ports.experimental.onStart { emit(ExperimentalChoices()) }.catch { error ->
+        Log.w(TAG, "Cannot read the experimental features", error)
+        emit(ExperimentalChoices())
+    }
     val state: StateFlow<SettingsUiState> = combine(
         baseState,
         speakerState,
@@ -167,7 +160,6 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         removal,
     ) { base, speakers, totals, experimental, removal ->
         val (confirm, fallback, inUse) = removal
-        val (choices, cohereProfile) = experimental
         val speechRow = base.models.firstOrNull { it.part == ModelPartUi.SPEECH }
         base.copy(
             // The dialog closes by itself if the part stops being removable (a reinstall started elsewhere) or a
@@ -177,9 +169,8 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             // Shown until the speech model is downloaded again, and only while new meetings really use Whistle.
             speechRemovedFallback = fallback && speechRow?.status?.canRemove != true &&
                 base.speechModel == SpeechModelUi.INCLUDED && base.includedAvailable,
-            experimentalUnlocked = choices.unlocked,
-            voiceRecorderEnabled = choices.voiceRecorder,
-            cohereContextProfile = cohereProfile == CohereFinalProfile.CONTEXT_FINAL,
+            experimentalUnlocked = experimental.unlocked,
+            voiceRecorderEnabled = experimental.voiceRecorder,
             tellSpeakersApart = speakers.first.tellApart,
             recogniseVoices = speakers.first.recognise,
             rememberVoices = speakers.first.remember,
@@ -236,10 +227,6 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             is SettingsEvent.ExperimentalFeatures ->
                 saveChoice("experimental features") { ports.setExperimentalFeatures(event.enabled) }
             is SettingsEvent.VoiceRecorder -> saveChoice("voice recorder") { ports.setVoiceRecorder(event.enabled) }
-            is SettingsEvent.CohereContextProfile -> saveChoice("Cohere final profile") {
-                val profile = if (event.enabled) CohereFinalProfile.CONTEXT_FINAL else CohereFinalProfile.VAD_FINAL
-                ports.setCohereFinalProfile(profile)
-            }
         }
     }
 

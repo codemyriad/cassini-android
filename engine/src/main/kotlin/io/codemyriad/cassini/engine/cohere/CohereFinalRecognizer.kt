@@ -29,8 +29,8 @@ import java.io.File
  * (`docs/cohere-final.md`, D-1352).
  *
  * Streams canonical 16 kHz PCM into a temporary [PcmFile] while running Silero VAD v6.3 + desktop SpeechGate
- * (100 Hz Butterworth high-pass on VAD input only). On [finish], executes [CohereFinalPipeline] for the selected
- * [profile] (`cohere-vad-final-v1` or `cohere-final-v1`), reusing verified raw PCM-keyed cache entries if present,
+ * (100 Hz Butterworth high-pass on VAD input only). On [finish], executes [CohereFinalPipeline] (`cohere-vad-final-v1`,
+ * the single canonical profile since D-1394), reusing verified raw PCM-keyed cache entries if present,
  * passing each emitted segment to [callbacks.onChunk] for speaker attribution, and labeling the emitted text offline
  * with `lid.176.ftz`.
  */
@@ -38,7 +38,6 @@ import java.io.File
 class CohereFinalRecognizer(
     private val openDecoder: () -> NativeWordDecoder,
     private val openVad: () -> FrameProbabilityVad,
-    private val profile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
     private val callbacks: Recognizer.Callbacks,
     private val cache: CohereRawCache = CohereRawCache.Empty,
     private val modelIdentity: String = SpeechModel.COHERE_NANO.identity,
@@ -65,7 +64,6 @@ class CohereFinalRecognizer(
     private var closed = false
     private var finalizedWords: List<Word> = emptyList()
     private var detectedLanguage: String = Transcript.UNDETERMINED
-    private var activeProfile: CohereFinalProfile = profile
     private var completedGroups = 0
     private var finished = false
 
@@ -75,7 +73,7 @@ class CohereFinalRecognizer(
     override val positionSamples: Long get() = position
     override val doneMs: Long get() = settledMs
     override val segmentation: String
-        get() = "desktop Silero v6.3 SpeechGate (${SileroInputFilter.STAGE}); profile ${activeProfile.id}"
+        get() = "desktop Silero v6.3 SpeechGate (${SileroInputFilter.STAGE}); profile ${CohereFinalProfile.VAD_FINAL.id}"
     override val language: String get() = detectedLanguage
 
     init {
@@ -104,9 +102,11 @@ class CohereFinalRecognizer(
             checked.pcmVersion == CohereResume.CURRENT_PCM_VERSION,
             "Incompatible Cohere PCM pipeline version: ${checked.pcmVersion}",
         )
-        val restoredProfile = CohereFinalProfile.of(checked.profile)
-        requireMatch(restoredProfile != null, "Unknown Cohere profile: ${checked.profile}")
-        activeProfile = checkNotNull(restoredProfile)
+        // A checkpoint of the retired `cohere-final-v1` profile planned joined groups: its progress cannot continue.
+        requireMatch(
+            CohereFinalProfile.of(checked.profile) == CohereFinalProfile.VAD_FINAL,
+            "Retired or unknown Cohere profile: ${checked.profile}",
+        )
         inferenceMs = restored.inferenceMs
         position = restored.chunks.end
         finalizedWords = restored.chunks.words
@@ -152,7 +152,6 @@ class CohereFinalRecognizer(
                 originalSpans = spans,
                 readSlice = ::readPcmSlice,
                 decodeRaw = ::decodeSpanPcm,
-                profile = activeProfile,
                 modelIdentity = modelIdentity,
                 cache = cache,
                 speaker = DEFAULT_SPEAKER,
@@ -232,7 +231,7 @@ class CohereFinalRecognizer(
         inferenceMs = inferenceMs,
         chunks = IncrementalState(position, position, FloatArray(0), finalizedWords),
         cohere = CohereResume(
-            profile = activeProfile.id,
+            profile = CohereFinalProfile.VAD_FINAL.id,
             finished = finished,
             completedGroups = completedGroups,
             language = detectedLanguage,

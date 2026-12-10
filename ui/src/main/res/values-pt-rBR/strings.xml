@@ -516,8 +516,6 @@
     <string name="ui_experimental_note">Estes recursos são prévias. Eles podem mudar, parar de funcionar ou sumir em uma versão futura.</string>
     <string name="ui_experimental_voice_recorder">Gravador de voz</string>
     <string name="ui_experimental_voice_recorder_subtitle">Copia as gravações do seu gravador de voz Bluetooth e envia as transcrições de volta para ele.</string>
-    <string name="ui_experimental_cohere_context">Contexto seletivo do Cohere</string>
-    <string name="ui_experimental_cohere_context_subtitle">Usa o perfil cohere-final-v1 para unir trechos curtos próximos antes da transcrição.</string>
     <string name="ui_experimental_switch_subtitle">Desative para ocultar esta página e desligar todos os recursos experimentais. Suas reuniões e o histórico do gravador continuam salvos.</string>
     <plurals name="ui_experimental_taps_away">
         <item quantity="one">Falta %1$s toque para os recursos experimentais</item>

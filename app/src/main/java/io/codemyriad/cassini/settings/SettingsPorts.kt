@@ -5,7 +5,6 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.BuildConfig
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.backup.BackupChoices
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -79,11 +78,6 @@ interface SettingsPorts {
 
     /** "Voice recorder" in Settings › Experimental features. */
     suspend fun setVoiceRecorder(enabled: Boolean) { error("Experimental features are unavailable") }
-
-    /** Selected Cohere final transcription profile (`cohere-vad-final-v1` or `cohere-final-v1`, D-1352). */
-    val cohereFinalProfile: Flow<CohereFinalProfile> get() = flowOf(CohereFinalProfile.DEFAULT)
-
-    suspend fun setCohereFinalProfile(profile: CohereFinalProfile) {}
 
     fun meetings(): Flow<Int> = flowOf(0)
 
@@ -165,11 +159,6 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
     override suspend fun setExperimentalFeatures(enabled: Boolean) = graph.settings.setExperimentalFeatures(enabled)
 
     override suspend fun setVoiceRecorder(enabled: Boolean) = graph.settings.setVoiceRecorderEnabled(enabled)
-
-    override val cohereFinalProfile: Flow<CohereFinalProfile> get() = graph.settings.cohereFinalProfile
-
-    override suspend fun setCohereFinalProfile(profile: CohereFinalProfile) =
-        graph.settings.setCohereFinalProfile(profile)
 
     override fun meetings(): Flow<Int> = flow { emitAll(graph.awaitCatalogue().notes.counts()) }.map { it.live }
 

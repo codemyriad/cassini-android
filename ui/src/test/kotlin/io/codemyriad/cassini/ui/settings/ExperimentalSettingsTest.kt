@@ -89,6 +89,16 @@ class ExperimentalSettingsTest {
         assertEquals(emptyList<SettingsEvent>(), events)
     }
 
+    /** D-1394: "Cohere selective context" is retired; the page offers only Voice recorder, even with Cohere ready. */
+    @Test fun theExperimentalPageNoLongerOffersCohereSelectiveContext() {
+        val state = BoardFixtures.settings.copy(experimentalUnlocked = true, cohereNano = ModelStatusUi.Ready)
+        rule.setContent { CassiniTheme { SettingsScreen(state, {}, extraRow = recorderRow) } }
+        rule.onNodeWithText("Early previews that may change or go away").performScrollTo().performClick()
+        rule.onNodeWithText("Voice recorder").assertExists()
+        rule.onNodeWithText("Cohere selective context").assertDoesNotExist()
+        rule.onNodeWithText("cohere-final-v1", substring = true).assertDoesNotExist()
+    }
+
     @Test fun theExperimentalPageTurnsTheRecorderOnAndHidesItselfWhenTurnedOff() {
         val events = mutableListOf<SettingsEvent>()
         val state = mutableStateOf(BoardFixtures.settings.copy(experimentalUnlocked = true))

@@ -3,7 +3,6 @@
 package io.codemyriad.cassini.engine.job
 
 import io.codemyriad.cassini.core.Failure
-import io.codemyriad.cassini.core.asr.CohereFinal
 import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionProgress.Stage
 import io.codemyriad.cassini.core.audio.Limits
@@ -98,10 +97,13 @@ class TranscriptionJobTest {
         assertEquals("Whistle", json.getString("engine"))
     }
 
-    @Suppress("LongMethod") // End-to-end job pause, Settings profile flip, resume, and seal provenance assertion.
+    /**
+     * D-1394: progress paused under the retired `cohere-final-v1` profile is discarded and the note transcribed again
+     * from the start with `cohere-vad-final-v1`, instead of failing with "Saved progress no longer matches".
+     */
+    @Suppress("LongMethod") // End-to-end job pause, retired-profile checkpoint, restart, and seal provenance assertion.
     @Test
-    fun pausedCohereJobResumesWithOriginalProfileAfterSettingsChange() = runBlocking {
-        var settingsProfile = CohereFinalProfile.CONTEXT_FINAL
+    fun pausedCohereJobWithRetiredProfileCheckpointStartsOverWithVadFinal() = runBlocking {
         val jobRef = AtomicReference<TranscriptionJob?>()
         val pauseAfterFirstCheckpoint = AtomicBoolean(true)
         val groupWords = listOf(
@@ -110,6 +112,8 @@ class TranscriptionJobTest {
         )
         var decodedGroups = 0
         val factory = RecognizerFactory { restored, callbacks ->
+            // Span numbering restarts with each recognizer (from its restored progress, if any).
+            var spanIndex = restored?.cohere?.completedGroups ?: 0
             val wrapped = Recognizer.Callbacks(
                 checkReplayActive = callbacks.checkReplayActive,
                 onChunk = callbacks.onChunk,
@@ -131,7 +135,10 @@ class TranscriptionJobTest {
                             length: Int,
                             headPad: Int,
                             tailPad: Int,
-                        ): List<TimedWord> = groupWords[decodedGroups++].map { TimedWord(it, 0) }
+                        ): List<TimedWord> {
+                            decodedGroups++
+                            return groupWords[spanIndex++].map { TimedWord(it, 0) }
+                        }
 
                         override fun close() = Unit
                     }
@@ -150,7 +157,6 @@ class TranscriptionJobTest {
                         override fun close() = Unit
                     }
                 },
-                profile = restored?.cohere?.profile?.let(CohereFinalProfile::of) ?: settingsProfile,
                 callbacks = wrapped,
                 pcmScratch = File.createTempFile("cohere-job-resume-", ".f32", temp.root),
                 restored = restored,
@@ -166,7 +172,6 @@ class TranscriptionJobTest {
         )
         h.recognizerFactory = factory
         h.models.readyParts = emptySet()
-        h.cohereFinalProfile = settingsProfile
 
         val firstJob = h.job()
         jobRef.set(firstJob)
@@ -174,18 +179,25 @@ class TranscriptionJobTest {
         assertEquals(JobOutcome.Paused(PauseReason.USER), firstOutcome)
         assertEquals(1, decodedGroups)
 
-        // Flip Settings profile before resume (e.g. toggling off selective context or Experimental features).
-        settingsProfile = CohereFinalProfile.VAD_FINAL
-        h.cohereFinalProfile = settingsProfile
+        // The checkpoint as a build before D-1394 wrote it with "Cohere selective context" on.
+        val saved = JSONObject(checkNotNull(h.storage.checkpointJson))
+        val cohere = saved.getJSONObject("recognition").getJSONObject("cohere")
+        assertEquals(CohereFinalProfile.VAD_FINAL.id, cohere.getString("profile"))
+        assertEquals(1, cohere.getInt("completedGroups"))
+        cohere.put("profile", "cohere-final-v1")
+        h.storage.checkpointJson = saved.toString()
+
         val resumedJob = h.job()
         jobRef.set(resumedJob)
         val (secondOutcome, _) = h.run(resumedJob)
         assertEquals(JobOutcome.Done, secondOutcome)
-        assertEquals(2, decodedGroups)
+        // Started over: both groups decoded again after the one decoded before the pause.
+        assertEquals(3, decodedGroups)
 
         val sealed = h.sealed()
-        assertEquals(CohereFinal.PROFILE, RecordingDetails.recognitionProfile(sealed.manifest))
-        assertEquals(CohereFinal.PROFILE, h.provenance().getString("x-recognitionProfile"))
+        assertEquals(groupWords.flatten().map { it.text }, sealed.selected(null)!!.transcript!!.words.map { it.text })
+        assertEquals(CohereFinalProfile.VAD_FINAL.id, RecordingDetails.recognitionProfile(sealed.manifest))
+        assertEquals(CohereFinalProfile.VAD_FINAL.id, h.provenance().getString("x-recognitionProfile"))
     }
 
     @Test fun includedInstallsAuthorisedSpeakerModelsWithoutSpeechConsentOrParakeet() = runBlocking {
@@ -1145,7 +1157,6 @@ class TranscriptionJobTest {
         val voices = FakeVoices(log)
         val models = FakeModels()
         val audioSource = FakeAudio(totalMs, reportsTotal)
-        var cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT
         private val syncLog = log.takeIf { recordSyncs }
         private val clock = AtomicLong(1_000_000_000L)
         private val engines = JobEngines(
@@ -1189,7 +1200,6 @@ class TranscriptionJobTest {
             ),
             speechModel,
             autoNameVoices,
-            cohereFinalProfile = cohereFinalProfile,
         )
 
         suspend fun run(job: TranscriptionJob = job()): Pair<JobOutcome, List<JobEvent>> {

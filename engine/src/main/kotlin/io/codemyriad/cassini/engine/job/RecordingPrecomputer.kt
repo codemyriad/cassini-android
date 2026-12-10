@@ -3,6 +3,7 @@ package io.codemyriad.cassini.engine.job
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.ProcessingPaused
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.audio.PcmAudio
 import io.codemyriad.cassini.core.audio.PcmFile
 import io.codemyriad.cassini.core.checkpoint.CheckpointNames
@@ -187,7 +188,9 @@ class RecordingPrecomputer(
 
     private suspend fun loadResumableCheckpoint(): CheckpointState? = when (val load = storage.loadCheckpoint(noteId)) {
         is CheckpointLoad.Valid -> load.state.takeIf { state ->
-            state.model == speechModel.identity && isPrecomputeModelStateCompatible(state)
+            // D-1394: progress of the retired `cohere-final-v1` profile cannot continue; start over instead.
+            val cohereProfileKnown = state.recognition.cohere?.let { CohereFinalProfile.of(it.profile) != null } ?: true
+            state.model == speechModel.identity && cohereProfileKnown && isPrecomputeModelStateCompatible(state)
         }
         CheckpointLoad.Missing, is CheckpointLoad.Mismatch -> null
     }

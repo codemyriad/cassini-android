@@ -516,8 +516,6 @@
     <string name="ui_experimental_note">Ces fonctions sont des aperçus. Elles peuvent changer, cesser de fonctionner ou disparaître dans une version ultérieure.</string>
     <string name="ui_experimental_voice_recorder">Enregistreur vocal</string>
     <string name="ui_experimental_voice_recorder_subtitle">Copie les enregistrements de votre enregistreur vocal Bluetooth et lui renvoie leurs transcriptions.</string>
-    <string name="ui_experimental_cohere_context">Contexte sélectif Cohere</string>
-    <string name="ui_experimental_cohere_context_subtitle">Utilise le profil cohere-final-v1 pour joindre les courts segments vocaux proches avant la transcription.</string>
     <string name="ui_experimental_switch_subtitle">Désactivez-les pour masquer cette page et désactiver toutes les fonctions expérimentales. Vos réunions et l’historique de l’enregistreur sont conservés.</string>
     <plurals name="ui_experimental_taps_away">
         <item quantity="one">Encore %1$s appui pour les fonctions expérimentales</item>
