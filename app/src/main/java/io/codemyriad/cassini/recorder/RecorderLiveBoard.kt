@@ -25,6 +25,7 @@ data class RecorderLive(
     val phase: Phase,
     val recordingMs: Long = 0L,
     val words: List<Word> = emptyList(),
+    val labels: Map<String, String> = emptyMap(),
     val doneMs: Long = 0L,
     val linked: Boolean = true,
     val noteId: String? = null,
@@ -92,8 +93,13 @@ class RecorderLiveBoard {
      * earlier [doneMs] with fewer words first; the screen keeps the words it has until the new worker passes them, so
      * the transcript never shrinks on screen.
      */
-    fun words(id: Long, doneMs: Long, words: List<Word>) = update(id) { live ->
-        if (doneMs >= live.doneMs) live.copy(words = words, doneMs = doneMs) else live
+    fun words(
+        id: Long,
+        doneMs: Long,
+        words: List<Word>,
+        labels: Map<String, String> = emptyMap(),
+    ) = update(id) { live ->
+        if (doneMs >= live.doneMs) live.copy(words = words, doneMs = doneMs, labels = labels) else live
     }
 
     /** The link dropped, or the import of [id] failed for now: the next sync continues it, and the words stay. */

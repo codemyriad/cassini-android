@@ -124,7 +124,7 @@ interface RecorderLibrary {
     suspend fun openLivePrecompute(
         partFile: File,
         displayName: String,
-        onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
+        onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit = { _, _, _ -> },
     ): LivePrecomputeSession? = null
 
     /** Installs any durable staged precompute checkpoint on disk for [partFile] into [noteId]. */

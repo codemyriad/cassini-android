@@ -604,8 +604,8 @@ internal class RecorderLiveTailer(
         suspend fun tryOpen(offset: Long) {
             lastAttemptMs = host.parts.clock()
             lastAttemptOffset = offset
-            val opened = host.parts.library.openLivePrecompute(part, activeName) { doneMs, words ->
-                host.parts.live.words(liveId, doneMs, words)
+            val opened = host.parts.library.openLivePrecompute(part, activeName) { doneMs, words, labels ->
+                host.parts.live.words(liveId, doneMs, words, labels)
             }
             active = opened
             if (opened != null && offset > WAV_HEADER_BYTES) {

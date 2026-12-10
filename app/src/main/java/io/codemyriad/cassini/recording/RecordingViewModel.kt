@@ -209,6 +209,7 @@ class RecordingViewModel(
     private data class LiveFrame(
         val noteId: String? = null,
         val words: List<Word> = emptyList(),
+        val labels: Map<String, String> = emptyMap(),
         val tentativeFromMs: Long? = null,
         val turns: ImmutableList<TurnUi> = persistentListOf(),
     )
@@ -228,19 +229,27 @@ class RecordingViewModel(
             matching == null -> if (sameNote) frame else LiveFrame(noteId = noteId)
             else -> {
                 val tentativeFromMs = if (target.active) (matching.doneMs - SETTLE_MS).coerceAtLeast(0L) else null
-                val turns = if (sameNote && matching.words === frame.words && tentativeFromMs == frame.tentativeFromMs) {
+                val reuse = sameNote && matching.words === frame.words && matching.labels == frame.labels &&
+                    tentativeFromMs == frame.tentativeFromMs
+                val turns = if (reuse) {
                     frame.turns
                 } else {
                     NoteTranscripts.draft(
                         matching.words,
-                        labels = emptyMap(),
-                        automatic = emptySet(),
+                        labels = matching.labels,
+                        automatic = matching.labels.keys,
                         suggestions = emptyMap(),
                         tentativeFromMs = tentativeFromMs,
                         placeholderLabel = ports::placeholderLabel,
                     ).turns
                 }
-                LiveFrame(noteId = noteId, words = matching.words, tentativeFromMs = tentativeFromMs, turns = turns)
+                LiveFrame(
+                    noteId = noteId,
+                    words = matching.words,
+                    labels = matching.labels,
+                    tentativeFromMs = tentativeFromMs,
+                    turns = turns,
+                )
             }
         }
     }

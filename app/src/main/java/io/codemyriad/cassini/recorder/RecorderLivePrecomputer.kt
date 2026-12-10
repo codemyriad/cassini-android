@@ -25,6 +25,8 @@ import io.codemyriad.cassini.engine.job.NativeBudget
 import io.codemyriad.cassini.engine.job.OpusSink
 import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 import io.codemyriad.cassini.engine.job.Recognizer
+import io.codemyriad.cassini.engine.job.RecordingInference
+import io.codemyriad.cassini.engine.job.RecordingVoiceMatcher
 import io.codemyriad.cassini.engine.job.StreamingDiarizer
 import io.codemyriad.cassini.engine.whistle.WhistleReplay
 import kotlinx.coroutines.CancellationException
@@ -285,11 +287,15 @@ class RecorderLivePrecomputer(
         val runWithPriority: (() -> Unit) -> Unit = { it() },
         val onCheckpointed: (Long) -> Unit = {},
         /** The provisional words up to a time (ms), on the inference thread, for the live transcript (D-1275). */
-        val onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
+        val inference: () -> RecordingInference = { RecordingInference.DIARIZATION },
+        val autoName: Boolean = true,
+        val onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit = { _, _, _ -> },
         val deleteStaging: (File) -> Unit = { it.deleteRecursively() },
     )
 
     internal val stagingDir: File get() = parts.stagingDir
+
+    private val voiceMatcher = RecordingVoiceMatcher(parts.voices, parts.engines.prints)
 
     private val allowed = AtomicBoolean(true)
     private val installing = AtomicBoolean(false)
@@ -483,7 +489,9 @@ class RecorderLivePrecomputer(
                 startSample = resumed?.positionSamples ?: 0L,
             )
             encoder = parts.engines.encoders.open(audioFile, resumed?.encoder)
-            diarizer = resumed?.diarizer?.let(parts.engines.diarizers::open)
+            diarizer = resumed?.diarizer
+                ?.takeIf { parts.inference() >= RecordingInference.DIARIZATION }
+                ?.let(parts.engines.diarizers::open)
             val state = Session(
                 reader = reader,
                 encoder = encoder,
@@ -497,6 +505,8 @@ class RecorderLivePrecomputer(
                 began = parts.env.nanoTime() - (resumed?.elapsedMs ?: 0L) * NANOS_PER_MS,
             ).apply {
                 this.diarizer = diarizer
+                this.diarizationShed = resumed?.diarizer != null && diarizer == null
+                this.speakerFailure = this.speakerFailure || this.diarizationShed
                 this.previousSaved = resumed?.doneMs ?: -1L
             }
             state.recognizer = parts.engines.recognizers.open(resumed?.recognition, callbacks(state))
@@ -515,7 +525,7 @@ class RecorderLivePrecomputer(
         onProgress = { progress ->
             checkActive()
             requireUser(WordBodyBudget.bytes(progress.words) <= parts.env.maxBodyBytes, Failure.LONG)
-            parts.onWords(progress.doneMs, progress.words)
+            parts.onWords(progress.doneMs, progress.words, state.labels)
         },
     )
 
@@ -527,7 +537,7 @@ class RecorderLivePrecomputer(
             checkActive()
             session.encoder.accept(samples, n)
             recognizer.accept(samples, n)
-            if (recognizer.doneMs > maxOf(session.previousSaved, 0L)) {
+            if (!session.diarizationShed && recognizer.doneMs > maxOf(session.previousSaved, 0L)) {
                 captureSnapshot(session, recognizer)
             }
         }
@@ -540,6 +550,7 @@ class RecorderLivePrecomputer(
 
     private fun onWindow(session: Session, chunk: PcmAudio, startMs: Long, words: Transcript): Transcript {
         checkActive()
+        val level = limitSpeakerWork(session)
         if (session.speakerFailure) return oneVoice(session, words)
         return try {
             val diarizer = session.diarizer ?: parts.engines.diarizers.open(null).also { session.diarizer = it }
@@ -550,6 +561,9 @@ class RecorderLivePrecomputer(
                 Diarization.assign(words.words, found, session.speakerPrefix, stableIds = true)
             }
             if (session.printsReady) session.clipCache.accept(chunk, found, assigned, startMs)
+            if (session.printsReady && parts.autoName && level == RecordingInference.NAMING) {
+                session.labels = voiceMatcher.labels(session.clips, session.clipCache.windows) { checkActive() }
+            }
             words.copy(words = assigned)
         } catch (error: CancellationException) {
             throw error
@@ -561,6 +575,20 @@ class RecorderLivePrecomputer(
         ) {
             degradeOrRethrow(session, words, error)
         }
+    }
+
+    private fun limitSpeakerWork(session: Session): RecordingInference {
+        val level = parts.inference()
+        if (level == RecordingInference.OFF) throw ProcessingPaused()
+        if (level < RecordingInference.NAMING) session.labels = emptyMap()
+        if (level < RecordingInference.DIARIZATION) {
+            session.diarizer?.close()
+            session.diarizer = null
+            session.diarizationShed = true
+            // A missing window invalidates this stream for batch reuse.
+            session.speakerFailure = true
+        }
+        return level
     }
 
     private fun degradeOrRethrow(session: Session, words: Transcript, error: Exception): Transcript {
@@ -648,6 +676,8 @@ class RecorderLivePrecomputer(
         val printsReady: Boolean,
         val began: Long,
     ) : AutoCloseable {
+        var diarizationShed = false
+        var labels: Map<String, String> = emptyMap()
         var recognizer: Recognizer? = null
         var diarizer: StreamingDiarizer? = null
         var previousSaved: Long = -1L

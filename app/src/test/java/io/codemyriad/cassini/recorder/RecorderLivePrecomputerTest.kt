@@ -153,7 +153,7 @@ class RecorderLivePrecomputerTest {
                 voices = voices,
                 speakerPrefix = { "diar_live_" },
                 onCheckpointed = { doneMs -> if (doneMs > 0L) firstCheckpoint.complete(doneMs) },
-                onWords = { doneMs, words -> liveWords += doneMs to words.map { it.text } },
+                onWords = { doneMs, words, _ -> liveWords += doneMs to words.map { it.text } },
             ),
         )
         precomputer.onBytesAvailable(partFile.length())

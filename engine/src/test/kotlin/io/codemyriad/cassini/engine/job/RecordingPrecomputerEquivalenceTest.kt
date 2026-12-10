@@ -325,6 +325,7 @@ class RecordingPrecomputerEquivalenceTest {
             engines = engines,
             env = lane.env,
             openDecoder = { file, _, start -> ScriptedOggPrefixDecoder(file, track, start) },
+            inference = { RecordingInference.NAMING },
             shouldContinue = { !stop.get() },
             waitForMoreBytes = {
                 stop.set(true)
@@ -835,7 +836,7 @@ class RecordingPrecomputerEquivalenceTest {
             engines = preEngines,
             env = pre.env,
             openDecoder = { file, _, start -> ScriptedOggPrefixDecoder(file, track, start) },
-            onWords = { doneMs, words -> emittedBatches += doneMs to words },
+            onWords = { doneMs, words, _ -> emittedBatches += doneMs to words },
         ).run()
 
         assertEquals(PrecomputeStopReason.YIELDED, reason)
