@@ -3,6 +3,7 @@ package io.codemyriad.cassini.processing
 import android.app.ActivityManager
 import android.content.Context
 import android.os.PowerManager
+import io.codemyriad.cassini.engine.job.RecordingInference
 import io.codemyriad.cassini.recording.RecordingState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,25 +86,34 @@ object RecordingResourceGuard {
             snapshot.availableRamBytes < requiredRam
     }
 
-    /** Samples Android's `ActivityManager` and `PowerManager` and evaluates [shouldBackOff]. */
-    fun isConstrained(
-        context: Context,
-        thermalThrottled: Boolean,
-        currentlyConstrained: Boolean = false,
-    ): Boolean {
+    private const val SORTFORMER_MIN_BYTES = 320L * 1024L * 1024L
+
+    fun inference(
+        snapshot: RecordingResourceSnapshot,
+        api: Int,
+        visible: Boolean,
+        previous: RecordingInference = RecordingInference.OFF,
+    ): RecordingInference = when {
+        api < android.os.Build.VERSION_CODES.Q || !visible || shouldBackOff(snapshot) -> RecordingInference.OFF
+        snapshot.availableRamBytes < SORTFORMER_MIN_BYTES -> RecordingInference.ASR
+        previous == RecordingInference.ASR && snapshot.availableRamBytes < RESUME_AVAILABLE_RAM_BYTES -> RecordingInference.ASR
+        snapshot.availableRamBytes < RESUME_AVAILABLE_RAM_BYTES -> RecordingInference.DIARIZATION
+        else -> RecordingInference.NAMING
+    }
+
+    fun sample(context: Context, thermalThrottled: Boolean): RecordingResourceSnapshot {
         val app = context.applicationContext
         val activity = app.getSystemService(ActivityManager::class.java)
         val memInfo = activity?.let { ActivityManager.MemoryInfo().also(it::getMemoryInfo) }
         val power = app.getSystemService(PowerManager::class.java)
-        val snapshot = RecordingResourceSnapshot(
+        return RecordingResourceSnapshot(
             thermalThrottled = thermalThrottled,
             powerSaveMode = power?.isPowerSaveMode == true,
             lowMemory = memInfo?.lowMemory == true,
             isLowRamDevice = activity?.isLowRamDevice == true,
-            availableRamBytes = memInfo?.availMem ?: Long.MAX_VALUE,
+            availableRamBytes = memInfo?.availMem ?: 0L,
             lowMemoryThresholdBytes = memInfo?.threshold ?: 0L,
         )
-        return shouldBackOff(snapshot, currentlyConstrained = currentlyConstrained)
     }
 
     /**
@@ -130,9 +140,8 @@ object RecordingResourceGuard {
                         return@collectLatest
                     }
                     while (isActive) {
-                        constrained.value = isConstrained(
-                            context = context,
-                            thermalThrottled = thermalThrottled.value,
+                        constrained.value = shouldBackOff(
+                            sample(context, thermalThrottled.value),
                             currentlyConstrained = constrained.value,
                         )
                         delay(sampleIntervalMs)

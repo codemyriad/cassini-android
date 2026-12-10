@@ -65,6 +65,7 @@ import io.codemyriad.cassini.engine.job.JobStorage
 import io.codemyriad.cassini.engine.job.JobVoices
 import io.codemyriad.cassini.engine.job.ModelAccess
 import io.codemyriad.cassini.engine.job.PrecomputeStopReason
+import io.codemyriad.cassini.engine.job.RecordingInference
 import io.codemyriad.cassini.engine.job.RecordingPrecomputer
 import io.codemyriad.cassini.models.ParakeetRecommendation
 import io.codemyriad.cassini.models.SpeechSelection
@@ -786,7 +787,7 @@ class AppGraph(context: Context, val config: Config) {
 
     internal suspend fun openRecorderLivePrecompute(
         partFile: File,
-        onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
+        onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit = { _, _, _ -> },
     ): LivePrecomputeSession? {
         val eligible = canStartRecorderLivePrecompute()
         return if (!eligible) {
@@ -797,7 +798,7 @@ class AppGraph(context: Context, val config: Config) {
     }
 
     private suspend fun canStartRecorderLivePrecompute(): Boolean {
-        if (config.processing.sdkInt < Build.VERSION_CODES.Q) return false
+        if (config.processing.sdkInt < Build.VERSION_CODES.Q || !visibility.visible.value) return false
         ready.await()
         val parsedMode = settings.transcriptionModeResolution.first()
         val model = speech.selected()
@@ -856,7 +857,7 @@ class AppGraph(context: Context, val config: Config) {
 
     private suspend fun createRecorderLivePrecompute(
         partFile: File,
-        onWords: (doneMs: Long, words: List<Word>) -> Unit,
+        onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit,
     ): LivePrecomputeSession {
         recorderLivePrecompute.getAndSet(null)?.awaitStopped()
         // D117: the worker holds the models until it stops, so Settings cannot remove files it still reads.
@@ -874,7 +875,7 @@ class AppGraph(context: Context, val config: Config) {
 
     private suspend fun newRecorderLivePrecomputer(
         partFile: File,
-        onWords: (doneMs: Long, words: List<Word>) -> Unit,
+        onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit,
     ): RecorderLivePrecomputer {
         val catalogue = awaitCatalogue()
         val model = speech.selected()
@@ -886,6 +887,7 @@ class AppGraph(context: Context, val config: Config) {
             precompute = true,
         )
         val choices = settings.speakerChoices.first()
+        val inference = recordingInference()
         return RecorderLivePrecomputer(
             RecorderLivePrecomputer.Parts(
                 scope = appScope,
@@ -897,7 +899,9 @@ class AppGraph(context: Context, val config: Config) {
                 env = jobEnvironment,
                 storage = catalogue.jobStorage,
                 voices = catalogue.jobVoices,
-                shouldContinue = ::isRecorderPrecomputeAllowed,
+                shouldContinue = { isRecorderPrecomputeAllowed() && inference() != RecordingInference.OFF },
+                inference = inference,
+                autoName = choices.autoName,
                 canInstallBlocking = { id -> canInstallLivePrecomputeBlocking(catalogue, id) },
                 runWithPriority = ::runRecorderPrecomputePriority,
                 onWords = onWords,
@@ -938,6 +942,26 @@ class AppGraph(context: Context, val config: Config) {
         if (!recordingHolder.isInitialized()) return false
         val state = recording.state.value
         return state is RecordingState.Starting || state is RecordingState.Active
+    }
+
+    /** One sampler per follower. Lifecycle gates are immediate and memory is sampled off the capture path. */
+    private fun recordingInference(): () -> RecordingInference {
+        var nextSample = 0L
+        var level = RecordingInference.OFF
+        return {
+            if (!visibility.visible.value || thermalHolder.value.throttled.value) {
+                RecordingInference.OFF
+            } else {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now >= nextSample) {
+                    level = RecordingResourceGuard.inference(
+                        RecordingResourceGuard.sample(app, false), config.processing.sdkInt, visible = true, previous = level,
+                    )
+                    nextSample = now + RecordingResourceGuard.SAMPLE_INTERVAL_MS
+                }
+                level
+            }
+        }
     }
 
     private fun isRecorderPrecomputeAllowed(): Boolean =
@@ -1009,6 +1033,7 @@ class AppGraph(context: Context, val config: Config) {
             precompute = true,
         )
         val choices = settings.speakerChoices.first()
+        val inference = recordingInference()
         // D117: Settings cannot remove a model while the precomputer's seams may still read its files.
         return models.withModels {
             RecordingPrecomputer(
@@ -1020,13 +1045,15 @@ class AppGraph(context: Context, val config: Config) {
                 models = SelectedModelAccess(modelAccess, choices),
                 engines = engines,
                 env = jobEnvironment,
-                shouldContinue = shouldContinue,
+                shouldContinue = { shouldContinue() && inference() != RecordingInference.OFF },
+                inference = inference,
+                autoName = choices.autoName,
                 waitForMoreBytes = {
                     delay(PRECOMPUTE_POLL_MS)
                     shouldContinue()
                 },
                 onCheckpointed = { doneMs -> config.processing.onPrecomputeCheckpointed?.invoke(noteId, doneMs) },
-                onWords = { doneMs, words -> recordingLiveBoard.publish(noteId, doneMs, words) },
+                onWords = { doneMs, words, labels -> recordingLiveBoard.publish(noteId, doneMs, words, labels) },
             ).run()
         }
     }

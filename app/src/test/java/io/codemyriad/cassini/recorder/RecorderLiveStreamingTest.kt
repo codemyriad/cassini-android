@@ -58,12 +58,12 @@ class RecorderLiveStreamingTest {
         var allowPrecompute = true
         var deferAutoTranscript = false
 
-        var onWords: ((Long, List<Word>) -> Unit)? = null
+        var onWords: ((Long, List<Word>, Map<String, String>) -> Unit)? = null
 
         override suspend fun openLivePrecompute(
             partFile: File,
             displayName: String,
-            onWords: (doneMs: Long, words: List<Word>) -> Unit,
+            onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit,
         ): LivePrecomputeSession? {
             this.onWords = onWords
             if (!allowPrecompute) {
@@ -238,12 +238,12 @@ class RecorderLiveStreamingTest {
                     when (waitCalls++) {
                         0 -> {
                             seen += board.state.value
-                            library.onWords!!(1_000L, hello)
+                            library.onWords!!(1_000L, hello, emptyMap())
                             recorder.activeFlushedBytes = 4_096
                         }
                         1 -> {
                             // A worker that restarts from its checkpoint reports less first: the screen keeps more.
-                            library.onWords!!(500L, hello.take(1))
+                            library.onWords!!(500L, hello.take(1), emptyMap())
                             seen += board.state.value
                             recorder.activeFlushedBytes = 10_000
                         }
@@ -489,7 +489,7 @@ class RecorderLiveStreamingTest {
                 wait = {
                     if (dropOnPoll) {
                         dropOnPoll = false
-                        library.onWords!!(4_000L, words)
+                        library.onWords!!(4_000L, words, emptyMap())
                         recorder.close()
                     }
                 },

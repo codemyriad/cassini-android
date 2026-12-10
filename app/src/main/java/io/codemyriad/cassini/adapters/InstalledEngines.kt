@@ -21,6 +21,7 @@ import io.codemyriad.cassini.engine.job.JobEnvironment
 import io.codemyriad.cassini.engine.job.OpusEncoders
 import io.codemyriad.cassini.engine.job.ParakeetRecognizers
 import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
+import io.codemyriad.cassini.engine.job.RecordingPrintCache
 import io.codemyriad.cassini.engine.job.SortformerDiarizers
 import io.codemyriad.cassini.engine.job.VoiceprintPrints
 import io.codemyriad.cassini.inAppLanguage
@@ -46,10 +47,12 @@ object InstalledEngines {
             check(ModelCatalog.DIARIZATION)
             only(ModelCatalog.DIARIZATION, modelRoot)
         },
-        prints = VoiceprintPrints({
-            check(ModelCatalog.VOICEPRINT)
-            File(only(ModelCatalog.VOICEPRINT, modelRoot))
-        }),
+        prints = RecordingPrintCache(
+            VoiceprintPrints({
+                check(ModelCatalog.VOICEPRINT)
+                File(only(ModelCatalog.VOICEPRINT, modelRoot))
+            }),
+        ),
         audio = DecoderAudioSource(AudioDecoder(context.contentResolver, cache)),
         encoders = OpusEncoders(),
     )

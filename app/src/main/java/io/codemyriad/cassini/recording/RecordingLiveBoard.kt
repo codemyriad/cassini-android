@@ -14,6 +14,7 @@ data class RecordingLiveTranscript(
     val noteId: String,
     val doneMs: Long = 0L,
     val words: List<Word> = emptyList(),
+    val labels: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -30,14 +31,14 @@ class RecordingLiveBoard {
     val state: StateFlow<RecordingLiveTranscript?> = current.asStateFlow()
 
     /** Publishes [words] transcribed up to [doneMs] for [noteId]. */
-    fun publish(noteId: String, doneMs: Long, words: List<Word>) {
+    fun publish(noteId: String, doneMs: Long, words: List<Word>, labels: Map<String, String> = emptyMap()) {
         if (words.isEmpty()) return
         current.update { existing ->
             when {
                 existing == null || existing.noteId != noteId ->
-                    RecordingLiveTranscript(noteId = noteId, doneMs = doneMs, words = words)
+                    RecordingLiveTranscript(noteId = noteId, doneMs = doneMs, words = words, labels = labels)
                 doneMs >= existing.doneMs ->
-                    existing.copy(doneMs = doneMs, words = words)
+                    existing.copy(doneMs = doneMs, words = words, labels = labels)
                 else -> existing
             }
         }

@@ -64,6 +64,12 @@ class RecorderLiveViewModelTest {
             val ticked = expectMostRecentItem()
             assertSame("the timer alone does not build the turns again", second.turns, ticked.turns)
 
+            board.words(id, 9_000, FIRST + SECOND, mapOf(FIRST.first().speaker to "Alex"))
+            val promoted = expectMostRecentItem().turns
+            assertEquals(second.turns.map { it.id }, promoted.map { it.id })
+            assertEquals(SpeakerNameUi.Named("Alex"), promoted.first().name)
+            assertTrue(promoted.first().auto)
+
             board.interrupted(id)
             val reconnecting = expectMostRecentItem()
             assertEquals(RecorderLiveStatus.RECONNECTING, reconnecting.status)

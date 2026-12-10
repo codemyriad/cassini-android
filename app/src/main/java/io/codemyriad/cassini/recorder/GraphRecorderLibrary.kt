@@ -35,7 +35,7 @@ class GraphRecorderLibrary(
     override suspend fun openLivePrecompute(
         partFile: File,
         displayName: String,
-        onWords: (doneMs: Long, words: List<Word>) -> Unit,
+        onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit,
     ): LivePrecomputeSession? = graph.openRecorderLivePrecompute(partFile, onWords)
 
     override suspend fun installLivePrecompute(partFile: File, noteId: String) =

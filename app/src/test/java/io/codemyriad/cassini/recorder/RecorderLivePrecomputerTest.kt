@@ -42,6 +42,8 @@ import io.codemyriad.cassini.engine.job.OpusSinkFactory
 import io.codemyriad.cassini.engine.job.PrintExtractor
 import io.codemyriad.cassini.engine.job.Recognizer
 import io.codemyriad.cassini.engine.job.RecognizerFactory
+import io.codemyriad.cassini.engine.job.RecordingInference
+import io.codemyriad.cassini.engine.job.RecordingPrintCache
 import io.codemyriad.cassini.engine.job.StreamingDiarizer
 import io.codemyriad.cassini.engine.job.TranscriptionJob
 import io.codemyriad.cassini.engine.job.WorkFiles
@@ -66,7 +68,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -153,7 +154,7 @@ class RecorderLivePrecomputerTest {
                 voices = voices,
                 speakerPrefix = { "diar_live_" },
                 onCheckpointed = { doneMs -> if (doneMs > 0L) firstCheckpoint.complete(doneMs) },
-                onWords = { doneMs, words -> liveWords += doneMs to words.map { it.text } },
+                onWords = { doneMs, words, _ -> liveWords += doneMs to words.map { it.text } },
             ),
         )
         precomputer.onBytesAvailable(partFile.length())
@@ -243,7 +244,12 @@ class RecorderLivePrecomputerTest {
         private val env: JobEnvironment,
         private val deleteStaging: (File) -> Unit = { it.deleteRecursively() },
     ) {
-        fun start(onCheckpointed: (Long) -> Unit): RecorderLivePrecomputer = RecorderLivePrecomputer(
+        fun start(
+            level: () -> RecordingInference = { RecordingInference.DIARIZATION },
+            voices: JobVoices = TestJobVoices(),
+            onWords: (Long, List<Word>, Map<String, String>) -> Unit = { _, _, _ -> },
+            onCheckpointed: (Long) -> Unit,
+        ): RecorderLivePrecomputer = RecorderLivePrecomputer(
             RecorderLivePrecomputer.Parts(
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                 partFile = partFile,
@@ -253,12 +259,113 @@ class RecorderLivePrecomputerTest {
                 engines = engines,
                 env = env,
                 storage = storage,
-                voices = TestJobVoices(),
+                voices = voices,
+                inference = level,
+                onWords = onWords,
                 speakerPrefix = { "diar_live_" },
                 onCheckpointed = onCheckpointed,
                 deleteStaging = deleteStaging,
             ),
         ).also { it.onBytesAvailable(partFile.length()) }
+    }
+
+    @Test fun shedBluetoothSessionInstallsOnlyItsCompletePrefixAndMatchesColdNaming() = runBlocking {
+        val audio = temp.newFile("source.wav").apply { writeBytes(buildPcmWav(16_000, 1, 65 * 16_000)) }
+        val part = audio.copyTo(File(temp.root, "source.wav.part"))
+        val staging = temp.newFolder("staging")
+        val storage = TestJobStorage(temp.newFolder("note"), audio, SpeechModel.PARAKEET)
+        val people = listOf("Alice", "Bob").mapIndexed { index, name ->
+            val embedding = FloatArray(8).apply { this[index + 1] = 1f }
+            Voice("v$index", name, ModelCatalog.voiceprintModel.sha256, embedding, 1, 30.0, 0, 0)
+        }
+        val voices = TestJobVoices(people)
+        val extracted = mutableListOf<String>()
+        val audioStarts = mutableListOf<Long>()
+        val engines = buildTestEngines(mutableListOf(), audioStarts, RecordingPrintCache(TestPrints(extracted)))
+        val env = JobEnvironment({ "Speaker $it" }, inference = inference, speakerPrefix = { "diar_live_" })
+        val level = AtomicReference(RecordingInference.NAMING)
+        val labelsAt = mutableMapOf<Long, Map<String, String>>()
+        val shedWindow = CompletableDeferred<Unit>()
+        val checkpoints = mutableListOf<Long>()
+        val pre = PrecomputeRig(part, staging, storage, engines, env).start(level::get, voices, { done, _, labels ->
+            labelsAt[done] = labels
+            if (done == 54_000L) shedWindow.complete(Unit)
+        }) { done ->
+            checkpoints += done
+            level.set(RecordingInference.ASR)
+        }
+        withTimeout(TIMEOUT_MS) { shedWindow.await() }
+        pre.awaitStopped()
+        val names = mapOf("diar_live_1" to "Alice", "diar_live_2" to "Bob")
+        assertEquals(names, labelsAt[28_000L])
+        assertEquals(emptyMap<String, String>(), labelsAt[54_000L])
+        assertEquals(listOf(28_000L), checkpoints)
+        assertEquals(names.keys, extracted.toSet())
+
+        val stagedBytes = File(staging, RecorderLivePrecomputeStore.WORK_AUDIO_PART).length()
+        pre.finishAndInstall("note")
+        val state = (storage.loadCheckpoint("note") as CheckpointLoad.Valid).state
+        assertEquals(28_000L, state.doneMs)
+        val length = requireNotNull(state.encoder).length
+        assertTrue(stagedBytes > length)
+        assertEquals(length, storage.workFiles("note").encodedAudio.length())
+
+        extracted.clear()
+        val models = TestModelAccess()
+        val resumedJob = TranscriptionJob("note", storage, voices, models, engines, env, SpeechModel.PARAKEET)
+        assertEquals(JobOutcome.Done, resumedJob.run())
+        // Alice only speaks in the first ten seconds. Bob's clips grow during the replay.
+        assertEquals(setOf("diar_live_2"), extracted.toSet())
+        assertEquals(listOf(state.positionSamples), audioStarts)
+        val cold = TestJobStorage(temp.newFolder("cold"), audio, SpeechModel.PARAKEET)
+        val coldVoices = TestJobVoices(people)
+        val coldEngines = buildTestEngines(mutableListOf(), mutableListOf())
+        val job = TranscriptionJob("cold", cold, coldVoices, models, coldEngines, env, SpeechModel.PARAKEET)
+        assertEquals(JobOutcome.Done, job.run())
+        val expected = requireNotNull(cold.markedDocument)
+        val actual = requireNotNull(storage.markedDocument)
+        assertEquals(expected.selected(null)!!.transcript!!.words, actual.selected(null)!!.transcript!!.words)
+        assertEquals(names, names.keys.associateWith(expected::speakerLabel))
+        assertEquals(names, names.keys.associateWith(actual::speakerLabel))
+        assertEquals(names.keys, voices.pending.keys)
+        assertEquals(coldVoices.pending.mapValues { it.value.match }, voices.pending.mapValues { it.value.match })
+    }
+
+    @Test fun bluetoothReopenedUnderPressureYieldsAndResumesSpeakerCheckpointsOnRecovery() = runBlocking {
+        val wav = buildPcmWav(16_000, 1, 90 * 16_000)
+        val prefix = 44 + 30 * 16_000 * 2
+        val part = temp.newFile("recovery.wav.part").apply { writeBytes(wav.copyOf(prefix)) }
+        val storage = TestJobStorage(temp.newFolder("note"), part, SpeechModel.PARAKEET)
+        val windows = mutableListOf<Long>()
+        val engines = buildTestEngines(windows, mutableListOf())
+        val env = JobEnvironment({ "Speaker $it" }, inference = inference)
+        val rig = PrecomputeRig(part, temp.newFolder("staging"), storage, engines, env)
+        val first = CompletableDeferred<Long>()
+        val initial = rig.start { first.complete(it) }
+        assertEquals(28_000L, withTimeout(TIMEOUT_MS) { first.await() })
+        initial.awaitStopped()
+        part.appendBytes(wav.copyOfRange(prefix, wav.size))
+
+        val level = AtomicReference(RecordingInference.ASR)
+        val snapshots = mutableListOf<Long>()
+        val shed = rig.start(level::get, onWords = { done, _, _ ->
+            if (done == 54_000L) level.set(RecordingInference.NAMING)
+        }) { snapshots += it }
+        val stopped = CompletableDeferred<Unit>()
+        shed.invokeOnStopped { stopped.complete(Unit) }
+        withTimeout(TIMEOUT_MS) { stopped.await() }
+        assertTrue(snapshots.isEmpty())
+        assertEquals(RecordingInference.NAMING, level.get())
+        windows.clear()
+        val caughtUp = CompletableDeferred<Unit>()
+        val resumed = rig.start(level::get) {
+            snapshots += it
+            if (it == 80_000L) caughtUp.complete(Unit)
+        }
+        withTimeout(TIMEOUT_MS) { caughtUp.await() }
+        resumed.awaitStopped()
+        assertEquals(listOf(54_000L, 80_000L), snapshots)
+        assertEquals(listOf(26_000L, 52_000L), windows)
     }
 
     @Test fun livePrecomputerResumesAcrossDisconnectAndMatchesSinglePass() = runBlocking {
@@ -528,10 +635,11 @@ class RecorderLivePrecomputerTest {
     private fun buildTestEngines(
         decodedWindows: MutableList<Long>,
         audioStarts: MutableList<Long>,
+        prints: PrintExtractor = TestPrints(),
     ): JobEngines = JobEngines(
         recognizers = RecognizerFactory { restored, cb -> TestRecognizer(restored, cb, decodedWindows) },
         diarizers = DiarizerFactory { restored -> TestDiarizer(restored) },
-        prints = TestPrints(),
+        prints = prints,
         audio = object : AudioSource {
             override fun stream(
                 file: File,
@@ -644,7 +752,7 @@ class RecorderLivePrecomputerTest {
             return (startMs / 10_000L..(endMs - 1) / 10_000L).map { k ->
                 val s = maxOf(k * 10_000L, startMs)
                 val e = minOf((k + 1) * 10_000L, endMs)
-                val spk = (k % 2L).toInt()
+                val spk = if (k == 0L) 0 else 1
                 found += SpeakerTurn(s, e, spk)
                 SpeakerTurn(s - startMs, e - startMs, spk)
             }
@@ -655,13 +763,14 @@ class RecorderLivePrecomputerTest {
         override fun close() = Unit
     }
 
-    private class TestPrints : PrintExtractor {
+    private class TestPrints(private val extracted: MutableList<String> = mutableListOf()) : PrintExtractor {
         override fun compute(
             audio: PcmSource,
             windows: Map<String, List<PrintWindow>>,
             active: () -> Unit,
         ): Map<String, ExtractedPrint> = windows.mapValues { (id, spans) ->
             active()
+            extracted += id
             val sec = spans.sumOf { it.endSample - it.startSample }.toDouble() / Limits.ASR_RATE
             val vec = FloatArray(8).also { it[(id.last().digitToIntOrNull() ?: 0) % 8] = 1f }
             vec to sec
@@ -674,7 +783,6 @@ class RecorderLivePrecomputerTest {
     ) : OpusSink {
         private var sampleCount = restored?.samples ?: 0L
         private var syncs = restored?.sequence ?: 0
-        private val pending = ByteArrayOutputStream()
 
         init {
             if (restored == null) {
@@ -685,13 +793,11 @@ class RecorderLivePrecomputerTest {
         }
 
         override fun accept(samples: FloatArray, count: Int) {
-            pending.write(byteArrayOf(1, 2, 3, 4))
+            file.appendBytes(byteArrayOf(1, 2, 3, 4))
             sampleCount += count
         }
 
         override fun checkpoint(): EncoderState {
-            file.appendBytes(pending.toByteArray())
-            pending.reset()
             syncs++
             return EncoderState(
                 history = null,
@@ -807,8 +913,9 @@ class RecorderLivePrecomputerTest {
         override suspend fun adopt(noteId: String, adoption: Adoption) = Unit
     }
 
-    private class TestJobVoices : JobVoices {
-        override fun peopleBlocking(): List<Voice> = emptyList()
+    private class TestJobVoices(private val people: List<Voice> = emptyList()) : JobVoices {
+        var pending = emptyMap<String, SpeakerPrint>()
+        override fun peopleBlocking() = people
         override fun generationBlocking(): Long = 1L
         override fun noteVoicesBlocking(noteId: String): Map<String, SpeakerPrint> = emptyMap()
         override fun savePendingBlocking(
@@ -817,7 +924,9 @@ class RecorderLivePrecomputerTest {
             model: String,
             prints: Map<String, SpeakerPrint>,
             generation: Long,
-        ) = Unit
+        ) {
+            pending = prints
+        }
         override fun discardPendingBlocking(noteId: String) = Unit
     }
 

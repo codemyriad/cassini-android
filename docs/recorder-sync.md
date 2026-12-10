@@ -216,6 +216,7 @@ recorder" (D-1178) gates it.
   precompute writes the words through `RecorderLibrary.openLivePrecompute(onWords)`, from the provisional words of
   each `Parakeet.Progress`. A precompute that restarts from its checkpoint reports less first: the board ignores words
   older than those it has, so the transcript never shrinks on screen.
+- The Bluetooth and phone mic previews use the same speaker policy. On API 29+ in the foreground, CAM++ can name a speaker after 4 seconds of clean clips when automatic naming is enabled and at least 384 MiB is available. The preview updates earlier turns with the name. Below 384 MiB it keeps speaker numbers, and below 320 MiB it keeps only speech recognition. The existing low-memory, thermal and Battery Saver guards stop inference. At Stop the job resumes the last complete speaker checkpoint and checks current enrolments. It reuses an embedding only when its input clips match.
 - Each live recording has an id, and the board matches the recorder's address and the file name: the tailer writes by
   id, so a late word of a replaced recording changes nothing. The tailer starts a new id whenever it copies the file
   from its first byte (a new recording, or a reused `REC_NNNN.wav` whose bytes no longer match), and so does a later
@@ -226,7 +227,7 @@ recorder" (D-1178) gates it.
   kept: a temporary import failure or a download not done), else clears it. The later sync that imports the rest
   marks it `SAVED`, so the meeting still opens.
 - `RecorderLiveViewModel` builds the turns off the main thread with `NoteTranscripts.draft`, again only when the words
-  or their settled range change (not for each second of the timer), and keeps them when the recording ends. When the
+  or their labels or settled range change (not for each second of the timer), and keeps them when the recording ends. When the
   board says `SAVED`, it opens the note once; the meeting replaces the live screen, and its job continues from the
   installed `PRECOMPUTE` checkpoint, so the transcript does not start again from empty.
 

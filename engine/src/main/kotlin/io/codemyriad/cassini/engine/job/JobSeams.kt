@@ -105,6 +105,13 @@ fun interface DiarizerFactory {
  * [NativeBudget] around it.
  */
 interface PrintExtractor {
+    /** Recording-time extraction. Implementations can retain batch-equivalent results for Stop. */
+    fun computeLive(
+        audio: PcmSource,
+        windows: Map<String, List<PrintWindow>>,
+        active: () -> Unit,
+    ): Map<String, ExtractedPrint> = compute(audio, windows, active)
+
     /**
      * The L2-normalised print and the seconds of speech behind it, per speaker, from the [windows] of [audio]. A
      * speaker without usable speech has no entry. [active] is called between native calls and throws to stop.

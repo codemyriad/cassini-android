@@ -121,6 +121,14 @@ class RecordingLiveTranscriptTest {
         advanceUntilIdle()
         assertSame(activeTurns, viewModel.state.value.liveTurns)
 
+        board.publish("n1", 3_000L, liveWords, labels = mapOf("speaker_0" to "Alex"))
+        advanceUntilIdle()
+        val promoted = viewModel.state.value.liveTurns.single()
+        assertEquals(activeTurns.single().id, promoted.id)
+        assertEquals(activeTurns.single().words, promoted.words)
+        assertEquals(SpeakerNameUi.Named("Alex"), promoted.name)
+        assertTrue(promoted.auto)
+
         // Pausing settles the displayed words without clearing them.
         ports.state.value = active(noteId = "n1", pause = RecordingPause.USER)
         advanceUntilIdle()

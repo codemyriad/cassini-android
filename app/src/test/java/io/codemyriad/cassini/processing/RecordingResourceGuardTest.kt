@@ -1,5 +1,7 @@
 package io.codemyriad.cassini.processing
 
+import io.codemyriad.cassini.engine.job.RecordingInference
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +16,34 @@ class RecordingResourceGuardTest {
         availableRamBytes = 2L * 1024L * 1024L * 1024L,
         lowMemoryThresholdBytes = 200L * 1024L * 1024L,
     )
+
+    @Test fun speakerWorkShedsInOrderAtMemoryBoundaries() {
+        fun at(mib: Long, previous: RecordingInference = RecordingInference.OFF) = RecordingResourceGuard.inference(
+            healthy.copy(availableRamBytes = mib * 1024 * 1024),
+            29,
+            true,
+            previous,
+        )
+        assertEquals(RecordingInference.NAMING, at(384))
+        assertEquals(RecordingInference.DIARIZATION, at(383))
+        assertEquals(RecordingInference.ASR, at(319))
+        assertEquals(RecordingInference.ASR, at(383, RecordingInference.ASR))
+        assertEquals(RecordingInference.NAMING, at(384, RecordingInference.ASR))
+        assertEquals(RecordingInference.OFF, at(255))
+    }
+
+    @Test fun olderApisBackgroundAndHardPressureDisableLiveSpeakers() {
+        for (api in 26..28) assertEquals(RecordingInference.OFF, RecordingResourceGuard.inference(healthy, api, true))
+        assertEquals(RecordingInference.OFF, RecordingResourceGuard.inference(healthy, 29, false))
+        val limits = listOf(
+            healthy.copy(isLowRamDevice = true),
+            healthy.copy(thermalThrottled = true),
+            healthy.copy(powerSaveMode = true),
+        )
+        for (limited in limits) {
+            assertEquals(RecordingInference.OFF, RecordingResourceGuard.inference(limited, 29, true))
+        }
+    }
 
     @Test fun healthyDeviceAllowsLivePreview() {
         assertFalse(RecordingResourceGuard.shouldBackOff(healthy))

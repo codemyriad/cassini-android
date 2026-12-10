@@ -112,13 +112,14 @@ class RecorderLiveViewModel(private val ports: RecorderLivePorts) : ViewModel() 
         val sameRecording = live.id == frame.id
         val tentativeFromMs = if (live.phase == RecorderLive.Phase.RECORDING) live.doneMs - SETTLE_MS else null
         val turns = when {
-            sameRecording && live.words === frame.words && tentativeFromMs == frame.tentativeFromMs -> frame.ui.turns
+            sameRecording && live.words === frame.words && live.labels == frame.labels &&
+                tentativeFromMs == frame.tentativeFromMs -> frame.ui.turns
             // A precompute that has not caught up yet keeps the turns already shown.
             live.words.isEmpty() -> if (sameRecording) frame.ui.turns else persistentListOf()
             else -> NoteTranscripts.draft(
                 live.words,
-                labels = emptyMap(),
-                automatic = emptySet(),
+                labels = live.labels,
+                automatic = live.labels.keys,
                 suggestions = emptyMap(),
                 tentativeFromMs = tentativeFromMs,
                 placeholderLabel = ports::placeholderLabel,
@@ -127,6 +128,7 @@ class RecorderLiveViewModel(private val ports: RecorderLivePorts) : ViewModel() 
         return Frame(
             id = live.id,
             words = live.words,
+            labels = live.labels,
             tentativeFromMs = tentativeFromMs,
             ui = RecorderLiveUiState(status = statusOf(live), recordingMs = live.recordingMs, turns = turns),
         )
@@ -141,6 +143,7 @@ class RecorderLiveViewModel(private val ports: RecorderLivePorts) : ViewModel() 
     private data class Frame(
         val id: Long? = null,
         val words: List<Word> = emptyList(),
+        val labels: Map<String, String> = emptyMap(),
         val tentativeFromMs: Long? = null,
         val ui: RecorderLiveUiState = RecorderLiveUiState(),
     )

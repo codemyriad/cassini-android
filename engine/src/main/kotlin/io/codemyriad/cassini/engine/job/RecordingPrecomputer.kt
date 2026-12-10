@@ -82,8 +82,14 @@ class RecordingPrecomputer(
     private val shouldContinue: () -> Boolean = { true },
     private val waitForMoreBytes: suspend () -> Boolean = { false },
     private val onCheckpointed: (Long) -> Unit = {},
-    private val onWords: (doneMs: Long, words: List<Word>) -> Unit = { _, _ -> },
+    private val inference: () -> RecordingInference = { RecordingInference.DIARIZATION },
+    private val autoName: Boolean = true,
+    private val onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit = { _, _, _ -> },
 ) {
+    private val voiceMatcher = RecordingVoiceMatcher(voices, engines.prints) {
+        inference() == RecordingInference.NAMING
+    }
+
     /**
      * Runs until [shouldContinue] becomes false, [waitForMoreBytes] returns false, EOS is seen,
      * or a resource/error boundary yields cleanly. Never throws non-fatal errors to the recorder.
@@ -215,8 +221,10 @@ class RecordingPrecomputer(
                 storage.mutateNames(noteId) { CheckpointNames(emptyMap(), emptyMap(), generation = generation) }
             }
             decoder = openDecoder(audioFile, speechModel == SpeechModel.INCLUDED, resumed?.positionSamples ?: 0L)
-            diarizer = resumed?.diarizer?.let(engines.diarizers::open)
+            diarizer = resumed?.diarizer?.takeIf { inference() >= RecordingInference.DIARIZATION }?.let(engines.diarizers::open)
             val state = buildSession(resumed, files, clips, decoder, diarizer)
+            state.diarizationShed = resumed?.diarizer != null && diarizer == null
+            state.speakerFailure = state.speakerFailure || state.diarizationShed
             state.recognizer = engines.recognizers.open(resumed?.recognition, callbacks(state))
             owned.set(state)
             session = state
@@ -252,7 +260,7 @@ class RecordingPrecomputer(
         onProgress = { progress ->
             checkPrecomputeActive()
             requireUser(WordBodyBudget.bytes(progress.words) <= env.maxBodyBytes, Failure.LONG)
-            onWords(progress.doneMs, progress.words)
+            onWords(progress.doneMs, progress.words, state.labels)
         },
     )
 
@@ -277,7 +285,7 @@ class RecordingPrecomputer(
         val packets = session.decoder.poll { samples, count ->
             checkPrecomputeActive()
             recognizer.accept(samples, count)
-            if (recognizer.doneMs > maxOf(session.previousSaved, 0L) && session.decoder.committedBytes > 0L) {
+            if (!session.diarizationShed && recognizer.doneMs > maxOf(session.previousSaved, 0L) && session.decoder.committedBytes > 0L) {
                 saveCheckpoint(session, recognizer)
             }
         }
@@ -292,6 +300,7 @@ class RecordingPrecomputer(
 
     private fun onWindow(session: Session, chunk: PcmAudio, startMs: Long, words: Transcript): Transcript {
         checkPrecomputeActive()
+        val level = limitSpeakerWork(session)
         if (session.speakerFailure) return oneVoice(session, words)
         return try {
             val diarizer = session.diarizer ?: engines.diarizers.open(null).also { session.diarizer = it }
@@ -302,6 +311,9 @@ class RecordingPrecomputer(
                 Diarization.assign(words.words, found, session.speakerPrefix, stableIds = true)
             }
             if (session.printsReady) session.clipCache.accept(chunk, found, assigned, startMs)
+            if (session.printsReady && autoName && level == RecordingInference.NAMING) {
+                session.labels = voiceMatcher.labels(session.clips, session.clipCache.windows) { checkPrecomputeActive() }
+            }
             words.copy(words = assigned)
         } catch (error: CancellationException) {
             throw error
@@ -315,8 +327,26 @@ class RecordingPrecomputer(
         }
     }
 
+    private fun limitSpeakerWork(session: Session): RecordingInference {
+        val level = inference()
+        // Replay from the last complete speaker checkpoint before processing another window.
+        if (level == RecordingInference.OFF || (session.diarizationShed && level >= RecordingInference.DIARIZATION)) {
+            throw ProcessingPaused()
+        }
+        if (level < RecordingInference.NAMING) session.labels = emptyMap()
+        if (level < RecordingInference.DIARIZATION) {
+            session.diarizer?.close()
+            session.diarizer = null
+            session.diarizationShed = true
+            // A missing window invalidates this stream for batch reuse.
+            session.speakerFailure = true
+        }
+        return level
+    }
+
     private fun degradeOrRethrow(session: Session, words: Transcript, error: Exception): Transcript {
         if (error is UserFacingException && error.failure == Failure.CANCELLED) throw error
+        session.labels = emptyMap()
         session.speakerFailure = true
         env.warn("Precompute speakers unavailable", error)
         return oneVoice(session, words)
@@ -391,6 +421,8 @@ class RecordingPrecomputer(
         var previousSaved: Long,
         val began: Long,
     ) : AutoCloseable {
+        var diarizationShed = false
+        var labels: Map<String, String> = emptyMap()
         var recognizer: Recognizer? = null
 
         override fun close() {
