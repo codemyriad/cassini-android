@@ -188,4 +188,19 @@ abstract class CacheDao {
     /** The background voices of one variant (D112 / L-86), for the text exports. */
     @Query("SELECT speaker_id FROM speakers WHERE note_id = :noteId AND variant_id = :variantId AND background = 1")
     abstract fun backgroundSpeakersBlocking(noteId: String, variantId: String): List<String>
+
+    /** Every variant of every live note, for passage search to find each selected variant's source transcript. */
+    @Query("SELECT v.* FROM variants v JOIN notes n ON n.id = v.note_id WHERE n.trashed_at IS NULL")
+    abstract suspend fun liveVariants(): List<VariantEntity>
+
+    /**
+     * The current speaker of each original speaker of variant [root] in variant [selected] of one note: a merged
+     * variant keeps its source's words in the same order (`SpeakerMerges.apply`), so equal indices pair them.
+     */
+    @Query(
+        "SELECT DISTINCT r.speaker AS source, s.speaker AS resolved FROM words r JOIN words s " +
+            "ON s.note_id = r.note_id AND s.idx = r.idx AND s.variant_id = :selected " +
+            "WHERE r.note_id = :noteId AND r.variant_id = :root",
+    )
+    abstract suspend fun speakerResolution(noteId: String, root: String, selected: String): List<SpeakerResolutionRow>
 }

@@ -23,6 +23,7 @@ The contributor entrypoints at the root of the repository are [`CONTRIBUTING.md`
 - [`recorded-at.md`](recorded-at.md): the recording time of a note (D95).
 - [`recorder-sync.md`](recorder-sync.md): binding and syncing the Cassini voice recorder over Bluetooth.
 - [`transcript-rendering.md`](transcript-rendering.md): how `ReadingTurns` groups the transcript into turns (D84).
+- [`semantic-search.md`](semantic-search.md): local semantic passage search, its index and its model status (D119).
 - [`whistle-speech-gate.md`](whistle-speech-gate.md): the Whistle speech gate, ported from the desktop `SpeechGate`.
 - [`whistle/included.md`](whistle/included.md): the included Whistle model and the default speech model.
 - [`whistle/worker.md`](whistle/worker.md): the private Whistle worker process.

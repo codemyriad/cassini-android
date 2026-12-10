@@ -54,6 +54,8 @@ val headStartPrefixVectors: File = uxVendor.resolve("vectors/head-start/mobile-p
 val uxPin: File = uxVendor.resolve("UPSTREAM.json")
 // TranscriptionParityVectorTest and CohereFinalTest read the D-1353 cross-app transcription parity vectors (D-1357).
 val transcriptionParityVectors: File = uxVendor.resolve("vectors/transcription-parity")
+// SemanticSearchVectorTest reads the D119 semantic passage search vectors (D-1382).
+val semanticSearchVectors: File = uxVendor.resolve("vectors/semantic-search/cases.json")
 // StartedAtVectorsTest reads the D112 Set date and time round-trip vectors (D-1171).
 val roundTripVectors: List<File> = listOf("user-started-at", "legacy-import-time-date").flatMap { name ->
     listOf("opus", "expected.json").map { uxVendor.resolve("vectors/library-vectors/round-trip/$name.$it") }
@@ -73,6 +75,7 @@ tasks.test {
                 uxPin,
                 roundTripVectors,
                 fileTree(transcriptionParityVectors),
+                semanticSearchVectors,
             ),
             properties = mapOf(
                 "cassini.conformance" to conformanceDirectory,

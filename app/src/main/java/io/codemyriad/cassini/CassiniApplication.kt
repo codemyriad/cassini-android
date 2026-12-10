@@ -32,7 +32,7 @@ class CassiniApplication : Application() {
     private val graphDelegate = lazy {
         graphStarted.set(true)
         val factory = graphFactory ?: GraphFactory { app, paths ->
-            AppGraph(app, AppGraph.Config(paths, backupDirectory = backupDirectory))
+            AppGraph(app, AppGraph.Config(paths, backupDirectory = backupDirectory, passageIndexing = true))
         }
         factory.create(this, paths)
     }

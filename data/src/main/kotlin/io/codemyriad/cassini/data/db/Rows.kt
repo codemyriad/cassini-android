@@ -90,6 +90,29 @@ data class SearchRow(
     val speakers: List<SpeakerEntity> = emptyList(),
 )
 
+/** A live note as D119 passage search reads it: its Library row and the document version its cache came from. */
+data class PassageSourceRow(
+    @Embedded val row: LibraryRow,
+    @ColumnInfo(name = "document_signature") val documentSignature: String?,
+)
+
+/** One note as D119 passage indexing watches it. */
+data class PassageVersion(
+    val id: String,
+    @ColumnInfo(name = "document_signature") val documentSignature: String?,
+    @ColumnInfo(name = "selected_variant") val selectedVariant: String?,
+    val trashed: Boolean,
+)
+
+/** One speaker of one note's selected variant. */
+data class NoteSpeaker(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    @ColumnInfo(name = "speaker_id") val speakerId: String,
+)
+
+/** An original speaker ID of a source variant and the ID its words carry in a variant derived from it. */
+data class SpeakerResolutionRow(val source: String, val resolved: String)
+
 /** One Trash card. */
 data class TrashRow(
     val id: String,

@@ -23,4 +23,10 @@ class AppPaths(
     fun notePrints(id: String) = File(File(voices, "notes"), "$id.json")
     fun pendingPrints(id: String) = File(File(voices, "pending"), "$id.json")
     val exports = File(cache, "exports")
+
+    /**
+     * The derived D119 passage index (`PassageIndex`): private cache storage, outside the notes, their documents and
+     * every backup, rebuilt from the catalogue when the system clears it.
+     */
+    val searchIndex = File(File(cache, "search"), "passages.db")
 }

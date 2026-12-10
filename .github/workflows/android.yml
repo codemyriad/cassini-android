@@ -109,6 +109,7 @@ jobs:
           python3 -I scripts/generate-d112-strings.py --check
           python3 -I scripts/generate-cohere-strings.py --check
           python3 third_party/cassini-ux/vectors/states/verify.py
+          python3 -I third_party/cassini-ux/vectors/semantic-search/verify.py
           python3 -I scripts/generate-brand-colors.py --check
           python3 -I scripts/check-brand-color-literals.py
       - name: Relative links in the Markdown files
