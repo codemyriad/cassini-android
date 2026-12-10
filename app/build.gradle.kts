@@ -24,8 +24,8 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         // D98 (D-980): encrypted cloud backup is offered and on by default; the agent enforces the choices.
         buildConfigField("boolean", "CLOUD_BACKUP_ENABLED", "true")
-        versionCode = 18
-        versionName = "0.4.2-beta.3"
+        versionCode = 60
+        versionName = "0.4.2"
         if (!abiApks) ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // Builds the graph on a scratch root (docs/architecture.md section 9).
         testInstrumentationRunner = "io.codemyriad.cassini.CassiniTestRunner"

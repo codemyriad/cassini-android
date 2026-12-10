@@ -6,6 +6,32 @@ We made the entries for 0.0.1-beta to 0.1.0 again from the release notes of thes
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-10
+
+Stable release, version code 60. The universal APK is `cassini-android-0.4.2.apk`; smaller packages end in `-arm64-v8a.apk` or `-x86_64.apk`. Requires Android 8.0 or later and a 64-bit device. The APKs use the existing release signing identity. Native sources, notices and checksums accompany them.
+
+### Before you update
+
+- This app uses `io.codemyriad.cassini.talk`, introduced in 0.4.2-beta.2. It installs beside 0.4.1 (`io.codemyriad.cassini`) and does not take over its notes, saved voices, models or settings. Before you uninstall 0.4.1, save each note that you want to keep as a Cassini document (`.opus`) and open it in the new app. Download optional models again in the new app. Installations of 0.4.2-beta.2 and later update in place and keep their data.
+- Whistle is included without a speech-model download on compatible Android 10+ arm64 devices with CPU dot-product support. Other devices need an optional speech model. Parakeet Ultra remains the recommended choice.
+
+### Added
+
+- Settings › Transcription offers Cohere Transcribe 2 Nano as an optional speech model on arm64 devices, alongside Whistle and Parakeet Ultra. It supports 14 languages and transcribes after recording stops.
+- On supported phones with Parakeet Ultra and the speaker models installed, words and speaker labels appear while you record on the phone. Live work yields when resources are constrained; final transcription completes after you stop.
+- Star meetings and filter Notes by Starred or year. Imported audio gets an Importing… card and keeps a Needs attention card if import fails.
+- Mark a speaker as a background voice to fold their words out of the transcript, search and exports. Set date and time corrects a meeting’s date and keeps it in the shared Cassini document.
+- Settings › Moving and backup controls phone cloud backup, transfer to a new phone and inclusion of saved voices.
+- Experimental voice recorder integration imports recordings, sends transcripts back and offers Live transcript on supported recorder firmware.
+
+### Fixed
+
+- Settings downloads and retries the model named by the tapped row. Speaker and saved-voice downloads work independently of the speech model; consent applies to each model and Cancel stops active and queued downloads.
+- A note that needs speaker models offers their download and automatically retries speaker identification after installation.
+- Model downloads validate complete responses and preserve cancellation, connection and storage errors. Settings can remove individual downloaded models to free space.
+- Queued and paused meetings keep their chosen speech model through Settings changes and Trash restore. Stop preserves progress during Whistle resume replay.
+- Cohere transcription uses the shared audio resampling, speech detection and language identification path. Earlier saved Cohere progress offers Start over; the recording stays.
+
 ### Changed
 
 - The voice recorder integration is now an experimental feature. Settings shows it only after eight taps on the version in Settings › About unlock Experimental features and "Voice recorder" is turned on there. Installs with a bound recorder keep it on after the update.
@@ -278,7 +304,8 @@ Version 0.2.0 is a new build of the app. It keeps the speech engine and the port
 - A one-time model download in Settings: INT8 (about 640 MiB) or FP32 (about 2.37 GiB).
 - Recordings of up to 2:59 and imports of up to 3 minutes.
 
-[Unreleased]: https://github.com/codemyriad/cassini-android/compare/v0.4.2-beta.3...HEAD
+[Unreleased]: https://github.com/codemyriad/cassini-android/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/codemyriad/cassini-android/compare/v0.4.1...v0.4.2
 [0.4.2-beta.3]: https://github.com/codemyriad/cassini-android/compare/v0.4.2-beta.2...v0.4.2-beta.3
 [0.4.2-beta.2]: https://github.com/codemyriad/cassini-android/compare/v0.4.2-beta.1...v0.4.2-beta.2
 [0.4.2-beta.1]: https://github.com/codemyriad/cassini-android/compare/v0.4.1...v0.4.2-beta.1
