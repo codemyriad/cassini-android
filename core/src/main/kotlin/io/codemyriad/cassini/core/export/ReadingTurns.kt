@@ -61,6 +61,8 @@ object ReadingTurns {
     private const val INTERJECTION_MS = 2000L
     private const val SIDE_GAP_MS = 500L
     private const val OVERLAP_MS = 150L
+    private const val MAX_ENCLOSED_HOST_FRAGMENTS = 1
+    private const val MAX_HOST_STARTS_INSIDE = 2
     private const val KEY_DIGITS = 6
 
     private val sentenceEnd = Regex("[.!?][\"')\\]]*$")
@@ -336,10 +338,7 @@ object ReadingTurns {
                 val after = host.blocks.getOrNull(beforeIndex + 1) ?: continue
                 val beforeEnd = spans.getValue(before).lastOrNull()?.end ?: continue
                 val afterStart = spans.getValue(after).firstOrNull()?.start ?: continue
-                val startingInside = host.blocks.count {
-                    spans.getValue(it).firstOrNull()?.start?.let { start -> start > run.start && start <= run.end } == true
-                }
-                if (startingInside > 1 ||
+                if (!fitsHostFragments(host, run, spans) ||
                     run.start - beforeEnd > SIDE_GAP_MS || afterStart - run.end > SIDE_GAP_MS
                 ) {
                     continue
@@ -354,6 +353,25 @@ object ReadingTurns {
             if (best != null) candidates[run] = best
         }
         return candidates.filterValues { it.host !in candidates }
+    }
+
+    /**
+     * Allow a brief multi-word acknowledgement to span at most one enclosed host fragment plus the resuming host tail,
+     * while rejecting a speaker who weaves through the host across multiple restarts.
+     */
+    private fun fitsHostFragments(host: Run, run: Run, spans: Map<Block, List<Span>>): Boolean {
+        var startingInside = 0
+        var enclosedInside = 0
+        for (block in host.blocks) {
+            val blockSpans = spans.getValue(block)
+            if (blockSpans.isEmpty()) continue
+            val start = blockSpans.first().start
+            if (start > run.start && start <= run.end) {
+                startingInside++
+                if (blockSpans.last().end <= run.end) enclosedInside++
+            }
+        }
+        return enclosedInside <= MAX_ENCLOSED_HOST_FRAGMENTS && startingInside <= MAX_HOST_STARTS_INSIDE
     }
 
     private fun competing(runs: List<Run>, nested: Map<Run, Nest>, spans: Map<Block, List<Span>>): Map<Run, List<String>> {
