@@ -516,8 +516,6 @@
     <string name="ui_experimental_note">Estas funcionalidades são pré-visualizações. Podem mudar, deixar de funcionar ou desaparecer numa versão futura.</string>
     <string name="ui_experimental_voice_recorder">Gravador de voz</string>
     <string name="ui_experimental_voice_recorder_subtitle">Copia as gravações do seu gravador de voz Bluetooth e devolve-lhe as transcrições.</string>
-    <string name="ui_experimental_cohere_context">Contexto seletivo do Cohere</string>
-    <string name="ui_experimental_cohere_context_subtitle">Usa o perfil cohere-final-v1 para unir trechos curtos próximos antes da transcrição.</string>
     <string name="ui_experimental_switch_subtitle">Desative para ocultar esta página e desligar todas as funcionalidades experimentais. As suas reuniões e o histórico do gravador mantêm-se.</string>
     <plurals name="ui_experimental_taps_away">
         <item quantity="one">Falta %1$s toque para as funcionalidades experimentais</item>

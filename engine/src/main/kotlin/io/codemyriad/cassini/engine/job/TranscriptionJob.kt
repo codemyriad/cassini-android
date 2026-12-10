@@ -99,7 +99,6 @@ class TranscriptionJob(
     private val env: JobEnvironment,
     private val speechModel: SpeechModel = SpeechModel.PARAKEET,
     private val autoNameVoices: Boolean = true,
-    private val cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
 ) {
     private val channel = Channel<JobEvent>(Channel.UNLIMITED)
     private val stopReason = AtomicReference<PauseReason?>(null)
@@ -304,7 +303,7 @@ class TranscriptionJob(
     }
 
     private fun restoreAndDecode(prepared: Prepared): Decoded {
-        val candidate = validatePrecomputeCompatibility(prepared)
+        val candidate = validatePrecomputeCompatibility(discardRetiredCohereProgress(prepared))
         return try {
             runDecodeAttempt(candidate)
         } catch (error: RecognitionCheckpointMismatch) {
@@ -314,6 +313,22 @@ class TranscriptionJob(
             bestEffort("Could not discard stale precompute work", Unit) { storage.discardWorkBlocking(noteId) }
             runDecodeAttempt(candidate.withoutResume())
         }
+    }
+
+    /**
+     * D-1394: progress saved under the retired `cohere-final-v1` selective context profile planned joined groups that
+     * the single `cohere-vad-final-v1` path cannot continue. It is discarded so the note is transcribed again from the
+     * start, instead of failing with "Saved progress no longer matches".
+     */
+    private fun discardRetiredCohereProgress(prepared: Prepared): Prepared {
+        val profile = prepared.resumed?.recognition?.cohere?.profile ?: return prepared
+        if (CohereFinalProfile.of(profile) != null) return prepared
+        env.warn(
+            "Saved Cohere progress uses the retired profile $profile; transcribing from the start",
+            RecognitionCheckpointMismatch("Retired or unknown Cohere profile: $profile"),
+        )
+        bestEffort("Could not discard retired Cohere progress", Unit) { storage.discardWorkBlocking(noteId) }
+        return prepared.withoutResume()
     }
 
     /**
@@ -637,7 +652,7 @@ class TranscriptionJob(
         val transcript = QuotePairing.apply(SpeakerMerges.apply(decoded.transcript, names.merges))
         val turns = decoded.turns
         checkActive()
-        val recognitionProfile = effectiveCohereProfile(decoded).takeIf { speechModel == SpeechModel.COHERE_NANO }
+        val recognitionProfile = CohereFinalProfile.VAD_FINAL.takeIf { speechModel == SpeechModel.COHERE_NANO }
         val recognition = JobProvenance.recognition(
             transcript.language,
             decoded.inferenceMs,
@@ -786,15 +801,12 @@ class TranscriptionJob(
         return Sealed(labels, draft.names)
     }
 
-    private fun effectiveCohereProfile(decoded: Decoded): CohereFinalProfile =
-        decoded.run.resumed?.recognition?.cohere?.profile?.let(CohereFinalProfile::of) ?: cohereFinalProfile
-
     private fun cohereWritingDown(decoded: Decoded, draft: Draft, speakersFound: Int): WritingDownFacts? =
         if (speechModel == SpeechModel.COHERE_NANO) {
             WritingDownFacts(
                 wallDurationMs = ((env.nanoTime() - decoded.run.began) / NANOS_PER_MS).coerceAtLeast(0L),
                 resumed = decoded.run.resumed != null,
-                recognitionProfile = effectiveCohereProfile(decoded),
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
                 diarizationRan = draft.diarization != null,
                 speakersFound = speakersFound,
                 diarizationFailed = decoded.run.speakerFailure && models.ready(ModelPart.SPEAKERS),

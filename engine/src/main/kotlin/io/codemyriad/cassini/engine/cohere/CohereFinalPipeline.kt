@@ -1,7 +1,5 @@
 package io.codemyriad.cassini.engine.cohere
 
-import io.codemyriad.cassini.core.asr.CohereFinal
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.CohereLanguage
 import io.codemyriad.cassini.core.asr.CohereRawCache
 import io.codemyriad.cassini.core.asr.CohereSegmentKey
@@ -19,7 +17,6 @@ import io.codemyriad.cassini.engine.job.RecognitionCheckpointMismatch
 data class CohereFinalResult(
     val transcript: Transcript,
     val segments: List<CohereSpan>,
-    val rejectedJoins: Int,
     val cacheHits: Int,
     val decodedSegments: Int,
 )
@@ -27,10 +24,10 @@ data class CohereFinalResult(
 /**
  * Portable Cohere final transcription pipeline (`docs/cohere-final.md`, D-1352).
  *
- * Implements both `cohere-vad-final-v1` (default) and `cohere-final-v1` (selective context joining) with exact
- * GNOME parity: Silero VAD v6.3 with 100 Hz Butterworth high-pass (VAD-only), desktop SpeechGate spans,
- * raw PCM-keyed cache reuse (replacing inference only), exact placement/clamping/presence filtering, candidate
- * acceptance/rejection (never publishing a rejected hypothesis), and offline `lid.176.ftz` final-text labeling.
+ * Implements `cohere-vad-final-v1`, the single canonical Cohere finalization profile (the `cohere-final-v1` selective
+ * context joining profile was retired, D-1394), with exact GNOME parity: Silero VAD v6.3 with 100 Hz Butterworth
+ * high-pass (VAD-only), desktop SpeechGate spans decoded one by one, raw PCM-keyed cache reuse (replacing inference
+ * only), exact placement/clamping/presence filtering, and offline `lid.176.ftz` final-text labeling.
  */
 object CohereFinalPipeline {
     /**
@@ -51,18 +48,17 @@ object CohereFinalPipeline {
     }
 
     /**
-     * Finalizes one track from canonical 16 kHz PCM [samples] and its detected [originalSpans].
+     * Finalizes one track from its detected [originalSpans], decoding each span on its own.
      *
      * [readSlice] reads `[startSample, endSample)` of the exact unmodified 16 kHz float32 PCM.
      * [decodeRaw] runs `transcribe.cpp` (`VERBATIM`, word timestamps, `language = null`, zero padding = 0)
-     * and returns segment-relative words.
+     * and returns segment-relative words. [skipGroups] spans were already finalized into [initialWords] (resume).
      */
-    @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
+    @Suppress("LongParameterList", "LongMethod")
     fun finalizeTrack(
         originalSpans: List<CohereSpan>,
         readSlice: (startSample: Long, endSample: Long) -> FloatArray,
         decodeRaw: (FloatArray) -> List<Word>,
-        profile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
         modelIdentity: String = SpeechModel.COHERE_NANO.identity,
         trackContext: CohereTrackContext = CohereTrackContext(),
         cache: CohereRawCache = CohereRawCache.Empty,
@@ -75,22 +71,18 @@ object CohereFinalPipeline {
         checkActive: () -> Unit = {},
         onGroupComplete: (completedGroups: Int, allWords: List<Word>, language: String) -> Unit = { _, _, _ -> },
     ): CohereFinalResult {
-        val plannedGroups = when (profile) {
-            CohereFinalProfile.VAD_FINAL -> originalSpans.map { listOf(it) }
-            CohereFinalProfile.CONTEXT_FINAL -> CohereFinal.groups(originalSpans, trackContext)
-        }
-        if (skipGroups !in 0..plannedGroups.size) {
-            throw RecognitionCheckpointMismatch("Invalid skipGroups=$skipGroups for ${plannedGroups.size}")
+        if (skipGroups !in 0..originalSpans.size) {
+            throw RecognitionCheckpointMismatch("Invalid skipGroups=$skipGroups for ${originalSpans.size}")
         }
         val evidence = CohereLanguage.Evidence(languageProvider)
         val allWords = ArrayList<Word>(initialWords)
         if (initialWords.isNotEmpty()) evidence.addWords(0, initialWords)
         val emittedSegments = ArrayList<CohereSpan>()
-        var rejectedJoins = 0
         var cacheHits = 0
         var decodedSegments = 0
 
-        fun recognisePcm(span: CohereSpan, pcm: FloatArray): Pair<FloatArray, List<Word>> {
+        fun recognise(span: CohereSpan): Pair<FloatArray, List<Word>> {
+            val pcm = readSlice(span.startSample, span.endSample)
             val pcmHash = CohereSegmentKey.pcmSha256(pcm)
             val cached = cache.get(modelIdentity, pcmHash, pcm.size)
             val rawWords = if (cached != null) {
@@ -117,9 +109,6 @@ object CohereFinalPipeline {
             return pcm to present
         }
 
-        fun recognise(span: CohereSpan): Pair<FloatArray, List<Word>> =
-            recognisePcm(span, readSlice(span.startSample, span.endSample))
-
         fun emit(span: CohereSpan, pcm: FloatArray, words: List<Word>) {
             val published = onSegment(span, pcm, words)
             emittedSegments += span
@@ -127,33 +116,11 @@ object CohereFinalPipeline {
             evidence.addWords(0, published)
         }
 
-        fun emitOriginalParts(joinedSpan: CohereSpan, joinedPcm: FloatArray, parts: List<CohereSpan>) {
-            rejectedJoins++
-            for (part in parts) {
-                val partStart = (part.startSample - joinedSpan.startSample).toInt()
-                val partEnd = (part.endSample - joinedSpan.startSample).toInt()
-                val (partPcm, present) = recognisePcm(part, joinedPcm.copyOfRange(partStart, partEnd))
-                emit(part, partPcm, present)
-            }
-        }
-
-        for (index in skipGroups until plannedGroups.size) {
+        for (index in skipGroups until originalSpans.size) {
             checkActive()
-            val parts = plannedGroups[index]
-            if (parts.size == 1) {
-                val span = parts[0]
-                val (pcm, words) = recognise(span)
-                emit(span, pcm, words)
-            } else {
-                val joinedSpan = CohereSpan(parts.first().startSample, parts.last().endSample, CohereFinal.REASON)
-                val (pcm, candidateWords) = recognise(joinedSpan)
-                if (CohereFinal.accept(candidateWords, parts, trackContext.offsetMs)) {
-                    emit(joinedSpan, pcm, candidateWords)
-                } else {
-                    // Never publish a rejected candidate; emit only the original component spans.
-                    emitOriginalParts(joinedSpan, pcm, parts)
-                }
-            }
+            val span = originalSpans[index]
+            val (pcm, words) = recognise(span)
+            emit(span, pcm, words)
             onGroupComplete(index + 1, allWords.toList(), evidence.snapshot())
             checkActive()
         }
@@ -162,7 +129,6 @@ object CohereFinalPipeline {
         return CohereFinalResult(
             transcript = Transcript(allWords, finalLanguage),
             segments = emittedSegments,
-            rejectedJoins = rejectedJoins,
             cacheHits = cacheHits,
             decodedSegments = decodedSegments,
         )
@@ -174,7 +140,6 @@ object CohereFinalPipeline {
         samples: FloatArray,
         vad: FrameProbabilityVad,
         decodeRaw: (FloatArray) -> List<Word>,
-        profile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
         modelIdentity: String = SpeechModel.COHERE_NANO.identity,
         trackContext: CohereTrackContext = CohereTrackContext(),
         cache: CohereRawCache = CohereRawCache.Empty,
@@ -187,7 +152,6 @@ object CohereFinalPipeline {
             originalSpans = spans,
             readSlice = { start, end -> samples.copyOfRange(start.toInt(), end.toInt()) },
             decodeRaw = decodeRaw,
-            profile = profile,
             modelIdentity = modelIdentity,
             trackContext = trackContext,
             cache = cache,

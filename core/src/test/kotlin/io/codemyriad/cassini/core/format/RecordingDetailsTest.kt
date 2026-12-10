@@ -1,6 +1,5 @@
 package io.codemyriad.cassini.core.format
 
-import io.codemyriad.cassini.core.asr.CohereFinal
 import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,7 +37,7 @@ class RecordingDetailsTest {
             WritingDownFacts(
                 wallDurationMs = 850L,
                 resumed = false,
-                recognitionProfile = CohereFinalProfile.CONTEXT_FINAL,
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
                 diarizationRan = true,
                 speakersFound = 2,
                 diarizationFailed = false,
@@ -69,7 +68,7 @@ class RecordingDetailsTest {
         val wd = meeting.getJSONObject("recordingDetails").getJSONObject("writingDown")
         assertEquals(850L, wd.getLong("wallDurationMs"))
         assertEquals(false, wd.getBoolean("resumed"))
-        assertEquals(CohereFinal.PROFILE, wd.getString("recognitionProfile"))
+        assertEquals("cohere-vad-final-v1", wd.getString("recognitionProfile"))
         val sep = wd.getJSONObject("speakerSeparation")
         assertEquals("completed", sep.getString("status"))
         assertEquals(2, sep.getInt("speakersFound"))
@@ -88,13 +87,17 @@ class RecordingDetailsTest {
             WritingDownFacts(
                 wallDurationMs = 500L,
                 resumed = false,
-                recognitionProfile = CohereFinalProfile.CONTEXT_FINAL,
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
                 diarizationRan = false,
                 speakersFound = 0,
             ),
         )
         val meeting = manifest.getJSONObject("x").getJSONObject("codemyriad.io").getJSONObject("meeting")
-        meeting.getJSONObject("recordingDetails").getJSONObject("writingDown").put("staleField", "remove-me")
+        // A note transcribed before D-1394 may still name the retired selective context profile.
+        meeting.getJSONObject("recordingDetails").getJSONObject("writingDown")
+            .put("staleField", "remove-me")
+            .put("recognitionProfile", "cohere-final-v1")
+        assertEquals("cohere-final-v1", RecordingDetails.recognitionProfile(manifest))
         meeting.put("moments", JSONArray().put(JSONObject().put("atMs", 100)))
 
         // Re-applying Cohere writingDown replaces the writingDown object (no stale fields survive).
@@ -110,7 +113,7 @@ class RecordingDetailsTest {
         )
         val replaced = meeting.getJSONObject("recordingDetails").getJSONObject("writingDown")
         assertTrue(!replaced.has("staleField"))
-        assertEquals(CohereFinal.DEFAULT, replaced.getString("recognitionProfile"))
+        assertEquals("cohere-vad-final-v1", replaced.getString("recognitionProfile"))
         assertEquals(900L, replaced.getLong("wallDurationMs"))
 
         // Re-transcribing with a non-Cohere engine clears stale Cohere writingDown while keeping moments intact.

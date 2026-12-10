@@ -1,7 +1,6 @@
 package io.codemyriad.cassini.engine.cohere
 
 import io.codemyriad.cassini.core.asr.CohereFinal
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.CohereSpan
 import io.codemyriad.cassini.core.asr.TrackPlacement
 import io.codemyriad.cassini.core.audio.WavDecoder
@@ -21,8 +20,9 @@ import java.security.MessageDigest
  * `vectors/transcription-parity/cohere-final-v1/` (D-1353) and vendored in `third_party/cassini-ux` (D-1357).
  *
  * Always verifies the pinned WAV/VAD/model hashes and replays the exact reference `italian.wav` audio through
- * [CohereFinalPipeline] for both `cohere-vad-final-v1` and `cohere-final-v1`, comparing the exact final language
- * and ordered `(text, startMs, endMs, speaker)` records against `italian-final.json`.
+ * [CohereFinalPipeline] (`cohere-vad-final-v1`, the single profile since D-1394), comparing the exact final language
+ * and ordered `(text, startMs, endMs, speaker)` records against `italian-final.json`. The fixture was recorded with
+ * the retired `cohere-final-v1` joining profile; its words and language are the same for the original spans.
  */
 class CohereGoldenParityTest {
     private fun fixtureDir(): File {
@@ -34,14 +34,13 @@ class CohereGoldenParityTest {
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    @Suppress("LongMethod") // End-to-end golden fixture verification for both profiles.
+    @Suppress("LongMethod") // End-to-end golden fixture verification.
     @Test
     fun italianGoldenMatchesPinnedExpectedTranscriptExactly() {
         val dir = fixtureDir()
         val wavFile = File(dir, "italian.wav")
         val expected = JSONObject(File(dir, "italian-final.json").readText())
 
-        assertEquals(CohereFinal.PROFILE, expected.getString("profile"))
         assertEquals(expected.getString("wavSha256"), sha256(wavFile.readBytes()))
         assertEquals(expected.getString("vadSha256"), ModelCatalog.sileroVad.sha256)
         assertEquals(
@@ -67,31 +66,12 @@ class CohereGoldenParityTest {
             )
         }
 
-        // The synthetic Italian clip has two short SpeechGate spans separated by a <= 1.5 s pause
-        // that cohere-final-v1 joins into [0, 90227) ("cohereContextV1").
+        // The synthetic Italian clip has two short SpeechGate spans separated by a short pause. cohere-vad-final-v1
+        // decodes them separately and never joins them (the retired cohere-final-v1 joined them into [0, 90227)).
         val span1 = CohereSpan(0L, 28_672L, "silence")
         val span2 = CohereSpan(34_304L, 90_227L, "flush")
 
-        val contextResult = CohereFinalPipeline.finalizeTrack(
-            originalSpans = listOf(span1, span2),
-            readSlice = { start, end -> pcm.samples.copyOfRange(start.toInt(), end.toInt()) },
-            decodeRaw = { samples ->
-                assertEquals(90_227, samples.size)
-                expectedWords
-            },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
-            speaker = "source",
-        )
-
-        val expectedSeg = expected.getJSONArray("segments").getJSONArray(0)
-        assertEquals(
-            listOf(CohereSpan(expectedSeg.getLong(0), expectedSeg.getLong(1), expectedSeg.getString(2))),
-            contextResult.segments,
-        )
-        assertEquals(expectedLanguage, contextResult.transcript.language)
-        assertEquals(expectedWords, contextResult.transcript.words)
-
-        // Control profile (cohere-vad-final-v1) keeps original spans and still produces the exact final language.
+        // cohere-vad-final-v1 keeps the original spans and still produces the exact final words and language.
         val vadResult = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(span1, span2),
             readSlice = { start, end -> pcm.samples.copyOfRange(start.toInt(), end.toInt()) },
@@ -104,7 +84,6 @@ class CohereGoldenParityTest {
                     }
                 }
             },
-            profile = CohereFinalProfile.VAD_FINAL,
             speaker = "source",
         )
         assertEquals(listOf(span1, span2), vadResult.segments)

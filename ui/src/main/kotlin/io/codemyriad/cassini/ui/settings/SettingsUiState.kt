@@ -51,8 +51,6 @@ data class SettingsUiState(
     val cohereNano: ModelStatusUi? = null,
     /** Bytes the Cohere Transcribe 2 Nano download fetches, shown on its row. */
     val cohereNanoBytes: Long = 0,
-    /** Whether Cohere Transcribe 2 Nano uses the selective context profile (`cohere-final-v1`, D-1352). */
-    val cohereContextProfile: Boolean = false,
 )
 
 /**

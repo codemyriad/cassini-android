@@ -2,16 +2,12 @@ package io.codemyriad.cassini.engine.cohere
 
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
-import io.codemyriad.cassini.core.asr.CohereFinal
 import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.CohereSegmentKey
 import io.codemyriad.cassini.core.asr.CohereSpan
-import io.codemyriad.cassini.core.asr.CohereTrackContext
 import io.codemyriad.cassini.core.asr.FileCohereRawCache
 import io.codemyriad.cassini.core.asr.InMemoryCohereRawCache
 import io.codemyriad.cassini.core.asr.IncrementalState
-import io.codemyriad.cassini.core.asr.OwnershipWindow
-import io.codemyriad.cassini.core.asr.SampleRange
 import io.codemyriad.cassini.core.checkpoint.CheckpointState
 import io.codemyriad.cassini.core.checkpoint.CohereResume
 import io.codemyriad.cassini.core.checkpoint.RecognitionState
@@ -39,12 +35,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * End-to-end offline tests for D-1352:
- * - Both profiles (`cohere-vad-final-v1` default vs `cohere-final-v1` selectable context)
- * - Accepted and rejected joins (never publishing a rejected candidate alongside its replacement)
- * - Gaps, presence holes, and source ownership boundaries
+ * End-to-end offline tests for D-1352 (single `cohere-vad-final-v1` profile since D-1394):
+ * - Original SpeechGate spans decoded one by one, never joined (the `cohere-final-v1` joining profile is retired)
  * - Short and mixed-language abstentions (`und`) and Italian/English labeling
- * - Cold output authority across empty, partial, warm, and stale/corrupt raw caches (including forced rejection)
+ * - Cold output authority across empty, partial, warm, and stale/corrupt raw caches
+ * - Resume refuses checkpoints of the retired `cohere-final-v1` profile
  * - Weight SHA-256 verification on Silero VAD
  * - Persistence of `recordingDetails.writingDown.recognitionProfile` without migrating existing transcripts
  */
@@ -54,7 +49,6 @@ class CohereFinalPipelineTest {
     private val pcm = FloatArray(160_000) { idx -> ((idx % 97) - 48) / 100f }
     private val spanA = CohereSpan(0, 16_000, "silence")
     private val spanB = CohereSpan(24_000, 40_000, "silence")
-    private val joinedAB = CohereSpan(0, 40_000, CohereFinal.REASON)
 
     private val italianA = listOf(
         Word("source", 0, 400, "Buongiorno"),
@@ -66,19 +60,11 @@ class CohereFinalPipelineTest {
         Word("source", 300, 700, "parliamo"),
         Word("source", 700, 950, "della"),
     )
-    private val italianJoined = listOf(
-        Word("source", 0, 400, "Buongiorno"),
-        Word("source", 400, 600, "a"),
-        Word("source", 600, 950, "tutti."),
-        Word("source", 1500, 1800, "Oggi"),
-        Word("source", 1800, 2200, "parliamo"),
-        Word("source", 2200, 2450, "della"),
-    )
-
     private fun slice(start: Long, end: Long): FloatArray = pcm.copyOfRange(start.toInt(), end.toInt())
 
     @Test
-    fun defaultProfileKeepsOriginalSpansAndLabelsEmittedText() {
+    fun closeShortSpansAreDecodedSeparatelyAndLabelled() {
+        // spanA and spanB are short and 0.5 s apart: the retired cohere-final-v1 profile would have joined them.
         val decodedLengths = mutableListOf<Int>()
         val result = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA, spanB),
@@ -87,10 +73,9 @@ class CohereFinalPipelineTest {
                 decodedLengths += samples.size
                 when (samples.size) {
                     16_000 -> if (samples.contentEquals(slice(0, 16_000))) italianA else italianB
-                    else -> error("Default profile must not join spans")
+                    else -> error("cohere-vad-final-v1 must never join spans")
                 }
             },
-            profile = CohereFinalProfile.VAD_FINAL,
         )
         assertEquals(listOf(spanA, spanB), result.segments)
         assertEquals(listOf(16_000, 16_000), decodedLengths)
@@ -103,96 +88,12 @@ class CohereFinalPipelineTest {
     }
 
     @Test
-    fun contextProfileAcceptsValidJoinAndDecodesOnce() {
-        val decodedLengths = mutableListOf<Int>()
-        val result = CohereFinalPipeline.finalizeTrack(
-            originalSpans = listOf(spanA, spanB),
-            readSlice = ::slice,
-            decodeRaw = { samples ->
-                decodedLengths += samples.size
-                assertEquals(40_000, samples.size)
-                italianJoined
-            },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
-        )
-        assertEquals(listOf(joinedAB), result.segments)
-        assertEquals(listOf(40_000), decodedLengths)
-        assertEquals(0, result.rejectedJoins)
-        assertEquals("it", result.transcript.language)
-        assertEquals(italianJoined.map { it.text }, result.transcript.words.map { it.text })
-    }
-
-    @Test
-    fun rejectedJoinNeverPublishesCandidateAlongsideReplacement() {
-        // Candidate places a hallucinated word midpoint inside the covered gap [16000, 24000) -> [1000ms, 1500ms).
-        val hallucinatedCandidate = listOf(
-            Word("source", 0, 400, "HALLUCINATED_CANDIDATE"),
-            Word("source", 1200, 1300, "GAP_INSERTION"),
-        )
-        val result = CohereFinalPipeline.finalizeTrack(
-            originalSpans = listOf(spanA, spanB),
-            readSlice = ::slice,
-            decodeRaw = { samples ->
-                when {
-                    samples.size == 40_000 -> hallucinatedCandidate
-                    samples.contentEquals(slice(0, 16_000)) -> italianA
-                    else -> italianB
-                }
-            },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
-        )
-        assertEquals(1, result.rejectedJoins)
-        assertEquals(listOf(spanA, spanB), result.segments)
-        val texts = result.transcript.words.map { it.text }
-        assertFalse(
-            "Rejected candidate must never appear",
-            texts.any { it.contains("HALLUCINATED") || it.contains("GAP") },
-        )
-        assertEquals(listOf("Buongiorno", "a", "tutti.", "Oggi", "parliamo", "della"), texts)
-        assertEquals("it", result.transcript.language)
-    }
-
-    @Test
-    fun gapsAndSourceBoundariesPreventMerging() {
-        val farB = CohereSpan(40_001, 56_000, "silence")
-        val gapResult = CohereFinalPipeline.finalizeTrack(
-            originalSpans = listOf(spanA, farB),
-            readSlice = ::slice,
-            decodeRaw = { italianA },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
-        )
-        assertEquals(listOf(spanA, farB), gapResult.segments)
-
-        val presenceHole = CohereFinalPipeline.finalizeTrack(
-            originalSpans = listOf(spanA, spanB),
-            readSlice = ::slice,
-            decodeRaw = { italianA },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
-            trackContext = CohereTrackContext(presence = listOf(SampleRange(0, 16_000), SampleRange(24_000, 40_000))),
-        )
-        assertEquals(listOf(spanA, spanB), presenceHole.segments)
-
-        val ownershipHole = CohereFinalPipeline.finalizeTrack(
-            originalSpans = listOf(spanA, spanB),
-            readSlice = ::slice,
-            decodeRaw = { italianA },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
-            trackContext = CohereTrackContext(
-                offsetMs = 1000.0,
-                ownershipWindows = listOf(OwnershipWindow(1000.0, 2000.0), OwnershipWindow(2500.0, null)),
-            ),
-        )
-        assertEquals(listOf(spanA, spanB), ownershipHole.segments)
-    }
-
-    @Test
     fun shortAndMixedLanguageAbstainWithUnd() {
         // Short (< 4 tokens): abstains.
         val shortResult = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA),
             readSlice = ::slice,
             decodeRaw = { listOf(Word("source", 0, 400, "Grazie"), Word("source", 400, 800, "mille")) },
-            profile = CohereFinalProfile.VAD_FINAL,
         )
         assertEquals(Transcript.UNDETERMINED, shortResult.transcript.language)
 
@@ -205,21 +106,16 @@ class CohereFinalPipelineTest {
             decodeRaw = { samples ->
                 if (samples.contentEquals(slice(0, 16_000))) italianBlock else englishBlock
             },
-            profile = CohereFinalProfile.VAD_FINAL,
         )
         assertEquals(Transcript.UNDETERMINED, mixedResult.transcript.language)
     }
 
     @Suppress("LongMethod") // Exercises cold, partial, warm, stale, and corrupt cache parity together.
     @Test
-    fun identicalFinalsAcrossEmptyPartialWarmAndStaleCachesIncludingForcedRejection() {
+    fun identicalFinalsAcrossEmptyPartialWarmAndStaleCaches() {
         val modelId = SpeechModel.COHERE_NANO.identity
         val decode: (FloatArray) -> List<Word> = { samples ->
-            when {
-                samples.size == 40_000 -> listOf(Word("source", 1200, 1300, "REJECTED_GAP_WORD"))
-                samples.contentEquals(slice(0, 16_000)) -> italianA
-                else -> italianB
-            }
+            if (samples.contentEquals(slice(0, 16_000))) italianA else italianB
         }
 
         // 1. Cold (empty cache): authoritative output.
@@ -227,12 +123,11 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
-            profile = CohereFinalProfile.CONTEXT_FINAL,
             modelIdentity = modelId,
         )
-        assertEquals(1, cold.rejectedJoins)
+        assertEquals(listOf(spanA, spanB), cold.segments)
         assertEquals(0, cold.cacheHits)
-        assertEquals(3, cold.decodedSegments)
+        assertEquals(2, cold.decodedSegments)
 
         // 2. Partial cache (only spanA cached).
         val partialCache = InMemoryCohereRawCache().apply {
@@ -243,21 +138,18 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
-            profile = CohereFinalProfile.CONTEXT_FINAL,
             modelIdentity = modelId,
             cache = partialCache,
         )
         assertEquals(cold.transcript, partial.transcript)
         assertEquals(cold.segments, partial.segments)
         assertEquals(1, partial.cacheHits)
-        assertEquals(2, partial.decodedSegments)
+        assertEquals(1, partial.decodedSegments)
 
-        // 3. Warm cache (joined candidate + both original spans cached: zero neural decodes, still rejects candidate!).
+        // 3. Warm cache (both original spans cached: zero neural decodes).
         val warmCache = InMemoryCohereRawCache().apply {
-            val pcmJ = slice(0, 40_000)
             val pcmA = slice(0, 16_000)
             val pcmB = slice(24_000, 40_000)
-            put(modelId, CohereSegmentKey.pcmSha256(pcmJ), pcmJ.size, decode(pcmJ))
             put(modelId, CohereSegmentKey.pcmSha256(pcmA), pcmA.size, italianA)
             put(modelId, CohereSegmentKey.pcmSha256(pcmB), pcmB.size, italianB)
         }
@@ -265,13 +157,12 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = { error("Warm cache must not invoke decoder") },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
             modelIdentity = modelId,
             cache = warmCache,
         )
         assertEquals(cold.transcript, warm.transcript)
         assertEquals(cold.segments, warm.segments)
-        assertEquals(3, warm.cacheHits)
+        assertEquals(2, warm.cacheHits)
         assertEquals(0, warm.decodedSegments)
 
         // 4. Stale/corrupt file cache (wrong model identity, then corrupt JSON): ignored, matches cold output.
@@ -285,7 +176,6 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
-            profile = CohereFinalProfile.CONTEXT_FINAL,
             modelIdentity = modelId,
             cache = FileCohereRawCache(cacheFile, modelId),
         )
@@ -297,7 +187,6 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
-            profile = CohereFinalProfile.CONTEXT_FINAL,
             modelIdentity = modelId,
             cache = FileCohereRawCache(cacheFile, modelId),
         )
@@ -337,26 +226,26 @@ class CohereFinalPipelineTest {
                 diarizationFailed = false,
             ),
         )
-        assertEquals(CohereFinal.DEFAULT, RecordingDetails.recognitionProfile(manifest))
+        assertEquals(CohereFinalProfile.VAD_FINAL.id, RecordingDetails.recognitionProfile(manifest))
         val wd = manifest.getJSONObject("x").getJSONObject("codemyriad.io")
             .getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
         assertEquals(1234L, wd.getLong("wallDurationMs"))
         assertEquals(false, wd.getBoolean("resumed"))
         assertEquals("skipped", wd.getJSONObject("speakerSeparation").getString("status"))
 
-        // Selectable context profile updates the field cleanly.
+        // A later run updates the facts cleanly.
         RecordingDetails.applyWritingDown(
             manifest,
             WritingDownFacts(
                 wallDurationMs = 2345L,
                 resumed = true,
-                recognitionProfile = CohereFinalProfile.CONTEXT_FINAL,
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
                 diarizationRan = true,
                 speakersFound = 2,
                 diarizationFailed = false,
             ),
         )
-        assertEquals(CohereFinal.PROFILE, RecordingDetails.recognitionProfile(manifest))
+        assertEquals(CohereFinalProfile.VAD_FINAL.id, RecordingDetails.recognitionProfile(manifest))
         val updated = manifest.getJSONObject("x").getJSONObject("codemyriad.io")
             .getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
         assertEquals(2345L, updated.getLong("wallDurationMs"))
@@ -375,7 +264,6 @@ class CohereFinalPipelineTest {
                 fakeDecoder(italianA + italianB)
             },
             openVad = { constantVad(1.0f) },
-            profile = CohereFinalProfile.VAD_FINAL,
             callbacks = Recognizer.Callbacks(
                 onChunk = { _, _, words -> words },
                 onStage = { _, _, _ -> },
@@ -398,7 +286,6 @@ class CohereFinalPipelineTest {
         val resumed = CohereFinalRecognizer(
             openDecoder = { error("Finished Cohere checkpoint must not re-decode") },
             openVad = { error("Finished Cohere checkpoint must not re-run VAD") },
-            profile = CohereFinalProfile.VAD_FINAL,
             callbacks = Recognizer.Callbacks(
                 onChunk = { _, _, words -> words },
                 onStage = { _, _, _ -> },
@@ -415,7 +302,7 @@ class CohereFinalPipelineTest {
     @Suppress("LongMethod") // Event-gated stop + resume across two Cohere finalization groups.
     @Test
     fun midFinalizationStopCheckpointsAndResumesWithoutRedecodingCompletedGroups() {
-        // Two speech regions separated by 2.0 s silence (> 1.5 s join gap) -> 2 independent groups.
+        // Two speech regions separated by 2.0 s silence -> 2 independent spans (groups).
         val totalSamples = 16_000 * 6
         val audio = FloatArray(totalSamples) { idx ->
             if (idx < 16_000 || idx >= 16_000 * 4) 0.2f else 0.0f
@@ -461,7 +348,6 @@ class CohereFinalPipelineTest {
                 }
             },
             openVad = vad,
-            profile = CohereFinalProfile.VAD_FINAL,
             callbacks = Recognizer.Callbacks(
                 checkReplayActive = {
                     if (stopNow.get()) throw PausedSignal()
@@ -515,7 +401,6 @@ class CohereFinalPipelineTest {
                 }
             },
             openVad = vad,
-            profile = CohereFinalProfile.VAD_FINAL,
             callbacks = Recognizer.Callbacks(
                 onChunk = { _, _, words -> words },
                 onStage = { _, _, _ -> },
@@ -559,7 +444,6 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(span1, span2),
             readSlice = ::slice,
             decodeRaw = decode,
-            profile = CohereFinalProfile.VAD_FINAL,
             onGroupComplete = { _, _, lang -> checkpointLangs += lang },
         )
         assertEquals(referenceLang, uninterrupted.transcript.language)
@@ -569,7 +453,6 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(span1, span2),
             readSlice = ::slice,
             decodeRaw = decode,
-            profile = CohereFinalProfile.VAD_FINAL,
             skipGroups = 1,
             initialWords = uninterrupted.transcript.words.take(group1.size),
         )
@@ -619,7 +502,6 @@ class CohereFinalPipelineTest {
                         }
                     }
                 },
-                profile = CohereFinalProfile.VAD_FINAL,
                 callbacks = Recognizer.Callbacks(
                     checkReplayActive = {
                         if (chunksReplayed.get() >= 1) throw ReplayCancelled()
@@ -667,7 +549,6 @@ class CohereFinalPipelineTest {
         val cold = CohereFinalRecognizer(
             openDecoder = { fakeDecoder(listOf(first, second)) },
             openVad = mergedVad,
-            profile = CohereFinalProfile.VAD_FINAL,
             callbacks = callbacks,
             pcmScratch = folder.newFile("cohere-cold.f32"),
         ).use { recognizer ->
@@ -687,7 +568,6 @@ class CohereFinalPipelineTest {
             CohereFinalRecognizer(
                 openDecoder = { error("Decoder must not open for legacy checkpoint") },
                 openVad = { error("VAD must not open for legacy checkpoint") },
-                profile = CohereFinalProfile.VAD_FINAL,
                 callbacks = callbacks,
                 pcmScratch = scratchFile,
                 restored = legacyCheckpoint,
@@ -702,6 +582,31 @@ class CohereFinalPipelineTest {
     }
 
     @Test
+    fun retiredContextProfileCheckpointIsRejectedBeforeReplay() {
+        // D-1394: a checkpoint saved under the retired cohere-final-v1 profile planned joined groups.
+        val base = legacyCohereCheckpoint(16_000L, listOf(Word("spk_1", 100L, 400L, "first")))
+        val retired = base.copy(
+            cohere = base.cohere?.copy(profile = "cohere-final-v1", pcmVersion = CohereResume.CURRENT_PCM_VERSION),
+        )
+        val scratchFile = folder.newFile("cohere-retired-resume.f32")
+        assertThrows(RecognitionCheckpointMismatch::class.java) {
+            CohereFinalRecognizer(
+                openDecoder = { error("Decoder must not open for a retired profile") },
+                openVad = { error("VAD must not open for a retired profile") },
+                callbacks = Recognizer.Callbacks(
+                    onChunk = { _, _, words -> words },
+                    onStage = { _, _, _ -> },
+                    onProgress = {},
+                ),
+                pcmScratch = scratchFile,
+                restored = retired,
+                replay = { _, _ -> error("A retired profile must fail before replay") },
+            )
+        }
+        assertFalse("Scratch PCM file must be deleted when the profile check fails", scratchFile.exists())
+    }
+
+    @Test
     fun mismatchedCoherePcmVersionIsRejectedBeforeReplay() {
         val base = legacyCohereCheckpoint(16_000L, listOf(Word("spk_1", 100L, 400L, "first")))
         val mismatched = base.copy(
@@ -711,7 +616,6 @@ class CohereFinalPipelineTest {
             CohereFinalRecognizer(
                 openDecoder = { error("Decoder must not open for mismatched version") },
                 openVad = { error("VAD must not open for mismatched version") },
-                profile = CohereFinalProfile.VAD_FINAL,
                 callbacks = Recognizer.Callbacks(
                     onChunk = { _, _, words -> words },
                     onStage = { _, _, _ -> },

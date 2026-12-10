@@ -18,7 +18,6 @@ import io.codemyriad.cassini.adapters.RepositoryModelInstallBackend
 import io.codemyriad.cassini.adapters.SelectedModelAccess
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
@@ -293,7 +292,6 @@ class AppGraph(context: Context, val config: Config) {
         file: java.io.File,
         segmentCacheFile: java.io.File? = null,
         precompute: Boolean = false,
-        cohereFinalProfile: CohereFinalProfile = CohereFinalProfile.DEFAULT,
     ): JobEngines {
         val raw = if (model == SpeechModel.PARAKEET) {
             engines
@@ -302,7 +300,6 @@ class AppGraph(context: Context, val config: Config) {
                 engines = engines,
                 modelRoot = paths.modelRoot,
                 check = ::checkModel,
-                profile = { cohereFinalProfile },
                 audioFile = file,
                 scratchDir = segmentCacheFile?.parentFile?.takeIf { it.isDirectory || it.mkdirs() },
                 // Stage 1 canonical PCM: decode from the origin through the desktop 48 kHz FIR, as Whistle does.

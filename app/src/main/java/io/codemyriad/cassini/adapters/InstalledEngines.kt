@@ -6,7 +6,6 @@ import android.os.Process
 import android.util.Log
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.audio.Limits
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
@@ -65,7 +64,6 @@ object InstalledEngines {
     fun cohere(
         modelRoot: File,
         check: (ModelDescriptor) -> Unit,
-        profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
         replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
         scratchDir: File? = null,
     ): CohereRecognizers = CohereRecognizers(
@@ -76,7 +74,6 @@ object InstalledEngines {
         },
         detector = { detector(modelRoot, check) },
         warn = { message -> Log.w(TAG, message) },
-        profile = profile,
         replay = replay,
         scratchDir = scratchDir,
     )
@@ -91,7 +88,6 @@ object InstalledEngines {
         engines: JobEngines,
         modelRoot: File,
         check: (ModelDescriptor) -> Unit,
-        profile: () -> CohereFinalProfile = { CohereFinalProfile.DEFAULT },
         audioFile: File? = null,
         scratchDir: File? = null,
         audio: AudioSource = engines.audio,
@@ -99,7 +95,6 @@ object InstalledEngines {
         recognizers = cohere(
             modelRoot = modelRoot,
             check = check,
-            profile = profile,
             replay = audioFile?.let { file -> { samples, sink -> replayPrefix(audio, file, samples, sink) } },
             scratchDir = scratchDir,
         ),

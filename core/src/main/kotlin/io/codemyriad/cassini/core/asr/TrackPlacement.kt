@@ -132,13 +132,6 @@ object TrackPlacement {
             }
         }
 
-        /** True when one window covers all of `[first, end)` (`FrameMask.sections(first, n) == [(0, n)]`). */
-        fun coversSingleRange(first: Long, end: Long): Boolean {
-            val match = ranges?.let { list -> list.firstOrNull { (_, rEnd) -> rEnd == null || rEnd > first } }
-            val matchEnd = match?.second
-            return ranges == null || (match != null && match.first <= first && (matchEnd == null || matchEnd >= end))
-        }
-
         /**
          * `FrameMask.contains_sample`: the first window ending after [sample], found by binary search over the sorted
          * ends (`bisect_right`), must start at or before it. Logarithmic, as it runs once per word.

@@ -1,8 +1,9 @@
 package io.codemyriad.cassini.data.settings
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -274,15 +275,28 @@ class SettingsRepositoryTest {
         }
     }
 
-    @Test fun cohereFinalProfileDefaultsToVadFinalAndPersistsSelection() = runTest {
-        withStore { store ->
-            assertEquals(CohereFinalProfile.VAD_FINAL, store.cohereFinalProfile.first())
-            store.setCohereFinalProfile(CohereFinalProfile.CONTEXT_FINAL)
-            assertEquals(CohereFinalProfile.CONTEXT_FINAL, store.cohereFinalProfile.first())
+    /** D-1394: a stored "Cohere selective context" choice from before its retirement is ignored, then cleared. */
+    @Test fun retiredCohereFinalProfileIsIgnoredAndClearedWhenExperimentalFeaturesTurnOff() = runTest {
+        suspend fun <T> raw(block: suspend (DataStore<Preferences>) -> T): T {
+            val job = Job()
+            try {
+                return block(PreferenceDataStoreFactory.create(CoroutineScope(Dispatchers.IO + job)) { paths.settings })
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+        raw { store ->
+            store.edit {
+                it[SettingsRepository.Keys.EXPERIMENTAL_UNLOCKED] = true
+                it[SettingsRepository.Keys.RETIRED_COHERE_FINAL_PROFILE] = "cohere-final-v1"
+            }
         }
         withStore { store ->
-            assertEquals(CohereFinalProfile.CONTEXT_FINAL, store.cohereFinalProfile.first())
+            assertEquals(ExperimentalChoices(unlocked = true, voiceRecorder = false), store.experimentalChoices.first())
+            assertEquals(Settings(null, null, null, null, null, 0, false, false, null), store.snapshot())
+            store.setExperimentalFeatures(false)
         }
+        assertNull(raw { it.data.first()[SettingsRepository.Keys.RETIRED_COHERE_FINAL_PROFILE] })
     }
 
     @Test fun defaultsBeforeAnyWrite() = runTest {

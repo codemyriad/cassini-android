@@ -3,7 +3,6 @@ package io.codemyriad.cassini
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.cassini.core.asr.CohereFinal
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.engine.cohere.CohereDecoder
@@ -29,6 +28,9 @@ import java.nio.ByteOrder
  * [nativeLibrariesAndFixturesArePackaged] runs in `@CiSmoke` on every CI emulator (including x86_64) to verify
  * native library loading and fixture packaging. [nativeItalianFixtureMatchesPinnedGnomeOutput] runs end-to-end
  * native inference whenever the arm64 Cohere runtime and pinned GGUF + Silero VAD weights are provisioned on device.
+ * It runs `cohere-vad-final-v1`, the single profile since D-1394: the fixture was recorded with the retired
+ * `cohere-final-v1` profile, which decoded both spans as one, so only the language and the words' text are compared,
+ * not their timings (each span is decoded on its own).
  */
 class CohereFinalParityDeviceTest {
     @CiSmoke
@@ -78,7 +80,6 @@ class CohereFinalParityDeviceTest {
                 )
             },
             openVad = { SileroFrameVad(vadPath) },
-            profile = CohereFinalProfile.CONTEXT_FINAL,
             callbacks = Recognizer.Callbacks(
                 onChunk = { _, _, words ->
                     words.copy(words = words.words.map { it.copy(speaker = "source") })
@@ -94,10 +95,7 @@ class CohereFinalParityDeviceTest {
         }
 
         assertEquals(expectedLang, transcript.language)
-        val actualWords = transcript.words.map { w ->
-            listOf(w.text, w.startMs.toString(), w.endMs.toString(), w.speaker ?: "source")
-        }
-        assertEquals(parseExpectedWords(expectedItems), actualWords)
+        assertEquals(parseExpectedWords(expectedItems).map { it.first() }, transcript.words.map { it.text })
     }
 
     private fun parseExpectedWords(expectedItems: JSONArray): List<List<String>> = buildList {

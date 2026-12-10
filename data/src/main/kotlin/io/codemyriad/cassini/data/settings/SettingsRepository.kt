@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import io.codemyriad.cassini.core.asr.CohereFinalProfile
 import io.codemyriad.cassini.core.asr.TranscriptionMode
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.core.models.SpeechModel
@@ -166,13 +165,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             }
         }
     }
-
-    /** Selected Cohere final transcription profile (D-1352); defaults to `cohere-vad-final-v1`. */
-    val cohereFinalProfile: Flow<CohereFinalProfile> = preferences.map { prefs ->
-        CohereFinalProfile.select(prefs[Keys.COHERE_FINAL_PROFILE])
-    }.distinctUntilChanged()
-
-    suspend fun setCohereFinalProfile(profile: CohereFinalProfile) = set(Keys.COHERE_FINAL_PROFILE, profile.id)
 
     /** Every setting at once. */
     val settings: Flow<Settings> = preferences.map(::settings).distinctUntilChanged()
@@ -366,7 +358,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             prefs[Keys.EXPERIMENTAL_UNLOCKED] = enabled
             if (!enabled) {
                 prefs[Keys.VOICE_RECORDER] = false
-                prefs.remove(Keys.COHERE_FINAL_PROFILE)
+                // D-1394: the retired "Cohere selective context" choice; nothing reads it, clear any leftover.
+                prefs.remove(Keys.RETIRED_COHERE_FINAL_PROFILE)
             }
         }
     }
@@ -439,7 +432,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val PARAKEET_SUGGESTION_DISMISSED = booleanPreferencesKey("notices.parakeetSuggestionDismissed")
         val PARAKEET_ACTIVATED = booleanPreferencesKey("recognition.parakeetActivated")
         val SPEECH_MODEL = stringPreferencesKey("recognition.model")
-        val COHERE_FINAL_PROFILE = stringPreferencesKey("recognition.cohereFinalProfile")
+
+        /**
+         * The retired "Cohere selective context" choice (D-1352, retired by D-1394). Never read: Cohere always uses
+         * `cohere-vad-final-v1`, so a stored `cohere-final-v1` is ignored. Kept only so the key name stays reserved
+         * and turning Experimental features off clears it.
+         */
+        val RETIRED_COHERE_FINAL_PROFILE = stringPreferencesKey("recognition.cohereFinalProfile")
         val SPEECH_CONSENT_AT = longPreferencesKey("models.speechConsentAt")
         val CONSENT_AT = longPreferencesKey("models.consentAt")
         val SPEAKERS_CONSENT_AT = longPreferencesKey("models.speakersConsentAt")
