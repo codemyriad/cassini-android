@@ -321,8 +321,8 @@ class TranscriptionJob(
      * start, instead of failing with "Saved progress no longer matches".
      */
     private fun discardRetiredCohereProgress(prepared: Prepared): Prepared {
-        val profile = prepared.resumed?.recognition?.cohere?.profile ?: return prepared
-        if (CohereFinalProfile.of(profile) != null) return prepared
+        val profile = prepared.resumed?.recognition?.cohere?.profile
+        if (profile == null || CohereFinalProfile.of(profile) != null) return prepared
         env.warn(
             "Saved Cohere progress uses the retired profile $profile; transcribing from the start",
             RecognitionCheckpointMismatch("Retired or unknown Cohere profile: $profile"),

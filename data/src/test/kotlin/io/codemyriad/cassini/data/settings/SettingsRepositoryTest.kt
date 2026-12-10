@@ -280,7 +280,11 @@ class SettingsRepositoryTest {
         suspend fun <T> raw(block: suspend (DataStore<Preferences>) -> T): T {
             val job = Job()
             try {
-                return block(PreferenceDataStoreFactory.create(CoroutineScope(Dispatchers.IO + job)) { paths.settings })
+                val store = PreferenceDataStoreFactory.create(
+                    scope = CoroutineScope(Dispatchers.IO + job),
+                    produceFile = { paths.settings },
+                )
+                return block(store)
             } finally {
                 job.cancelAndJoin()
             }

@@ -80,5 +80,4 @@ class CohereFinalTest {
         // Only 1 surviving token ("Ciao") < 4 -> abstains with "und".
         assertEquals(Transcript.UNDETERMINED, evidence.finish())
     }
-
 }
