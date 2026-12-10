@@ -45,8 +45,20 @@ class PassageIndex(private val file: File) : Closeable {
         val vectorsComplete: Boolean,
     )
 
-    /** A lexical candidate: one passage and its BM25 relevance (larger ranks higher). */
-    data class LexicalHit(val noteId: String, val ordinal: Int, val speaker: String, val score: Double)
+    /**
+     * A lexical candidate: one passage of the generation [embedKey] and its BM25 relevance (larger ranks higher).
+     * Search keeps it only while [embedKey] is the generation it validated against the catalogue.
+     */
+    data class LexicalHit(
+        val noteId: String,
+        val ordinal: Int,
+        val speaker: String,
+        val embedKey: String,
+        val score: Double,
+    )
+
+    /** One passage of one published generation: a refresh that replaces the generation retires the key. */
+    data class RowKey(val noteId: String, val ordinal: Int, val embedKey: String)
 
     /** A passage row as search returns it. */
     data class Row(
@@ -240,13 +252,21 @@ class PassageIndex(private val file: File) : Closeable {
     @Synchronized
     fun lexical(match: String): List<LexicalHit> = guarded { db ->
         db.rawQuery(
-            "SELECT p.note_id, p.ordinal, p.speaker, matchinfo(passage_fts, 'pcnalx') FROM passage_fts " +
-                "JOIN passages p ON p.rowid = passage_fts.docid WHERE passage_fts MATCH ?",
+            "SELECT p.note_id, p.ordinal, p.speaker, r.embed_key, matchinfo(passage_fts, 'pcnalx') FROM passage_fts " +
+                "JOIN passages p ON p.rowid = passage_fts.docid JOIN recordings r ON r.note_id = p.note_id " +
+                "WHERE passage_fts MATCH ?",
             arrayOf(match),
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
-                    add(LexicalHit(cursor.getString(0), cursor.getInt(1), cursor.getString(2), bm25(cursor.getBlob(3))))
+                    val hit = LexicalHit(
+                        noteId = cursor.getString(0),
+                        ordinal = cursor.getInt(1),
+                        speaker = cursor.getString(2),
+                        embedKey = cursor.getString(3),
+                        score = bm25(cursor.getBlob(4)),
+                    )
+                    add(hit)
                 }
             }
         }
@@ -262,18 +282,24 @@ class PassageIndex(private val file: File) : Closeable {
         }
     }
 
-    /** The rows of [ids] (note ID, ordinal) that still exist. */
+    /**
+     * The rows of [keys] whose recording still has the published generation the key names. A row whose generation
+     * was replaced or evicted since it was ranked is absent, never answered with the new generation's passage.
+     */
     @WorkerThread
     @Synchronized
-    fun rows(ids: List<Pair<String, Int>>): Map<Pair<String, Int>, Row> = guarded { db ->
-        val out = HashMap<Pair<String, Int>, Row>()
-        for ((noteId, ordinal) in ids) {
+    fun rows(keys: List<RowKey>): Map<RowKey, Row> = guarded { db ->
+        val out = HashMap<RowKey, Row>()
+        for (key in keys) {
+            val (noteId, ordinal, embedKey) = key
             db.rawQuery(
-                "SELECT speaker, turn_id, positions, start_ms, end_ms, text FROM passages WHERE note_id = ? AND ordinal = ?",
-                arrayOf(noteId, ordinal.toString()),
+                "SELECT p.speaker, p.turn_id, p.positions, p.start_ms, p.end_ms, p.text FROM passages p " +
+                    "JOIN recordings r ON r.note_id = p.note_id " +
+                    "WHERE p.note_id = ? AND p.ordinal = ? AND r.embed_key = ?",
+                arrayOf(noteId, ordinal.toString(), embedKey),
             ).use { cursor ->
                 if (cursor.moveToFirst()) {
-                    out[noteId to ordinal] = Row(
+                    out[key] = Row(
                         noteId, ordinal, cursor.getString(0), cursor.getInt(1), decodePositions(cursor.getBlob(2)),
                         cursor.getLong(3), cursor.getLong(4), cursor.getString(5),
                     )

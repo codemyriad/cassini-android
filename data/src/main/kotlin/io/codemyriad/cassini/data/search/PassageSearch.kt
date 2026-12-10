@@ -109,6 +109,7 @@ data class PassageHit(
  * speaker its current ID. Merges, undo (selecting an earlier variant), background voices, Trash and dates are
  * resolved from the catalogue on every query; cached passages keep their original speakers and word positions.
  */
+@Suppress("TooManyFunctions") // refresh and search with their per-recording steps: publish, freshness, ranking
 class PassageSearch(
     private val notes: NoteDao,
     private val cache: CacheDao,
@@ -128,6 +129,9 @@ class PassageSearch(
     private data class Resolution(val signature: String?, val root: String, val selected: String)
 
     private val resolutions = HashMap<String, Pair<Resolution, Map<String, String>>>()
+
+    /** The payload digest of a note's source variant, read at query time under one source signature. */
+    private val digests = HashMap<String, Pair<String, String>>()
 
     /**
      * Brings the index in step with the library: evicts removed notes, publishes the `turn-1` passages of every
@@ -173,17 +177,40 @@ class PassageSearch(
         val trimmed = PassageChunker.trimAscii(query)
         val filters = PassageFilters(speaker, dateFrom, dateTo, recordingId)
         if (trimmed.isEmpty() || HybridSearch.reversed(filters)) return@withContext emptyList()
+        val code = if (guard.mayInfer()) queryCode(trimmed) else null
+        // A refresh that replaces a ranked generation before its rows are read voids the attempt: rank again.
+        repeat(ATTEMPTS - 1) {
+            val attempt = rank(trimmed, filters, limit, code, zone)
+            if (attempt.consistent) return@withContext attempt.hits
+        }
+        rank(trimmed, filters, limit, code, zone).hits
+    }
+
+    /** One ranking over one validated view of the index; [consistent] is false when a ranked row was replaced. */
+    private class Attempt(val hits: List<PassageHit>, val consistent: Boolean)
+
+    /** Called between ranking and reading the ranked rows; tests use it to interleave a refresh. */
+    internal var afterRanking: suspend () -> Unit = {}
+
+    private suspend fun rank(
+        query: String,
+        filters: PassageFilters,
+        limit: Int,
+        code: Pair<ByteArray, String>?,
+        zone: ZoneId,
+    ): Attempt {
         val sources = notes.passageSources().associateBy { it.row.id }
         val variants = cache.liveVariants().groupBy { it.noteId }
         val background = notes.backgroundSpeakers().groupBy({ it.noteId }, { it.speakerId })
         val published = index.published()
-        // Only generations of the current transcript are served; dense codes also need the current model.
+        synchronized(digests) { digests.keys.retainAll(sources.keys) }
+        // Only generations of the current source transcript are served; dense codes also need the current model.
         val fresh = HashMap<String, PassageIndex.Published>()
         val states = HashMap<String, RecordingState>()
         for ((id, source) in sources) {
             val selected = source.row.selectedVariant
             val root = selected?.let { rootOf(it, variants[id].orEmpty()) }
-            val generation = published[id]?.takeIf { root != null && it.sourceSignature == signatureOf(source, root) }
+            val generation = published[id]?.takeIf { root != null && isFresh(source, root, variants[id].orEmpty(), it) }
             if (selected != null && root != null && generation != null) {
                 fresh[id] = generation
                 states[id] = RecordingState(
@@ -194,20 +221,26 @@ class PassageSearch(
                 )
             }
         }
+        // Every candidate belongs to the validated generation of its recording: its key is carried to the rows.
         val candidates = HashMap<PassageId, ScoredPassage>()
-        SearchQuery.fts(trimmed)?.let(index::lexical)?.forEach { hit ->
-            if (hit.noteId in fresh) {
+        SearchQuery.fts(query)?.let(index::lexical)?.forEach { hit ->
+            if (hit.embedKey == fresh[hit.noteId]?.embedKey) {
                 val id = PassageId(hit.noteId, hit.ordinal)
                 candidates[id] = ScoredPassage(id, hit.speaker, hit.score, null)
             }
         }
-        dense(trimmed, fresh, states, filters, guard)?.forEach { (id, speaker, cosine) ->
+        code?.let { dense(it, fresh, states, filters) }?.forEach { (id, speaker, cosine) ->
             candidates[id] = candidates[id]?.copy(dense = cosine) ?: ScoredPassage(id, speaker, null, cosine)
         }
-        val fused = HybridSearch.search(trimmed, candidates.values.toList(), states, filters, limit)
-        val rows = index.rows(fused.map { it.id.recordingId to it.id.ordinal })
-        fused.mapNotNull { result ->
-            val row = rows[result.id.recordingId to result.id.ordinal] ?: return@mapNotNull null
+        val fused = HybridSearch.search(query, candidates.values.toList(), states, filters, limit)
+        afterRanking()
+        val keys = fused.map { result ->
+            val noteId = result.id.recordingId
+            PassageIndex.RowKey(noteId, result.id.ordinal, fresh.getValue(noteId).embedKey)
+        }
+        val rows = index.rows(keys)
+        val hits = fused.zip(keys).mapNotNull { (result, key) ->
+            val row = rows[key] ?: return@mapNotNull null
             PassageHit(
                 recordingId = row.noteId,
                 ordinal = row.ordinal,
@@ -221,21 +254,48 @@ class PassageSearch(
                 text = row.text,
             )
         }
+        return Attempt(hits, hits.size == fused.size)
+    }
+
+    /**
+     * Whether [generation] holds the passages of the current words of [root]. A matching signature proves it without
+     * reading words. Otherwise (a merge, rename or other document rewrite that no refresh has recorded yet) the
+     * root's cached words are digested once per signature and compared with the generation's payload: rewrites
+     * that leave the source transcript alone keep its passages searchable.
+     */
+    private suspend fun isFresh(
+        source: PassageSourceRow,
+        root: String,
+        variants: List<VariantEntity>,
+        generation: PassageIndex.Published,
+    ): Boolean {
+        val signature = signatureOf(source, root)
+        if (generation.sourceSignature == signature) return true
+        val id = source.row.id
+        val known = synchronized(digests) { digests[id] }?.takeIf { it.first == signature }?.second
+        val digest = known ?: completeWords(id, root, variants)?.let(::payloadOf)?.also { digest ->
+            // Remembered only when the document it was read under is still the current one.
+            if (notes.note(id)?.documentSignature == source.documentSignature) {
+                synchronized(digests) { digests[id] = signature to digest }
+            }
+        }
+        return digest == generation.payloadSha256
     }
 
     private data class DenseHit(val id: PassageId, val speaker: String, val cosine: Double)
 
-    /** Brute-force cosine of the query against the eligible codes of the current model; null without dense search. */
+    /** Brute-force cosine of the query codes against the eligible codes of the current model. */
     private fun dense(
-        query: String,
+        query: Pair<ByteArray, String>,
         fresh: Map<String, PassageIndex.Published>,
         states: Map<String, RecordingState>,
         filters: PassageFilters,
-        guard: InferenceGuard,
-    ): List<DenseHit>? {
-        val (code, revision) = (if (guard.mayInfer()) queryCode(query) else null) ?: return null
-        // Codes of a generation built by another model or transcript are never compared.
-        val keys = fresh.mapValues { (_, generation) -> EmbedKey.of(generation.payloadSha256, revision) }
+    ): List<DenseHit> {
+        val (code, revision) = query
+        // Codes of a generation built by another model or transcript, or of another generation than the validated
+        // one, are never compared.
+        val keys = fresh.filterValues { it.embedKey == EmbedKey.of(it.payloadSha256, revision) }
+            .mapValues { it.value.embedKey }
         val snapshot = index.denseSnapshot()
         val out = ArrayList<DenseHit>()
         for (i in 0 until snapshot.size) {
@@ -354,6 +414,9 @@ class PassageSearch(
         /** The model revision of a lexical-only generation (no verified model installed). */
         const val NO_MODEL = "none"
         const val DEFAULT_LIMIT = 50
+
+        /** Rankings per query before the rows of a concurrently refreshed generation are dropped instead. */
+        const val ATTEMPTS = 3
 
         /**
          * The TRANSCRIBED source of [selected]: follow `derivedFrom` through merged variants (stops at a missing

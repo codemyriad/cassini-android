@@ -127,6 +127,64 @@ class PassageSearchTest {
         assertEquals(listOf(1), query("plan", speaker = SpeakerRef("a", "S2")).map { it.ordinal })
     }
 
+    @Test fun creatingAMergeAfterIndexingKeepsPassagesSearchableWithoutRefresh() {
+        val source = words("S1" to "alpha plan", "S2" to "beta plan", "S1" to "gamma plan")
+        val row = note("a").copy(documentSignature = "sig-1")
+        insert(row, cache(row, listOf("v1" to source)))
+        refresh()
+        assertEquals(listOf(0, 2), query("plan", speaker = SpeakerRef("a", "S1")).map { it.ordinal }.sorted())
+
+        // mergeSpeakers rewrites the document (a new signature) and selects the merged variant; the TRANSCRIBED
+        // source is untouched. No refresh runs before the next query.
+        val merged = source.map { if (it.speaker == "S2") it.copy(speaker = "S1") else it }
+        val next = row.copy(documentSignature = "sig-2")
+        val base = cache(next, listOf("v1" to source, "v2" to merged), selected = "v2")
+        val variants = base.variants.map {
+            when (it.variantId) {
+                "v2" -> it.copy(kind = VariantKind.MERGED, derivedFrom = "v1", isDefault = true)
+                else -> it.copy(isDefault = false)
+            }
+        }
+        runBlocking { db.cache().replaceCache(base.copy(variants = variants)) }
+        val hits = query("plan", speaker = SpeakerRef("a", "S1"))
+        assertEquals(listOf(0, 1, 2), hits.map { it.ordinal }.sorted())
+        assertEquals(listOf("S1", "S2", "S1"), hits.sortedBy { it.ordinal }.map { it.sourceSpeaker })
+        assertTrue(query("plan", speaker = SpeakerRef("a", "S2")).isEmpty())
+        // The same answer once a refresh has recorded the new signature (without republishing).
+        val before = index.published().getValue("a")
+        refresh()
+        assertEquals(before.embedKey, index.published().getValue("a").embedKey)
+        assertEquals(3, query("plan", speaker = SpeakerRef("a", "S1")).size)
+    }
+
+    @Test fun aRefreshBetweenRankingAndRowsNeverServesAnotherGenerationsPassage() {
+        val row = note("a").copy(documentSignature = "sig-1")
+        val first = words("S1" to "plan alpha", "S2" to "beta words")
+        val second = words("S1" to "unrelated", "S2" to "plan again")
+        insert(row, cache(row, listOf("v1" to first)))
+        refresh()
+        var signature = 1
+        fun replace() = runBlocking {
+            signature++
+            val text = if (signature % 2 == 0) second else first
+            db.cache().replaceCache(cache(row.copy(documentSignature = "sig-$signature"), listOf("v1" to text)))
+            search.refresh(guard)
+        }
+        // The gate opens exactly once, after "plan" ranked ordinal 0 of the first generation.
+        var interleaved = 0
+        search.afterRanking = { if (interleaved++ == 0) replace() }
+        val hits = query("plan")
+        assertEquals(2, interleaved)
+        assertEquals(listOf(Triple(1, "plan again", "S2")), hits.map { Triple(it.ordinal, it.text, it.speaker) })
+
+        // A refresh before every row read: rankings are retried, then their rows dropped, never mixed.
+        search.afterRanking = { replace() }
+        val dropped = query("plan")
+        assertTrue(dropped.toString(), dropped.isEmpty())
+        search.afterRanking = {}
+        assertEquals(1, query("plan").size)
+    }
+
     @Test fun backgroundVoicesTrashAndRemovalAreExcludedBeforeRanking() {
         val row = note("a")
         val base = cache(row, listOf("v1" to words("S1" to "plan one", "S2" to "plan two")))
