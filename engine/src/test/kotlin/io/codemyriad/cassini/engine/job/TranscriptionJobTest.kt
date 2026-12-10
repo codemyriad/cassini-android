@@ -112,6 +112,8 @@ class TranscriptionJobTest {
         )
         var decodedGroups = 0
         val factory = RecognizerFactory { restored, callbacks ->
+            // Span numbering restarts with each recognizer (from its restored progress, if any).
+            var spanIndex = restored?.cohere?.completedGroups ?: 0
             val wrapped = Recognizer.Callbacks(
                 checkReplayActive = callbacks.checkReplayActive,
                 onChunk = callbacks.onChunk,
@@ -133,7 +135,10 @@ class TranscriptionJobTest {
                             length: Int,
                             headPad: Int,
                             tailPad: Int,
-                        ): List<TimedWord> = groupWords[decodedGroups++ % groupWords.size].map { TimedWord(it, 0) }
+                        ): List<TimedWord> {
+                            decodedGroups++
+                            return groupWords[spanIndex++].map { TimedWord(it, 0) }
+                        }
 
                         override fun close() = Unit
                     }
