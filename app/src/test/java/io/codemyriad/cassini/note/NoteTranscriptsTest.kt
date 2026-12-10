@@ -225,6 +225,34 @@ class NoteTranscriptsTest {
         assertEquals(1, TranscriptSearch.matches(transcript.turns, "Sounds good.").size)
     }
 
+    @Test fun twoWordAcknowledgementAcrossTwoHostFragmentsStaysInlineAndSeekable() {
+        val words = listOf(
+            Word("ada", 287, 367, "it"),
+            Word("ada", 617, 927, "and,"),
+            Word("ben", 1019, 1289, "Ja,"),
+            Word("ada", 1087, 1337, "uh,"),
+            Word("ada", 1417, 1637, "because"),
+            Word("ben", 1519, 1979, "oké."),
+            Word("ada", 1637, 1747, "of"),
+            Word("ada", 1997, 2457, "conflicts."),
+        )
+        val transcript = NoteTranscripts.sealed(words, vectorSpeakers, emptyMap(), emptyList())
+        val row = transcript.turns.single()
+        assertEquals("it and, (Ben: Ja, oké.) uh, because of conflicts.", turnText(row.words))
+        assertEquals("", row.over)
+        val benTone = transcript.speakerMetadata.getValue("ben").tone
+        assertEquals(benTone, row.words[2].interjectionTone)
+        assertEquals(benTone, row.words[3].interjectionTone)
+        assertEquals(2, row.words[2].canonicalIndex)
+        assertEquals(5, row.words[3].canonicalIndex)
+        val firstChip = transcript.activeWord(1019)!!
+        val secondChip = transcript.activeWord(1519)!!
+        assertEquals(WordRef(row.id, 2), firstChip)
+        assertEquals(WordRef(row.id, 3), secondChip)
+        assertEquals(1019L, transcript.wordStart(firstChip))
+        assertEquals(1519L, transcript.wordStart(secondChip))
+    }
+
     @Test fun competingWordsKeepCanonicalSeekIndicesAndWholeSentences() {
         val vector = fixture("competing")
         val transcript = NoteTranscripts.sealed(vector, vectorSpeakers, emptyMap(), emptyList())

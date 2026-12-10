@@ -164,6 +164,58 @@ class ReadingTurnsTest {
         assertEquals(listOf("a"), rows.getValue("c").over)
     }
 
+    @Test fun briefTwoWordAcknowledgementSpanningTwoHostFragmentsFoldsInline() {
+        val words = listOf(
+            Word("A", 287, 367, "it"),
+            Word("A", 617, 927, "and,"),
+            Word("B", 1019, 1289, "Ja,"),
+            Word("A", 1087, 1337, "uh,"),
+            Word("A", 1417, 1637, "because"),
+            Word("B", 1519, 1979, "oké."),
+            Word("A", 1637, 1747, "of"),
+            Word("A", 1997, 2457, "conflicts."),
+        )
+        val reading = ReadingTurns.of(words)
+        val row = reading.rows.single()
+        assertEquals("A", row.speaker)
+        assertEquals(287L, row.startMs)
+        assertEquals(2457L, row.endMs)
+        assertEquals(emptyList<String>(), row.over)
+        assertFalse(row.continuation)
+        assertFalse(row.crosstalk)
+        assertEquals(
+            listOf(
+                ReadingMember(listOf(0, 1)),
+                ReadingMember(listOf(2, 5), interjectionSpeaker = "B"),
+                ReadingMember(listOf(3, 4)),
+                ReadingMember(listOf(6, 7)),
+            ),
+            row.members,
+        )
+        assertEquals(words.indices.toList(), row.members.flatMap { it.wordIndices }.sorted())
+        assertEquals(listOf(1019L, 1519L), row.members[1].wordIndices.map { reading.words[it].startMs })
+    }
+
+    @Test fun weavingTurnThroughHostSpeechStaysSeparate() {
+        fun runs(resumeStartMs: Long) = ReadingTurns.of(
+            listOf(
+                Word("a", 0, 1000, "a1"),
+                Word("b", 1000, 1300, "b1"),
+                Word("a", 1300, 1600, "a2"),
+                Word("b", 1600, 1900, "b2"),
+                Word("a", 1900, 2200, "a3"),
+                Word("b", 2200, 2500, "b3"),
+                Word("a", resumeStartMs, 4000, "a4"),
+            ),
+            endsBoundedByAudio = true,
+        ).rows
+        for (resumeStartMs in listOf(2500L, 2510L)) {
+            val rows = runs(resumeStartMs)
+            assertEquals("resumeStart=$resumeStartMs should keep two turns", listOf("a", "b"), rows.map { it.speaker })
+            assertTrue(rows.all { row -> row.members.none { it.interjectionSpeaker != null } })
+        }
+    }
+
     companion object {
         private const val REFERENCE = "1111155cb0017b47c072a8662c54f28ad7c44223"
         val fixtures =
