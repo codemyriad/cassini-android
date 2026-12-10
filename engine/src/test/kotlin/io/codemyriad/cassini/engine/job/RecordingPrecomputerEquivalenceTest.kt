@@ -291,7 +291,9 @@ class RecordingPrecomputerEquivalenceTest {
         val script: Script,
         val env: JobEnvironment,
         val precomputeModels: FakeModels = FakeModels(),
-    )
+    ) {
+        var level: () -> RecordingInference = { RecordingInference.NAMING }
+    }
 
     private fun newLane(
         name: String,
@@ -313,7 +315,6 @@ class RecordingPrecomputerEquivalenceTest {
         model: SpeechModel,
         engines: JobEngines,
         track: FloatArray,
-        level: () -> RecordingInference = { RecordingInference.NAMING },
     ): PrecomputeStopReason {
         val stop = AtomicBoolean(false)
         return RecordingPrecomputer(
@@ -326,7 +327,7 @@ class RecordingPrecomputerEquivalenceTest {
             engines = engines,
             env = lane.env,
             openDecoder = { file, _, start -> ScriptedOggPrefixDecoder(file, track, start) },
-            inference = level,
+            inference = lane.level,
             shouldContinue = { !stop.get() },
             waitForMoreBytes = {
                 stop.set(true)
@@ -387,9 +388,10 @@ class RecordingPrecomputerEquivalenceTest {
 
         val pre = newLane("pre-p", "note-pair", audioFile, SpeechModel.PARAKEET, "diar_pair_")
         val preEngines = parakeetEngines(pre.script, track, totalSeconds)
-        val stopReason = runSinglePassPrecompute(pre, audioFile, SpeechModel.PARAKEET, preEngines, track) {
+        pre.level = {
             if (shedSpeakers && pre.storage.saved.isNotEmpty()) RecordingInference.ASR else RecordingInference.NAMING
         }
+        val stopReason = runSinglePassPrecompute(pre, audioFile, SpeechModel.PARAKEET, preEngines, track)
         assertEquals(PrecomputeStopReason.YIELDED, stopReason)
         assertEquals(listOf(0L, 26_000L), pre.script.windows)
         assertEquals(CheckpointOrigin.PRECOMPUTE, pre.storage.saved.last().origin)

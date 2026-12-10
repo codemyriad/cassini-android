@@ -27,20 +27,21 @@ class RecordingVoiceMatcher(
         if (disabled || windows.isEmpty()) return emptyMap()
         return try {
             match(audio, windows, active)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: ProcessingPaused) {
-            throw error
         } catch (_: NamingShed) {
             emptyMap()
         } catch (error: Exception) {
-            if (error is UserFacingException && error.failure == Failure.CANCELLED) throw error
-            disabled = true
-            emptyMap()
+            disableOrRethrow(error)
         } catch (_: OutOfMemoryError) {
             disabled = true
             emptyMap()
         }
+    }
+
+    private fun disableOrRethrow(error: Exception): Map<String, String> {
+        val cancelled = error is UserFacingException && error.failure == Failure.CANCELLED
+        if (error is CancellationException || error is ProcessingPaused || cancelled) throw error
+        disabled = true
+        return emptyMap()
     }
 
     private fun match(audio: PcmSource, windows: Map<String, List<PrintWindow>>, active: () -> Unit): Map<String, String> {
