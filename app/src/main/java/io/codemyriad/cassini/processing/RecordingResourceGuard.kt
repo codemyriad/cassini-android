@@ -88,9 +88,15 @@ object RecordingResourceGuard {
 
     private const val SORTFORMER_MIN_BYTES = 320L * 1024L * 1024L
 
-    fun inference(snapshot: RecordingResourceSnapshot, api: Int, visible: Boolean): RecordingInference = when {
+    fun inference(
+        snapshot: RecordingResourceSnapshot,
+        api: Int,
+        visible: Boolean,
+        previous: RecordingInference = RecordingInference.OFF,
+    ): RecordingInference = when {
         api < android.os.Build.VERSION_CODES.Q || !visible || shouldBackOff(snapshot) -> RecordingInference.OFF
         snapshot.availableRamBytes < SORTFORMER_MIN_BYTES -> RecordingInference.ASR
+        previous == RecordingInference.ASR && snapshot.availableRamBytes < RESUME_AVAILABLE_RAM_BYTES -> RecordingInference.ASR
         snapshot.availableRamBytes < RESUME_AVAILABLE_RAM_BYTES -> RecordingInference.DIARIZATION
         else -> RecordingInference.NAMING
     }

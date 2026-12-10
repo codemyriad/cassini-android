@@ -954,7 +954,9 @@ class AppGraph(context: Context, val config: Config) {
             } else {
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now >= nextSample) {
-                    level = RecordingResourceGuard.inference(RecordingResourceGuard.sample(app, false), config.processing.sdkInt, true)
+                    level = RecordingResourceGuard.inference(
+                        RecordingResourceGuard.sample(app, false), config.processing.sdkInt, visible = true, previous = level,
+                    )
                     nextSample = now + RecordingResourceGuard.SAMPLE_INTERVAL_MS
                 }
                 level

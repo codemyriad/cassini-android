@@ -329,7 +329,10 @@ class RecordingPrecomputer(
 
     private fun limitSpeakerWork(session: Session): RecordingInference {
         val level = inference()
-        if (level == RecordingInference.OFF) throw ProcessingPaused()
+        // Replay from the last complete speaker checkpoint before processing another window.
+        if (level == RecordingInference.OFF || (session.diarizationShed && level >= RecordingInference.DIARIZATION)) {
+            throw ProcessingPaused()
+        }
         if (level < RecordingInference.NAMING) session.labels = emptyMap()
         if (level < RecordingInference.DIARIZATION) {
             session.diarizer?.close()

@@ -161,34 +161,6 @@ class RecordingPrecomputerEquivalenceTest {
         }
     }
 
-    private fun trackAudioSource(track: FloatArray, totalSeconds: Int): AudioSource = object : AudioSource {
-        override fun stream(
-            file: File,
-            startSample: Long,
-            onSamples: (FloatArray, Int) -> Unit,
-            onProgress: (Long, Long?) -> Unit,
-        ): Long {
-            onProgress(startSample * 1000L / Limits.ASR_RATE, totalSeconds * 1000L)
-            var at = startSample.toInt()
-            while (at < track.size) {
-                val n = minOf(8192, track.size - at)
-                onSamples(track.copyOfRange(at, at + n), n)
-                at += n
-            }
-            return totalSeconds * 1000L
-        }
-    }
-
-    private fun parakeetEngines(script: Script, track: FloatArray, totalSeconds: Int): JobEngines = JobEngines(
-        recognizers = RecognizerFactory { restored, cb -> FakeRecognizer(restored, cb, script) },
-        diarizers = DiarizerFactory { restored ->
-            FakeDiarizer(restored, script).also { script.diarizers += it }
-        },
-        prints = FakePrints(script),
-        audio = trackAudioSource(track, totalSeconds),
-        encoders = OpusSinkFactory { _, _ -> error("Opus source never re-encodes") },
-    )
-
     private fun whistleTransport(
         onResult: (WhistleResult) -> Unit,
         transcribeCalls: AtomicInteger,
@@ -352,20 +324,6 @@ class RecordingPrecomputerEquivalenceTest {
         }
     }
 
-    private fun speakerLabels(document: CassiniDocument): Map<String, String> {
-        val speakers = document.manifest?.optJSONArray("speakers") ?: return emptyMap()
-        return (0 until speakers.length()).associate { i ->
-            val speaker = speakers.getJSONObject(i)
-            speaker.getString("id") to speaker.getString("label")
-        }
-    }
-
-    private fun diarizationCounts(document: CassiniDocument): Pair<Int, Int> {
-        val speech = document.manifest!!.getJSONObject("provenance").getJSONObject("speechToText")
-        val diar = speech.getJSONObject(document.defaultId!!).getJSONObject("x-speakerDiarization")
-        return diar.getInt("turnCount") to diar.getInt("speakerCount")
-    }
-
     private fun savedVoices() = listOf(
         voice("v-alice", "Alice", axis(1)),
         voice("v-bob", "Bob", axis(2)),
@@ -377,6 +335,27 @@ class RecordingPrecomputerEquivalenceTest {
 
     @Test fun sheddingSortformerKeepsTheLastCompletePrefixAndRecoversBatchOutput() = runBlocking {
         verifyParakeetStop(shedSpeakers = true)
+    }
+
+    @Test fun recoveredMemoryRestartsFromTheLastCompleteSpeakerWindow() = runBlocking {
+        val track = FloatArray(120 * Limits.ASR_RATE) { 0.1f }
+        val (audio, out, _) = openLiveOpus("recovery.opus", 120 * 50)
+        out.close()
+        val lane = newLane("recovered", "note", audio, SpeechModel.PARAKEET, "diar_recovered_")
+        val engines = parakeetEngines(lane.script, track, 120)
+        lane.level = {
+            if (lane.storage.saved.isNotEmpty() && lane.script.windows.size == 2) RecordingInference.ASR else RecordingInference.NAMING
+        }
+        val reason = runSinglePassPrecompute(lane, audio, SpeechModel.PARAKEET, engines, track)
+        assertEquals(PrecomputeStopReason.YIELDED, reason)
+        assertEquals(listOf(0L, 26_000L, 52_000L), lane.script.windows)
+        assertEquals(28_000L, lane.storage.saved.last().doneMs)
+        lane.script.windows.clear()
+        lane.level = { RecordingInference.NAMING }
+        runSinglePassPrecompute(lane, audio, SpeechModel.PARAKEET, engines, track)
+        assertEquals(listOf(26_000L, 52_000L, 78_000L), lane.script.windows)
+        assertEquals(106_000L, lane.storage.saved.last().doneMs)
+        assertNotNull(lane.storage.saved.last().diarizer)
     }
 
     private suspend fun verifyParakeetStop(shedSpeakers: Boolean) {
@@ -874,4 +853,46 @@ class RecordingPrecomputerEquivalenceTest {
         assertEquals(JobOutcome.Done, runBatchJob(batch, SpeechModel.INCLUDED, batchEngines))
         assertEquivalentSealedOutputs(batch, pre)
     }
+}
+
+private fun trackAudioSource(track: FloatArray, totalSeconds: Int): AudioSource = object : AudioSource {
+    override fun stream(
+        file: File,
+        startSample: Long,
+        onSamples: (FloatArray, Int) -> Unit,
+        onProgress: (Long, Long?) -> Unit,
+    ): Long {
+        onProgress(startSample * 1000L / Limits.ASR_RATE, totalSeconds * 1000L)
+        var at = startSample.toInt()
+        while (at < track.size) {
+            val n = minOf(8192, track.size - at)
+            onSamples(track.copyOfRange(at, at + n), n)
+            at += n
+        }
+        return totalSeconds * 1000L
+    }
+}
+
+private fun parakeetEngines(script: Script, track: FloatArray, totalSeconds: Int): JobEngines = JobEngines(
+    recognizers = RecognizerFactory { restored, cb -> FakeRecognizer(restored, cb, script) },
+    diarizers = DiarizerFactory { restored ->
+        FakeDiarizer(restored, script).also { script.diarizers += it }
+    },
+    prints = FakePrints(script),
+    audio = trackAudioSource(track, totalSeconds),
+    encoders = OpusSinkFactory { _, _ -> error("Opus source never re-encodes") },
+)
+
+private fun speakerLabels(document: CassiniDocument): Map<String, String> {
+    val speakers = document.manifest?.optJSONArray("speakers") ?: return emptyMap()
+    return (0 until speakers.length()).associate { i ->
+        val speaker = speakers.getJSONObject(i)
+        speaker.getString("id") to speaker.getString("label")
+    }
+}
+
+private fun diarizationCounts(document: CassiniDocument): Pair<Int, Int> {
+    val speech = document.manifest!!.getJSONObject("provenance").getJSONObject("speechToText")
+    val diar = speech.getJSONObject(document.defaultId!!).getJSONObject("x-speakerDiarization")
+    return diar.getInt("turnCount") to diar.getInt("speakerCount")
 }

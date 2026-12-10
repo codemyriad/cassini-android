@@ -18,14 +18,17 @@ class RecordingResourceGuardTest {
     )
 
     @Test fun speakerWorkShedsInOrderAtMemoryBoundaries() {
-        fun at(mib: Long) = RecordingResourceGuard.inference(
+        fun at(mib: Long, previous: RecordingInference = RecordingInference.OFF) = RecordingResourceGuard.inference(
             healthy.copy(availableRamBytes = mib * 1024 * 1024),
             29,
             true,
+            previous,
         )
         assertEquals(RecordingInference.NAMING, at(384))
         assertEquals(RecordingInference.DIARIZATION, at(383))
         assertEquals(RecordingInference.ASR, at(319))
+        assertEquals(RecordingInference.ASR, at(383, RecordingInference.ASR))
+        assertEquals(RecordingInference.NAMING, at(384, RecordingInference.ASR))
         assertEquals(RecordingInference.OFF, at(255))
     }
 
