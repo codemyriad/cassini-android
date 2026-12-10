@@ -798,7 +798,7 @@ class AppGraph(context: Context, val config: Config) {
     }
 
     private suspend fun canStartRecorderLivePrecompute(): Boolean {
-        if (config.processing.sdkInt < Build.VERSION_CODES.Q) return false
+        if (config.processing.sdkInt < Build.VERSION_CODES.Q || !visibility.visible.value) return false
         ready.await()
         val parsedMode = settings.transcriptionModeResolution.first()
         val model = speech.selected()
@@ -1031,6 +1031,7 @@ class AppGraph(context: Context, val config: Config) {
             precompute = true,
         )
         val choices = settings.speakerChoices.first()
+        val inference = recordingInference()
         // D117: Settings cannot remove a model while the precomputer's seams may still read its files.
         return models.withModels {
             RecordingPrecomputer(
@@ -1042,8 +1043,8 @@ class AppGraph(context: Context, val config: Config) {
                 models = SelectedModelAccess(modelAccess, choices),
                 engines = engines,
                 env = jobEnvironment,
-                shouldContinue = shouldContinue,
-                inference = recordingInference(),
+                shouldContinue = { shouldContinue() && inference() != RecordingInference.OFF },
+                inference = inference,
                 autoName = choices.autoName,
                 waitForMoreBytes = {
                     delay(PRECOMPUTE_POLL_MS)

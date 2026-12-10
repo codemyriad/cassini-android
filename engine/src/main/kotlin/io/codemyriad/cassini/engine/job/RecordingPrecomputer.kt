@@ -86,7 +86,9 @@ class RecordingPrecomputer(
     private val autoName: Boolean = true,
     private val onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit = { _, _, _ -> },
 ) {
-    private val voiceMatcher = RecordingVoiceMatcher(voices, engines.prints)
+    private val voiceMatcher = RecordingVoiceMatcher(voices, engines.prints) {
+        inference() == RecordingInference.NAMING
+    }
 
     /**
      * Runs until [shouldContinue] becomes false, [waitForMoreBytes] returns false, EOS is seen,
@@ -341,6 +343,7 @@ class RecordingPrecomputer(
 
     private fun degradeOrRethrow(session: Session, words: Transcript, error: Exception): Transcript {
         if (error is UserFacingException && error.failure == Failure.CANCELLED) throw error
+        session.labels = emptyMap()
         session.speakerFailure = true
         env.warn("Precompute speakers unavailable", error)
         return oneVoice(session, words)

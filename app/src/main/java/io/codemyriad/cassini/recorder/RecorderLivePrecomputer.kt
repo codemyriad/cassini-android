@@ -295,7 +295,9 @@ class RecorderLivePrecomputer(
 
     internal val stagingDir: File get() = parts.stagingDir
 
-    private val voiceMatcher = RecordingVoiceMatcher(parts.voices, parts.engines.prints)
+    private val voiceMatcher = RecordingVoiceMatcher(parts.voices, parts.engines.prints) {
+        parts.inference() == RecordingInference.NAMING
+    }
 
     private val allowed = AtomicBoolean(true)
     private val installing = AtomicBoolean(false)
@@ -593,6 +595,7 @@ class RecorderLivePrecomputer(
 
     private fun degradeOrRethrow(session: Session, words: Transcript, error: Exception): Transcript {
         if (error is UserFacingException && error.failure == Failure.CANCELLED) throw error
+        session.labels = emptyMap()
         session.speakerFailure = true
         parts.env.warn("Live recorder precompute speakers unavailable", error)
         return oneVoice(session, words)

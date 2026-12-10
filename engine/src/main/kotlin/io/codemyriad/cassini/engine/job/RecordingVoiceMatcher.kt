@@ -1,6 +1,8 @@
 package io.codemyriad.cassini.engine.job
 
+import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.ProcessingPaused
+import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.audio.PcmSource
 import io.codemyriad.cassini.core.speakers.Match
 import io.codemyriad.cassini.core.speakers.PrintWindow
@@ -11,7 +13,11 @@ import kotlinx.coroutines.CancellationException
 enum class RecordingInference { OFF, ASR, DIARIZATION, NAMING }
 
 /** Session-local, provisional automatic labels. Finalization matches the current enrolments again. */
-class RecordingVoiceMatcher(private val voices: JobVoices, private val extractor: PrintExtractor) {
+class RecordingVoiceMatcher(
+    private val voices: JobVoices,
+    private val extractor: PrintExtractor,
+    private val canName: () -> Boolean = { true },
+) {
     private val attempted = mutableMapOf<String, Double>()
     private val embeddings = mutableMapOf<String, FloatArray>()
     private var disabled = false
@@ -25,7 +31,10 @@ class RecordingVoiceMatcher(private val voices: JobVoices, private val extractor
             throw error
         } catch (error: ProcessingPaused) {
             throw error
-        } catch (_: Exception) {
+        } catch (_: NamingShed) {
+            emptyMap()
+        } catch (error: Exception) {
+            if (error is UserFacingException && error.failure == Failure.CANCELLED) throw error
             disabled = true
             emptyMap()
         } catch (_: OutOfMemoryError) {
@@ -45,7 +54,10 @@ class RecordingVoiceMatcher(private val voices: JobVoices, private val extractor
             seconds.getValue(id) >= minimum
         }
         if (pending.isNotEmpty()) {
-            val prints = extractor.computeLive(audio, pending, active)
+            val prints = extractor.computeLive(audio, pending) {
+                active()
+                if (!canName()) throw NamingShed()
+            }
             for (id in pending.keys) attempted[id] = seconds.getValue(id)
             prints.forEach { (id, print) -> embeddings[id] = print.first }
         }
@@ -54,6 +66,8 @@ class RecordingVoiceMatcher(private val voices: JobVoices, private val extractor
         return VoiceMatcher.match(embeddings, saved, model, Voiceprints.THRESHOLDS.getValue(model))
             .filterValues { it.state == Match.State.AUTO }.mapValues { names.getValue(it.value.voiceId) }
     }
+
+    private class NamingShed : RuntimeException()
 
     private companion object {
         const val RETRY_SECONDS = 10.0
