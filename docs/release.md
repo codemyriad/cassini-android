@@ -12,7 +12,9 @@ Each release must have a `versionCode` that is more than the `versionCode` of th
 
 [`CHANGELOG.md`](../CHANGELOG.md) uses the Keep a Changelog format. The changes for the next version collect in the "Unreleased" section.
 
-The release job takes the notes from the section of the tag in `CHANGELOG.md`. For the tag `v0.2.0`, this is the section `## [0.2.0]`. `scripts/changelog-section.py` extracts the section. It changes each relative link into a link to the file at the tag, because a relative link does not work on the release page. If the section is not there or is empty, the `checks` job fails. Then the release job does not run, and the release is not published. The `build` and `emulator` jobs do not wait for `checks`, so they still run.
+Stable releases require curated user notes in `release-notes/VERSION.md`, at most 500 UTF-16 units. The tag build writes these notes into the English Play changelog. GitHub shows them above a folded developer changelog from the tag’s section in `CHANGELOG.md`. For `v0.4.2`, these are `release-notes/0.4.2.md` and `## [0.4.2]`. See [Release notes people read](release-notes.md).
+
+`scripts/changelog-section.py` extracts the developer section and changes relative links into links to the file at the tag. A missing or empty section, or missing or invalid stable user notes, fails the `checks` job and prevents publication. The build job does not wait for `checks`; the emulator jobs do.
 
 To see the notes before you make the tag, run `python3 scripts/changelog-section.py v0.2.0`. With no argument, the script shows the "Unreleased" section.
 
@@ -23,8 +25,8 @@ The owner does these steps:
 1. Do the pre-release gate in [`development.md`](development.md#pre-release-gate).
 2. In `CHANGELOG.md`, rename "Unreleased" to the new version and the date. Add a new empty "Unreleased" section and update the compare links.
 3. At the start of the section of the new version, add a short paragraph about the installation. Give the name of the APK file (`cassini-android-VERSION.apk`) and the requirements (Android 8.0 or later, 64-bit Android). Tell the users to install the APK over the earlier version, so that the notes and the downloaded models stay. Tell them that the release has the native sources and the notices, and that the models download separately.
-4. Make sure that `python3 scripts/changelog-section.py v0.2.0` shows the notes of the new version.
-5. Set `versionName` and increase `versionCode` in `app/build.gradle.kts`.
+4. Write the curated user notes. Check both texts with `python3 -I scripts/release_notes.py vVERSION --check` and `python3 -I scripts/release_notes.py vVERSION`.
+5. Set `versionName` and increase `versionCode` in `app/build.gradle.kts`. Check all reservations in the `android-play-internal-test` deployment ledger, including failed builds, and use a code above them. Check again before tagging if a scheduled build has run since preparation.
 6. Make the Settings screenshot again, because it shows the version number. Use the steps in [`development.md`](development.md#acceptance-walksh) to make the store screenshot `metadata/en-US/images/phoneScreenshots/5.png` (and `5.png` of the other listings in `metadata/`). The README shows the `:ui` goldens, which do not change with the version.
 7. Commit the changes on `main` and push them.
 8. Wait until CI passes on that commit.
