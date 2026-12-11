@@ -202,8 +202,8 @@
     },
     "contract/SEMANTIC-SEARCH.md": {
       "source": "contract/SEMANTIC-SEARCH.md",
-      "sha256": "791931c475e6ee999e0e7e16a82f5313a450f4b0a5be6c7a270b4cf900744879",
-      "commit": "fff8b0c2e526880ebc93dd35caf45ca762b75fea"
+      "sha256": "08249615112f47f28b0f3a2ddff8997902526cc8c9ccf39c7a001fb20009038f",
+      "commit": "60978f5ad0039207196f04ee837d083ea69ea6bf"
     },
     "vectors/semantic-search/README.md": {
       "source": "vectors/semantic-search/README.md",
@@ -224,6 +224,16 @@
       "source": "vectors/semantic-search/verify.py",
       "sha256": "7a6499435402e5ff5951055b57d4b79c7c12707a5650f613daa8df393b1fd492",
       "commit": "fff8b0c2e526880ebc93dd35caf45ca762b75fea"
+    },
+    "contract/MODELS.md": {
+      "source": "contract/MODELS.md",
+      "sha256": "d4e1d77b918839b54a1d12898507423e07b175db136af97b574e51eeff8a1e43",
+      "commit": "60978f5ad0039207196f04ee837d083ea69ea6bf"
+    },
+    "semantic/strings.json": {
+      "source": "strings/strings.json",
+      "sha256": "6dd9a9d78503820eb60ddda242a616e7b82bab330d842a8fc759660fa4331eaa",
+      "commit": "60978f5ad0039207196f04ee837d083ea69ea6bf"
     }
   }
 }

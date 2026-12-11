@@ -21,6 +21,13 @@ abstract class NoteDao {
     )
     abstract fun libraryFlow(): Flow<List<LibraryRow>>
 
+    @Query(
+        "SELECT s.* FROM speakers s JOIN notes n ON s.note_id = n.id " +
+            "WHERE n.trashed_at IS NULL AND s.variant_id = " + Sql.SELECTED_VARIANT +
+            " AND s.background = 0",
+    )
+    abstract suspend fun liveSearchSpeakers(): List<SpeakerEntity>
+
     /**
      * Live notes matching the FTS4 expression [match] (from `SearchQuery.fts`), newest first, with snippets of the
      * transcript (15 tokens) and of the title. Trashed notes are excluded.

@@ -4,9 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/native-common.sh
-url=$(pin opus url)
-sha=$(pin opus sha256)
-work=.tools/opus
+dependency=${1:-opus}
+url=$(pin "$dependency" url)
+sha=$(pin "$dependency" sha256)
+work=.tools/$dependency
 archive=$work/source.tar.gz
 mkdir -p "$work"
 if ! printf '%s  %s\n' "$sha" "$archive" | sha256sum --check --status >/dev/null 2>&1; then
@@ -24,4 +25,4 @@ if [ ! -f "$work/source/CMakeLists.txt" ] || [ "$(cat "$stamp" 2>/dev/null)" != 
     printf '%s\n' "$sha" > "$work/source.partial/.archive-sha256"
     mv "$work/source.partial" "$work/source"
 fi
-printf 'libopus source ready in %s\n' "$work/source"
+printf 'Native source ready in %s\n' "$work/source"

@@ -37,3 +37,13 @@ target_link_options(cassini_silero_vad PRIVATE "-Wl,-z,max-page-size=16384" "-Wl
 
 # Cohere Transcribe 2 Nano's runtime (D-1341): arm64-v8a only, and only when the pinned transcribe.cpp source is there.
 add_subdirectory(transcribe)
+
+# Batch-one text retrieval shares the ORT runtime already packaged with sherpa.
+set(SPM_ENABLE_SHARED OFF CACHE BOOL "" FORCE)
+set(SPM_ENABLE_TCMALLOC OFF CACHE BOOL "" FORCE)
+add_subdirectory("${SENTENCEPIECE_SOURCE}" sentencepiece EXCLUDE_FROM_ALL)
+add_library(cassini_embeddings SHARED embedding-ort.c embedding-tokenizer.cpp)
+target_include_directories(cassini_embeddings PRIVATE "${WHISTLE_INCLUDES}" "${SENTENCEPIECE_SOURCE}/src")
+target_link_libraries(cassini_embeddings PRIVATE sentencepiece-static dl)
+target_compile_features(cassini_embeddings PRIVATE cxx_std_17)
+target_link_options(cassini_embeddings PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--no-undefined" "-Wl,--exclude-libs,ALL")

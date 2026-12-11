@@ -119,7 +119,10 @@ import io.codemyriad.cassini.recording.RecordingState
 import io.codemyriad.cassini.recording.RepositoryRecordingNotes
 import io.codemyriad.cassini.recording.SettingsConsent
 import io.codemyriad.cassini.recording.TranscriptionHandoff
+import io.codemyriad.cassini.search.InstalledPassageEmbedders
 import io.codemyriad.cassini.search.PassageIndexing
+import io.codemyriad.cassini.search.SemanticModelDownload
+import io.codemyriad.cassini.ui.settings.ModelStatusUi
 import io.codemyriad.cassini.ui.format.Dates
 import io.codemyriad.cassini.ui.format.FormatSettings
 import io.codemyriad.cassini.whistle.WhistleJobs
@@ -177,7 +180,7 @@ class AppGraph(context: Context, val config: Config) {
      * [recording] replace parts of the coordinator and the recording controller in tests. [cohereStore] replaces the
      * Cohere Transcribe 2 Nano files and runtime (D-1341), so JVM tests never load the native library.
      * [passageIndexing] runs the background D119 passage indexing (the app sets it; tests opt in), and
-     * [passageEmbedders] is the installed EmbeddingGemma 2 model (none until MODELS.md publishes the q4 tier).
+     * [passageEmbedders] overrides the installed EmbeddingGemma 2 model in tests.
      */
     data class Config(
         val paths: AppPaths,
@@ -194,7 +197,7 @@ class AppGraph(context: Context, val config: Config) {
         val audioPlayer: (Context) -> AudioPlayer = ::ExoAudioPlayer,
         val cohereStore: ((AppGraph) -> CohereNanoStore)? = null,
         val passageIndexing: Boolean = false,
-        val passageEmbedders: PassageEmbedders = PassageEmbedders.NONE,
+        val passageEmbedders: PassageEmbedders? = null,
     )
 
     /**
@@ -250,6 +253,12 @@ class AppGraph(context: Context, val config: Config) {
 
     /** The optional Cohere Transcribe 2 Nano download of Settings (D-1341), apart from the consented models. */
     val cohere = RepositoryCohereNanoStore.install(config.cohereStore?.invoke(this), this)
+    val semantic: SemanticModelDownload = SemanticModelDownload(
+        models, paths.modelRoot, appScope, dispatchers.io, network::validated,
+    ) { installedPassages.retire() }
+    internal val installedPassages = InstalledPassageEmbedders(
+        paths.modelRoot, { semantic.status.value.status == ModelStatusUi.Ready }, ::mayEmbed,
+    )
     val speech = SpeechSelection(app, settings, models, appScope, dispatchers.io, cohere)
     val parakeetRecommendation = ParakeetRecommendation(
         app,
@@ -592,16 +601,32 @@ class AppGraph(context: Context, val config: Config) {
      * D119: keeps the passage index in step with the library while the process lives. Inference waits for
      * transcription, diarization, model downloads and recordings, memory pressure and serious heat.
      */
+    internal fun mayEmbed(): Boolean = !models.inUse.value && !foregroundBusy.value && !thermalHolder.value.throttled.value &&
+        !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
+
+    internal suspend fun yieldEmbeddingSession() = withContext(dispatchers.io) { installedPassages.releaseSession() }
+
+    internal val passageUpdates = MutableStateFlow(0L)
+
     private suspend fun indexPassages() {
         val catalogue = awaitCatalogue()
         val thermal = thermalHolder.value
-        val guard = InferenceGuard {
-            !foregroundBusy.value && !thermal.throttled.value && !isPhoneRecording() &&
-                recorderLivePrecompute.get() == null && !lowMemory()
-        }
-        val blocked = combine(foregroundBusy, thermal.throttled) { busy, hot -> busy || hot }
-        val versions = catalogue.database.notes().passageVersionsFlow().distinctUntilChanged()
-        PassageIndexing({ catalogue.passages.refresh(it) }, versions, blocked, guard).run()
+        val guard = InferenceGuard(::mayEmbed)
+        val pressure = flow {
+            while (true) {
+                emit(semantic.status.value.status == ModelStatusUi.Ready && !mayEmbed())
+                delay(PRESSURE_POLL_MS)
+            }
+        }.distinctUntilChanged()
+        val blocked = combine(foregroundBusy, thermal.throttled, models.inUse, pressure) { busy, hot, speech, limited ->
+            (busy || hot || speech || limited).also { if (it) installedPassages.releaseSession() }
+        }.distinctUntilChanged()
+        val installed = semantic.status.map { it.status == ModelStatusUi.Ready }.distinctUntilChanged()
+        val versions = combine(catalogue.database.notes().passageVersionsFlow().distinctUntilChanged(), installed, ::Pair)
+        PassageIndexing({
+            catalogue.passages.refresh(it)
+            passageUpdates.value++
+        }, versions, blocked, guard).run()
     }
 
     private fun lowMemory(): Boolean {
@@ -654,6 +679,7 @@ class AppGraph(context: Context, val config: Config) {
             } != null
         }
         recorderThread.shutdownNow()
+        installedPassages.retire()
         openedCatalogue?.passages?.close()
         openedCatalogue?.database?.close()
         check(ended) { "The work of the graph did not end in $CLOSE_WAIT_MS ms: ${work.children.toList()}" }
@@ -683,7 +709,11 @@ class AppGraph(context: Context, val config: Config) {
         val active = activeRecording.get()
         val rebuild = bestEffort(STEP_REBUILD, failed) { catalogue.rebuilder.rebuildIfNeeded(setAside) }
         bestEffort(STEP_METADATA, failed) { catalogue.documents.refreshInvalidatedMetadata() }
-        bestEffort(STEP_MODELS, failed) { models.refresh().also { cohere.refresh() } }
+        bestEffort(STEP_MODELS, failed) {
+            models.refresh()
+            cohere.refresh()
+            semantic.refresh()
+        }
         val recovered = bestEffort(STEP_RECOVER, failed) { catalogue.recovery.recover(active()) }
         val reconcile = bestEffort(STEP_RECONCILE, failed) { catalogue.jobs.reconcileOnStart(active()) }
         val links = bestEffort(STEP_LINKS, failed) { catalogue.voices.syncLinks() }
@@ -893,6 +923,7 @@ class AppGraph(context: Context, val config: Config) {
         // D117: the worker holds the models until it stops, so Settings cannot remove files it still reads.
         val modelUse = models.use()
         val precomputer = try {
+            yieldEmbeddingSession()
             newRecorderLivePrecomputer(partFile, onWords)
         } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
             modelUse.close()
@@ -1066,6 +1097,7 @@ class AppGraph(context: Context, val config: Config) {
         val inference = recordingInference()
         // D117: Settings cannot remove a model while the precomputer's seams may still read its files.
         return models.withModels {
+            yieldEmbeddingSession()
             RecordingPrecomputer(
                 noteId = noteId,
                 audioFile = audioFile,
@@ -1198,7 +1230,7 @@ class Catalogue internal constructor(
         database.notes(),
         database.cache(),
         PassageIndex(paths.searchIndex),
-        graph.config.passageEmbedders,
+        graph.config.passageEmbedders ?: graph.installedPassages,
         dispatchers.io,
     )
 }
@@ -1270,3 +1302,5 @@ private class ConfigClock(private val millis: () -> Long, private val zone: () -
 
     override fun millis(): Long = millis.invoke()
 }
+
+private const val PRESSURE_POLL_MS = 5_000L

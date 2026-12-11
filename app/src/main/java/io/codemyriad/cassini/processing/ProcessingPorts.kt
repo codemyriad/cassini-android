@@ -77,7 +77,10 @@ class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactor
 
             override suspend fun run(): JobOutcome {
                 // D117: Settings cannot remove a model while the job's seams may still read its files.
-                val outcome = graph.models.withModels { job.run() }
+                val outcome = graph.models.withModels {
+                    graph.yieldEmbeddingSession()
+                    job.run()
+                }
                 if (model == SpeechModel.INCLUDED && outcome == JobOutcome.Done) {
                     try {
                         graph.settings.recordWhistleCompleted(noteId)

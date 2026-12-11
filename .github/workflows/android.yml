@@ -108,6 +108,7 @@ jobs:
           python3 -I scripts/generate-wave5-strings.py --check
           python3 -I scripts/generate-d112-strings.py --check
           python3 -I scripts/generate-cohere-strings.py --check
+          python3 -I scripts/generate-semantic-strings.py --check
           python3 third_party/cassini-ux/vectors/states/verify.py
           python3 -I third_party/cassini-ux/vectors/semantic-search/verify.py
           python3 -I scripts/generate-brand-colors.py --check

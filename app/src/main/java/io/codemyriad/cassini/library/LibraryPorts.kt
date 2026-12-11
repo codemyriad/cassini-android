@@ -14,6 +14,8 @@ import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.db.NoteDetails
 import io.codemyriad.cassini.data.db.SearchRow
 import io.codemyriad.cassini.data.models.ModelStatus
+import io.codemyriad.cassini.data.notes.recordingTime
+import io.codemyriad.cassini.data.search.InferenceGuard
 import io.codemyriad.cassini.data.notes.RenameOutcome
 import io.codemyriad.cassini.notices.NoticeFacts
 import io.codemyriad.cassini.notices.TrashedNote
@@ -21,8 +23,10 @@ import io.codemyriad.cassini.processing.ProcessingState
 import io.codemyriad.cassini.processing.TranscribeOutcome
 import io.codemyriad.cassini.recording.RecordingState
 import io.codemyriad.cassini.ui.banner.BannerKind
+import io.codemyriad.cassini.ui.settings.ModelStatusUi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -138,7 +142,52 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
     override fun library(): Flow<List<LibraryRow>> = flow { emitAll(graph.awaitCatalogue().notes.library()) }
 
     override fun search(query: String, filters: SearchFilters, zone: ZoneId, today: LocalDate): Flow<List<SearchRow>> =
-        flow { emitAll(graph.awaitCatalogue().notes.search(query, filters, zone, today)) }
+        flow {
+            val catalogue = graph.awaitCatalogue()
+            val lexical = catalogue.notes.search(query, filters, zone, today)
+            val installed = graph.semantic.status.map { it.status == ModelStatusUi.Ready }.distinctUntilChanged()
+            emitAll(
+                combine(lexical, installed, graph.passageUpdates) { rows, ready, _ ->
+                    if (!ready || query.isBlank()) rows else withContext(graph.dispatchers.io) {
+                        passageResults(rows, query, filters, zone, today)
+                    }
+                },
+            )
+        }
+
+    private suspend fun passageResults(
+        lexical: List<SearchRow>,
+        query: String,
+        filters: SearchFilters,
+        zone: ZoneId,
+        today: LocalDate,
+    ): List<SearchRow> {
+        val catalogue = graph.awaitCatalogue()
+        val dao = catalogue.database.notes()
+        val speakers = filters.speaker?.let { name ->
+            dao.liveSearchSpeakers().filter { !it.isPlaceholder && it.label.equals(name, ignoreCase = true) }
+                .mapTo(HashSet()) { it.noteId to it.speakerId }
+        }
+        val hits = try {
+            catalogue.passages.searchPassages(query, guard = InferenceGuard(graph::mayEmbed), zone = zone) { row, speaker ->
+                filters.includes(row.recordingTime()?.day(zone), row.origin, row.starred, today) &&
+                    (speakers == null || row.id to speaker in speakers)
+            }
+        } catch (_: IllegalStateException) {
+            // A speech job or a removal can claim the model between the guard and inference.
+            return lexical
+        }
+        if (hits.isEmpty() || graph.semantic.status.value.status != ModelStatusUi.Ready) return lexical
+        val live = dao.passageSources().associateBy { it.row.id }
+        val existing = lexical.associateBy { it.row.id }
+        val ranked = hits.distinctBy { it.recordingId }.mapNotNull { hit ->
+            val row = live[hit.recordingId]?.row ?: return@mapNotNull null
+            val match = existing[row.id]
+            SearchRow(row, hit.text, match?.titleSnippet ?: row.title).also { it.passage = true }
+        }
+        val shown = ranked.mapTo(HashSet()) { it.row.id }
+        return ranked + lexical.filterNot { it.row.id in shown }
+    }
 
     override fun namedSpeakers(): Flow<List<String>> = flow { emitAll(graph.awaitCatalogue().notes.namedSpeakers()) }
 

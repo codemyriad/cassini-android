@@ -86,6 +86,7 @@ private fun SpeakerModels(state: SettingsUiState, onEvent: (SettingsEvent) -> Un
                 if (removable) ModelOptions(row.part, onEvent, Modifier.padding(end = 4.dp))
             }
         }
+        state.semanticModel?.let { SemanticModelRow(it, onEvent) }
         SettingsRow(
             stringResource(R.string.ui_models_where_from),
             trailing = SettingsTrailing.Chevron,

@@ -181,7 +181,8 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             meetings = totals.first,
             audioDurationMs = totals.second,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initial())
+    }.combine(ports.semanticModel) { base, semantic -> base.copy(semanticModel = semantic) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initial())
 
     init {
         viewModelScope.launch {
@@ -198,6 +199,9 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
     @Suppress("CyclomaticComplexMethod") // Exhaustive dispatch of independent UI events.
     fun onEvent(event: SettingsEvent) {
         when (event) {
+            SettingsEvent.DownloadSemantic -> ports.downloadSemantic()
+            SettingsEvent.CancelSemantic -> ports.cancelSemantic()
+            SettingsEvent.RemoveSemantic -> ports.removeSemantic()
             SettingsEvent.DownloadParakeet -> emit(SettingsEffect.Open(ModelDownloadKey(parakeetOnly = true)))
             SettingsEvent.DismissParakeet -> ports.dismissParakeetSuggestion()
             SettingsEvent.DismissParakeetDefault -> ports.dismissParakeetDefault()

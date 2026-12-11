@@ -48,6 +48,7 @@ data class SettingsUiState(
     /** D117: a transcription or precomputation is reading the model files, so no model row offers "Remove…". */
     val modelsInUse: Boolean = false,
     /** The optional Cohere Transcribe 2 Nano row (D-1341): its install status, null when the phone cannot run it. */
+    val semanticModel: SemanticModelUi? = null,
     val cohereNano: ModelStatusUi? = null,
     /** Bytes the Cohere Transcribe 2 Nano download fetches, shown on its row. */
     val cohereNanoBytes: Long = 0,
@@ -152,3 +153,11 @@ enum class SettingsPage { MAP, TRANSCRIPTION, SPEAKERS, BACKUP, BACKUP_DETAILS, 
  */
 @Immutable
 data class SettingsExtraRow(val title: String, val answer: String)
+
+/** One independently downloadable search bundle, including the localized result of the last operation. */
+@Immutable
+data class SemanticModelUi(
+    val status: ModelStatusUi,
+    val bytes: Long,
+    @androidx.annotation.StringRes val error: Int? = null,
+)

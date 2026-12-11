@@ -176,6 +176,28 @@ object ModelCatalog {
     const val TRANSCRIBE_CPP_VERSION = "0.6.0"
     const val TRANSCRIBE_CPP_REVISION = "fcdf11ce393741db1bf7a84c9d3b6d74c6684866"
 
+    val SEMANTIC_SEARCH = ModelDescriptor(
+        "embeddinggemma-2-text-int8",
+        "89cef0454bc6e723f9f7fc53df0e2c881ba672fd00d8678c02d677f0b1ebee2c",
+        listOf(
+            dist(
+                "model_quantized.onnx", 495165,
+                "d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953",
+                24610, "8f912d26b82373cdfd247def50560fd557ff8aa4b1577f2b6c00420c7dd29019",
+            ),
+            dist(
+                "model_quantized.onnx_data", 313724928,
+                "278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b",
+                286514764, "27f17e9f046dbcd0d65ebc770eb1b365423428c7c747bbdc902272187cdf7b43",
+            ),
+            dist(
+                "tokenizer.model", 4689013,
+                "e594c8a90eb08d8bda498ff4747977dc827ae0c3c56b5c0d41a605a22d02ef03",
+                2194091, "c6886ebe170620f8d875a316b36427438babecaa2137a34e183ff4e4775220d8",
+            ),
+        ),
+    )
+
     val cohereNanoModel = dist(
         COHERE_NANO_FILE,
         334728224,

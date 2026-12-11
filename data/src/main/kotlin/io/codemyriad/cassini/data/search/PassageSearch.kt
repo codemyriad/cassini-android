@@ -17,6 +17,7 @@ import io.codemyriad.cassini.core.search.RrfScore
 import io.codemyriad.cassini.core.search.ScoredPassage
 import io.codemyriad.cassini.core.search.SpeakerRef
 import io.codemyriad.cassini.data.db.CacheDao
+import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.db.NoteDao
 import io.codemyriad.cassini.data.db.PassageSourceRow
 import io.codemyriad.cassini.data.db.VariantEntity
@@ -59,10 +60,7 @@ fun interface PassageEmbedders {
     fun current(): PassageEmbedder?
 
     companion object {
-        /**
-         * No model. MODELS.md has no validated `embeddinggemma-2-text-q4` publication for iOS and Android yet, so
-         * the app serves lexical passage search until the catalog pins its revision and hashes.
-         */
+        /** Lexical-only search without an installed bundle. */
         val NONE = PassageEmbedders { null }
     }
 }
@@ -173,6 +171,7 @@ class PassageSearch(
         limit: Int = DEFAULT_LIMIT,
         guard: InferenceGuard = InferenceGuard.ALWAYS,
         zone: ZoneId = ZoneId.systemDefault(),
+        eligible: (LibraryRow, String) -> Boolean = { _, _ -> true },
     ): List<PassageHit> = withContext(io) {
         val trimmed = PassageChunker.trimAscii(query)
         val filters = PassageFilters(speaker, dateFrom, dateTo, recordingId)
@@ -180,10 +179,10 @@ class PassageSearch(
         val code = if (guard.mayInfer()) queryCode(trimmed) else null
         // A refresh that replaces a ranked generation before its rows are read voids the attempt: rank again.
         repeat(ATTEMPTS - 1) {
-            val attempt = rank(trimmed, filters, limit, code, zone)
+            val attempt = rank(trimmed, filters, limit, code, zone, eligible)
             if (attempt.consistent) return@withContext attempt.hits
         }
-        rank(trimmed, filters, limit, code, zone).hits
+        rank(trimmed, filters, limit, code, zone, eligible).hits
     }
 
     /** One ranking over one validated view of the index; [consistent] is false when a ranked row was replaced. */
@@ -198,6 +197,7 @@ class PassageSearch(
         limit: Int,
         code: Pair<ByteArray, String>?,
         zone: ZoneId,
+        eligible: (LibraryRow, String) -> Boolean,
     ): Attempt {
         val sources = notes.passageSources().associateBy { it.row.id }
         val variants = cache.liveVariants().groupBy { it.noteId }
@@ -232,7 +232,11 @@ class PassageSearch(
         code?.let { dense(it, fresh, states, filters) }?.forEach { (id, speaker, cosine) ->
             candidates[id] = candidates[id]?.copy(dense = cosine) ?: ScoredPassage(id, speaker, null, cosine)
         }
-        val fused = HybridSearch.search(query, candidates.values.toList(), states, filters, limit)
+        val selected = candidates.values.filter { passage ->
+            val recording = passage.id.recordingId
+            eligible(sources.getValue(recording).row, states.getValue(recording).resolve(passage.speaker))
+        }
+        val fused = HybridSearch.search(query, selected, states, filters, limit)
         afterRanking()
         val keys = fused.map { result ->
             val noteId = result.id.recordingId

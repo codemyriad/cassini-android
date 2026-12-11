@@ -1,6 +1,6 @@
 # Semantic passage search (D119)
 
-This document describes how Android implements cassini-ux [`contract/SEMANTIC-SEARCH.md`](../third_party/cassini-ux/contract/SEMANTIC-SEARCH.md) (D119, D-1382). The contract and its offline vectors are vendored byte for byte in `third_party/cassini-ux/` at cassini-ux `fff8b0c2e526880ebc93dd35caf45ca762b75fea`. `third_party/cassini-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI.
+This document describes how Android implements cassini-ux [`contract/SEMANTIC-SEARCH.md`](../third_party/cassini-ux/contract/SEMANTIC-SEARCH.md) (D119, D-1382). The D119.1 contract, model pins and offline vectors are vendored in `third_party/cassini-ux/`. `third_party/cassini-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI.
 
 ## Where the code is
 
@@ -16,6 +16,10 @@ This document describes how Android implements cassini-ux [`contract/SEMANTIC-SE
 - **Storage.** The index is `cacheDir/search/passages.db` (`AppPaths.searchIndex`). It is private app storage, excluded from every backup rule and outside the notes and their `.opus` documents. A file with another schema, or one that fails to open or query, is deleted and rebuilt from the catalogue. Passages are published per recording in one transaction, and a recording's complete vector set is published in another. Both check that the note still has the document the rows came from. Search serves only generations whose source signature matches the current document and source variant. Dense codes are compared only when their EmbedKey matches the installed model.
 - **Indexing.** The app has no WorkManager. `PassageIndexing` refreshes the index when a note's document, selection or Trash state changes (`passageVersionsFlow`, after 2 s of quiet), and again when a block clears. Inference runs only while `InferenceGuard` allows it: no transcription, diarization, model download or recording is running, memory is not low, and the thermal state is below `THERMAL_STATUS_SEVERE`. The guard is checked before every passage. When it fails, the session is released and the refresh returns `SUSPENDED`. Inference is serialized (batch size one) between indexing and queries.
 
-## Model status
+## Download and inference
 
-MODELS.md has no validated `embeddinggemma-2-text-q4` publication for iOS and Android yet. Its tokenizer-ID parity, fp32 probe and `MatMulNBits` gates on the pinned Android ORT build are still pending. Until the catalog pins its revision and hashes, `AppGraph.Config.passageEmbedders` is `PassageEmbedders.NONE`. The app then builds lexical-only generations (model revision `none`, the 120-word budget only) and serves lexical passage search, as the contract requires. Dense search, the EmbedKey change and the vector publication are covered by `PassageSearchTest` with a deterministic fake model. Adding the model means implementing `PassageEmbedder` (the SentencePiece tokenizer and an ORT session that returns `sentence_embedding`) and registering the catalog entry.
+Settings › Speakers › On-device models offers the shared `embeddinggemma-2-text-int8` bundle. Downloading it is optional. Cassini verifies all three compressed and decoded files before publishing the installation marker. The row shows progress, supports cancel and asks for confirmation before removal.
+
+The app uses SentencePiece BPE and the bundled CPU ONNX Runtime. One call encodes one sequence with an all-ones attention mask and empty image, video and audio feature matrices. The graph opens by filename beside its external weights. The r2 recipe quantizes its `sentence_embedding` output. Speech jobs acquire their model lease and drain the embedding session before running.
+
+Library Search shows the best ranked passage per recording, followed by any remaining word or title matches. Removing the bundle restores ordinary Library search. Passage indexing observes installation and removal as well as transcript changes.

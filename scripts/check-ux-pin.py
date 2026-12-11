@@ -18,6 +18,8 @@ VENDOR = Path('third_party/cassini-ux')
 OWN_COMMIT = {
     'd112/strings.json',
     'cohere/strings.json',
+    'semantic/strings.json',
+    'contract/MODELS.md',
     'wave5/strings.json',
     'contract/import-types.json',
     'phase2/strings.json',
