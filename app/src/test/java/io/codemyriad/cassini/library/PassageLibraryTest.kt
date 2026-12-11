@@ -135,6 +135,25 @@ class PassageLibraryTest {
         assertTrue(rows.single().passage)
     }
 
+    @Test fun manyMatchingTurnsKeepOtherRecordingsInLibraryResults() = runBlocking {
+        val turns = List(60) { i -> Word("S${i % 2}", i * 100L, i * 100L + 90, "release") }
+        val meeting = importDocument("Team", turns)
+        val agenda = importDocument("Agenda", "schedule")
+        val passages = graph.awaitCatalogue().passages
+        passages.refresh()
+
+        val topPassages = passages.searchPassages("release")
+        assertEquals(50, topPassages.size)
+        assertTrue(topPassages.all { it.recordingId == meeting })
+        val rows = withTimeout(30_000) {
+            GraphLibraryPorts(graph, context).search("release", SearchFilters(), ZoneOffset.UTC, LocalDate.EPOCH)
+                .first { results -> results.any { it.passage } }
+        }
+        assertEquals(listOf(meeting, agenda), rows.map { it.row.id })
+        assertTrue(SearchQuery.MATCH_START in rows.first().snippet)
+        assertEquals("schedule", rows.last().snippet)
+    }
+
     @Test fun weakMeaningOnlyCandidateLeavesTheLibraryEmpty() = runBlocking {
         // The pinned r2 passage and query codes score 0.689, above the absolute floor.
         native.output = modelOutput(
@@ -161,12 +180,15 @@ class PassageLibraryTest {
         return { i -> if (i < codes.size) codes[i].toFloat() else 0f }
     }
 
-    private suspend fun importDocument(title: String, word: String): String {
+    private suspend fun importDocument(title: String, word: String): String =
+        importDocument(title, listOf(Word("S1", 0, 500, word)))
+
+    private suspend fun importDocument(title: String, words: List<Word>): String {
         val clip = File(checkNotNull(System.getProperty("cassini.fixtures")), "audio/fleurs-it-short.opus")
         val document = File(folder.root, "$title.opus")
         CassiniDocument.create(
             clip,
-            Transcript(listOf(Word("S1", 0, 500, word))),
+            Transcript(words),
             title,
             JSONObject(),
             null,

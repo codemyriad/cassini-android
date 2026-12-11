@@ -6,6 +6,7 @@ import io.codemyriad.cassini.core.library.SearchQuery
 import io.codemyriad.cassini.core.library.VariantKind
 import io.codemyriad.cassini.core.search.EmbedKey
 import io.codemyriad.cassini.core.search.EmbeddingRecipe
+import io.codemyriad.cassini.core.search.FusedPassage
 import io.codemyriad.cassini.core.search.HybridSearch
 import io.codemyriad.cassini.core.search.LibraryRelevance
 import io.codemyriad.cassini.core.search.PassageChunker
@@ -193,6 +194,7 @@ class PassageSearch(
      * `search_passages`: the passages for [query] (ASCII-trimmed; empty gives no rows), filtered **before** ranking
      * by [speaker] (a current speaker of one recording), the inclusive local recorded dates [dateFrom]..[dateTo]
      * (a recording without a date fails a date filter) and [recordingId], best first. [limit] applies after fusion.
+     * With [libraryRelevance], keep each recording’s best passage and best word match before applying [limit].
      * Dense candidates join when [guard] allows inference and a verified model is installed.
      */
     @Suppress("LongParameterList") // the shared search_passages signature plus the limit, guard and zone
@@ -217,10 +219,10 @@ class PassageSearch(
         }
         // A refresh that replaces a ranked generation before its rows are read voids the attempt: rank again.
         repeat(ATTEMPTS - 1) {
-            val attempt = rank(trimmed, filters, limit, code, zone, eligible)
+            val attempt = rank(trimmed, filters, limit, code, zone, libraryRelevance, eligible)
             if (attempt.consistent) return@withContext attempt.hits
         }
-        rank(trimmed, filters, limit, code, zone, eligible).hits
+        rank(trimmed, filters, limit, code, zone, libraryRelevance, eligible).hits
     }
 
     /** One ranking over one validated view of the index; [consistent] is false when a ranked row was replaced. */
@@ -236,6 +238,7 @@ class PassageSearch(
         limit: Int,
         code: DenseQuery?,
         zone: ZoneId,
+        libraryRelevance: Boolean,
         eligible: (LibraryRow, String) -> Boolean,
     ): Attempt {
         val sources = notes.passageSources().associateBy { it.row.id }
@@ -265,7 +268,11 @@ class PassageSearch(
         val candidates = lexicalCandidates(query, fresh, snippets)
         if (code != null) addDense(code, fresh, states, filters, candidates)
         val selected = eligibleCandidates(candidates.values, sources, states, eligible)
-        val fused = HybridSearch.search(query, selected, states, filters, limit)
+        val fused = if (libraryRelevance) {
+            libraryPassages(HybridSearch.search(query, selected, states, filters), snippets.keys, limit)
+        } else {
+            HybridSearch.search(query, selected, states, filters, limit)
+        }
         afterRanking()
         val keys = fused.map { result ->
             val noteId = result.id.recordingId
@@ -291,6 +298,21 @@ class PassageSearch(
             )
         }
         return Attempt(hits, hits.size == fused.size)
+    }
+
+    private fun libraryPassages(
+        ranked: List<FusedPassage>,
+        lexical: Set<PassageId>,
+        limit: Int,
+    ): List<FusedPassage> {
+        val seen = HashSet<String>()
+        val seenLexical = HashSet<String>()
+        return ranked.asSequence().filter { hit ->
+            val recording = hit.id.recordingId
+            val first = seen.add(recording)
+            val firstLexical = hit.id in lexical && seenLexical.add(recording)
+            first || firstLexical
+        }.take(limit).toList()
     }
 
     private fun lexicalCandidates(

@@ -187,6 +187,7 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
         val hits = try {
             catalogue.passages.searchPassages(
                 query,
+                limit = Int.MAX_VALUE,
                 libraryRelevance = true,
                 guard = InferenceGuard(graph::mayEmbed),
                 zone = zone,
@@ -209,7 +210,7 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
     }
 
     private fun mergeResults(lexical: List<SearchRow>, hits: List<PassageHit>): List<SearchRow> {
-        val wordHits = hits.filter { it.snippet != null }.distinctBy { it.recordingId }
+        val wordHits = hits.filter { it.snippet != null }
         val existing = lexical.associateBy { it.row.id }
         val ranked = wordHits.map { hit ->
             val row = hit.libraryRow
