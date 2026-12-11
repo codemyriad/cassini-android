@@ -193,6 +193,11 @@ if [ -n "$platform_opus" ]; then expectation=(--arg "expectPlatformOpus=$platfor
 ./scripts/device-smoke.sh --sample fleurs --annotation CiSmoke "${expectation[@]}" \
     | tee .tools/emulator-results/instrumentation.txt
 
+if [ "$TEST_API" = 35 ]; then
+    ./scripts/device-smoke.sh --class io.codemyriad.cassini.EmbeddingProbeTest \
+        | tee .tools/emulator-results/embedding-probe.txt
+fi
+
 if $data_tests; then
     data_apks=(.tools/ci-data-tests/**/*.apk)
     test "${#data_apks[@]}" -eq 1
