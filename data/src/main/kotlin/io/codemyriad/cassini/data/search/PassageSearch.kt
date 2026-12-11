@@ -6,7 +6,9 @@ import io.codemyriad.cassini.core.library.SearchQuery
 import io.codemyriad.cassini.core.library.VariantKind
 import io.codemyriad.cassini.core.search.EmbedKey
 import io.codemyriad.cassini.core.search.EmbeddingRecipe
+import io.codemyriad.cassini.core.search.FusedPassage
 import io.codemyriad.cassini.core.search.HybridSearch
+import io.codemyriad.cassini.core.search.LibraryRelevance
 import io.codemyriad.cassini.core.search.PassageChunker
 import io.codemyriad.cassini.core.search.PassageFilters
 import io.codemyriad.cassini.core.search.PassageId
@@ -17,6 +19,7 @@ import io.codemyriad.cassini.core.search.RrfScore
 import io.codemyriad.cassini.core.search.ScoredPassage
 import io.codemyriad.cassini.core.search.SpeakerRef
 import io.codemyriad.cassini.data.db.CacheDao
+import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.db.NoteDao
 import io.codemyriad.cassini.data.db.PassageSourceRow
 import io.codemyriad.cassini.data.db.VariantEntity
@@ -49,6 +52,9 @@ interface PassageEmbedder {
     @WorkerThread
     fun embed(inputIds: LongArray): FloatArray
 
+    /** A query can keep the session warm briefly for the next edit. */
+    fun embedQuery(inputIds: LongArray): FloatArray = embed(inputIds)
+
     /** Releases the inference session's memory, if open, so ASR or diarization can start. */
     fun release()
 }
@@ -59,10 +65,7 @@ fun interface PassageEmbedders {
     fun current(): PassageEmbedder?
 
     companion object {
-        /**
-         * No model. MODELS.md has no validated `embeddinggemma-2-text-q4` publication for iOS and Android yet, so
-         * the app serves lexical passage search until the catalog pins its revision and hashes.
-         */
+        /** Lexical-only search without an installed bundle. */
         val NONE = PassageEmbedders { null }
     }
 }
@@ -81,6 +84,7 @@ fun interface InferenceGuard {
 
 /** One result of [PassageSearch.searchPassages]. */
 data class PassageHit(
+    val libraryRow: LibraryRow,
     val recordingId: String,
     val ordinal: Int,
     val score: RrfScore,
@@ -95,6 +99,8 @@ data class PassageHit(
     val startMs: Long,
     val endMs: Long,
     val text: String,
+    val snippet: String? = null,
+    val cosine: Double? = null,
 )
 
 /**
@@ -120,10 +126,19 @@ class PassageSearch(
     /** How a [refresh] ended. */
     enum class Refresh { DONE, SUSPENDED }
 
+    val generation: Long get() = index.generation
+
     private val refreshing = Mutex()
 
     /** Inference is serialized: one session, batch size one, shared by indexing and queries. */
     private val inference = Any()
+
+    private data class QueryCode(val text: String, val revision: String, val codes: ByteArray)
+
+    private data class DenseQuery(val codes: ByteArray, val revision: String, val minimum: Double?)
+
+    // Successful queries can be reranked during a speech job without opening the inference session.
+    private var cachedQuery: QueryCode? = null
 
     /** What a note's speaker resolution depends on: its document version, source variant and selected variant. */
     private data class Resolution(val signature: String?, val root: String, val selected: String)
@@ -145,7 +160,20 @@ class PassageSearch(
             val variants = cache.liveVariants().groupBy { it.noteId }
             val embedder = embedders.current()
             val revision = embedder?.modelRevision ?: NO_MODEL
-            val tokens = embedder?.let { EmbeddingRecipe.passageTokens(it.tokenizer) } ?: PassageTokens.WORDS_ONLY
+            val tokens = if (embedder == null) {
+                PassageTokens.WORDS_ONLY
+            } else {
+                if (!guard.mayInfer()) {
+                    synchronized(inference) { embedder.release() }
+                    return@withContext Refresh.SUSPENDED
+                }
+                val context = currentCoroutineContext()
+                val prompted = EmbeddingRecipe.passageTokens(embedder.tokenizer)
+                PassageTokens { text ->
+                    context.ensureActive()
+                    prompted.count(text)
+                }
+            }
             val published = index.published()
             val current = ArrayList<Pair<String, String>>()
             for (source in sources) {
@@ -153,7 +181,12 @@ class PassageSearch(
                 val key = publish(source, variants[source.row.id].orEmpty(), published[source.row.id], revision, tokens)
                 if (key != null) current += source.row.id to key
             }
-            if (embedder == null) Refresh.DONE else embed(embedder, current, guard)
+            if (embedder == null) return@withContext Refresh.DONE
+            try {
+                embed(embedder, current, guard)
+            } finally {
+                synchronized(inference) { embedder.release() }
+            }
         }
     }
 
@@ -161,6 +194,7 @@ class PassageSearch(
      * `search_passages`: the passages for [query] (ASCII-trimmed; empty gives no rows), filtered **before** ranking
      * by [speaker] (a current speaker of one recording), the inclusive local recorded dates [dateFrom]..[dateTo]
      * (a recording without a date fails a date filter) and [recordingId], best first. [limit] applies after fusion.
+     * With [libraryRelevance], keep each recording’s best passage and best word match before applying [limit].
      * Dense candidates join when [guard] allows inference and a verified model is installed.
      */
     @Suppress("LongParameterList") // the shared search_passages signature plus the limit, guard and zone
@@ -173,17 +207,22 @@ class PassageSearch(
         limit: Int = DEFAULT_LIMIT,
         guard: InferenceGuard = InferenceGuard.ALWAYS,
         zone: ZoneId = ZoneId.systemDefault(),
+        libraryRelevance: Boolean = false,
+        eligible: (LibraryRow, String) -> Boolean = { _, _ -> true },
     ): List<PassageHit> = withContext(io) {
         val trimmed = PassageChunker.trimAscii(query)
         val filters = PassageFilters(speaker, dateFrom, dateTo, recordingId)
         if (trimmed.isEmpty() || HybridSearch.reversed(filters)) return@withContext emptyList()
-        val code = if (guard.mayInfer()) queryCode(trimmed) else null
+        val code = queryCode(trimmed, guard)?.let {
+            val minimum = if (libraryRelevance) LibraryRelevance.minimumForQuery(it.codes) else null
+            DenseQuery(it.codes, it.revision, minimum)
+        }
         // A refresh that replaces a ranked generation before its rows are read voids the attempt: rank again.
         repeat(ATTEMPTS - 1) {
-            val attempt = rank(trimmed, filters, limit, code, zone)
+            val attempt = rank(trimmed, filters, limit, code, zone, libraryRelevance, eligible)
             if (attempt.consistent) return@withContext attempt.hits
         }
-        rank(trimmed, filters, limit, code, zone).hits
+        rank(trimmed, filters, limit, code, zone, libraryRelevance, eligible).hits
     }
 
     /** One ranking over one validated view of the index; [consistent] is false when a ranked row was replaced. */
@@ -192,12 +231,15 @@ class PassageSearch(
     /** Called between ranking and reading the ranked rows; tests use it to interleave a refresh. */
     internal var afterRanking: suspend () -> Unit = {}
 
+    @Suppress("LongParameterList") // The ranking inputs and the Library’s extra visibility filters.
     private suspend fun rank(
         query: String,
         filters: PassageFilters,
         limit: Int,
-        code: Pair<ByteArray, String>?,
+        code: DenseQuery?,
         zone: ZoneId,
+        libraryRelevance: Boolean,
+        eligible: (LibraryRow, String) -> Boolean,
     ): Attempt {
         val sources = notes.passageSources().associateBy { it.row.id }
         val variants = cache.liveVariants().groupBy { it.noteId }
@@ -222,17 +264,15 @@ class PassageSearch(
             }
         }
         // Every candidate belongs to the validated generation of its recording: its key is carried to the rows.
-        val candidates = HashMap<PassageId, ScoredPassage>()
-        SearchQuery.fts(query)?.let(index::lexical)?.forEach { hit ->
-            if (hit.embedKey == fresh[hit.noteId]?.embedKey) {
-                val id = PassageId(hit.noteId, hit.ordinal)
-                candidates[id] = ScoredPassage(id, hit.speaker, hit.score, null)
-            }
+        val snippets = HashMap<PassageId, String>()
+        val candidates = lexicalCandidates(query, fresh, snippets)
+        if (code != null) addDense(code, fresh, states, filters, candidates)
+        val selected = eligibleCandidates(candidates.values, sources, states, eligible)
+        val fused = if (libraryRelevance) {
+            libraryPassages(HybridSearch.search(query, selected, states, filters), snippets.keys, limit)
+        } else {
+            HybridSearch.search(query, selected, states, filters, limit)
         }
-        code?.let { dense(it, fresh, states, filters) }?.forEach { (id, speaker, cosine) ->
-            candidates[id] = candidates[id]?.copy(dense = cosine) ?: ScoredPassage(id, speaker, null, cosine)
-        }
-        val fused = HybridSearch.search(query, candidates.values.toList(), states, filters, limit)
         afterRanking()
         val keys = fused.map { result ->
             val noteId = result.id.recordingId
@@ -242,6 +282,7 @@ class PassageSearch(
         val hits = fused.zip(keys).mapNotNull { (result, key) ->
             val row = rows[key] ?: return@mapNotNull null
             PassageHit(
+                libraryRow = sources.getValue(row.noteId).row,
                 recordingId = row.noteId,
                 ordinal = row.ordinal,
                 score = result.score,
@@ -252,9 +293,42 @@ class PassageSearch(
                 startMs = row.startMs,
                 endMs = row.endMs,
                 text = row.text,
+                snippet = snippets[result.id],
+                cosine = candidates.getValue(result.id).dense,
             )
         }
         return Attempt(hits, hits.size == fused.size)
+    }
+
+    private fun libraryPassages(
+        ranked: List<FusedPassage>,
+        lexical: Set<PassageId>,
+        limit: Int,
+    ): List<FusedPassage> {
+        val seen = HashSet<String>()
+        val seenLexical = HashSet<String>()
+        return ranked.asSequence().filter { hit ->
+            val recording = hit.id.recordingId
+            val first = seen.add(recording)
+            val firstLexical = hit.id in lexical && seenLexical.add(recording)
+            first || firstLexical
+        }.take(limit).toList()
+    }
+
+    private fun lexicalCandidates(
+        query: String,
+        fresh: Map<String, PassageIndex.Published>,
+        snippets: MutableMap<PassageId, String>,
+    ): HashMap<PassageId, ScoredPassage> {
+        val candidates = HashMap<PassageId, ScoredPassage>()
+        SearchQuery.fts(query)?.let(index::lexical)?.forEach { hit ->
+            if (hit.embedKey == fresh[hit.noteId]?.embedKey) {
+                val id = PassageId(hit.noteId, hit.ordinal)
+                snippets[id] = hit.snippet
+                candidates[id] = ScoredPassage(id, hit.speaker, hit.score, null)
+            }
+        }
+        return candidates
     }
 
     /**
@@ -282,43 +356,64 @@ class PassageSearch(
         return digest == generation.payloadSha256
     }
 
-    private data class DenseHit(val id: PassageId, val speaker: String, val cosine: Double)
+    private fun eligibleCandidates(
+        candidates: Collection<ScoredPassage>,
+        sources: Map<String, PassageSourceRow>,
+        states: Map<String, RecordingState>,
+        eligible: (LibraryRow, String) -> Boolean,
+    ): List<ScoredPassage> = candidates.filter { passage ->
+        val id = passage.id.recordingId
+        eligible(sources.getValue(id).row, states.getValue(id).resolve(passage.speaker))
+    }
 
     /** Brute-force cosine of the query codes against the eligible codes of the current model. */
-    private fun dense(
-        query: Pair<ByteArray, String>,
+    private fun addDense(
+        query: DenseQuery,
         fresh: Map<String, PassageIndex.Published>,
         states: Map<String, RecordingState>,
         filters: PassageFilters,
-    ): List<DenseHit> {
-        val (code, revision) = query
+        candidates: MutableMap<PassageId, ScoredPassage>,
+    ) {
+        val (code, revision, minimum) = query
         // Codes of a generation built by another model or transcript, or of another generation than the validated
         // one, are never compared.
         val keys = fresh.filterValues { it.embedKey == EmbedKey.of(it.payloadSha256, revision) }
             .mapValues { it.value.embedKey }
         val snapshot = index.denseSnapshot()
-        val out = ArrayList<DenseHit>()
         for (i in 0 until snapshot.size) {
             val noteId = snapshot.noteIds[i]
             val id = PassageId(noteId, snapshot.ordinals[i])
             val current = snapshot.embedKeys[i] == keys[noteId]
             if (current && HybridSearch.eligible(ScoredPassage(id, snapshot.speakers[i], null, 0.0), states[noteId], filters)) {
                 val offset = i * EmbeddingRecipe.DIMENSIONS
-                out += DenseHit(id, snapshot.speakers[i], EmbeddingRecipe.cosine(code, snapshot.codes, offset, snapshot.norms[i]))
+                val norm = snapshot.norms[i]
+                val cosine = EmbeddingRecipe.cosine(code, snapshot.codes, offset, norm)
+                val wordHit = candidates[id]
+                if (wordHit != null || minimum == null || LibraryRelevance.accepts(cosine, minimum, snapshot.codes, offset, norm)) {
+                    candidates[id] = wordHit?.copy(dense = cosine) ?: ScoredPassage(id, snapshot.speakers[i], null, cosine)
+                }
             }
         }
-        return out
     }
 
     /**
      * The query's codes and the model revision that produced them; null without a model, for an over-budget query
      * (lexical search alone) or a rejected output.
      */
-    private fun queryCode(query: String): Pair<ByteArray, String>? = synchronized(inference) {
-        val prompt = EmbeddingRecipe.queryPrompt(query)
-        embedders.current()?.let { model ->
-            val ids = prompt?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
-            ids?.let { EmbeddingRecipe.quantize(model.embed(it)) }?.let { it to model.modelRevision }
+    private fun queryCode(query: String, guard: InferenceGuard): QueryCode? {
+        val model = embedders.current() ?: return null
+        return synchronized(inference) {
+            val cached = cachedQuery?.takeIf { it.text == query && it.revision == model.modelRevision }
+            when {
+                cached != null -> cached
+                guard.mayInfer() -> {
+                    val ids = EmbeddingRecipe.queryPrompt(query)?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
+                    ids?.let(model::embedQuery)?.let(EmbeddingRecipe::quantize)?.let { codes ->
+                        QueryCode(query, model.modelRevision, codes).also { cachedQuery = it }
+                    }
+                }
+                else -> null
+            }
         }
     }
 
@@ -376,7 +471,6 @@ class PassageSearch(
             for ((ordinal, text) in passages) {
                 currentCoroutineContext().ensureActive()
                 if (!guard.mayInfer()) {
-                    synchronized(inference) { embedder.release() }
                     return Refresh.SUSPENDED
                 }
                 val prompt = EmbeddingRecipe.passagePrompt(text)

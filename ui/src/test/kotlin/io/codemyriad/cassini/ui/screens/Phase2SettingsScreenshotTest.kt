@@ -6,6 +6,7 @@ import io.codemyriad.cassini.ui.fixtures.BoardFixtures
 import io.codemyriad.cassini.ui.format.ModelPartUi
 import io.codemyriad.cassini.ui.settings.BackupSettingsUi
 import io.codemyriad.cassini.ui.settings.ModelStatusUi
+import io.codemyriad.cassini.ui.settings.SemanticModelUi
 import io.codemyriad.cassini.ui.settings.SettingsExtraRow
 import io.codemyriad.cassini.ui.settings.SettingsPage
 import io.codemyriad.cassini.ui.settings.SettingsScreen
@@ -65,6 +66,7 @@ class Phase2SettingsScreenshotTest : BoardTest() {
 
 /** The Settings state of the D103 boards, shared by the English and Italian evidence. */
 internal fun phase2SettingsState(page: SettingsPage) = BoardFixtures.settings.copy(
+    semanticModel = SemanticModelUi(ModelStatusUi.NotDownloaded, 288733465),
     models = BoardFixtures.settings.models.map { row ->
         if (page == SettingsPage.TRANSCRIPTION && row.part == ModelPartUi.SPEECH) {
             row.copy(status = ModelStatusUi.NotDownloaded)

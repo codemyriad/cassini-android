@@ -78,7 +78,7 @@ class LicenseTexts(private val read: (String) -> String, private val list: (Stri
      * with its URL on the model host, part by part.
      */
     private fun downloads(): List<String> = listOf(ModelCatalog.DIST_MANIFEST_URL) +
-        (ModelPart.entries.flatMap { part -> part.models } + ModelCatalog.COHERE_NANO).map { model ->
+        (ModelPart.entries.flatMap { part -> part.models } + listOf(ModelCatalog.COHERE_NANO, ModelCatalog.SEMANTIC_SEARCH)).map { model ->
             val files = model.artifacts.mapNotNull { it.download }.map { "${it.name}\n${it.url}" }
             (listOf("${model.id} ${model.sourceSha256}") + files).joinToString("\n")
         }

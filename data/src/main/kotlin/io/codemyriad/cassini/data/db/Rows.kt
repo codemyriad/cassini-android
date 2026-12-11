@@ -88,7 +88,10 @@ data class SearchRow(
     @ColumnInfo(name = "document_signature") val documentSignature: String? = null,
     @Relation(parentColumn = "id", entityColumn = "note_id")
     val speakers: List<SpeakerEntity> = emptyList(),
-)
+) {
+    /** Keeps fused passage order and allows a plain excerpt for a dense-only hit. */
+    @androidx.room.Ignore var passage: Boolean = false
+}
 
 /** A live note as D119 passage search reads it: its Library row and the document version its cache came from. */
 data class PassageSourceRow(

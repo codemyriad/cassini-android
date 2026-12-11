@@ -26,6 +26,7 @@ android {
                 // (a resumed checkpoint primes a fresh encoder and continues the same stream), so
                 // libopus always gets the Release flags (-O3 -DNDEBUG) of the old hand-run build.
                 arguments += listOf(
+                    "-DSENTENCEPIECE_SOURCE=${rootDir.resolve(".tools/sentencepiece/source").absolutePath}",
                     "-DOPUS_SOURCE=${opusSource.absolutePath}",
                     // Optional: the arm64 Cohere Transcribe 2 Nano runtime is built only when this source exists.
                     "-DTRANSCRIBE_SOURCE=${rootDir.resolve(".tools/transcribe/source").absolutePath}",

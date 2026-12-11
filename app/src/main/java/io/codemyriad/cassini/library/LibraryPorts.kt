@@ -2,31 +2,41 @@ package io.codemyriad.cassini.library
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.core.net.toUri
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.BuildConfig
+import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.JobKind
 import io.codemyriad.cassini.core.library.SearchFilters
+import io.codemyriad.cassini.core.library.SearchQuery
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.db.NoteDetails
 import io.codemyriad.cassini.data.db.SearchRow
 import io.codemyriad.cassini.data.models.ModelStatus
 import io.codemyriad.cassini.data.notes.RenameOutcome
+import io.codemyriad.cassini.data.notes.recordingTime
+import io.codemyriad.cassini.data.search.InferenceGuard
+import io.codemyriad.cassini.data.search.PassageHit
 import io.codemyriad.cassini.notices.NoticeFacts
 import io.codemyriad.cassini.notices.TrashedNote
 import io.codemyriad.cassini.processing.ProcessingState
 import io.codemyriad.cassini.processing.TranscribeOutcome
 import io.codemyriad.cassini.recording.RecordingState
 import io.codemyriad.cassini.ui.banner.BannerKind
+import io.codemyriad.cassini.ui.settings.ModelStatusUi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
@@ -137,8 +147,83 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
 
     override fun library(): Flow<List<LibraryRow>> = flow { emitAll(graph.awaitCatalogue().notes.library()) }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun search(query: String, filters: SearchFilters, zone: ZoneId, today: LocalDate): Flow<List<SearchRow>> =
-        flow { emitAll(graph.awaitCatalogue().notes.search(query, filters, zone, today)) }
+        flow {
+            val catalogue = graph.awaitCatalogue()
+            val lexical = catalogue.notes.search(query, filters, zone, today)
+            val installed = graph.semantic.status.map { it.status == ModelStatusUi.Ready }.distinctUntilChanged()
+            var merged = false
+            emitAll(
+                combine(lexical, installed, graph.passageUpdates) { rows, ready, _ -> rows to ready }
+                    .transformLatest { (rows, ready) ->
+                        val searchPassages = ready && query.isNotBlank()
+                        if (!searchPassages) merged = false
+                        if (!merged && (rows.isNotEmpty() || !searchPassages)) emit(rows)
+                        if (searchPassages) {
+                            val fused = withContext(graph.dispatchers.io) {
+                                passageResults(rows, query, filters, zone, today)
+                            }
+                            emit(fused)
+                            merged = true
+                        }
+                    },
+            )
+        }
+
+    private suspend fun passageResults(
+        lexical: List<SearchRow>,
+        query: String,
+        filters: SearchFilters,
+        zone: ZoneId,
+        today: LocalDate,
+    ): List<SearchRow> {
+        val catalogue = graph.awaitCatalogue()
+        val dao = catalogue.database.notes()
+        val speakers = filters.speaker?.let { name ->
+            dao.liveSearchSpeakers().filter { !it.isPlaceholder && it.label.equals(name, ignoreCase = true) }
+                .mapTo(HashSet()) { it.noteId to it.speakerId }
+        }
+        val hits = try {
+            catalogue.passages.searchPassages(
+                query,
+                limit = Int.MAX_VALUE,
+                libraryRelevance = true,
+                guard = InferenceGuard(graph::mayEmbed),
+                zone = zone,
+            ) { row, speaker ->
+                filters.includes(row.recordingTime()?.day(zone), row.origin, row.starred, today) &&
+                    (speakers == null || row.id to speaker in speakers)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: IllegalStateException) {
+            Log.w("PassageSearch", "Passage search unavailable", error)
+            // A speech job or a removal can claim the model between the guard and inference.
+            emptyList()
+        } catch (_: UserFacingException) {
+            graph.semantic.refresh()
+            emptyList()
+        }
+        if (hits.isEmpty() || graph.semantic.status.value.status != ModelStatusUi.Ready) return lexical
+        return mergeResults(lexical, hits)
+    }
+
+    private fun mergeResults(lexical: List<SearchRow>, hits: List<PassageHit>): List<SearchRow> {
+        val wordHits = hits.filter { it.snippet != null }
+        val existing = lexical.associateBy { it.row.id }
+        val ranked = wordHits.map { hit ->
+            val row = hit.libraryRow
+            val match = existing[row.id]
+            val snippet = match?.snippet?.takeIf { SearchQuery.MATCH_START in it } ?: requireNotNull(hit.snippet)
+            SearchRow(row, snippet, match?.titleSnippet ?: row.title).also { it.passage = true }
+        }
+        val shown = ranked.mapTo(HashSet()) { it.row.id }
+        val otherWords = lexical.filter { shown.add(it.row.id) }
+        val semantic = hits.filter { shown.add(it.recordingId) }
+            .map { SearchRow(it.libraryRow, it.text, it.libraryRow.title).apply { passage = true } }
+        return ranked + otherWords + semantic
+    }
 
     override fun namedSpeakers(): Flow<List<String>> = flow { emitAll(graph.awaitCatalogue().notes.namedSpeakers()) }
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from cassini-ux 60978f5ad0039207196f04ee837d083ea69ea6bf; do not edit. -->
+<resources>
+    <string name="ui_semantic_name">Semantic search</string>
+    <string name="ui_semantic_description">Find passages by meaning, on your device.</string>
+    <string name="ui_semantic_download_failed">Couldn’t download the search model. Search by words still works.</string>
+    <string name="ui_semantic_download_offline">No connection. Connect to the internet and try again. Search by words still works.</string>
+    <string name="ui_semantic_download_timed_out">The download timed out. Try again. Search by words still works.</string>
+    <string name="ui_semantic_download_no_space">There isn’t enough free space to download the search model. Free some space and try again.</string>
+    <string name="ui_semantic_remove_failed">Couldn’t remove the search model. Try again.</string>
+</resources>

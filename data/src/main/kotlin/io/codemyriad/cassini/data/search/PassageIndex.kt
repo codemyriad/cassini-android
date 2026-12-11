@@ -32,7 +32,8 @@ class PassageIndex(private val file: File) : Closeable {
     private var database: SQLiteDatabase? = null
 
     /** Bumped on every publish or eviction; the dense snapshot is reloaded when it changes. */
-    private var generation = 0L
+    @Volatile internal var generation = 0L
+        private set
     private var dense: DenseSnapshot? = null
     private var loadedAt = -1L
 
@@ -55,6 +56,7 @@ class PassageIndex(private val file: File) : Closeable {
         val speaker: String,
         val embedKey: String,
         val score: Double,
+        val snippet: String,
     )
 
     /** One passage of one published generation: a refresh that replaces the generation retires the key. */
@@ -252,7 +254,8 @@ class PassageIndex(private val file: File) : Closeable {
     @Synchronized
     fun lexical(match: String): List<LexicalHit> = guarded { db ->
         db.rawQuery(
-            "SELECT p.note_id, p.ordinal, p.speaker, r.embed_key, matchinfo(passage_fts, 'pcnalx') FROM passage_fts " +
+            "SELECT p.note_id, p.ordinal, p.speaker, r.embed_key, matchinfo(passage_fts, 'pcnalx'), " +
+                "snippet(passage_fts, char(2), char(3), '…', 0, 15) FROM passage_fts " +
                 "JOIN passages p ON p.rowid = passage_fts.docid JOIN recordings r ON r.note_id = p.note_id " +
                 "WHERE passage_fts MATCH ?",
             arrayOf(match),
@@ -265,6 +268,7 @@ class PassageIndex(private val file: File) : Closeable {
                         speaker = cursor.getString(2),
                         embedKey = cursor.getString(3),
                         score = bm25(cursor.getBlob(4)),
+                        snippet = cursor.getString(5),
                     )
                     add(hit)
                 }

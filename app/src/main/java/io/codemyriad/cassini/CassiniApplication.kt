@@ -11,6 +11,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.processing.NotificationChannels
 import io.codemyriad.cassini.whistle.WhistleProtocol
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -67,8 +68,11 @@ class CassiniApplication : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
-                    owner.lifecycle.removeObserver(this)
                     graph
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    graph.appScope.launch { graph.yieldEmbeddingSession() }
                 }
             },
         )

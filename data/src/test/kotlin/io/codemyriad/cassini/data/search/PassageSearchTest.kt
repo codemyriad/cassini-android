@@ -91,6 +91,7 @@ class PassageSearchTest {
         val hit = hits.single()
         assertEquals("a" to 0, hit.recordingId to hit.ordinal)
         assertEquals("the delivery slips", hit.text)
+        assertEquals("the \u0002delivery\u0003 slips", hit.snippet)
         assertEquals(listOf(0, 1, 2), hit.positions)
         assertEquals(listOf(0), hit.turnIds)
         assertEquals("S1", hit.speaker)
@@ -98,6 +99,19 @@ class PassageSearchTest {
         // The returning speaker starts another turn: a passage of its own with its own first index.
         assertEquals(listOf(4), query("budget").single().turnIds)
         assertTrue(query(" \t").isEmpty())
+    }
+
+    @Test fun passageSnippetStartsNearALateAccentInsensitivePrefixMatch() {
+        val row = note("long")
+        val text = "opening " + "filler ".repeat(58) + "café " + "closing ".repeat(20).trimEnd()
+        insert(row, cache(row, listOf("v1" to words("S1" to text))))
+        refresh()
+        val hit = query("caf").single()
+        val excerpt = requireNotNull(hit.snippet)
+        assertTrue(hit.text.startsWith("opening "))
+        assertTrue(excerpt.startsWith("…"))
+        assertTrue("\u0002café\u0003" in excerpt)
+        assertFalse("opening" in excerpt)
     }
 
     @Test fun mergeAndUndoTakeEffectOnTheNextQueryWithoutReindexing() {
@@ -256,9 +270,9 @@ class PassageSearchTest {
         // Lexical and dense agree on "lunch": 1/61 + 1/61.
         assertEquals("2/61", query("lunch").first().score.toString())
 
-        // Inference suspended (ASR, memory pressure, heat): lexical candidates remain.
+        // Suspension can reuse the cached query code. A different query needs inference.
         mayInfer = false
-        assertEquals(listOf("1/61"), query("lunch").map { it.score.toString() })
+        assertEquals("2/61", query("lunch").first().score.toString())
         assertTrue(query("car").isEmpty())
 
         // A new model revision: until its generation is published, its codes are never compared with older ones.
@@ -267,6 +281,28 @@ class PassageSearchTest {
         assertTrue(query("car").isEmpty())
         refresh()
         assertEquals(2, query("car").size)
+    }
+
+    @Test fun suspendedInstallKeepsLexicalSearchUntilTheModelCanOpen() {
+        val row = note("a")
+        insert(row, cache(row, listOf("v1" to words("S1" to "the automobile broke"))))
+        refresh()
+        val lexicalGeneration = search.generation
+        val fake = FakeModel("rev-1")
+        model = fake
+        mayInfer = false
+        assertEquals(PassageSearch.Refresh.SUSPENDED, refresh())
+        assertEquals(lexicalGeneration, search.generation)
+        assertEquals(1, fake.released)
+        assertEquals("a", query("automobile").single().libraryRow.id)
+        assertTrue(query("car").isEmpty())
+        mayInfer = true
+        assertEquals(PassageSearch.Refresh.DONE, refresh())
+        val denseGeneration = search.generation
+        assertTrue(denseGeneration > lexicalGeneration)
+        refresh()
+        assertEquals(denseGeneration, search.generation)
+        assertEquals("a", query("car").single().libraryRow.id)
     }
 
     @Test fun indexingSuspendsAndReleasesTheSessionWhenTheGuardCloses() {
@@ -279,6 +315,7 @@ class PassageSearchTest {
         assertFalse(index.published().getValue("a").vectorsComplete)
         mayInfer = true
         assertEquals(PassageSearch.Refresh.DONE, refresh())
+        assertEquals(2, fake.released)
         assertTrue(index.published().getValue("a").vectorsComplete)
     }
 

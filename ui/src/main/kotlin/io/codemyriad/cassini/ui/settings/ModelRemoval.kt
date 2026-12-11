@@ -36,11 +36,16 @@ internal fun modelName(part: ModelPartUi): String =
  */
 @Composable
 internal fun ModelOptions(part: ModelPartUi, onEvent: (SettingsEvent) -> Unit, modifier: Modifier = Modifier) {
+    ModelOptions(modelName(part), { onEvent(SettingsEvent.RemoveModel(part)) }, modifier)
+}
+
+@Composable
+internal fun ModelOptions(name: String, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(modifier) {
         IconButton44(
             glyph = Glyph.MoreSmall,
-            contentDescription = stringResource(R.string.ui_voices_options, modelName(part)),
+            contentDescription = stringResource(R.string.ui_voices_options, name),
             onClick = { open = true },
             iconSize = 20.dp,
             stroke = 0f,
@@ -51,7 +56,7 @@ internal fun ModelOptions(part: ModelPartUi, onEvent: (SettingsEvent) -> Unit, m
                 text = stringResource(R.string.ui_models_remove),
                 onClick = {
                     open = false
-                    onEvent(SettingsEvent.RemoveModel(part))
+                    onRemove()
                 },
             )
         }
@@ -74,9 +79,12 @@ internal fun RemoveModelDialog(row: ModelRowUi, onEvent: (SettingsEvent) -> Unit
 
 /** The copy of confirmation 6 for [row]; `{size}` is the row's manifest size (HARMONY §12). */
 @Composable
-fun removeModelSpec(row: ModelRowUi): ConfirmSpec = ConfirmSpec(
-    title = stringResource(R.string.ui_models_remove_title, modelName(row.part)),
-    body = stringResource(R.string.ui_models_remove_body, Sizes.megabytes(row.bytes)),
+fun removeModelSpec(row: ModelRowUi): ConfirmSpec = removeModelSpec(modelName(row.part), row.bytes)
+
+@Composable
+internal fun removeModelSpec(name: String, bytes: Long): ConfirmSpec = ConfirmSpec(
+    title = stringResource(R.string.ui_models_remove_title, name),
+    body = stringResource(R.string.ui_models_remove_body, Sizes.megabytes(bytes)),
     confirm = stringResource(R.string.ui_models_remove_primary),
     destructive = true,
 )

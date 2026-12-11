@@ -16,6 +16,7 @@ import io.codemyriad.cassini.notices.NoticeFacts
 import io.codemyriad.cassini.processing.CohereNanoStatus
 import io.codemyriad.cassini.ui.banner.BannerKind
 import io.codemyriad.cassini.ui.settings.LanguageChoice
+import io.codemyriad.cassini.ui.settings.SemanticModelUi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -91,6 +92,11 @@ interface SettingsPorts {
     val models: Flow<Map<ModelPart, ModelStatus>>
 
     /** The optional Cohere Transcribe 2 Nano download (D-1341); unavailable unless the phone can run it. */
+    val semanticModel: Flow<SemanticModelUi?> get() = flowOf(null)
+    fun downloadSemantic() {}
+    fun cancelSemantic() {}
+    fun removeSemantic() {}
+
     val cohereNano: Flow<CohereNanoStatus> get() = flowOf(CohereNanoStatus.Unavailable)
 
     /** Download on the Cohere Transcribe 2 Nano row: the press is the consent for this one model. */
@@ -170,6 +176,11 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
 
     override val models: Flow<Map<ModelPart, ModelStatus>> get() = graph.models.status
 
+    override val semanticModel get() = graph.semantic.status
+    override fun downloadSemantic() = graph.semantic.download()
+    override fun cancelSemantic() = graph.semantic.cancel()
+    override fun removeSemantic() = graph.semantic.remove()
+
     override val cohereNano: Flow<CohereNanoStatus> get() = graph.cohere.status
 
     override fun downloadCohereNano() {
@@ -179,6 +190,7 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
     override suspend fun refreshModels() {
         graph.models.refresh()
         graph.cohere.refresh()
+        graph.semantic.refresh()
     }
 
     override suspend fun removeModel(part: ModelPart) {

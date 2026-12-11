@@ -14,7 +14,7 @@ Cassini keeps your data in its private app storage (the `filesDir` directory of 
 - Voiceprints: a voiceprint is a list of numbers that Cassini calculates from the voice of one speaker. Cassini uses voiceprints to recognize the people that you name. Location: `voices/` only. The section "Voiceprints" gives the details.
 - Settings and state: your selected speech model, the pinned model of each queued transcription, your model download decisions and their times, the queue of transcriptions, the trash state of notes, the playback position, and some one-time notices. Location: `settings.preferences_pb` and `cassini.db`. On Android 13 and later, Android keeps the app language. On earlier versions, Cassini keeps the app language in a small file in its private storage.
 - Your Cassini recorder: the Bluetooth name and address of the bound recorder, its binding key in encrypted form, the "Auto sync" choice, the names and sizes of the recordings that Cassini copied from it with their notes and a hash of their first 4 KiB, and the result of the last sync. Location: `recorder/recorder.json` (if this file cannot be read, Cassini keeps it as `recorder/recorder.json.bad` and starts a new one). A download that stopped is in the cache (`recorder/`) until the next sync finishes it. The section "Your Cassini recorder" gives the details.
-- Models: the downloaded speech and speaker models. They contain no personal data. Location: `models/`. Cassini 0.3.0 kept them in `parakeet-ultra/`, `vad/` and `speaker-models/`. Later versions do not read these directories and do not delete them.
+- Models: the downloaded speech, speaker and semantic search models. They contain no personal data. Location: `models/`. Cassini 0.3.0 kept them in `parakeet-ultra/`, `vad/` and `speaker-models/`. Later versions do not read these directories and do not delete them.
 
 When you import a file, or open a file with Cassini from a different app, Cassini copies the file into its storage. The original file stays where it is.
 
@@ -55,6 +55,7 @@ Cassini downloads no model before you agree. The "Transcribe on this phone" scre
 Cassini downloads all models from one host, `dist.gocassini.com`, the model host of Cassini:
 
 - Speech recognition (Parakeet Ultra, INT8)
+- Optional semantic search (EmbeddingGemma 2, INT8), only when you push "Download" on its row under On-device models
 - Speech detection (Silero VAD)
 - Telling speakers apart (NVIDIA Nemotron-3-Diarization, INT8)
 - Recognising saved voices (3D-Speaker CAM++)

@@ -130,11 +130,15 @@ object LibraryMapping {
      * match; a title-only match highlights the title and shows no snippet (features.md section 1).
      */
     fun results(rows: List<SearchRow>, context: RowContext, now: Instant, zone: ZoneId): ImmutableList<NoteRowUi> =
-        ordered(rows, zone) { it.row }.map { result ->
+        (if (rows.any { it.passage }) rows else ordered(rows, zone) { it.row }).map { result ->
             // A title snippet that FTS cut (a very long title) is not shown; the plain title is, without ranges.
             val title = SearchQuery.highlights(result.titleSnippet)
                 .takeUnless { it.text.isEmpty() || it.leadingEllipsis || it.trailingEllipsis }
-            val snippet = result.snippet.takeIf { SearchQuery.MATCH_START in it }?.let(::highlighted)
+            val snippet = when {
+                SearchQuery.MATCH_START in result.snippet -> highlighted(result.snippet)
+                result.passage -> Highlighted(result.snippet)
+                else -> null
+            }
             val hit = Hit(
                 day = recordingDay(result.row.recordingTime(), now, zone),
                 title = title?.text,

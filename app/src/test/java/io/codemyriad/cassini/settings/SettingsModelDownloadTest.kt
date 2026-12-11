@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +20,7 @@ import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.CassiniApplication
 import io.codemyriad.cassini.GraphFactory
 import io.codemyriad.cassini.MainActivity
+import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
 import io.codemyriad.cassini.core.models.ModelPart
 import io.codemyriad.cassini.data.AppPaths
@@ -31,6 +33,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -92,6 +95,25 @@ class SettingsModelDownloadTest {
 
     @Test fun speakerRowDownloadsAndRetriesOnlyTheDiarizer() =
         downloadAndRetry(ModelPart.SPEAKERS, "Telling speakers apart")
+
+    @Test fun semanticRowRetriesAndRemovesOnlyTheSearchBundle() {
+        openSettings()
+        tapRow("Semantic search")
+        waitFor("Couldn’t download the search model. Search by words still works.")
+        completeDownload = true
+        tapRow("Semantic search")
+        val model = ModelCatalog.SEMANTIC_SEARCH
+        waitUntil("search bundle installed") {
+            rule.onAllNodes(hasContentDescription("Options for Semantic search")).fetchSemanticsNodes().isNotEmpty()
+        }
+        val options = rule.onNodeWithContentDescription("Options for Semantic search")
+        options.performScrollTo().performClick()
+        rule.onNodeWithText("Remove…").performClick()
+        assertTrue(model.ready(graph.paths.modelRoot))
+        rule.onNodeWithText("Remove").performClick()
+        waitUntil("search bundle removed") { !model.directory(graph.paths.modelRoot).exists() }
+        assertEquals(listOf(model.id, model.id), fetched.toList())
+    }
 
     @Test fun voicesRowDownloadsAndRetriesOnlyTheVoiceprintModel() =
         downloadAndRetry(ModelPart.VOICES, "Recognising saved voices")
