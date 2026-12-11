@@ -37,6 +37,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -135,12 +136,29 @@ class PassageLibraryTest {
     }
 
     @Test fun weakMeaningOnlyCandidateLeavesTheLibraryEmpty() = runBlocking {
+        // The pinned r2 passage and query codes score 0.689, above the absolute floor.
+        native.output = modelOutput(
+            "+AIL9/X/BAH+yvrs+gMBDAv6AvP99fcP9/cDB+9F+wP++RP78A4ID/UC+QD8Af34/AAECPwb8g7+/QsKBAH09Pv/DP4FBQ8LCQj2" +
+                "5PoK/vj8Df/9Av0FBfEPDxz9AP8VAQsM/wX5+RQD/fzzAP0TkfMH+38LBQ4N/h8MAP39+PL5BAr5/vkC8w8AFvj6Af8L6wL4Bwz+" +
+                "6fr+BBL8/gD0/fzx/Ab6Df4M/gTwBe4LAgb1/AUC7OMD9f0C9vTyCgb3/Qb8EgUGBgECBQoK8AX7DBH9EPz38vYI9hsIDPQJCAf7" +
+                "7BkA/AoF/vfxDwDdGv8BAQgN//vz/P4HBgQS//AI/w==",
+        )
         importDocument("Agenda", "schedule")
         graph.awaitCatalogue().passages.refresh()
-        native.output = { i -> if (i % 2 == 0) 1f else -1f }
+        native.output = modelOutput(
+            "CRYN+fcQCfwDzv0B8fAA+xgD/v338v/28QUV+fNFGvwB9xL9BP4K9wUC9wv8Cfv45wYI+/QT+//rDvAUE/74FPIJ/hH/Cxv9F/7x" +
+                "8PMJ9P4B/fT+8Qb/CuYJEhsQC/Dz8wYB/vv79wkUBvz8+O0KmAMI838LDBH78Rj48/UACPwACQEE9f4EBhz/Fwb6AvL9BRv09O4E" +
+                "9Qjx9wD5DP0ECvQSAAHy+QcC/Q/uBfEF+BD79/sK+gANCAIL++r1AuXy9+72/ggIAP39+AL9BwIIBQIKA/4J9AXv/iT1BAcTB/ny" +
+                "FRIP/BEDAAf6C/30FAoP9/UECQj18AsRCwT3AggFDQ==",
+        )
         val rows = GraphLibraryPorts(graph, context)
             .search("qzx", SearchFilters(), ZoneOffset.UTC, LocalDate.EPOCH).first()
         assertTrue(rows.isEmpty())
+    }
+
+    private fun modelOutput(encodedPrefix: String): (Int) -> Float {
+        val codes = Base64.getDecoder().decode(encodedPrefix)
+        return { i -> if (i < codes.size) codes[i].toFloat() else 0f }
     }
 
     private suspend fun importDocument(title: String, word: String): String {

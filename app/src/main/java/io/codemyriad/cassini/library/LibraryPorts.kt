@@ -187,6 +187,7 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
         val hits = try {
             catalogue.passages.searchPassages(
                 query,
+                libraryRelevance = true,
                 guard = InferenceGuard(graph::mayEmbed),
                 zone = zone,
             ) { row, speaker ->
@@ -218,7 +219,7 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
         }
         val shown = ranked.mapTo(HashSet()) { it.row.id }
         val otherWords = lexical.filter { shown.add(it.row.id) }
-        val semantic = hits.filter { (it.cosine ?: -1.0) >= LIBRARY_MIN_COSINE && shown.add(it.recordingId) }
+        val semantic = hits.filter { shown.add(it.recordingId) }
             .map { SearchRow(it.libraryRow, it.text, it.libraryRow.title).apply { passage = true } }
         return ranked + otherWords + semantic
     }
@@ -323,7 +324,6 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
     }
 
     private companion object {
-        const val LIBRARY_MIN_COSINE = 0.5
         const val SNACKBAR_MS = 10_000
     }
 }

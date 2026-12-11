@@ -4,6 +4,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelCheck
 import io.codemyriad.cassini.core.search.EmbeddingRecipe
+import io.codemyriad.cassini.core.search.LibraryRelevance
 import io.codemyriad.cassini.core.search.PromptTokenizer
 import io.codemyriad.cassini.engine.search.EmbeddingNative
 import io.codemyriad.cassini.test.NeedsModels
@@ -36,11 +37,37 @@ class EmbeddingProbeTest {
             val session = EmbeddingNative.openSession(model.path(root, "model_quantized.onnx"))
             try {
                 checkReferences(golden, tokenizer, session)
+                checkLibraryRetrieval(tokenizer, session)
             } finally {
                 EmbeddingNative.closeSession(session)
             }
         } finally {
             EmbeddingNative.closeTokenizer(processor)
+        }
+    }
+
+    private fun checkLibraryRetrieval(tokenizer: PromptTokenizer, session: Long) {
+        fun codes(prompt: String): ByteArray {
+            val ids = requireNotNull(EmbeddingRecipe.inputIds(tokenizer, prompt))
+            return requireNotNull(EmbeddingRecipe.quantize(EmbeddingNative.embed(session, ids)))
+        }
+
+        val schedule = codes(EmbeddingRecipe.passagePrompt("schedule"))
+        val train = codes(EmbeddingRecipe.passagePrompt("The train leaves the station."))
+        fun checkQuery(query: String, passage: ByteArray, expected: Boolean) {
+            val queryCode = codes(requireNotNull(EmbeddingRecipe.queryPrompt(query)))
+            val score = EmbeddingRecipe.cosine(queryCode, passage)
+            val minimum = LibraryRelevance.minimumForQuery(queryCode)
+            val norm = EmbeddingRecipe.squaredNorm(passage, 0)
+            val accepted = LibraryRelevance.accepts(score, minimum, passage, 0, norm)
+            assertEquals("$query (cosine $score)", expected, accepted)
+        }
+
+        checkQuery("timetable", schedule, true)
+        checkQuery("railway timetable", train, true)
+        for (query in listOf("qzx", "asdfghjkl", "dentist appointment toothache")) {
+            checkQuery(query, schedule, false)
+            checkQuery(query, train, false)
         }
     }
 

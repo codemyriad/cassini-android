@@ -7,6 +7,7 @@ import io.codemyriad.cassini.core.library.VariantKind
 import io.codemyriad.cassini.core.search.EmbedKey
 import io.codemyriad.cassini.core.search.EmbeddingRecipe
 import io.codemyriad.cassini.core.search.HybridSearch
+import io.codemyriad.cassini.core.search.LibraryRelevance
 import io.codemyriad.cassini.core.search.PassageChunker
 import io.codemyriad.cassini.core.search.PassageFilters
 import io.codemyriad.cassini.core.search.PassageId
@@ -133,6 +134,8 @@ class PassageSearch(
 
     private data class QueryCode(val text: String, val revision: String, val codes: ByteArray)
 
+    private data class DenseQuery(val codes: ByteArray, val revision: String, val minimum: Double?)
+
     // Successful queries can be reranked during a speech job without opening the inference session.
     private var cachedQuery: QueryCode? = null
 
@@ -202,12 +205,16 @@ class PassageSearch(
         limit: Int = DEFAULT_LIMIT,
         guard: InferenceGuard = InferenceGuard.ALWAYS,
         zone: ZoneId = ZoneId.systemDefault(),
+        libraryRelevance: Boolean = false,
         eligible: (LibraryRow, String) -> Boolean = { _, _ -> true },
     ): List<PassageHit> = withContext(io) {
         val trimmed = PassageChunker.trimAscii(query)
         val filters = PassageFilters(speaker, dateFrom, dateTo, recordingId)
         if (trimmed.isEmpty() || HybridSearch.reversed(filters)) return@withContext emptyList()
-        val code = queryCode(trimmed, guard)
+        val code = queryCode(trimmed, guard)?.let {
+            val minimum = if (libraryRelevance) LibraryRelevance.minimumForQuery(it.codes) else null
+            DenseQuery(it.codes, it.revision, minimum)
+        }
         // A refresh that replaces a ranked generation before its rows are read voids the attempt: rank again.
         repeat(ATTEMPTS - 1) {
             val attempt = rank(trimmed, filters, limit, code, zone, eligible)
@@ -227,7 +234,7 @@ class PassageSearch(
         query: String,
         filters: PassageFilters,
         limit: Int,
-        code: Pair<ByteArray, String>?,
+        code: DenseQuery?,
         zone: ZoneId,
         eligible: (LibraryRow, String) -> Boolean,
     ): Attempt {
@@ -256,9 +263,7 @@ class PassageSearch(
         // Every candidate belongs to the validated generation of its recording: its key is carried to the rows.
         val snippets = HashMap<PassageId, String>()
         val candidates = lexicalCandidates(query, fresh, snippets)
-        code?.let { dense(it, fresh, states, filters) }?.forEach { (id, speaker, cosine) ->
-            candidates[id] = candidates[id]?.copy(dense = cosine) ?: ScoredPassage(id, speaker, null, cosine)
-        }
+        if (code != null) addDense(code, fresh, states, filters, candidates)
         val selected = eligibleCandidates(candidates.values, sources, states, eligible)
         val fused = HybridSearch.search(query, selected, states, filters, limit)
         afterRanking()
@@ -339,49 +344,50 @@ class PassageSearch(
         eligible(sources.getValue(id).row, states.getValue(id).resolve(passage.speaker))
     }
 
-    private data class DenseHit(val id: PassageId, val speaker: String, val cosine: Double)
-
     /** Brute-force cosine of the query codes against the eligible codes of the current model. */
-    private fun dense(
-        query: Pair<ByteArray, String>,
+    private fun addDense(
+        query: DenseQuery,
         fresh: Map<String, PassageIndex.Published>,
         states: Map<String, RecordingState>,
         filters: PassageFilters,
-    ): List<DenseHit> {
-        val (code, revision) = query
+        candidates: MutableMap<PassageId, ScoredPassage>,
+    ) {
+        val (code, revision, minimum) = query
         // Codes of a generation built by another model or transcript, or of another generation than the validated
         // one, are never compared.
         val keys = fresh.filterValues { it.embedKey == EmbedKey.of(it.payloadSha256, revision) }
             .mapValues { it.value.embedKey }
         val snapshot = index.denseSnapshot()
-        val out = ArrayList<DenseHit>()
         for (i in 0 until snapshot.size) {
             val noteId = snapshot.noteIds[i]
             val id = PassageId(noteId, snapshot.ordinals[i])
             val current = snapshot.embedKeys[i] == keys[noteId]
             if (current && HybridSearch.eligible(ScoredPassage(id, snapshot.speakers[i], null, 0.0), states[noteId], filters)) {
                 val offset = i * EmbeddingRecipe.DIMENSIONS
-                out += DenseHit(id, snapshot.speakers[i], EmbeddingRecipe.cosine(code, snapshot.codes, offset, snapshot.norms[i]))
+                val norm = snapshot.norms[i]
+                val cosine = EmbeddingRecipe.cosine(code, snapshot.codes, offset, norm)
+                val wordHit = candidates[id]
+                if (wordHit != null || minimum == null || LibraryRelevance.accepts(cosine, minimum, snapshot.codes, offset, norm)) {
+                    candidates[id] = wordHit?.copy(dense = cosine) ?: ScoredPassage(id, snapshot.speakers[i], null, cosine)
+                }
             }
         }
-        return out
     }
 
     /**
      * The query's codes and the model revision that produced them; null without a model, for an over-budget query
      * (lexical search alone) or a rejected output.
      */
-    private fun queryCode(query: String, guard: InferenceGuard): Pair<ByteArray, String>? {
+    private fun queryCode(query: String, guard: InferenceGuard): QueryCode? {
         val model = embedders.current() ?: return null
         return synchronized(inference) {
             val cached = cachedQuery?.takeIf { it.text == query && it.revision == model.modelRevision }
             when {
-                cached != null -> cached.codes to cached.revision
+                cached != null -> cached
                 guard.mayInfer() -> {
                     val ids = EmbeddingRecipe.queryPrompt(query)?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
                     ids?.let(model::embedQuery)?.let(EmbeddingRecipe::quantize)?.let { codes ->
-                        cachedQuery = QueryCode(query, model.modelRevision, codes)
-                        codes to model.modelRevision
+                        QueryCode(query, model.modelRevision, codes).also { cachedQuery = it }
                     }
                 }
                 else -> null
