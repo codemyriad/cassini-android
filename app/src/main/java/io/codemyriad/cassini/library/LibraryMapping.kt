@@ -134,10 +134,10 @@ object LibraryMapping {
             // A title snippet that FTS cut (a very long title) is not shown; the plain title is, without ranges.
             val title = SearchQuery.highlights(result.titleSnippet)
                 .takeUnless { it.text.isEmpty() || it.leadingEllipsis || it.trailingEllipsis }
-            val snippet = if (result.passage) {
-                Highlighted(result.snippet)
-            } else {
-                result.snippet.takeIf { SearchQuery.MATCH_START in it }?.let(::highlighted)
+            val snippet = when {
+                SearchQuery.MATCH_START in result.snippet -> highlighted(result.snippet)
+                result.passage -> Highlighted(result.snippet)
+                else -> null
             }
             val hit = Hit(
                 day = recordingDay(result.row.recordingTime(), now, zone),

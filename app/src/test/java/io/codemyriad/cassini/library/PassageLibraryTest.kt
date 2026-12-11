@@ -1,0 +1,130 @@
+package io.codemyriad.cassini.library
+
+import android.content.Context
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.format.CassiniDocument
+import io.codemyriad.cassini.core.format.Transcript
+import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.library.SearchFilters
+import io.codemyriad.cassini.core.library.SearchQuery
+import io.codemyriad.cassini.core.models.ModelCatalog
+import io.codemyriad.cassini.core.models.ModelCheck
+import io.codemyriad.cassini.data.AppPaths
+import io.codemyriad.cassini.data.CassiniDispatchers
+import io.codemyriad.cassini.data.db.SearchRow
+import io.codemyriad.cassini.data.notes.ImportOutcome
+import io.codemyriad.cassini.search.TrackingEmbeddingRuntime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.io.RandomAccessFile
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+class PassageLibraryTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val native = TrackingEmbeddingRuntime()
+    private lateinit var graph: AppGraph
+
+    @Before fun setUp() {
+        val paths = AppPaths(folder.newFolder(), folder.newFolder(), modelRoot = folder.newFolder())
+        val model = ModelCatalog.SEMANTIC_SEARCH
+        val directory = model.directory(paths.modelRoot)
+        check(directory.mkdirs())
+        model.artifacts.forEach { artifact ->
+            RandomAccessFile(File(directory, artifact.name), "rw").use { it.setLength(artifact.size) }
+        }
+        File(directory, model.markerFile).writeText(model.markerValue)
+        val check = ModelCheck { file -> model.artifacts.single { it.name == file.name }.sha256 }
+        val dispatchers = CassiniDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.Unconfined)
+        val config = AppGraph.Config(
+            paths,
+            dispatchers = dispatchers,
+            modelCheck = check,
+            embeddingRuntime = { native },
+        )
+        graph = AppGraph(context, config)
+        runBlocking { graph.ready.await() }
+    }
+
+    @After fun close() = graph.close()
+
+    @Test fun speechLeaseClosesOpenSessionBeforeRunningTheJob() = runBlocking {
+        val model = requireNotNull(graph.installedPassages.current())
+        val ids = model.tokenizer.encode("question")
+        model.embed(ids)
+        graph.withSpeechModels {
+            assertTrue(graph.models.inUse.value)
+            assertEquals(1, native.closes)
+            assertThrows(IllegalStateException::class.java) { model.embed(ids) }
+        }
+        model.embed(ids)
+        assertEquals(2, native.opens)
+    }
+
+    @Test fun searchEmitsWordsBeforeInferenceThenMergesOnlyEligiblePassages() = runBlocking {
+        val catalogue = graph.awaitCatalogue()
+        val words = importDocument("Team", "release")
+        val dense = importDocument("Agenda", "schedule")
+        importDocument("Unstarred", "schedule")
+        catalogue.notes.setStarred(words, true)
+        catalogue.notes.setStarred(dense, true)
+        val title = catalogue.notes.createRecording("Release notes", 1_000, "opus")
+        catalogue.notes.setStarred(title, true)
+        catalogue.passages.refresh()
+        val firstRows = CountDownLatch(1)
+        native.onEmbed = { check(firstRows.await(10, TimeUnit.SECONDS)) { "Inference waited on word results" } }
+        val emissions = mutableListOf<List<SearchRow>>()
+        val ports = GraphLibraryPorts(graph, context)
+        val results = ports.search("release", SearchFilters(starred = true), ZoneOffset.UTC, LocalDate.EPOCH)
+        withTimeout(30_000) {
+            results.take(2).collect { rows ->
+                emissions += rows
+                firstRows.countDown()
+            }
+        }
+        val lexical = emissions.first()
+        assertFalse(lexical.any { it.passage })
+        assertEquals(setOf(words, title), lexical.map { it.row.id }.toSet())
+        val fused = emissions.last()
+        assertEquals(listOf(words, dense, title), fused.map { it.row.id })
+        assertTrue(SearchQuery.MATCH_START in fused.first().snippet)
+        assertEquals(lexical.single { it.row.id == words }.snippet, fused.first().snippet)
+        assertEquals("schedule", fused[1].snippet)
+    }
+
+    private suspend fun importDocument(title: String, word: String): String {
+        val clip = File(checkNotNull(System.getProperty("cassini.fixtures")), "audio/fleurs-it-short.opus")
+        val document = File(folder.root, "$title.opus")
+        CassiniDocument.create(
+            clip,
+            Transcript(listOf(Word("S1", 0, 500, word))),
+            title,
+            JSONObject(),
+            null,
+            emptyMap(),
+            document,
+        )
+        return (graph.awaitCatalogue().imports.import(Uri.fromFile(document)) as ImportOutcome.Created).noteId
+    }
+}

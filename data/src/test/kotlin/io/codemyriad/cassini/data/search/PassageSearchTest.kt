@@ -91,6 +91,7 @@ class PassageSearchTest {
         val hit = hits.single()
         assertEquals("a" to 0, hit.recordingId to hit.ordinal)
         assertEquals("the delivery slips", hit.text)
+        assertEquals("the \u0002delivery\u0003 slips", hit.snippet)
         assertEquals(listOf(0, 1, 2), hit.positions)
         assertEquals(listOf(0), hit.turnIds)
         assertEquals("S1", hit.speaker)
@@ -98,6 +99,19 @@ class PassageSearchTest {
         // The returning speaker starts another turn: a passage of its own with its own first index.
         assertEquals(listOf(4), query("budget").single().turnIds)
         assertTrue(query(" \t").isEmpty())
+    }
+
+    @Test fun passageSnippetStartsNearALateAccentInsensitivePrefixMatch() {
+        val row = note("long")
+        val text = "opening " + "filler ".repeat(58) + "café " + "closing ".repeat(20).trimEnd()
+        insert(row, cache(row, listOf("v1" to words("S1" to text))))
+        refresh()
+        val hit = query("caf").single()
+        val excerpt = requireNotNull(hit.snippet)
+        assertTrue(hit.text.startsWith("opening "))
+        assertTrue(excerpt.startsWith("…"))
+        assertTrue("\u0002café\u0003" in excerpt)
+        assertFalse("opening" in excerpt)
     }
 
     @Test fun mergeAndUndoTakeEffectOnTheNextQueryWithoutReindexing() {
@@ -295,6 +309,7 @@ class PassageSearchTest {
         assertFalse(index.published().getValue("a").vectorsComplete)
         mayInfer = true
         assertEquals(PassageSearch.Refresh.DONE, refresh())
+        assertEquals(2, fake.released)
         assertTrue(index.published().getValue("a").vectorsComplete)
     }
 

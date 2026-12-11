@@ -50,6 +50,9 @@ interface PassageEmbedder {
     @WorkerThread
     fun embed(inputIds: LongArray): FloatArray
 
+    /** A query can keep the session warm briefly for the next edit. */
+    fun embedQuery(inputIds: LongArray): FloatArray = embed(inputIds)
+
     /** Releases the inference session's memory, if open, so ASR or diarization can start. */
     fun release()
 }
@@ -94,6 +97,7 @@ data class PassageHit(
     val startMs: Long,
     val endMs: Long,
     val text: String,
+    val snippet: String? = null,
 )
 
 /**
@@ -165,7 +169,12 @@ class PassageSearch(
                 val key = publish(source, variants[source.row.id].orEmpty(), published[source.row.id], revision, tokens)
                 if (key != null) current += source.row.id to key
             }
-            if (embedder == null) Refresh.DONE else embed(embedder, current, guard)
+            if (embedder == null) return@withContext Refresh.DONE
+            try {
+                embed(embedder, current, guard)
+            } finally {
+                synchronized(inference) { embedder.release() }
+            }
         }
     }
 
@@ -237,13 +246,8 @@ class PassageSearch(
             }
         }
         // Every candidate belongs to the validated generation of its recording: its key is carried to the rows.
-        val candidates = HashMap<PassageId, ScoredPassage>()
-        SearchQuery.fts(query)?.let(index::lexical)?.forEach { hit ->
-            if (hit.embedKey == fresh[hit.noteId]?.embedKey) {
-                val id = PassageId(hit.noteId, hit.ordinal)
-                candidates[id] = ScoredPassage(id, hit.speaker, hit.score, null)
-            }
-        }
+        val snippets = HashMap<PassageId, String>()
+        val candidates = lexicalCandidates(query, fresh, snippets)
         code?.let { dense(it, fresh, states, filters) }?.forEach { (id, speaker, cosine) ->
             candidates[id] = candidates[id]?.copy(dense = cosine) ?: ScoredPassage(id, speaker, null, cosine)
         }
@@ -269,9 +273,26 @@ class PassageSearch(
                 startMs = row.startMs,
                 endMs = row.endMs,
                 text = row.text,
+                snippet = snippets[result.id],
             )
         }
         return Attempt(hits, hits.size == fused.size)
+    }
+
+    private fun lexicalCandidates(
+        query: String,
+        fresh: Map<String, PassageIndex.Published>,
+        snippets: MutableMap<PassageId, String>,
+    ): HashMap<PassageId, ScoredPassage> {
+        val candidates = HashMap<PassageId, ScoredPassage>()
+        SearchQuery.fts(query)?.let(index::lexical)?.forEach { hit ->
+            if (hit.embedKey == fresh[hit.noteId]?.embedKey) {
+                val id = PassageId(hit.noteId, hit.ordinal)
+                snippets[id] = hit.snippet
+                candidates[id] = ScoredPassage(id, hit.speaker, hit.score, null)
+            }
+        }
+        return candidates
     }
 
     /**
@@ -341,11 +362,11 @@ class PassageSearch(
      * The query's codes and the model revision that produced them; null without a model, for an over-budget query
      * (lexical search alone) or a rejected output.
      */
-    private fun queryCode(query: String): Pair<ByteArray, String>? = synchronized(inference) {
-        val prompt = EmbeddingRecipe.queryPrompt(query)
-        embedders.current()?.let { model ->
-            val ids = prompt?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
-            ids?.let { EmbeddingRecipe.quantize(model.embed(it)) }?.let { it to model.modelRevision }
+    private fun queryCode(query: String): Pair<ByteArray, String>? {
+        val model = embedders.current() ?: return null
+        return synchronized(inference) {
+            val ids = EmbeddingRecipe.queryPrompt(query)?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
+            ids?.let(model::embedQuery)?.let(EmbeddingRecipe::quantize)?.let { it to model.modelRevision }
         }
     }
 
@@ -403,7 +424,6 @@ class PassageSearch(
             for ((ordinal, text) in passages) {
                 currentCoroutineContext().ensureActive()
                 if (!guard.mayInfer()) {
-                    synchronized(inference) { embedder.release() }
                     return Refresh.SUSPENDED
                 }
                 val prompt = EmbeddingRecipe.passagePrompt(text)

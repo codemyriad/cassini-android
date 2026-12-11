@@ -70,6 +70,8 @@ import io.codemyriad.cassini.engine.job.ModelAccess
 import io.codemyriad.cassini.engine.job.PrecomputeStopReason
 import io.codemyriad.cassini.engine.job.RecordingInference
 import io.codemyriad.cassini.engine.job.RecordingPrecomputer
+import io.codemyriad.cassini.engine.search.EmbeddingNative
+import io.codemyriad.cassini.engine.search.EmbeddingRuntime
 import io.codemyriad.cassini.models.ParakeetRecommendation
 import io.codemyriad.cassini.models.SpeechSelection
 import io.codemyriad.cassini.nav.ViewedImports
@@ -196,6 +198,8 @@ class AppGraph(context: Context, val config: Config) {
         val recorder: ((Context, AppGraph) -> RecorderFeature)? = null,
         val audioPlayer: (Context) -> AudioPlayer = ::ExoAudioPlayer,
         val cohereStore: ((AppGraph) -> CohereNanoStore)? = null,
+        val modelCheck: ModelCheck = ModelCheck(),
+        val embeddingRuntime: () -> EmbeddingRuntime = { EmbeddingNative },
         val passageIndexing: Boolean = false,
         val passageEmbedders: PassageEmbedders? = null,
     )
@@ -260,10 +264,20 @@ class AppGraph(context: Context, val config: Config) {
         dispatchers.io,
         network::validated,
     ) { installedPassages.retire() }
+
+    /**
+     * The once-per-process check of each installed model against its pins before its first native load (D16 section
+     * 4). A damaged model loses its marker and files; the models are read again so the app shows it missing.
+     */
+    val modelCheck = config.modelCheck
+
     internal val installedPassages = InstalledPassageEmbedders(
         paths.modelRoot,
         { semantic.status.value.status == ModelStatusUi.Ready },
         ::mayEmbed,
+        appScope,
+        modelCheck,
+        config.embeddingRuntime,
     )
     val speech = SpeechSelection(app, settings, models, appScope, dispatchers.io, cohere)
     val parakeetRecommendation = ParakeetRecommendation(
@@ -280,12 +294,6 @@ class AppGraph(context: Context, val config: Config) {
         dispatchers.io,
     )
     val modelAccess: ModelAccess = RepositoryModelAccess(models, paths.modelRoot, installOwner, network)
-
-    /**
-     * The once-per-process check of each installed model against its pins before its first native load (D16 section
-     * 4). A damaged model loses its marker and files; the models are read again so the app shows it missing.
-     */
-    val modelCheck = ModelCheck()
 
     /** The native seams of every job, over the models installed in [AppPaths.modelRoot], each checked first. */
     val engines: JobEngines by lazy { InstalledEngines.of(app, paths.modelRoot, paths.cache, ::checkModel) }
@@ -611,6 +619,11 @@ class AppGraph(context: Context, val config: Config) {
         !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
 
     internal suspend fun yieldEmbeddingSession() = withContext(dispatchers.io) { installedPassages.releaseSession() }
+
+    internal suspend fun <T> withSpeechModels(run: suspend () -> T): T = models.withModels {
+        yieldEmbeddingSession()
+        run()
+    }
 
     internal val passageUpdates = MutableStateFlow(0L)
 
@@ -1103,8 +1116,7 @@ class AppGraph(context: Context, val config: Config) {
         val choices = settings.speakerChoices.first()
         val inference = recordingInference()
         // D117: Settings cannot remove a model while the precomputer's seams may still read its files.
-        return models.withModels {
-            yieldEmbeddingSession()
+        return withSpeechModels {
             RecordingPrecomputer(
                 noteId = noteId,
                 audioFile = audioFile,

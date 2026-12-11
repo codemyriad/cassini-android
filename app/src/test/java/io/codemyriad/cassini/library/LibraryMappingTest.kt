@@ -49,6 +49,18 @@ import java.time.LocalTime
 class LibraryMappingTest {
     private val context = RowContext()
 
+    @Test fun rankedPassagesKeepMarkedExcerptsAndShowDenseText() {
+        val note = docRow("words", DocumentState.OK)
+        val rows = listOf(
+            SearchRow(note, "…a \u0002match\u0003 here…", note.title),
+            SearchRow(note.copy(id = "dense"), "same idea", ""),
+        ).onEach { it.passage = true }
+        val results = LibraryMapping.results(rows, context, NOW, java.time.ZoneOffset.UTC)
+        assertEquals(listOf("words", "dense"), results.map { it.id })
+        assertEquals(Highlighted("a match here", persistentListOf(2..6), true, true), results.first().preview)
+        assertEquals(Highlighted("same idea"), results.last().preview)
+    }
+
     @Test fun listRowsDropTheStoredQuoteWhileSearchKeepsItsMatchedSnippet() {
         val stored = docRow("quote", DocumentState.OK).copy(preview = "A stored transcript quote")
         assertNull(LibraryMapping.row(stored, context, java.time.ZoneOffset.UTC).preview)

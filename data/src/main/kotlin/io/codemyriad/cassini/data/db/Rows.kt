@@ -89,7 +89,7 @@ data class SearchRow(
     @Relation(parentColumn = "id", entityColumn = "note_id")
     val speakers: List<SpeakerEntity> = emptyList(),
 ) {
-    /** A ranked passage excerpt is verbatim text with no SQLite highlight markers. */
+    /** Keeps fused passage order and allows a plain excerpt for a dense-only hit. */
     @androidx.room.Ignore var passage: Boolean = false
 }
 
