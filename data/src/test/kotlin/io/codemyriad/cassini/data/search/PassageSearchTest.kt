@@ -270,9 +270,9 @@ class PassageSearchTest {
         // Lexical and dense agree on "lunch": 1/61 + 1/61.
         assertEquals("2/61", query("lunch").first().score.toString())
 
-        // Inference suspended (ASR, memory pressure, heat): lexical candidates remain.
+        // Suspension can reuse the cached query code. A different query needs inference.
         mayInfer = false
-        assertEquals(listOf("1/61"), query("lunch").map { it.score.toString() })
+        assertEquals("2/61", query("lunch").first().score.toString())
         assertTrue(query("car").isEmpty())
 
         // A new model revision: until its generation is published, its codes are never compared with older ones.
@@ -287,15 +287,21 @@ class PassageSearchTest {
         val row = note("a")
         insert(row, cache(row, listOf("v1" to words("S1" to "the automobile broke"))))
         refresh()
+        val lexicalGeneration = search.generation
         val fake = FakeModel("rev-1")
         model = fake
         mayInfer = false
         assertEquals(PassageSearch.Refresh.SUSPENDED, refresh())
+        assertEquals(lexicalGeneration, search.generation)
         assertEquals(1, fake.released)
         assertEquals("a", query("automobile").single().libraryRow.id)
         assertTrue(query("car").isEmpty())
         mayInfer = true
         assertEquals(PassageSearch.Refresh.DONE, refresh())
+        val denseGeneration = search.generation
+        assertTrue(denseGeneration > lexicalGeneration)
+        refresh()
+        assertEquals(denseGeneration, search.generation)
         assertEquals("a", query("car").single().libraryRow.id)
     }
 

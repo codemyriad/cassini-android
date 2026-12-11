@@ -98,6 +98,7 @@ data class PassageHit(
     val endMs: Long,
     val text: String,
     val snippet: String? = null,
+    val cosine: Double? = null,
 )
 
 /**
@@ -123,10 +124,17 @@ class PassageSearch(
     /** How a [refresh] ended. */
     enum class Refresh { DONE, SUSPENDED }
 
+    val generation: Long get() = index.generation
+
     private val refreshing = Mutex()
 
     /** Inference is serialized: one session, batch size one, shared by indexing and queries. */
     private val inference = Any()
+
+    private data class QueryCode(val text: String, val revision: String, val codes: ByteArray)
+
+    // Successful queries can be reranked during a speech job without opening the inference session.
+    private var cachedQuery: QueryCode? = null
 
     /** What a note's speaker resolution depends on: its document version, source variant and selected variant. */
     private data class Resolution(val signature: String?, val root: String, val selected: String)
@@ -199,7 +207,7 @@ class PassageSearch(
         val trimmed = PassageChunker.trimAscii(query)
         val filters = PassageFilters(speaker, dateFrom, dateTo, recordingId)
         if (trimmed.isEmpty() || HybridSearch.reversed(filters)) return@withContext emptyList()
-        val code = if (guard.mayInfer()) queryCode(trimmed) else null
+        val code = queryCode(trimmed, guard)
         // A refresh that replaces a ranked generation before its rows are read voids the attempt: rank again.
         repeat(ATTEMPTS - 1) {
             val attempt = rank(trimmed, filters, limit, code, zone, eligible)
@@ -274,6 +282,7 @@ class PassageSearch(
                 endMs = row.endMs,
                 text = row.text,
                 snippet = snippets[result.id],
+                cosine = candidates.getValue(result.id).dense,
             )
         }
         return Attempt(hits, hits.size == fused.size)
@@ -362,11 +371,21 @@ class PassageSearch(
      * The query's codes and the model revision that produced them; null without a model, for an over-budget query
      * (lexical search alone) or a rejected output.
      */
-    private fun queryCode(query: String): Pair<ByteArray, String>? {
+    private fun queryCode(query: String, guard: InferenceGuard): Pair<ByteArray, String>? {
         val model = embedders.current() ?: return null
         return synchronized(inference) {
-            val ids = EmbeddingRecipe.queryPrompt(query)?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
-            ids?.let(model::embedQuery)?.let(EmbeddingRecipe::quantize)?.let { it to model.modelRevision }
+            val cached = cachedQuery?.takeIf { it.text == query && it.revision == model.modelRevision }
+            when {
+                cached != null -> cached.codes to cached.revision
+                guard.mayInfer() -> {
+                    val ids = EmbeddingRecipe.queryPrompt(query)?.let { EmbeddingRecipe.inputIds(model.tokenizer, it) }
+                    ids?.let(model::embedQuery)?.let(EmbeddingRecipe::quantize)?.let { codes ->
+                        cachedQuery = QueryCode(query, model.modelRevision, codes)
+                        codes to model.modelRevision
+                    }
+                }
+                else -> null
+            }
         }
     }
 

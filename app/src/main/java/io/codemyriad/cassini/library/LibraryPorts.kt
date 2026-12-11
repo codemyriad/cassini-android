@@ -20,6 +20,7 @@ import io.codemyriad.cassini.data.models.ModelStatus
 import io.codemyriad.cassini.data.notes.RenameOutcome
 import io.codemyriad.cassini.data.notes.recordingTime
 import io.codemyriad.cassini.data.search.InferenceGuard
+import io.codemyriad.cassini.data.search.PassageHit
 import io.codemyriad.cassini.notices.NoticeFacts
 import io.codemyriad.cassini.notices.TrashedNote
 import io.codemyriad.cassini.processing.ProcessingState
@@ -152,16 +153,19 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
             val catalogue = graph.awaitCatalogue()
             val lexical = catalogue.notes.search(query, filters, zone, today)
             val installed = graph.semantic.status.map { it.status == ModelStatusUi.Ready }.distinctUntilChanged()
+            var merged = false
             emitAll(
                 combine(lexical, installed, graph.passageUpdates) { rows, ready, _ -> rows to ready }
                     .transformLatest { (rows, ready) ->
                         val searchPassages = ready && query.isNotBlank()
-                        if (rows.isNotEmpty() || !searchPassages) emit(rows)
+                        if (!searchPassages) merged = false
+                        if (!merged && (rows.isNotEmpty() || !searchPassages)) emit(rows)
                         if (searchPassages) {
                             val fused = withContext(graph.dispatchers.io) {
                                 passageResults(rows, query, filters, zone, today)
                             }
                             emit(fused)
+                            merged = true
                         }
                     },
             )
@@ -200,15 +204,23 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
             emptyList()
         }
         if (hits.isEmpty() || graph.semantic.status.value.status != ModelStatusUi.Ready) return lexical
+        return mergeResults(lexical, hits)
+    }
+
+    private fun mergeResults(lexical: List<SearchRow>, hits: List<PassageHit>): List<SearchRow> {
+        val wordHits = hits.filter { it.snippet != null }.distinctBy { it.recordingId }
         val existing = lexical.associateBy { it.row.id }
-        val ranked = hits.distinctBy { it.recordingId }.map { hit ->
+        val ranked = wordHits.map { hit ->
             val row = hit.libraryRow
             val match = existing[row.id]
-            val snippet = match?.snippet?.takeIf { SearchQuery.MATCH_START in it } ?: hit.snippet ?: hit.text
+            val snippet = match?.snippet?.takeIf { SearchQuery.MATCH_START in it } ?: requireNotNull(hit.snippet)
             SearchRow(row, snippet, match?.titleSnippet ?: row.title).also { it.passage = true }
         }
         val shown = ranked.mapTo(HashSet()) { it.row.id }
-        return ranked + lexical.filterNot { it.row.id in shown }
+        val otherWords = lexical.filter { shown.add(it.row.id) }
+        val semantic = hits.filter { (it.cosine ?: -1.0) >= LIBRARY_MIN_COSINE && shown.add(it.recordingId) }
+            .map { SearchRow(it.libraryRow, it.text, it.libraryRow.title).apply { passage = true } }
+        return ranked + otherWords + semantic
     }
 
     override fun namedSpeakers(): Flow<List<String>> = flow { emitAll(graph.awaitCatalogue().notes.namedSpeakers()) }
@@ -311,6 +323,7 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
     }
 
     private companion object {
+        const val LIBRARY_MIN_COSINE = 0.5
         const val SNACKBAR_MS = 10_000
     }
 }

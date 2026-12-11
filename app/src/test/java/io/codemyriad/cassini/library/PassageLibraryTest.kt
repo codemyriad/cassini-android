@@ -39,6 +39,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class PassageLibraryTest {
@@ -94,24 +95,31 @@ class PassageLibraryTest {
         catalogue.notes.setStarred(title, true)
         catalogue.passages.refresh()
         val firstRows = CountDownLatch(1)
-        native.onEmbed = { check(firstRows.await(10, TimeUnit.SECONDS)) { "Inference waited on word results" } }
+        val embeddings = AtomicInteger()
+        native.onEmbed = {
+            embeddings.incrementAndGet()
+            check(firstRows.await(10, TimeUnit.SECONDS)) { "Inference waited on word results" }
+        }
         val emissions = mutableListOf<List<SearchRow>>()
         val ports = GraphLibraryPorts(graph, context)
         val results = ports.search("release", SearchFilters(starred = true), ZoneOffset.UTC, LocalDate.EPOCH)
         withTimeout(30_000) {
-            results.take(2).collect { rows ->
+            results.take(3).collect { rows ->
                 emissions += rows
                 firstRows.countDown()
+                if (emissions.size == 2) catalogue.notes.setStarred(title, false)
             }
         }
         val lexical = emissions.first()
         assertFalse(lexical.any { it.passage })
         assertEquals(setOf(words, title), lexical.map { it.row.id }.toSet())
-        val fused = emissions.last()
-        assertEquals(listOf(words, dense, title), fused.map { it.row.id })
+        val fused = emissions[1]
+        assertEquals(listOf(words, title, dense), fused.map { it.row.id })
         assertTrue(SearchQuery.MATCH_START in fused.first().snippet)
         assertEquals(lexical.single { it.row.id == words }.snippet, fused.first().snippet)
-        assertEquals("schedule", fused[1].snippet)
+        assertEquals("schedule", fused.last().snippet)
+        assertEquals(listOf(words, dense), emissions.last().map { it.row.id })
+        assertEquals(1, embeddings.get())
     }
 
     @Test fun meaningOnlySearchEmitsThePassageAsItsFirstResult() = runBlocking {
@@ -124,6 +132,15 @@ class PassageLibraryTest {
         }
         assertEquals(listOf(note), rows.map { it.row.id })
         assertTrue(rows.single().passage)
+    }
+
+    @Test fun weakMeaningOnlyCandidateLeavesTheLibraryEmpty() = runBlocking {
+        importDocument("Agenda", "schedule")
+        graph.awaitCatalogue().passages.refresh()
+        native.output = { i -> if (i % 2 == 0) 1f else -1f }
+        val rows = GraphLibraryPorts(graph, context)
+            .search("qzx", SearchFilters(), ZoneOffset.UTC, LocalDate.EPOCH).first()
+        assertTrue(rows.isEmpty())
     }
 
     private suspend fun importDocument(title: String, word: String): String {

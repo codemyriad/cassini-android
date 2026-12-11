@@ -644,8 +644,11 @@ class AppGraph(context: Context, val config: Config) {
         val transcripts = catalogue.database.notes().passageVersionsFlow().distinctUntilChanged()
         val versions = combine(transcripts, installed, ::Pair)
         PassageIndexing({
-            catalogue.passages.refresh(it)
-            passageUpdates.value++
+            try {
+                catalogue.passages.refresh(it)
+            } finally {
+                passageUpdates.value = catalogue.passages.generation
+            }
         }, versions, blocked, guard).run()
     }
 

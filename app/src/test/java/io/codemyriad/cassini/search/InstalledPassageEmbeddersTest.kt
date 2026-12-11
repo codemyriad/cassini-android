@@ -18,6 +18,7 @@ internal class TrackingEmbeddingRuntime : EmbeddingRuntime {
     var opens = 0
     var closes = 0
     var tokenizersClosed = 0
+    var output: (Int) -> Float = { 1f }
     var onEmbed: () -> Unit = {}
 
     override fun openTokenizer(path: String) = 1L
@@ -27,7 +28,7 @@ internal class TrackingEmbeddingRuntime : EmbeddingRuntime {
     override fun closeSession(session: Long) { closes++ }
     override fun embed(session: Long, ids: LongArray): FloatArray {
         onEmbed()
-        return FloatArray(EmbeddingRecipe.OUTPUT_DIMENSIONS) { 1f }
+        return FloatArray(EmbeddingRecipe.OUTPUT_DIMENSIONS, output)
     }
 }
 

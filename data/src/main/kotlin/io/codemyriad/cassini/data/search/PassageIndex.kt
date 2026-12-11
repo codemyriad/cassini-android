@@ -32,7 +32,8 @@ class PassageIndex(private val file: File) : Closeable {
     private var database: SQLiteDatabase? = null
 
     /** Bumped on every publish or eviction; the dense snapshot is reloaded when it changes. */
-    private var generation = 0L
+    @Volatile internal var generation = 0L
+        private set
     private var dense: DenseSnapshot? = null
     private var loadedAt = -1L
 
