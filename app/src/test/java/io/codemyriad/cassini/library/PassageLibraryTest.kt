@@ -17,6 +17,7 @@ import io.codemyriad.cassini.data.db.SearchRow
 import io.codemyriad.cassini.data.notes.ImportOutcome
 import io.codemyriad.cassini.search.TrackingEmbeddingRuntime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -111,6 +112,18 @@ class PassageLibraryTest {
         assertTrue(SearchQuery.MATCH_START in fused.first().snippet)
         assertEquals(lexical.single { it.row.id == words }.snippet, fused.first().snippet)
         assertEquals("schedule", fused[1].snippet)
+    }
+
+    @Test fun meaningOnlySearchEmitsThePassageAsItsFirstResult() = runBlocking {
+        val note = importDocument("Agenda", "schedule")
+        graph.awaitCatalogue().passages.refresh()
+
+        val ports = GraphLibraryPorts(graph, context)
+        val rows = withTimeout(30_000) {
+            ports.search("timetable", SearchFilters(), ZoneOffset.UTC, LocalDate.EPOCH).first()
+        }
+        assertEquals(listOf(note), rows.map { it.row.id })
+        assertTrue(rows.single().passage)
     }
 
     private suspend fun importDocument(title: String, word: String): String {

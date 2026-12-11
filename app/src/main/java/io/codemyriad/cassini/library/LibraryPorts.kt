@@ -155,8 +155,9 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
             emitAll(
                 combine(lexical, installed, graph.passageUpdates) { rows, ready, _ -> rows to ready }
                     .transformLatest { (rows, ready) ->
-                        emit(rows)
-                        if (ready && query.isNotBlank()) {
+                        val searchPassages = ready && query.isNotBlank()
+                        if (rows.isNotEmpty() || !searchPassages) emit(rows)
+                        if (searchPassages) {
                             val fused = withContext(graph.dispatchers.io) {
                                 passageResults(rows, query, filters, zone, today)
                             }
