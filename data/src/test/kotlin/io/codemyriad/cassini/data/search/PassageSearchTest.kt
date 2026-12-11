@@ -269,6 +269,22 @@ class PassageSearchTest {
         assertEquals(2, query("car").size)
     }
 
+    @Test fun suspendedInstallKeepsLexicalSearchUntilTheModelCanOpen() {
+        val row = note("a")
+        insert(row, cache(row, listOf("v1" to words("S1" to "the automobile broke"))))
+        refresh()
+        val fake = FakeModel("rev-1")
+        model = fake
+        mayInfer = false
+        assertEquals(PassageSearch.Refresh.SUSPENDED, refresh())
+        assertEquals(1, fake.released)
+        assertEquals("a", query("automobile").single().libraryRow.id)
+        assertTrue(query("car").isEmpty())
+        mayInfer = true
+        assertEquals(PassageSearch.Refresh.DONE, refresh())
+        assertEquals("a", query("car").single().libraryRow.id)
+    }
+
     @Test fun indexingSuspendsAndReleasesTheSessionWhenTheGuardCloses() {
         val row = note("a")
         insert(row, cache(row, listOf("v1" to words("S1" to "one.", "S2" to "two.", "S1" to "three."))))

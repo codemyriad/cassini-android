@@ -40,7 +40,10 @@ class SemanticModelDownload(
     private val files = Mutex()
     private var operation: Job? = null
 
-    private fun row(status: ModelStatusUi, error: Int? = null) = SemanticModelUi(status, model.downloadBytes, error)
+    private fun row(status: ModelStatusUi, error: Int? = null): SemanticModelUi {
+        val bytes = if (status == ModelStatusUi.Ready) model.artifactBytes else model.downloadBytes
+        return SemanticModelUi(status, bytes, error)
+    }
 
     private fun read() = row(if (model.ready(root)) ModelStatusUi.Ready else ModelStatusUi.NotDownloaded)
 

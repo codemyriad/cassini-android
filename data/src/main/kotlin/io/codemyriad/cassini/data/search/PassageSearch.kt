@@ -144,7 +144,20 @@ class PassageSearch(
             val variants = cache.liveVariants().groupBy { it.noteId }
             val embedder = embedders.current()
             val revision = embedder?.modelRevision ?: NO_MODEL
-            val tokens = embedder?.let { EmbeddingRecipe.passageTokens(it.tokenizer) } ?: PassageTokens.WORDS_ONLY
+            val tokens = if (embedder == null) {
+                PassageTokens.WORDS_ONLY
+            } else {
+                if (!guard.mayInfer()) {
+                    synchronized(inference) { embedder.release() }
+                    return@withContext Refresh.SUSPENDED
+                }
+                val context = currentCoroutineContext()
+                val prompted = EmbeddingRecipe.passageTokens(embedder.tokenizer)
+                PassageTokens { text ->
+                    context.ensureActive()
+                    prompted.count(text)
+                }
+            }
             val published = index.published()
             val current = ArrayList<Pair<String, String>>()
             for (source in sources) {
