@@ -79,6 +79,7 @@ fun interface InferenceGuard {
 
 /** One result of [PassageSearch.searchPassages]. */
 data class PassageHit(
+    val libraryRow: LibraryRow,
     val recordingId: String,
     val ordinal: Int,
     val score: RrfScore,
@@ -191,6 +192,7 @@ class PassageSearch(
     /** Called between ranking and reading the ranked rows; tests use it to interleave a refresh. */
     internal var afterRanking: suspend () -> Unit = {}
 
+    @Suppress("LongParameterList") // The ranking inputs and the Library’s extra visibility filters.
     private suspend fun rank(
         query: String,
         filters: PassageFilters,
@@ -232,10 +234,7 @@ class PassageSearch(
         code?.let { dense(it, fresh, states, filters) }?.forEach { (id, speaker, cosine) ->
             candidates[id] = candidates[id]?.copy(dense = cosine) ?: ScoredPassage(id, speaker, null, cosine)
         }
-        val selected = candidates.values.filter { passage ->
-            val recording = passage.id.recordingId
-            eligible(sources.getValue(recording).row, states.getValue(recording).resolve(passage.speaker))
-        }
+        val selected = eligibleCandidates(candidates.values, sources, states, eligible)
         val fused = HybridSearch.search(query, selected, states, filters, limit)
         afterRanking()
         val keys = fused.map { result ->
@@ -246,6 +245,7 @@ class PassageSearch(
         val hits = fused.zip(keys).mapNotNull { (result, key) ->
             val row = rows[key] ?: return@mapNotNull null
             PassageHit(
+                libraryRow = sources.getValue(row.noteId).row,
                 recordingId = row.noteId,
                 ordinal = row.ordinal,
                 score = result.score,
@@ -284,6 +284,16 @@ class PassageSearch(
             }
         }
         return digest == generation.payloadSha256
+    }
+
+    private fun eligibleCandidates(
+        candidates: Collection<ScoredPassage>,
+        sources: Map<String, PassageSourceRow>,
+        states: Map<String, RecordingState>,
+        eligible: (LibraryRow, String) -> Boolean,
+    ): List<ScoredPassage> = candidates.filter { passage ->
+        val id = passage.id.recordingId
+        eligible(sources.getValue(id).row, states.getValue(id).resolve(passage.speaker))
     }
 
     private data class DenseHit(val id: PassageId, val speaker: String, val cosine: Double)

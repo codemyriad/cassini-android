@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Cohere Transcribe 2 Nano model row resources (D-1341) from the separately pinned catalog."""
+"""Generate the optional model row resources from their separately pinned catalogs."""
 import argparse
 import hashlib
 import json
@@ -18,6 +18,15 @@ LABELS = {
     'model_cohere_nano_short': ('models.cohereNano.description.short', ()),
     'model_cohere_nano_tradeoff': ('models.cohereNano.tradeoffNote', ()),
 }
+SEMANTIC_LABELS = {
+    'semantic_name': ('models.semanticSearch.name', ()),
+    'semantic_description': ('models.semanticSearch.description.short', ()),
+    'semantic_download_failed': ('models.semanticSearch.downloadFailed', ()),
+    'semantic_download_offline': ('models.semanticSearch.downloadOffline', ()),
+    'semantic_download_timed_out': ('models.semanticSearch.downloadTimedOut', ()),
+    'semantic_download_no_space': ('models.semanticSearch.downloadNoSpace', ()),
+    'semantic_remove_failed': ('models.semanticSearch.removeFailed', ()),
+}
 # CLDR `many` (large round numbers) takes the `other` wording in these languages; Android lint asks for it.
 MANY = {'it', 'fr', 'es', 'pt-BR', 'pt-PT'}
 
@@ -35,17 +44,17 @@ def android_text(text, arguments, *, literal=False):
     return escape(text).replace('\n', r'\n').replace("'", "\\'").replace('"', '\\"')
 
 
-def generated(root):
-    raw = (root / VENDOR / SOURCE).read_bytes()
+def generated(root, source=SOURCE, labels=LABELS, filename='cohere_nano.xml'):
+    raw = (root / VENDOR / source).read_bytes()
     pin = json.loads((root / VENDOR / 'UPSTREAM.json').read_text())
-    entry_pin = pin['files'][SOURCE]
+    entry_pin = pin['files'][source]
     if hashlib.sha256(raw).hexdigest() != entry_pin['sha256']:
-        raise ValueError('Cohere catalog differs from pinned SHA-256')
+        raise ValueError('Model catalog differs from pinned SHA-256')
     entries = {entry['id']: entry for entry in json.loads(raw)['entries']}
     for locale, qualifier in LOCALES.items():
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
                  f"<!-- Generated from cassini-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
-        for name, (identifier, arguments) in LABELS.items():
+        for name, (identifier, arguments) in labels.items():
             entry = entries[identifier]
             if 'android' not in entry.get('platforms', []):
                 raise ValueError(f'Catalog entry is not for Android: {identifier}')
@@ -67,14 +76,15 @@ def generated(root):
                 text = entry['en'] if locale == 'en' else entry['l10n'][locale]['text']
                 lines.append(f'    <string name="ui_{name}">{android_text(text, arguments)}</string>')
         lines.append('</resources>')
-        yield root / 'ui/src/main/res' / qualifier / 'cohere_nano.xml', '\n'.join(lines) + '\n'
+        yield root / 'ui/src/main/res' / qualifier / filename, '\n'.join(lines) + '\n'
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    for path, source in generated(ROOT):
+    semantic = generated(ROOT, 'semantic/strings.json', SEMANTIC_LABELS, 'semantic_search.xml')
+    for path, source in (*generated(ROOT), *semantic):
         if args.check:
             if not path.exists() or path.read_text() != source:
                 raise SystemExit(f'Stale shared resources: {path.relative_to(ROOT)}')

@@ -122,9 +122,9 @@ import io.codemyriad.cassini.recording.TranscriptionHandoff
 import io.codemyriad.cassini.search.InstalledPassageEmbedders
 import io.codemyriad.cassini.search.PassageIndexing
 import io.codemyriad.cassini.search.SemanticModelDownload
-import io.codemyriad.cassini.ui.settings.ModelStatusUi
 import io.codemyriad.cassini.ui.format.Dates
 import io.codemyriad.cassini.ui.format.FormatSettings
+import io.codemyriad.cassini.ui.settings.ModelStatusUi
 import io.codemyriad.cassini.whistle.WhistleJobs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -254,10 +254,16 @@ class AppGraph(context: Context, val config: Config) {
     /** The optional Cohere Transcribe 2 Nano download of Settings (D-1341), apart from the consented models. */
     val cohere = RepositoryCohereNanoStore.install(config.cohereStore?.invoke(this), this)
     val semantic: SemanticModelDownload = SemanticModelDownload(
-        models, paths.modelRoot, appScope, dispatchers.io, network::validated,
+        models,
+        paths.modelRoot,
+        appScope,
+        dispatchers.io,
+        network::validated,
     ) { installedPassages.retire() }
     internal val installedPassages = InstalledPassageEmbedders(
-        paths.modelRoot, { semantic.status.value.status == ModelStatusUi.Ready }, ::mayEmbed,
+        paths.modelRoot,
+        { semantic.status.value.status == ModelStatusUi.Ready },
+        ::mayEmbed,
     )
     val speech = SpeechSelection(app, settings, models, appScope, dispatchers.io, cohere)
     val parakeetRecommendation = ParakeetRecommendation(
@@ -622,7 +628,8 @@ class AppGraph(context: Context, val config: Config) {
             (busy || hot || speech || limited).also { if (it) installedPassages.releaseSession() }
         }.distinctUntilChanged()
         val installed = semantic.status.map { it.status == ModelStatusUi.Ready }.distinctUntilChanged()
-        val versions = combine(catalogue.database.notes().passageVersionsFlow().distinctUntilChanged(), installed, ::Pair)
+        val transcripts = catalogue.database.notes().passageVersionsFlow().distinctUntilChanged()
+        val versions = combine(transcripts, installed, ::Pair)
         PassageIndexing({
             catalogue.passages.refresh(it)
             passageUpdates.value++

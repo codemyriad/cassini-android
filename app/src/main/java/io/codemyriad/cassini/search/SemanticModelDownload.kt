@@ -74,19 +74,22 @@ class SemanticModelDownload(
     private fun install() {
         if (model.ready(root)) return
         state.value = row(ModelStatusUi.Downloading(0))
-        if (root.usableSpace < model.installBytes + ArtifactFetcher.SLACK_BYTES) throw UserFacingException(Failure.SPACE)
+        if (root.usableSpace < model.installBytes + ArtifactFetcher.SLACK_BYTES) {
+            throw UserFacingException(Failure.SPACE)
+        }
         if (!online()) throw UserFacingException(Failure.DOWNLOAD)
         repository.installSession {
             repository.installModelBlocking(model) { bytes, verifying ->
                 val percent = (bytes.coerceIn(0, model.downloadBytes) * PERCENT / model.downloadBytes).toInt()
-                state.value = row(if (verifying) ModelStatusUi.Checking else ModelStatusUi.Downloading(percent))
+                val progress = if (verifying) ModelStatusUi.Checking else ModelStatusUi.Downloading(percent)
+                state.value = row(progress).copy(cancellable = true)
             }
         }
     }
 
     @Synchronized
     fun cancel() {
-        operation?.cancel()
+        if (state.value.cancellable) operation?.cancel()
     }
 
     @Synchronized
@@ -105,8 +108,9 @@ class SemanticModelDownload(
     }
 
     private fun failure(error: Throwable): SemanticModelUi {
+        val timeout = generateSequence(error) { it.cause }.any { it is SocketTimeoutException }
         val message = when {
-            generateSequence(error) { it.cause }.any { it is SocketTimeoutException } -> R.string.ui_semantic_download_timed_out
+            timeout -> R.string.ui_semantic_download_timed_out
             else -> when (ModelInstaller.downloadError(error, online)) {
                 DownloadError.NOT_ENOUGH_STORAGE -> R.string.ui_semantic_download_no_space
                 DownloadError.NO_CONNECTION -> R.string.ui_semantic_download_offline

@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.core.net.toUri
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.BuildConfig
+import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.JobKind
 import io.codemyriad.cassini.core.library.SearchFilters
@@ -14,9 +15,9 @@ import io.codemyriad.cassini.data.db.LibraryRow
 import io.codemyriad.cassini.data.db.NoteDetails
 import io.codemyriad.cassini.data.db.SearchRow
 import io.codemyriad.cassini.data.models.ModelStatus
+import io.codemyriad.cassini.data.notes.RenameOutcome
 import io.codemyriad.cassini.data.notes.recordingTime
 import io.codemyriad.cassini.data.search.InferenceGuard
-import io.codemyriad.cassini.data.notes.RenameOutcome
 import io.codemyriad.cassini.notices.NoticeFacts
 import io.codemyriad.cassini.notices.TrashedNote
 import io.codemyriad.cassini.processing.ProcessingState
@@ -24,6 +25,7 @@ import io.codemyriad.cassini.processing.TranscribeOutcome
 import io.codemyriad.cassini.recording.RecordingState
 import io.codemyriad.cassini.ui.banner.BannerKind
 import io.codemyriad.cassini.ui.settings.ModelStatusUi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -148,8 +150,10 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
             val installed = graph.semantic.status.map { it.status == ModelStatusUi.Ready }.distinctUntilChanged()
             emitAll(
                 combine(lexical, installed, graph.passageUpdates) { rows, ready, _ ->
-                    if (!ready || query.isBlank()) rows else withContext(graph.dispatchers.io) {
-                        passageResults(rows, query, filters, zone, today)
+                    if (ready && query.isNotBlank()) {
+                        withContext(graph.dispatchers.io) { passageResults(rows, query, filters, zone, today) }
+                    } else {
+                        rows
                     }
                 },
             )
@@ -169,19 +173,27 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
                 .mapTo(HashSet()) { it.noteId to it.speakerId }
         }
         val hits = try {
-            catalogue.passages.searchPassages(query, guard = InferenceGuard(graph::mayEmbed), zone = zone) { row, speaker ->
+            catalogue.passages.searchPassages(
+                query,
+                guard = InferenceGuard(graph::mayEmbed),
+                zone = zone,
+            ) { row, speaker ->
                 filters.includes(row.recordingTime()?.day(zone), row.origin, row.starred, today) &&
                     (speakers == null || row.id to speaker in speakers)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: IllegalStateException) {
             // A speech job or a removal can claim the model between the guard and inference.
-            return lexical
+            emptyList()
+        } catch (_: UserFacingException) {
+            graph.semantic.refresh()
+            emptyList()
         }
         if (hits.isEmpty() || graph.semantic.status.value.status != ModelStatusUi.Ready) return lexical
-        val live = dao.passageSources().associateBy { it.row.id }
         val existing = lexical.associateBy { it.row.id }
-        val ranked = hits.distinctBy { it.recordingId }.mapNotNull { hit ->
-            val row = live[hit.recordingId]?.row ?: return@mapNotNull null
+        val ranked = hits.distinctBy { it.recordingId }.map { hit ->
+            val row = hit.libraryRow
             val match = existing[row.id]
             SearchRow(row, hit.text, match?.titleSnippet ?: row.title).also { it.passage = true }
         }

@@ -23,7 +23,11 @@ import io.codemyriad.cassini.ui.theme.Tone
 internal fun SemanticModelRow(model: SemanticModelUi, onEvent: (SettingsEvent) -> Unit) {
     val name = stringResource(R.string.ui_semantic_name)
     val ready = model.status == ModelStatusUi.Ready
-    val installing = model.status.isInstalling
+    val action = when {
+        model.cancellable -> SettingsEvent.CancelSemantic
+        model.status.canOpenDownload -> SettingsEvent.DownloadSemantic
+        else -> null
+    }
     var confirming by rememberSaveable(ready) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         SettingsRow(
@@ -31,23 +35,19 @@ internal fun SemanticModelRow(model: SemanticModelUi, onEvent: (SettingsEvent) -
             modifier = Modifier.weight(1f),
             subtitle = Sizes.megabytes(model.bytes),
             trailing = SettingsTrailing.Status(
-                when {
-                    ready -> modelStatusLabel(model.status)
-                    installing -> stringResource(R.string.ui_action_cancel)
-                    else -> stringResource(R.string.ui_action_download)
+                when (action) {
+                    SettingsEvent.CancelSemantic -> stringResource(R.string.ui_action_cancel)
+                    SettingsEvent.DownloadSemantic -> stringResource(R.string.ui_action_download)
+                    else -> modelStatusLabel(model.status)
                 },
                 Tone.Plain,
             ),
-            onClick = when {
-                ready -> null
-                installing -> ({ onEvent(SettingsEvent.CancelSemantic) })
-                else -> ({ onEvent(SettingsEvent.DownloadSemantic) })
-            },
+            onClick = action?.let { { onEvent(it) } },
         )
         if (ready) ModelOptions(name, { confirming = true })
     }
     HelperText(stringResource(R.string.ui_semantic_description))
-    if (installing) HelperText(modelStatusLabel(model.status))
+    if (model.cancellable) HelperText(modelStatusLabel(model.status))
     model.error?.let { HelperText(stringResource(it)) }
     if (confirming && ready) {
         ConfirmDialog(

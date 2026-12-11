@@ -160,4 +160,5 @@ data class SemanticModelUi(
     val status: ModelStatusUi,
     val bytes: Long,
     @androidx.annotation.StringRes val error: Int? = null,
+    val cancellable: Boolean = status is ModelStatusUi.Downloading,
 )
