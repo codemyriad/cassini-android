@@ -441,6 +441,20 @@ class SettingsViewModelTest {
         assertTrue(effects.isEmpty())
     }
 
+    @Test fun removingSelectedCohereUsesWhistleOnlyWhereAvailable() = runTest(dispatcher) {
+        val vm = viewModel()
+        for (included in listOf(true, false)) {
+            ports.speech.value = SpeechChoice(SpeechModel.COHERE_NANO, included)
+            ports.cohereNano.value = CohereNanoStatus.Ready
+            advanceUntilIdle()
+            vm.onEvent(SettingsEvent.RemoveCohereNano)
+            advanceUntilIdle()
+            assertEquals(ModelStatusUi.NotDownloaded, vm.now().cohereNano)
+            assertEquals(if (included) SpeechModelUi.INCLUDED else SpeechModelUi.PARAKEET, vm.now().speechModel)
+            assertEquals(included, vm.now().cohereRemovedFallback)
+        }
+    }
+
     @Test fun includedChoiceNeverOpensDownloadAndUnavailableChoiceIsRefused() = runTest(dispatcher) {
         val viewModel = viewModel()
         val included = SpeechModelUi.INCLUDED
@@ -821,6 +835,9 @@ class SettingsViewModelTest {
             }
         }
         override val cohereNano = MutableStateFlow<CohereNanoStatus>(CohereNanoStatus.Unavailable)
+        override suspend fun removeCohereNano() {
+            cohereNano.value = CohereNanoStatus.NotDownloaded
+        }
         var cohereDownloads = 0
         override fun downloadCohereNano() {
             cohereDownloads++
