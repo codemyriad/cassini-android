@@ -8,11 +8,14 @@ import io.codemyriad.cassini.core.models.ModelDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -77,7 +80,7 @@ class CohereNanoInstall(
     /** Reads the installed state again; an install in flight keeps its progress. */
     suspend fun refresh(): CohereNanoStatus {
         val read = withContext(io) { readState() }
-        if (running?.isActive != true) {
+        if (running?.isCompleted != false) {
             // A failure stays shown until a new install, unless the model turns out to be installed.
             val shown = state.value
             if (shown !is CohereNanoStatus.Failed || read == CohereNanoStatus.Ready) state.value = read
@@ -94,7 +97,7 @@ class CohereNanoInstall(
         val current = running
         val shown = state.value
         return when {
-            current?.isActive == true -> current
+            current?.isCompleted == false -> current
             shown == CohereNanoStatus.Unavailable || shown == CohereNanoStatus.Ready -> null
             else -> start()
         }
@@ -102,23 +105,35 @@ class CohereNanoInstall(
 
     private fun start(): Job {
         state.value = CohereNanoStatus.Downloading(0)
-        return scope.launch {
+        return scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                runInterruptible(io) { installBlocking() }
-                state.value = readState()
+                runInterruptible(io) { store.session { installBlocking() } }
+                state.value = withContext(io) { readState() }
             } catch (cancelled: CancellationException) {
-                state.value = withContext(io + NonCancellable) { readState() }
+                restoreState()
                 throw cancelled
             } catch (failed: UserFacingException) {
-                warn("Cohere Transcribe 2 Nano install failed: ${failed.failure}", failed)
-                val cancelled = failed.failure == Failure.CANCELLED
-                state.value = if (cancelled) readState() else CohereNanoStatus.Failed(failed.failure)
+                finishFailure(failed) { failed.failure }
             } catch (failed: IOException) {
-                warn("Cohere Transcribe 2 Nano install failed", failed)
-                val space = ArtifactFetcher.localFailure(failed) == Failure.SPACE
-                state.value = CohereNanoStatus.Failed(if (space) Failure.SPACE else Failure.DOWNLOAD)
+                finishFailure(failed) {
+                    if (ArtifactFetcher.localFailure(failed) == Failure.SPACE) Failure.SPACE else Failure.DOWNLOAD
+                }
             }
         }.also { running = it }
+    }
+
+    private suspend fun finishFailure(error: Exception, classify: () -> Failure) {
+        val failure = if (currentCoroutineContext().isActive) classify() else Failure.CANCELLED
+        if (failure == Failure.CANCELLED) {
+            restoreState()
+        } else {
+            warn("Cohere Transcribe 2 Nano install failed: $failure", error)
+            state.value = CohereNanoStatus.Failed(failure)
+        }
+    }
+
+    private suspend fun restoreState() {
+        withContext(io + NonCancellable) { state.value = readState() }
     }
 
     /** Stops a download in flight; its verified `.part` progress is kept for the next one. */
@@ -138,20 +153,18 @@ class CohereNanoInstall(
         val needed = missing.sumOf { it.installBytes } + ArtifactFetcher.SLACK_BYTES
         if (store.usableBytes() < needed) throw UserFacingException(Failure.SPACE, "needs $needed bytes")
         val total = missing.sumOf { it.downloadBytes }.coerceAtLeast(1)
-        store.session {
-            var completed = 0L
-            for (model in missing) {
-                val done = completed
-                store.installBlocking(model) { bytes, verifying ->
-                    val percent = ((done + bytes).coerceIn(0, total) * PERCENT / total).toInt()
-                    state.value = if (verifying) {
-                        CohereNanoStatus.Verifying(percent)
-                    } else {
-                        CohereNanoStatus.Downloading(percent)
-                    }
+        var completed = 0L
+        for (model in missing) {
+            val done = completed
+            store.installBlocking(model) { bytes, verifying ->
+                val percent = ((done + bytes).coerceIn(0, total) * PERCENT / total).toInt()
+                state.value = if (verifying) {
+                    CohereNanoStatus.Verifying(percent)
+                } else {
+                    CohereNanoStatus.Downloading(percent)
                 }
-                completed += model.downloadBytes
             }
+            completed += model.downloadBytes
         }
     }
 

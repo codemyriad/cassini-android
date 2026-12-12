@@ -2,6 +2,7 @@
 <!-- Generated from cassini-ux 9288b4a53cd25e29f5bca3aaad64c884ad5445c6; do not edit. -->
 <resources>
     <string name="ui_model_cohere_nano">Cohere Transcribe 2 Nano</string>
+    <string name="ui_model_cohere_nano_removed_fallback">Cohere Transcribe 2 Nano è stato rimosso. Le nuove riunioni usano Whistle.</string>
     <string name="ui_model_cohere_nano_short">Compatto, meno memoria, sincronizzazione delle parole più precisa. 14 lingue (aggiunge arabo, greco, giapponese, coreano, vietnamita e cinese).</string>
     <string name="ui_model_cohere_nano_tradeoff">Rispetto a Parakeet Ultra: download più piccolo, meno RAM, sincronizzazione delle parole più precisa e 6 lingue extraeuropee, ma 9 lingue europee invece di 25.</string>
 </resources>

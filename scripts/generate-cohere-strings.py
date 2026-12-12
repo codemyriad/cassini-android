@@ -15,6 +15,7 @@ LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-e
 # Android resource name -> (catalog id, placeholders in argument order). cassini-ux D-1287 / D-1338, draft copy.
 LABELS = {
     'model_cohere_nano': ('models.cohereNano.name', ()),
+    'model_cohere_nano_removed_fallback': ('models.cohereNano.removedFallback', ()),
     'model_cohere_nano_short': ('models.cohereNano.description.short', ()),
     'model_cohere_nano_tradeoff': ('models.cohereNano.tradeoffNote', ()),
 }
@@ -56,7 +57,8 @@ def generated(root, source=SOURCE, labels=LABELS, filename='cohere_nano.xml'):
                  f"<!-- Generated from cassini-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
         for name, (identifier, arguments) in labels.items():
             entry = entries[identifier]
-            if 'android' not in entry.get('platforms', []):
+            # D117 extends the shared removedFallback message to Android.
+            if 'android' not in entry.get('platforms', []) and identifier != 'models.cohereNano.removedFallback':
                 raise ValueError(f'Catalog entry is not for Android: {identifier}')
             if set(entry.get('placeholders', {})) != set(arguments):
                 raise ValueError(f'Shared placeholder declaration changed: {identifier}')

@@ -157,6 +157,11 @@ class ModelRepository(
     private val inFlight = HashMap<ModelPart, ModelStatus>()
     private val state = MutableStateFlow<Map<ModelPart, ModelStatus>>(emptyMap())
 
+    /** Install sessions register before reading markers, so removal can preserve a shared detector. */
+    private val activeInstalls = mutableMapOf<ModelDescriptor, Int>()
+    private val removalFinished = lock.newCondition()
+    private val detectorInstall = ReentrantLock()
+
     /** Open [ModelUse]s; guarded by [lock]. */
     private var users = 0
     private val usedState = MutableStateFlow(false)
@@ -273,27 +278,51 @@ class ModelRepository(
      * [ModelsInUseException], atomically with [use], and nothing changes. Returns the new [status].
      */
     suspend fun remove(part: ModelPart): Map<ModelPart, ModelStatus> {
-        lock.withLock {
-            val shown = inFlight[part]
-            check(shown !is ModelStatus.Downloading && shown !is ModelStatus.Verifying) { "$part is being installed" }
-            check(!removing.value) { "A removal is running" }
-            if (users > 0) throw ModelsInUseException()
-            removing.value = true
-        }
-        try {
+        withRemoval(part.primary) {
             settings.revokeConsent(part)
             withContext(dispatchers.io) {
-                val modelsToRemove = if (part == ModelPart.SPEECH && ModelCatalog.COHERE_NANO.ready(paths.modelRoot)) {
+                val modelsToRemove = if (part == ModelPart.SPEECH && needsDetector(ModelCatalog.COHERE_NANO)) {
                     part.models.filterNot { it == ModelCatalog.VAD }
                 } else {
                     part.models
                 }
                 removeModels(paths.modelRoot, modelsToRemove)
             }
-        } finally {
-            lock.withLock { removing.value = false }
         }
         return refresh()
+    }
+
+    suspend fun removeCohereNano() = withRemoval(ModelCatalog.COHERE_NANO) {
+        withContext(dispatchers.io) {
+            val weights = listOf(ModelCatalog.COHERE_NANO)
+            val files = if (needsDetector(ModelCatalog.PARAKEET)) weights else weights + ModelCatalog.VAD
+            removeModels(paths.modelRoot, files)
+        }
+    }
+
+    private fun needsDetector(primary: ModelDescriptor): Boolean =
+        lock.withLock { installing(primary) } || primary.ready(paths.modelRoot)
+
+    private fun installing(primary: ModelDescriptor): Boolean {
+        val shown = inFlight[ModelPart.entries.firstOrNull { it.primary == primary }]
+        return primary in activeInstalls || shown is ModelStatus.Downloading || shown is ModelStatus.Verifying
+    }
+
+    private suspend fun withRemoval(primary: ModelDescriptor, remove: suspend () -> Unit) {
+        lock.withLock {
+            check(!installing(primary)) { "${primary.id} is being installed" }
+            check(!removing.value) { "A removal is running" }
+            if (users > 0) throw ModelsInUseException()
+            removing.value = true
+        }
+        try {
+            remove()
+        } finally {
+            lock.withLock {
+                removing.value = false
+                removalFinished.signalAll()
+            }
+        }
     }
 
     /**
@@ -326,7 +355,7 @@ class ModelRepository(
      */
     @WorkerThread
     fun installBlocking(part: ModelPart, progress: (ModelStatus) -> Unit = {}): InstallResult =
-        fetcher.session { installPartBlocking(part, progress) }
+        installSession(part.primary.takeIf { part == ModelPart.SPEECH }) { installPartBlocking(part, progress) }
 
     /** [installBlocking] inside one fetcher session: the manifest is read once for every model of [part]. */
     private fun installPartBlocking(part: ModelPart, progress: (ModelStatus) -> Unit): InstallResult {
@@ -373,6 +402,23 @@ class ModelRepository(
         return InstallResult(part, skipped)
     }
 
+    /** Runs [block], an install run of several models, as one fetcher session, protecting its models until the session ends. */
+    fun <T> installSession(speechModel: ModelDescriptor? = null, block: () -> T): T {
+        if (speechModel == null) return fetcher.session(block)
+        lock.withLock {
+            while (removing.value) removalFinished.await()
+            activeInstalls.merge(speechModel, 1, Int::plus)
+        }
+        try {
+            return fetcher.session(block)
+        } finally {
+            lock.withLock {
+                val remaining = activeInstalls.getValue(speechModel) - 1
+                if (remaining == 0) activeInstalls.remove(speechModel) else activeInstalls[speechModel] = remaining
+            }
+        }
+    }
+
     /**
      * Installs one [model] through the [fetcher], with no status update: deletes its marker, fetches and verifies its
      * files (resuming `.part` files), then writes the marker durably: written to a temporary file and fsynced, renamed,
@@ -383,12 +429,19 @@ class ModelRepository(
      * which decides itself what is best effort,
      * on an IO thread.
      */
-    /** Runs [block], an install run of several models, as one fetcher session (one manifest read, R11). */
-    fun <T> installSession(block: () -> T): T = fetcher.session(block)
-
     @WorkerThread
     fun installModelBlocking(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) {
         Threads.assertOffMain("ModelRepository.installModelBlocking")
+        if (model != ModelCatalog.VAD) return fetchModel(model, progress)
+        detectorInstall.lockInterruptibly()
+        try {
+            if (!model.ready(paths.modelRoot)) fetchModel(model, progress)
+        } finally {
+            detectorInstall.unlock()
+        }
+    }
+
+    private fun fetchModel(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) {
         val directory = model.directory(paths.modelRoot)
         try {
             Files.createDirectories(directory.toPath())

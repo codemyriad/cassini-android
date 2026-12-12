@@ -2,6 +2,7 @@ package io.codemyriad.cassini.adapters
 
 import android.util.Log
 import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
 import io.codemyriad.cassini.data.models.ModelRepository
 import io.codemyriad.cassini.engine.cohere.TranscribeNative
@@ -28,7 +29,7 @@ class RepositoryCohereNanoStore(
     override fun installBlocking(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) =
         models.installModelBlocking(model, progress)
 
-    override fun <T> session(block: () -> T): T = models.installSession(block)
+    override fun <T> session(block: () -> T): T = models.installSession(ModelCatalog.COHERE_NANO, block)
 
     companion object {
         /** The app's [CohereNanoInstall] over [store], or over [models] when null (tests pass a fake store). */

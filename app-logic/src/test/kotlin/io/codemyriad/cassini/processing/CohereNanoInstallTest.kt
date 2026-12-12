@@ -4,6 +4,8 @@ import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -13,6 +15,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
 
 /** The explicit Settings download of Cohere Transcribe 2 Nano (D-1341), over a fake store: no network, no files. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -33,8 +37,8 @@ class CohereNanoInstallTest {
 
         override fun installBlocking(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) {
             fetched += model.id
-            failWith(model)?.let { throw it }
             progress(model.downloadBytes / 2, false)
+            failWith(model)?.let { throw it }
             progress(model.downloadBytes, true)
             this.progress += model.downloadBytes to true
             installed += model
@@ -135,6 +139,50 @@ class CohereNanoInstallTest {
         advanceUntilIdle()
         assertEquals(CohereNanoStatus.Failed(Failure.SPACE), cohere.status.value)
         assertTrue(store.fetched.isEmpty())
+    }
+
+    @Test fun cancelBeforeTheFirstDownloadByteAllowsRetry() = runTest {
+        val store = FakeStore()
+        val cohere = install(store)
+        cohere.refresh()
+        cohere.install()
+        cohere.cancel()
+        advanceUntilIdle()
+        assertEquals(CohereNanoStatus.NotDownloaded, cohere.status.value)
+        assertTrue(store.fetched.isEmpty())
+        cohere.install()
+        advanceUntilIdle()
+        assertEquals(CohereNanoStatus.Ready, cohere.status.value)
+    }
+
+    @Test fun cancelDuringDownloadRestoresStateAndAllowsRetry() = runTest {
+        for (error in listOf(UserFacingException(Failure.CANCELLED), IOException("socket closed"))) {
+            val started = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val store = FakeStore(installed = mutableSetOf(ModelCatalog.VAD), failWith = {
+                started.complete(Unit)
+                try {
+                    release.await()
+                    null
+                } catch (_: InterruptedException) {
+                    error
+                }
+            })
+            val cohere = CohereNanoInstall(store, this, Dispatchers.IO)
+            val job = requireNotNull(cohere.install())
+            try {
+                started.await()
+                assertEquals(CohereNanoStatus.Downloading(50), cohere.status.value)
+                cohere.cancel()
+                job.join()
+            } finally {
+                release.countDown()
+            }
+            assertEquals(CohereNanoStatus.NotDownloaded, cohere.status.value)
+            store.failWith = { null }
+            requireNotNull(cohere.install()).join()
+            assertEquals(CohereNanoStatus.Ready, cohere.status.value)
+        }
     }
 
     @Test fun aCancelledDownloadReturnsToNotDownloaded() = runTest {
