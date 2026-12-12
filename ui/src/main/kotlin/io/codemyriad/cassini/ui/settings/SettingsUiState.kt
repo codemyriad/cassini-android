@@ -45,6 +45,7 @@ data class SettingsUiState(
      * `models.parakeetUltra.removedFallback`. Never set where Whistle is unavailable (D75.2).
      */
     val speechRemovedFallback: Boolean = false,
+    val cohereRemovedFallback: Boolean = false,
     /** D117: a transcription or precomputation is reading the model files, so no model row offers "Remove…". */
     val modelsInUse: Boolean = false,
     /** The optional Cohere Transcribe 2 Nano row (D-1341): its install status, null when the phone cannot run it. */

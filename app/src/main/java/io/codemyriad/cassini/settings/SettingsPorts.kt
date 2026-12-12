@@ -101,6 +101,8 @@ interface SettingsPorts {
 
     /** Download on the Cohere Transcribe 2 Nano row: the press is the consent for this one model. */
     fun downloadCohereNano() {}
+    fun cancelCohereNano() {}
+    suspend fun removeCohereNano() {}
 
     /** Reads the installed models and the consent again. */
     suspend fun refreshModels()
@@ -182,6 +184,16 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
     override fun removeSemantic() = graph.semantic.remove()
 
     override val cohereNano: Flow<CohereNanoStatus> get() = graph.cohere.status
+
+    override fun cancelCohereNano() = graph.cohere.cancel()
+
+    override suspend fun removeCohereNano() {
+        try {
+            graph.models.removeCohereNano()
+        } finally {
+            graph.cohere.refresh()
+        }
+    }
 
     override fun downloadCohereNano() {
         graph.cohere.install()

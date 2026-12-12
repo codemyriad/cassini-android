@@ -273,14 +273,7 @@ class ModelRepository(
      * [ModelsInUseException], atomically with [use], and nothing changes. Returns the new [status].
      */
     suspend fun remove(part: ModelPart): Map<ModelPart, ModelStatus> {
-        lock.withLock {
-            val shown = inFlight[part]
-            check(shown !is ModelStatus.Downloading && shown !is ModelStatus.Verifying) { "$part is being installed" }
-            check(!removing.value) { "A removal is running" }
-            if (users > 0) throw ModelsInUseException()
-            removing.value = true
-        }
-        try {
+        withRemoval(part) {
             settings.revokeConsent(part)
             withContext(dispatchers.io) {
                 val modelsToRemove = if (part == ModelPart.SPEECH && ModelCatalog.COHERE_NANO.ready(paths.modelRoot)) {
@@ -290,10 +283,31 @@ class ModelRepository(
                 }
                 removeModels(paths.modelRoot, modelsToRemove)
             }
+        }
+        return refresh()
+    }
+
+    suspend fun removeCohereNano() = withRemoval(ModelPart.SPEECH) {
+        withContext(dispatchers.io) {
+            val weights = listOf(ModelCatalog.COHERE_NANO)
+            val files = if (ModelCatalog.PARAKEET.ready(paths.modelRoot)) weights else weights + ModelCatalog.VAD
+            removeModels(paths.modelRoot, files)
+        }
+    }
+
+    private suspend fun withRemoval(part: ModelPart, remove: suspend () -> Unit) {
+        lock.withLock {
+            val shown = inFlight[part]
+            check(shown !is ModelStatus.Downloading && shown !is ModelStatus.Verifying) { "$part is being installed" }
+            check(!removing.value) { "A removal is running" }
+            if (users > 0) throw ModelsInUseException()
+            removing.value = true
+        }
+        try {
+            remove()
         } finally {
             lock.withLock { removing.value = false }
         }
-        return refresh()
     }
 
     /**

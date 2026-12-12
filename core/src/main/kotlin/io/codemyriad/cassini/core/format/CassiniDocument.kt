@@ -259,6 +259,7 @@ data class CassiniDocument(
             colourIndices: Map<String, Long> = emptyMap(),
             moments: List<MarkedMoment>? = null,
             writingDown: WritingDownFacts? = null,
+            clearCohereWritingDown: Boolean = false,
         ): ByteArray {
             val (comments, digest) = seal(
                 OggOpus.scan(ByteArrayInputStream(audioBytes)),
@@ -272,6 +273,7 @@ data class CassiniDocument(
                 colourIndices = colourIndices,
                 moments = moments,
                 writingDown = writingDown,
+                clearCohereWritingDown = clearCohereWritingDown,
             )
             val out = ByteArrayOutputStream()
             require(OggOpus.rewrite(ByteArrayInputStream(audioBytes), tagsPacket(comments), out).digest() == digest)
@@ -298,6 +300,7 @@ data class CassiniDocument(
             colourIndices: Map<String, Long> = emptyMap(),
             moments: List<MarkedMoment>? = null,
             writingDown: WritingDownFacts? = null,
+            clearCohereWritingDown: Boolean = false,
         ): CassiniDocument {
             val stream = OggOpus.scan(audio)
             val (comments, digest) = seal(
@@ -313,6 +316,7 @@ data class CassiniDocument(
                 colourIndices,
                 moments,
                 writingDown,
+                clearCohereWritingDown,
             )
             writeWithTags(audio, comments, digest, target)
             return read(target).also { verify(it, transcript) }
@@ -597,6 +601,7 @@ data class CassiniDocument(
             colourIndices: Map<String, Long> = emptyMap(),
             moments: List<MarkedMoment>? = null,
             writingDown: WritingDownFacts? = null,
+            clearCohereWritingDown: Boolean = false,
         ): Pair<List<String>, String> {
             val digest = stream.digest()
             require(existing == null || existing.state == "ok") // Never rebind stale transcripts to different audio.
@@ -693,7 +698,7 @@ data class CassiniDocument(
             if (moments != null) MarkedMoments.apply(manifest, moments)
             if (writingDown != null) {
                 RecordingDetails.applyWritingDown(manifest, writingDown)
-            } else {
+            } else if (clearCohereWritingDown) {
                 RecordingDetails.clearCohereWritingDown(manifest)
             }
             comments += bodyTags

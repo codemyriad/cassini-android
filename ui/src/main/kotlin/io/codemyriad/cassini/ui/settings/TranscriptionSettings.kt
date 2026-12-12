@@ -10,6 +10,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,6 +24,7 @@ import io.codemyriad.cassini.ui.banner.BannerAction
 import io.codemyriad.cassini.ui.banner.BannerKind
 import io.codemyriad.cassini.ui.banner.BannerSpec
 import io.codemyriad.cassini.ui.components.Banner
+import io.codemyriad.cassini.ui.components.ConfirmDialog
 import io.codemyriad.cassini.ui.components.HelperText
 import io.codemyriad.cassini.ui.components.Radio
 import io.codemyriad.cassini.ui.components.SecondaryButton
@@ -41,6 +46,7 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
     }
     // D117: after Remove of the speech model in use, where Whistle is supported.
     if (state.speechRemovedFallback) HelperText(stringResource(R.string.ui_models_parakeet_removed_fallback))
+    if (state.cohereRemovedFallback) HelperText(stringResource(R.string.ui_model_cohere_nano_removed_fallback))
     // D-1341: the tradeoffs of the optional Cohere Transcribe 2 Nano against Parakeet Ultra (shared draft copy).
     HelperText(stringResource(R.string.ui_model_cohere_nano_tradeoff))
     HelperText(stringResource(R.string.ui_models_keep_transcript))
@@ -102,12 +108,32 @@ private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEven
     val enabled = !state.speechChecking && available && (included || status?.isInstalling != true)
     val selected = state.speechModel == model && !state.speechChecking
     val choose = { onEvent(SettingsEvent.ChooseSpeech(model)) }
-    // D117: a downloaded Parakeet has its options menu ("Remove…") after the radio row; Whistle is bundled, so none.
-    val removable = model == SpeechModelUi.PARAKEET &&
-        !state.speechChecking && !state.modelsInUse && status?.canRemove == true
+    val removable = !state.speechChecking && !state.modelsInUse && status?.canRemove == true
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         SpeechChoiceContent(state, model, download, available, selected, enabled, choose, Modifier.weight(1f))
-        if (removable) ModelOptions(ModelPartUi.SPEECH, onEvent, Modifier.padding(top = 4.dp, end = 4.dp))
+        val actionModifier = Modifier.padding(top = 4.dp, end = 4.dp)
+        if (removable && model == SpeechModelUi.PARAKEET) ModelOptions(ModelPartUi.SPEECH, onEvent, actionModifier)
+        if (removable && model == SpeechModelUi.COHERE_NANO) CohereRemoval(state.cohereNanoBytes, onEvent, actionModifier)
+        if (model == SpeechModelUi.COHERE_NANO && status is ModelStatusUi.Downloading) {
+            SecondaryButton(stringResource(R.string.ui_action_cancel), { onEvent(SettingsEvent.CancelCohereNano) })
+        }
+    }
+}
+
+@Composable
+private fun CohereRemoval(bytes: Long, onEvent: (SettingsEvent) -> Unit, modifier: Modifier) {
+    val name = stringResource(SpeechModelUi.COHERE_NANO.label)
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    ModelOptions(name, { confirming = true }, modifier)
+    if (confirming) {
+        ConfirmDialog(
+            spec = removeModelSpec(name, bytes),
+            onConfirm = {
+                confirming = false
+                onEvent(SettingsEvent.RemoveCohereNano)
+            },
+            onDismiss = { confirming = false },
+        )
     }
 }
 

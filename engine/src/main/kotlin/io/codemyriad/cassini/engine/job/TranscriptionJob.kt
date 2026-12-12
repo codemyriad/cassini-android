@@ -780,6 +780,7 @@ class TranscriptionJob(
                     ),
                     moments = storedMoments.takeIf { it.isNotEmpty() || current?.markedMoments?.isNotEmpty() == true },
                     writingDown = cohereWritingDown(decoded, draft, labels.size),
+                    clearCohereWritingDown = speechModel != SpeechModel.COHERE_NANO,
                 )
             }
             env.syncFile(target) { sync(target) }

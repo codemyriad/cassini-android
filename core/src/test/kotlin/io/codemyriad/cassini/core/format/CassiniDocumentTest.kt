@@ -36,6 +36,25 @@ class CassiniDocumentTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test fun speakerResealKeepsWritingDownUntilANonCohereTranscriptionClearsIt() {
+        val words = Transcript(listOf(Word("spk_1", 0, 10, "Hello"), Word("spk_2", 10, 20, "there")), "en")
+        val facts = WritingDownFacts(50, false, io.codemyriad.cassini.core.asr.CohereFinalProfile.VAD_FINAL, true, 2)
+        val original = CassiniDocument.create(silence(), words, "Meeting", JSONObject(), writingDown = facts)
+        val existing = CassiniDocument.read(original)
+        fun meeting(doc: CassiniDocument) = doc.manifest!!.getJSONObject("x").getJSONObject(MeetingTime.UX_NAMESPACE)
+            .getJSONObject("meeting")
+
+        val merged = Transcript(words.words.map { it.copy(speaker = "spk_1") }, "en")
+        val bytes = CassiniDocument.create(original, merged, "Meeting", JSONObject(), existing)
+        val resealed = CassiniDocument.read(bytes)
+        assertEquals(
+            meeting(existing).getJSONObject("recordingDetails").getJSONObject("writingDown").toString(),
+            meeting(resealed).getJSONObject("recordingDetails").getJSONObject("writingDown").toString(),
+        )
+        val next = CassiniDocument.create(bytes, merged, "Meeting", JSONObject(), resealed, clearCohereWritingDown = true)
+        assertNull(meeting(CassiniDocument.read(next)).optJSONObject("recordingDetails")?.optJSONObject("writingDown"))
+    }
+
     @Test fun recordingStartSurvivesSealingAndAppending() {
         val start = java.time.Instant.parse("2026-11-11T12:00:00Z")
         val transcript = Transcript(listOf(Word("spk_1", 0, 20, "Hello")), "en")

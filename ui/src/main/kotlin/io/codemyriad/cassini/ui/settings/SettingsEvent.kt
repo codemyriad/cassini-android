@@ -9,6 +9,9 @@ sealed interface SettingsEvent {
     data object CancelSemantic : SettingsEvent
     data object RemoveSemantic : SettingsEvent
 
+    data object CancelCohereNano : SettingsEvent
+    data object RemoveCohereNano : SettingsEvent
+
     data object DownloadParakeet : SettingsEvent
 
     data object DismissParakeet : SettingsEvent

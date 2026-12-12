@@ -141,7 +141,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
 
     /** D117: the part whose confirmation 6 is open, and whether the speech model in use fell back to Whistle. */
     private val removeConfirm = MutableStateFlow<ModelPartUi?>(null)
-    private val removedFallback = MutableStateFlow(false)
+    private val removedFallback = MutableStateFlow<SpeechModelUi?>(null)
     private val removal = combine(
         removeConfirm,
         removedFallback,
@@ -167,7 +167,9 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             removeConfirm = base.models.firstOrNull { it.part == confirm && it.status.canRemove }.takeUnless { inUse },
             modelsInUse = inUse,
             // Shown until the speech model is downloaded again, and only while new meetings really use Whistle.
-            speechRemovedFallback = fallback && speechRow?.status?.canRemove != true &&
+            cohereRemovedFallback = fallback == SpeechModelUi.COHERE_NANO && base.cohereNano != ModelStatusUi.Ready &&
+                base.speechModel == SpeechModelUi.INCLUDED && base.includedAvailable,
+            speechRemovedFallback = fallback == SpeechModelUi.PARAKEET && speechRow?.status?.canRemove != true &&
                 base.speechModel == SpeechModelUi.INCLUDED && base.includedAvailable,
             experimentalUnlocked = experimental.unlocked,
             voiceRecorderEnabled = experimental.voiceRecorder,
@@ -199,6 +201,8 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
     @Suppress("CyclomaticComplexMethod") // Exhaustive dispatch of independent UI events.
     fun onEvent(event: SettingsEvent) {
         when (event) {
+            SettingsEvent.CancelCohereNano -> ports.cancelCohereNano()
+            SettingsEvent.RemoveCohereNano -> removeCohereNano()
             SettingsEvent.DownloadSemantic -> ports.downloadSemantic()
             SettingsEvent.CancelSemantic -> ports.cancelSemantic()
             SettingsEvent.RemoveSemantic -> ports.removeSemantic()
@@ -234,6 +238,18 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         }
     }
 
+    private fun removeCohereNano() {
+        val current = state.value
+        if (current.modelsInUse || current.cohereNano != ModelStatusUi.Ready) return
+        saveChoice("Cohere model removal") {
+            ports.removeCohereNano()
+            if (current.speechModel == SpeechModelUi.COHERE_NANO) {
+                ports.chooseSpeech(if (current.includedAvailable) SpeechModel.INCLUDED else SpeechModel.PARAKEET)
+                removedFallback.value = SpeechModelUi.COHERE_NANO
+            }
+        }
+    }
+
     /** D117 step 1: opens confirmation 6 for a downloaded part; nothing is deleted. */
     private fun askToRemove(part: ModelPartUi) {
         val current = state.value
@@ -257,7 +273,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         viewModelScope.launch {
             try {
                 ports.removeModel(part)
-                if (selectedSpeech && current.includedAvailable) removedFallback.value = true
+                if (selectedSpeech && current.includedAvailable) removedFallback.value = SpeechModelUi.PARAKEET
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {

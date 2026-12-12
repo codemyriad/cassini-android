@@ -137,6 +137,20 @@ class CohereNanoInstallTest {
         assertTrue(store.fetched.isEmpty())
     }
 
+    @Test fun cancelBeforeTheFirstDownloadByteAllowsRetry() = runTest {
+        val store = FakeStore()
+        val cohere = install(store)
+        cohere.refresh()
+        cohere.install()
+        cohere.cancel()
+        advanceUntilIdle()
+        assertEquals(CohereNanoStatus.NotDownloaded, cohere.status.value)
+        assertTrue(store.fetched.isEmpty())
+        cohere.install()
+        advanceUntilIdle()
+        assertEquals(CohereNanoStatus.Ready, cohere.status.value)
+    }
+
     @Test fun aCancelledDownloadReturnsToNotDownloaded() = runTest {
         val store = FakeStore(
             failWith = { if (it == ModelCatalog.COHERE_NANO) UserFacingException(Failure.CANCELLED) else null },

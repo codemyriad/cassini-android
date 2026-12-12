@@ -532,6 +532,28 @@ class ModelRepositoryTest {
         assertFalse(ModelCatalog.DIARIZATION.ready(paths.modelRoot))
     }
 
+    @Test fun removingCoherePreservesParakeetAndItsDetectorAndRefusesAnOpenUse() = runTest {
+        val repo = repository()
+        ModelPart.SPEECH.models.forEach { install(it) }
+        install(ModelCatalog.COHERE_NANO)
+        val held = repo.use()
+        assertTrue(runCatching { repo.removeCohereNano() }.exceptionOrNull() is ModelsInUseException)
+        assertTrue(ModelCatalog.COHERE_NANO.ready(paths.modelRoot))
+        held.close()
+        repo.removeCohereNano()
+        assertFalse(ModelCatalog.COHERE_NANO.directory(paths.modelRoot).exists())
+        assertTrue(ModelCatalog.PARAKEET.ready(paths.modelRoot))
+        assertTrue(ModelCatalog.VAD.ready(paths.modelRoot))
+    }
+
+    @Test fun removingCohereAloneAlsoRemovesItsDetector() = runTest {
+        install(ModelCatalog.VAD)
+        install(ModelCatalog.COHERE_NANO)
+        repository().removeCohereNano()
+        assertFalse(ModelCatalog.COHERE_NANO.directory(paths.modelRoot).exists())
+        assertFalse(ModelCatalog.VAD.directory(paths.modelRoot).exists())
+    }
+
     @Test fun removingParakeetPreservesSileroVadWhenCohereNanoIsInstalled() = runTest {
         ModelPart.SPEECH.models.forEach { install(it) }
         install(ModelCatalog.COHERE_NANO)

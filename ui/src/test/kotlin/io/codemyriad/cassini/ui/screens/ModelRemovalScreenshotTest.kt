@@ -1,10 +1,13 @@
 package io.codemyriad.cassini.ui.screens
 
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.codemyriad.cassini.ui.BoardTest
 import io.codemyriad.cassini.ui.fixtures.BoardFixtures
 import io.codemyriad.cassini.ui.format.ModelPartUi
+import io.codemyriad.cassini.ui.settings.ModelStatusUi
 import io.codemyriad.cassini.ui.settings.SettingsPage
 import io.codemyriad.cassini.ui.settings.SettingsScreen
 import io.codemyriad.cassini.ui.settings.SpeechModelUi
@@ -29,6 +32,20 @@ class ModelRemovalScreenshotTest : BoardTest() {
     fun removeConfirmDark() = confirm(dark = true)
 
     private val state = BoardFixtures.settings.copy(speechChecking = false, speechModel = SpeechModelUi.PARAKEET)
+
+    @Test fun cohereConfirmLight() = cohereConfirm(dark = false)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun cohereConfirmDark() = cohereConfirm(dark = true)
+
+    private fun cohereConfirm(dark: Boolean) {
+        show(dark) { SettingsScreen(state.copy(cohereNano = ModelStatusUi.Ready), {}, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onNodeWithContentDescription("Options for Cohere Transcribe 2 Nano").performScrollTo().performClick()
+        rule.onNodeWithText("Remove…").performClick()
+        settle()
+        capture(if (dark) "dark" else "light", "d117-cohere-remove-confirm", window = true)
+    }
 
     private fun menu(dark: Boolean) {
         show(dark) { SettingsScreen(state, {}, initialPage = SettingsPage.TRANSCRIPTION) }
