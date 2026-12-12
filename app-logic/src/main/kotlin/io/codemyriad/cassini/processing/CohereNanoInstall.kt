@@ -108,7 +108,7 @@ class CohereNanoInstall(
                 runInterruptible(io) { installBlocking() }
                 state.value = withContext(io) { readState() }
             } catch (cancelled: CancellationException) {
-                state.value = withContext(io + NonCancellable) { readState() }
+                withContext(io + NonCancellable) { state.value = readState() }
                 throw cancelled
             } catch (failed: UserFacingException) {
                 warn("Cohere Transcribe 2 Nano install failed: ${failed.failure}", failed)
