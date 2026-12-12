@@ -44,7 +44,7 @@ interface ModelStore {
     fun installBlocking(model: ModelDescriptor, progress: (Long, Boolean) -> Unit)
 
     /** Runs [block], one install run, as one session of the store's downloads (one manifest read, R11). */
-    fun <T> session(block: () -> T): T = block()
+    fun <T> session(parts: Set<ModelPart>, block: () -> T): T = block()
 }
 
 /** How a [ModelInstaller.install] call ended. */
@@ -92,7 +92,7 @@ sealed interface InstallOutcome {
 class ModelInstaller(private val store: ModelStore, private val io: CoroutineDispatcher = Dispatchers.IO) {
     /** Installs the missing models of [parts]. [onProgress] is called on the IO thread. */
     suspend fun install(parts: Set<ModelPart>, onProgress: (DownloadProgress) -> Unit): InstallOutcome =
-        runInterruptible(io) { store.session { installBlocking(parts, onProgress) } }
+        runInterruptible(io) { store.session(parts) { installBlocking(parts, onProgress) } }
 
     private fun installBlocking(parts: Set<ModelPart>, onProgress: (DownloadProgress) -> Unit): InstallOutcome {
         val missing = ModelPlan.of(store::ready).missing.filter { it.part in parts }

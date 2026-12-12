@@ -31,6 +31,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 
 /**
  * ModelRepository (architecture 4.6 and 5.6) over a scratch model root: statuses from fake marker files, consent,
@@ -544,6 +545,49 @@ class ModelRepositoryTest {
         assertFalse(ModelCatalog.COHERE_NANO.directory(paths.modelRoot).exists())
         assertTrue(ModelCatalog.PARAKEET.ready(paths.modelRoot))
         assertTrue(ModelCatalog.VAD.ready(paths.modelRoot))
+    }
+
+    @Test fun removingParakeetWhileCohereDownloadsKeepsTheDetector() = runTest {
+        checkRemovalDuringDownload(ModelCatalog.COHERE_NANO)
+    }
+
+    @Test fun removingCohereWhileParakeetVerifiesKeepsTheDetector() = runTest {
+        checkRemovalDuringDownload(ModelCatalog.PARAKEET)
+    }
+
+    private suspend fun CoroutineScope.checkRemovalDuringDownload(installing: ModelDescriptor) {
+        val started = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val repo = repository(
+            ModelFetcher { model, directory, _ ->
+                started.complete(Unit)
+                release.await()
+                sparse(model, directory)
+            },
+        )
+        val installingCohere = installing == ModelCatalog.COHERE_NANO
+        val removing = if (installingCohere) ModelCatalog.PARAKEET else ModelCatalog.COHERE_NANO
+        install(removing)
+        install(ModelCatalog.VAD)
+        val download = async(Dispatchers.IO) {
+            repo.installSession(installing) { repo.installModelBlocking(installing) { _, _ -> } }
+        }
+        try {
+            started.await()
+            if (installingCohere) {
+                assertTrue(runCatching { repo.removeCohereNano() }.exceptionOrNull() is IllegalStateException)
+                repo.remove(ModelPart.SPEECH)
+            } else {
+                repo.publishProgress(ModelPart.SPEECH, ModelStatus.Verifying(50))
+                repo.removeCohereNano()
+            }
+            assertFalse(removing.directory(paths.modelRoot).exists())
+            assertTrue(ModelCatalog.VAD.ready(paths.modelRoot))
+        } finally {
+            release.countDown()
+        }
+        download.await()
+        assertTrue(installing.ready(paths.modelRoot))
     }
 
     @Test fun removingCohereAloneAlsoRemovesItsDetector() = runTest {

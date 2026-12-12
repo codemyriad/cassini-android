@@ -63,5 +63,6 @@ class RepositoryModelStore(
     override fun installBlocking(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) =
         models.installModelBlocking(model, progress)
 
-    override fun <T> session(block: () -> T): T = models.installSession(block)
+    override fun <T> session(parts: Set<ModelPart>, block: () -> T): T =
+        models.installSession(ModelCatalog.PARAKEET.takeIf { ModelPart.SPEECH in parts }, block)
 }
