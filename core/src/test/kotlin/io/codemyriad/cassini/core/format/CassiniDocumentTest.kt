@@ -51,7 +51,14 @@ class CassiniDocumentTest {
             meeting(existing).getJSONObject("recordingDetails").getJSONObject("writingDown").toString(),
             meeting(resealed).getJSONObject("recordingDetails").getJSONObject("writingDown").toString(),
         )
-        val next = CassiniDocument.create(bytes, merged, "Meeting", JSONObject(), resealed, clearCohereWritingDown = true)
+        val next = CassiniDocument.create(
+            bytes,
+            merged,
+            "Meeting",
+            JSONObject(),
+            resealed,
+            clearCohereWritingDown = true,
+        )
         assertNull(meeting(CassiniDocument.read(next)).optJSONObject("recordingDetails")?.optJSONObject("writingDown"))
     }
 

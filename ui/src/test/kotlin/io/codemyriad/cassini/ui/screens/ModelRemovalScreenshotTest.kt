@@ -40,7 +40,8 @@ class ModelRemovalScreenshotTest : BoardTest() {
     fun cohereConfirmDark() = cohereConfirm(dark = true)
 
     private fun cohereConfirm(dark: Boolean) {
-        show(dark) { SettingsScreen(state.copy(cohereNano = ModelStatusUi.Ready), {}, initialPage = SettingsPage.TRANSCRIPTION) }
+        val ready = state.copy(cohereNano = ModelStatusUi.Ready)
+        show(dark) { SettingsScreen(ready, {}, initialPage = SettingsPage.TRANSCRIPTION) }
         rule.mainClock.autoAdvance = true
         rule.onNodeWithContentDescription("Options for Cohere Transcribe 2 Nano").performScrollTo().performClick()
         rule.onNodeWithText("Remove…").performClick()

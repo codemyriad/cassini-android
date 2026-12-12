@@ -113,7 +113,9 @@ private fun SpeechChoiceRow(state: SettingsUiState, model: SpeechModelUi, onEven
         SpeechChoiceContent(state, model, download, available, selected, enabled, choose, Modifier.weight(1f))
         val actionModifier = Modifier.padding(top = 4.dp, end = 4.dp)
         if (removable && model == SpeechModelUi.PARAKEET) ModelOptions(ModelPartUi.SPEECH, onEvent, actionModifier)
-        if (removable && model == SpeechModelUi.COHERE_NANO) CohereRemoval(state.cohereNanoBytes, onEvent, actionModifier)
+        if (removable && model == SpeechModelUi.COHERE_NANO) {
+            CohereRemoval(state.cohereNanoBytes, onEvent, actionModifier)
+        }
         if (model == SpeechModelUi.COHERE_NANO && status is ModelStatusUi.Downloading) {
             SecondaryButton(stringResource(R.string.ui_action_cancel), { onEvent(SettingsEvent.CancelCohereNano) })
         }
