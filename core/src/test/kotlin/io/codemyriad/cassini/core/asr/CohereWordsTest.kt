@@ -2,6 +2,9 @@ package io.codemyriad.cassini.core.asr
 
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.format.TimedWord
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -10,6 +13,60 @@ import org.junit.Test
 import java.lang.management.ManagementFactory
 
 class CohereWordsTest {
+    /**
+     * D-1483: a mixed English and Mandarin run of the patched runtime (synthetic fixture `asr/cohere-mixed-script.json`)
+     * gives distinct, ordered Mandarin words inside the span that the unpatched runtime gave one word. The English
+     * words, their punctuation and the speaker stay as they were.
+     */
+    @Test fun aMixedScriptRunGivesEachMandarinPieceItsOwnTimedWord() {
+        val fixture = mixedScriptFixture()
+        val coarse = fixture.run("unpatched")
+        val fine = fixture.run("patched")
+        val passage = coarse.single { it.word.text.startsWith("Um,") }.word
+        assertEquals(6_500L, passage.endMs - passage.startMs)
+
+        val mandarin = fine.filter { word -> word.word.text.any { Character.UnicodeScript.of(it.code) == HAN } }
+        assertEquals(
+            listOf("我", "今天", "吃", "了", "一", "碗", "面,", "很", "好", "吃。"),
+            mandarin.map { it.word.text },
+        )
+        val ordered = mandarin.zipWithNext().all { (a, b) ->
+            a.word.startMs < b.word.startMs && a.word.endMs <= b.word.startMs
+        }
+        assertTrue(ordered)
+        assertTrue(mandarin.all { it.word.startMs >= passage.startMs && it.word.endMs <= passage.endMs })
+        assertTrue(mandarin.all { it.word.endMs > it.word.startMs && it.word.endMs - it.word.startMs < 2_000L })
+
+        val english = { words: List<TimedWord> ->
+            words.filter { word -> word.word.text.none { Character.UnicodeScript.of(it.code) == HAN } }
+        }
+        assertEquals(english(coarse).map { it.word }, english(fine).map { it.word }.filter { it.text != "Um," })
+        assertEquals("Um,", fine[6].word.text)
+        assertTrue(fine.all { it.word.speaker == "spk_1" })
+    }
+
+    /** An existing coarse row keeps its one span: no word times are invented for the characters inside it. */
+    @Test fun aCoarseMixedScriptRowStaysOneWordWithItsOwnSpan() {
+        val coarse = mixedScriptFixture().run("unpatched")
+        val passage = coarse[6].word
+        assertEquals("Um,我今天吃了一碗面,很好吃。", passage.text)
+        assertEquals(3_000L to 9_500L, passage.startMs to passage.endMs)
+        assertEquals(9, coarse.size)
+    }
+
+    private fun mixedScriptFixture(): JSONObject {
+        val stream = checkNotNull(javaClass.getResourceAsStream("/asr/cohere-mixed-script.json"))
+        return JSONObject(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+    }
+
+    private fun JSONObject.run(name: String): List<TimedWord> {
+        val rows: JSONArray = getJSONArray(name)
+        val texts = Array(rows.length()) { rows.getJSONArray(it).getString(0) }
+        val starts = LongArray(rows.length()) { rows.getJSONArray(it).getLong(1) }
+        val ends = LongArray(rows.length()) { rows.getJSONArray(it).getLong(2) }
+        return CohereWords.fromRun(texts, starts, ends)
+    }
+
     @Test fun wordsKeepTheirTenMillisecondTimesAndPunctuation() {
         val words = CohereWords.fromRun(
             arrayOf(" Hello,", " world."),
@@ -87,5 +144,9 @@ class CohereWordsTest {
         val small = run(50_000)
         val large = run(100_000)
         assertTrue("2N took $large ns against N $small ns", large < small * 6 + 50_000_000)
+    }
+
+    private companion object {
+        val HAN: Character.UnicodeScript = Character.UnicodeScript.HAN
     }
 }

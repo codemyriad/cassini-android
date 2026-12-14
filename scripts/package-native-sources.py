@@ -58,6 +58,7 @@ if __name__ == '__main__':
         build_files = [manifest, Path('scripts/streaming-diarization.patch'),
                        Path('scripts/build-native-aar.sh'), Path('scripts/ci-downloads.py'),
                        Path('scripts/ci-download-pins.json'), Path('scripts/fetch-opus-source.sh'),
+                       Path('scripts/fetch-transcribe-source.sh'), Path('scripts/transcribe-mixed-script.patch'),
                        Path('scripts/native-common.sh'), Path('engine/build.gradle.kts'),
                        *sorted(Path('engine/src/main/cpp').glob('*')),
                        Path('docs/native-runtime.md'), Path('THIRD_PARTY_NOTICES.md')]

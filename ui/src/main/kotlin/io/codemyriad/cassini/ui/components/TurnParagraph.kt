@@ -68,7 +68,8 @@ import kotlinx.coroutines.launch
 internal val LocalTurnParagraphProbe = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
- * One turn's paragraph: a single `Text` built from [words] (joined by spaces, see [turnText]).
+ * One turn's paragraph: a single `Text` built from [words] (joined by spaces, none inside Chinese or Japanese text,
+ * see [turnText]).
  *
  * [TurnMode.Read] (`transcript`, ink for every speaker): a tap calls [onWordTap] with the index of
  * the word under it; a tap on a space reaches the nearer word on the same line. The pressed word gets the accentTint
@@ -324,7 +325,7 @@ private fun reportActiveLine(layout: TextLayoutResult, active: IntRange?, onActi
 private fun wordAt(layout: TextLayoutResult, words: List<WordUi>, starts: IntArray, position: Offset): Int? {
     if (words.isEmpty()) return null
     val length = layout.layoutInput.text.length
-    val offset = layout.getOffsetForPosition(position).coerceIn(0, length)
+    val offset = characterAt(layout, position, layout.getOffsetForPosition(position).coerceIn(0, length))
     var low = 0
     var high = starts.size
     while (low < high) {
@@ -337,6 +338,19 @@ private fun wordAt(layout: TextLayoutResult, words: List<WordUi>, starts: IntArr
     // Right of the last word of a wrapped line, the offset can be the start of the next line.
     if (index > 0 && first < length && layout.getLineForOffset(first) > line) index -= 1
     return nearerWord(layout, words, starts, index, offset, position)
+}
+
+/**
+ * The offset of the character under [position]. [caret], the caret offset nearest to it, is the character after the
+ * tapped one on the right half of a glyph. Between two Chinese words without a space that is the next word (D-1483),
+ * so the character before [caret] wins when its box on the tapped line holds the position.
+ */
+private fun characterAt(layout: TextLayoutResult, position: Offset, caret: Int): Int {
+    val before = caret - 1
+    val holds = before >= 0 &&
+        layout.getLineForOffset(before) == layout.getLineForVerticalPosition(position.y) &&
+        layout.getBoundingBox(before).let { position.x >= it.left && position.x <= it.right }
+    return if (holds) before else caret
 }
 
 /**
@@ -356,10 +370,12 @@ private fun nearerWord(
     val nextStart = if (next < starts.size) starts[next] - words[next].prefix.length else -1
     val space = nextStart - 1
     val line = layout.getLineForVerticalPosition(position.y)
-    val between = space > starts[index] && offset >= space && nextStart < layout.layoutInput.text.length &&
+    val end = starts[index] + words[index].text.length + words[index].suffix.length
+    // Chinese and Japanese words have no space between them (wordSeparator): the tapped character decides.
+    val between = nextStart > end && space > starts[index] && offset >= space &&
+        nextStart < layout.layoutInput.text.length &&
         layout.getLineForOffset(space - 1) == line && layout.getLineForOffset(nextStart) == line
     if (!between) return index
-    val end = starts[index] + words[index].text.length + words[index].suffix.length
     val before = horizontalDistance(layout.getBoundingBox(end - 1), position.x)
     val after = horizontalDistance(layout.getBoundingBox(nextStart), position.x)
     return if (after < before) next else index

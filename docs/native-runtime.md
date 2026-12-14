@@ -113,6 +113,7 @@ On the JVM, `CohereDecoder` is a `WordDecoder`. A final transcription follows th
 These are the differences from the desktop runtime (GNOME loads a shared `libtranscribe` through ctypes):
 
 - The phone passes no language hint. The transcript language comes from the offline `lid.176.ftz` labeler, as on the desktop.
+- The source carries one patch, `scripts/transcribe-mixed-script.patch` (D-1483), which `scripts/fetch-transcribe-source.sh` applies after unpacking. Upstream groups the CTC alignment by spaces unless the language hint is `zh` or `ja`, so without a hint a Mandarin passage between English words became one "word" of 10 s or more. The patched grouping gives each Han or kana piece its own word, starts a new word at a lettered piece after one, and keeps punctuation with the word before it. A run without Han or kana is grouped as upstream, so English timings do not change. The Cohere job identity names the patch (`align=mixed-script-1`), so raw results cached by the unpatched runtime are not reused.
 - There is no transcription while recording. Cohere Transcribe 2 Nano starts after Stop.
 - ggml builds for baseline armv8-a, without dotprod or i8mm kernels, so the library runs on every arm64 phone.
 - The model is a separate download from Settings › Transcription (Download on its row) and is never part of the model download consent screen. It brings the Silero VAD detector with it when that is missing.
