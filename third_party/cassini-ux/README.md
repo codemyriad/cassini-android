@@ -1,7 +1,7 @@
 # Shared Phase 1 contract
 
 The catalog, tokens, Saturn marks (nav, mid), contracts and vectors come from
-cassini-ux commit `ef7768f8639fa3de77f60566e7087e0fe2cea95a` (bumped from `5e0c34e` to `5e4f0bf` for L-10,
+cassini-ux commit `692d5b63d3d0b105f27ead6674ea200f6835f216` (bumped from `5e0c34e` to `5e4f0bf` for L-10,
 `docs/design/phase2-d1035.md`, then to the reviewed catalog `c28b724` for D-1075, where only the catalog and
 `contract/HARMONY.md` changed bytes, then to `dd06a62` for D-1090, where only the catalog changed:
 `about.licenceLine.phone` names "Codemyriad OÜ", `docs/design/phase2-d1090.md`, then to `277c654` for D-1100 / D105:
@@ -12,7 +12,10 @@ D-1095 L-68 permission prompt lines; only the catalog changed bytes, the separat
 `d112/` copies moved with it, and the generated resources changed only their source-commit header, then to `2cfb69f`
 for D-1290: cassini-ux main with D116 / D-1289 Marked moments strings, contracts and round-trip vectors, then to
 `ef7768f` for D-1347: cassini-ux main with D117 / D-1343 downloaded model removal; only the catalog and
-`contract/HARMONY.md` changed bytes, and the separately pinned `wave5/`, `phase2/` and `d112/` copies moved with it). `UPSTREAM.json`
+`contract/HARMONY.md` changed bytes, and the separately pinned `wave5/`, `phase2/` and `d112/` copies moved with it, then to
+`692d5b6` for D-1465: cassini-ux main with D118, D121 and D122; only the catalog, `contract/HARMONY.md`,
+`contract/STATUS-BADGES.md` and `vectors/states/verify.py` changed bytes, all five catalog copies (`wave5/`, `phase2/`,
+`d112/`, `cohere/`, `semantic/`) moved with it, and the generated resources changed only their source-commit header). `UPSTREAM.json`
 records source paths and SHA-256 values. `scripts/check-ux-pin.py` verifies every
 input, requires the Phase 1 inputs and rejects per-file commit drift.
 
@@ -45,24 +48,31 @@ resources in all six languages. See `docs/design/phase2-d1048.md` and, for the D
 `c28b724` catalog, and D-1090 moved all four catalog copies to `dd06a62` together, so every generated string resource
 still comes from one catalog revision.
 
-`d112/strings.json` (D-1168) is the catalog at cassini-ux `60ac93da94ce433412c93d8e96a76c68503dcec3` (D-1171, D112 /
-L-86), pinned in its own `UPSTREAM.json` entry. `scripts/generate-d112-strings.py` generates `d112.xml` in all six
+`d112/strings.json` (D-1168) was first the catalog at cassini-ux `60ac93da94ce433412c93d8e96a76c68503dcec3` (D-1171, D112 /
+L-86); it moves with the bundle catalog (now `692d5b6`) in its own `UPSTREAM.json` entry. `scripts/generate-d112-strings.py` generates `d112.xml` in all six
 languages: the Background voice switch, its folded transcript row and snackbars, and the speaker dialog's "Save"
 (was "Save name", so `ui_sp_save` left `phase1.xml`).
 
-`cohere/strings.json` (D-1341) is the catalog at cassini-ux `9288b4a53cd25e29f5bca3aaad64c884ad5445c6` (D-1287 /
-D-1338: the live Cohere Transcribe 2 Nano Q4_K_M pin), pinned in its own `UPSTREAM.json` entry. Its Cohere entries are
+`cohere/strings.json` (D-1341) was first the catalog at cassini-ux `9288b4a53cd25e29f5bca3aaad64c884ad5445c6` (D-1287 /
+D-1338: the live Cohere Transcribe 2 Nano Q4_K_M pin); D-1465 re-pinned it to `692d5b6` in its own `UPSTREAM.json` entry. Its Cohere entries are
 `status: "draft"` (awaiting copy review). `scripts/generate-cohere-strings.py` generates `cohere_nano.xml` in all six
 languages: the model's name, its short description and the tradeoff line against Parakeet Ultra in Settings ›
 Transcription.
+
+`semantic/strings.json` (D-1382) was first the catalog at cassini-ux `60978f5ad0039207196f04ee837d083ea69ea6bf` (D119);
+D-1465 re-pinned it to `692d5b6` in its own `UPSTREAM.json` entry. The same generator writes `semantic_search.xml`.
 
 `vectors/transcription-parity/` (D-1357) is the D-1353 cross-app transcription parity vector set at cassini-ux
 `0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b`, each file pinned in its own `UPSTREAM.json` entry. It replaces the
 `third_party/cassini-gnome/cohere-final-v1` pin: cassini-ux promoted those three fixtures unchanged into
 `cohere-final-v1/`. `TranscriptionParityVectorTest`, `CohereFinalTest`, `CohereGoldenParityTest` and the
 `CohereFinalParityDeviceTest` assets read it; `docs/transcription-parity.md` is the audit.
+D-1465 kept this set at `0c0b938`: cassini-ux main has since retired `cohere-final-v1` (D-1390) and changed the
+Cohere policy vectors, which Android still implements, so moving the pin needs the matching engine change.
 
 `contract/LOCAL-LLM-TIERS.md` and `contract/local-llm-tiers.json` (D-1461) are the Wave 0 local LLM harness contract
 and its 3-tier hardware catalog at cassini-ux `60778129f138a148c622dc8569ca57b2a0ff8f00` (#121), each pinned in its own
 `UPSTREAM.json` entry. The `:core` build copies the catalog verbatim into its resources for `LocalLlmTiers.bundled()`;
-`LocalLlmTiersTest` checks the copy and both pins. `docs/local-llm.md` describes the Android policy.
+`LocalLlmTiersTest` checks the copy and both pins. At cassini-ux `692d5b6` (D-1465) both files are byte-identical
+to this pin, as are `contract/SEMANTIC-SEARCH.md`, `contract/MODELS.md` (D119.1 `embeddinggemma-2-text-int8`) and
+`vectors/semantic-search/`. `docs/local-llm.md` describes the Android policy.
