@@ -87,7 +87,7 @@ data class MeetingTime(val source: String, val value: String) {
             val ux = manifest?.optJSONObject("x")?.optJSONObject(UX_NAMESPACE)
             val uxMeeting = ux?.optJSONObject("meeting")
             val userSet = uxMeeting?.opt("startedAtSource") == USER
-            if (userSet) started(uxMeeting?.opt(STARTED) as? String)?.let { return it }
+            if (userSet) started(uxMeeting.opt(STARTED) as? String)?.let { return it }
             val importTime = !userSet && (ux?.opt("namePrefixSource") == IMPORT_TIME)
             if (!importTime) started(meeting.opt(STARTED) as? String)?.let { return it }
             val utc = (meeting.opt(UTC) as? String)?.trim()

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -65,6 +66,7 @@ abstract class BoardTest {
     }
 
     /** Captures what is on screen now to `src/test/screenshots/<dir>/<name>.png`, as [board] does after [show]. */
+    @OptIn(ExperimentalRoborazziApi::class)
     fun capture(dir: String, name: String, window: Boolean = false) {
         val path = "src/test/screenshots/$dir/$name.png"
         if (window) {
@@ -105,7 +107,7 @@ abstract class BoardTest {
         .fetchSemanticsNodes()
         .mapNotNull { node ->
             val results = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
             val layout = results.firstOrNull() ?: return@mapNotNull null
             val lines = 0 until layout.lineCount
             val how = when {

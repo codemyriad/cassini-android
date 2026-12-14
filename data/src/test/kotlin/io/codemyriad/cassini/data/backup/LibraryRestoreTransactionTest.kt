@@ -22,7 +22,7 @@ class LibraryRestoreTransactionTest {
 
     private fun put(root: File, path: String, text: String) {
         val file = File(root, path)
-        Files.createDirectories(file.parentFile.toPath())
+        Files.createDirectories(checkNotNull(file.parentFile).toPath())
         file.writeText(text)
     }
 

@@ -110,7 +110,7 @@ class Phase1BadgeTest {
             rule.runOnIdle { kind = value }
             rule.waitForIdle()
             val layouts = mutableListOf<TextLayoutResult>()
-            rule.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+            val _ = rule.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
                 .action!!.invoke(layouts)
             val layout = layouts.single()
             assertTrue("Full catalog label must fit: $label", !layout.multiParagraph.didExceedMaxLines)

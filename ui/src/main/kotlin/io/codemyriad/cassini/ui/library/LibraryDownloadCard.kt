@@ -28,7 +28,6 @@ internal fun LibraryDownloadCard(progress: ProgressBannerUi, onEvent: (LibraryEv
             percent = when (val phase = progress.line) {
                 is ProgressLine.Downloading -> phase.percent
                 is ProgressLine.Checking -> phase.percent
-                else -> null
             },
             progress = progress.progress,
             line = line,

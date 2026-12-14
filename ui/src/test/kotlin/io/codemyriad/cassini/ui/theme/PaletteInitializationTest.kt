@@ -7,7 +7,7 @@ import java.net.URLClassLoader
 /** Palette initialization must not depend on which screen or test first asks for colours. */
 class PaletteInitializationTest {
     @Test fun recordingFirstDoesNotLeaveTheMainPalettesNull() {
-        val source = CassiniColors::class.java.protectionDomain.codeSource.location
+        val source = checkNotNull(CassiniColors::class.java.protectionDomain?.codeSource).location
         val prefix = "io.codemyriad.cassini.ui.theme."
         val parent = javaClass.classLoader
         val loader = object : URLClassLoader(arrayOf(source), parent) {

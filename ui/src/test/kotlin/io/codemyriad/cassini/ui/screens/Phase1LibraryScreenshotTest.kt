@@ -47,7 +47,7 @@ class Phase1LibraryScreenshotTest : BoardTest() {
         rule.mainClock.autoAdvance = true
         val list = rule.onNodeWithTag("library-list")
         list.performScrollToIndex(6)
-        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 48f) }
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 48f) }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(1_000)

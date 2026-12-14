@@ -125,7 +125,7 @@ class TranscribingDetailsTest {
         }
         rule.onNodeWithTag("transcribing-details-content").assertIsDisplayed()
         rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).onFirst()
-            .performSemanticsAction(SemanticsActions.Dismiss) { it() }
+            .performSemanticsAction(SemanticsActions.Dismiss) { val _ = it() }
         rule.onNodeWithTag("transcribing-details-content").assertDoesNotExist()
     }
 }

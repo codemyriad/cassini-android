@@ -39,8 +39,10 @@ class SpeakerAttributionTest {
         val next = CassiniDocument.read(nextBytes)
         assertEquals("ok", next.state)
         assertEquals(2, next.variants.size)
-        assertEquals(original.manifest!!.getJSONObject("provenance").getJSONObject("attribution").toString(),
-            next.manifest!!.getJSONObject("provenance").getJSONObject("attribution").toString())
+        assertEquals(
+            original.manifest.getJSONObject("provenance").getJSONObject("attribution").toString(),
+            next.manifest!!.getJSONObject("provenance").getJSONObject("attribution").toString(),
+        )
         assertEquals(source, next.selected(original.defaultId)?.transcript)
         assertEquals(derived.transcript, next.selected(null)?.transcript)
         assertEquals(audit.toString(), derived.processing.getJSONObject("x-sourceAttribution").toString())

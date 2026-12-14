@@ -320,7 +320,7 @@ class ModelRepositoryTest {
         val repo = repository(FakeFetcher(mapOf(ModelCatalog.PARAKEET to Failure.CANCELLED)))
         repo.refresh()
 
-        runCatching { offMain { repo.installBlocking(ModelPart.SPEECH) } }
+        val _ = runCatching { offMain { repo.installBlocking(ModelPart.SPEECH) } }
 
         assertEquals(ModelStatus.Missing(consented = false), repo.status.value[ModelPart.SPEECH])
         val parakeet = "${ModelCatalog.PARAKEET.directory}/verified"

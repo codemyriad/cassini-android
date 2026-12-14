@@ -301,7 +301,7 @@ internal object Flows {
     fun SemanticsNodeInteraction.tapWord(word: String) {
         val node = fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
-        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
         val layout = results.single()
         val text = layout.layoutInput.text.text
         val start = Regex("\\b${Regex.escape(word)}\\b").find(text)?.range?.first

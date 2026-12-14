@@ -37,7 +37,7 @@ class VoicesQuestionStateTest : BoardTest() {
         show { VoicesQuestionSheet({}, { dismissals++ }) }
         rule.mainClock.autoAdvance = true
         rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).onFirst()
-            .performSemanticsAction(SemanticsActions.Dismiss) { it() }
+            .performSemanticsAction(SemanticsActions.Dismiss) { val _ = it() }
         assertTrue(dismissals > 0)
         rule.onNodeWithText("Recognise people you name?").assertIsDisplayed()
     }

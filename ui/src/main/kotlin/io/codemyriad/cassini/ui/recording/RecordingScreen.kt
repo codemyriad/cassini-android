@@ -165,6 +165,9 @@ private fun MarkMomentPill(
                 role = Role.Button,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    // Deprecated in API 36 in favour of live regions; the button speaks the new state at once on
+                    // every API level, which a live region on a control that keeps its own label would not.
+                    @Suppress("DEPRECATION")
                     view.announceForAccessibility(announced)
                     onClick()
                 },

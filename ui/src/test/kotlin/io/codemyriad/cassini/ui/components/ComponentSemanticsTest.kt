@@ -180,7 +180,7 @@ class ComponentSemanticsTest {
         )
         assertEquals(listOf("Resume", "Rename", "Star", "Move to trash"), board.customActionLabels())
         val custom = board.fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        rule.runOnIdle { custom.forEach { it.action() } }
+        rule.runOnIdle { custom.forEach { val _ = it.action() } }
         assertEquals(
             listOf(NoteRowAction.RESUME, NoteRowAction.RENAME, NoteRowAction.STAR, NoteRowAction.TRASH),
             actions,

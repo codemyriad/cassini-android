@@ -63,7 +63,7 @@ class TranscribingPresentationTest {
         rule.onNodeWithText("98%").assertIsDisplayed()
         rule.onNodeWithText("5,000").performScrollTo().assertIsDisplayed()
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
-            .performSemanticsAction(SemanticsActions.Dismiss) { it() }
+            .performSemanticsAction(SemanticsActions.Dismiss) { val _ = it() }
         rule.onNodeWithTag("transcribing-details-content").assertDoesNotExist()
         rule.onNodeWithTag("transcribing-status").assertIsDisplayed()
         rule.runOnIdle { assertEquals(emptyList<NoteEvent>(), events) }
@@ -97,7 +97,7 @@ class TranscribingPresentationTest {
         assertTrue(heldAway > 0f)
         rule.onNodeWithTag("transcribing-details").performClick()
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
-            .performSemanticsAction(SemanticsActions.Dismiss) { it() }
+            .performSemanticsAction(SemanticsActions.Dismiss) { val _ = it() }
         assertEquals(heldAway, position(), 0.1f)
         rule.runOnIdle { state = state.copy(mode = NoteMode.Paused(100, 200, true)) }
         assertEquals(heldAway, position(), 0.1f)

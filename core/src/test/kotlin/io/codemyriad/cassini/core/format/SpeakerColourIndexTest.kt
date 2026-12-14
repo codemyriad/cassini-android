@@ -49,7 +49,7 @@ class SpeakerColourIndexTest {
         for (hint in listOf("1.5", "2", 1.5, 1e30, true, -1L, 9007199254740992L)) {
             val existing = CassiniDocument.read(source)
             existing.manifest!!.getJSONArray("speakers").getJSONObject(0).put("colourIndex", hint)
-            assertEquals(0L, existing.speakerColourIndex("a")?.toLong())
+            assertEquals(0L, existing.speakerColourIndex("a"))
             val target = folder.newFile()
             val renamed = CassiniDocument.relabel(source, existing, mapOf("a" to "Anna"), target)
             val added = CassiniDocument.create(source.readBytes(), transcript, "Meeting", JSONObject(), existing)
@@ -70,13 +70,13 @@ class SpeakerColourIndexTest {
         for (slot in listOf(3000000000L, 4294967296L, 9007199254740991L)) {
             val existing = CassiniDocument.read(source)
             existing.manifest!!.getJSONArray("speakers").getJSONObject(0).put("colourIndex", slot)
-            assertEquals(slot, existing.speakerColourIndex("a")?.toLong())
+            assertEquals(slot, existing.speakerColourIndex("a"))
             val renamed = CassiniDocument.relabel(source, existing, mapOf("a" to "Anna"), folder.newFile())
             val next = Transcript(transcript.words + Word("b", 1, 2, "two"))
             val added = CassiniDocument.create(source.readBytes(), next, "Meeting", JSONObject(), existing)
             val extended = CassiniDocument.read(added)
             for (document in listOf(renamed, extended)) {
-                assertEquals(slot, document.speakerColourIndex("a")?.toLong())
+                assertEquals(slot, document.speakerColourIndex("a"))
                 assertEquals(slot, document.manifest!!.getJSONArray("speakers").getJSONObject(0).getLong("colourIndex"))
             }
         }

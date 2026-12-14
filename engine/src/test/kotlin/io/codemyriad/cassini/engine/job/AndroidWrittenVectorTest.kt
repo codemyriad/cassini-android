@@ -35,7 +35,7 @@ class AndroidWrittenVectorTest {
         val target = System.getenv("CASSINI_WRITE_VECTOR")
         assumeTrue("Set CASSINI_WRITE_VECTOR to write the vector", target != null)
         val conformance = File(
-            System.getProperty("cassini.conformance", "../third_party/cassini-format/spec/conformance"),
+            System.getProperty("cassini.conformance") ?: "../third_party/cassini-format/spec/conformance",
         )
         // The audio as Android records it: an Ogg Opus stream with no tags of its own (no TITLE, DATE or ARTIST).
         val tagged = File(conformance, "opus/002-plain-audio.opus").readBytes()

@@ -5,6 +5,7 @@ import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.JobState
+import io.codemyriad.cassini.data.db.NoteDetails
 import io.codemyriad.cassini.data.notes.ImportOutcome
 import io.codemyriad.cassini.data.notes.NoteRepository
 import io.codemyriad.cassini.data.notes.recordingTime
@@ -93,11 +94,10 @@ class GraphRecorderLibrary(
      */
     @Suppress("ReturnCount") // absent note, no readable variant, or an unrecoverable word cache
     private suspend fun transcript(notes: NoteRepository, noteId: String): RecorderTranscript? {
-        notes.note(noteId).first()
-            ?.takeIf { it.note.audioKind == AudioKind.DOCUMENT && it.note.trashedAt == null } ?: return null
+        val live: (NoteDetails) -> Boolean = { it.note.audioKind == AudioKind.DOCUMENT && it.note.trashedAt == null }
+        if (notes.note(noteId).first()?.takeIf(live) == null) return null
         notes.refreshIfStale(noteId)
-        val details = notes.note(noteId).first()
-            ?.takeIf { it.note.audioKind == AudioKind.DOCUMENT && it.note.trashedAt == null } ?: return null
+        val details = notes.note(noteId).first()?.takeIf(live) ?: return null
         val readable = details.variants.filter { it.readable }
         val withWords = readable.filter { it.wordCount > 0 }
         val finished = readable.firstOrNull { it.variantId == details.note.selectedVariant }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowStatFs
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 
@@ -30,16 +32,24 @@ class LocalLlmTierProbeTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     private fun device(totalGib: Double, availGib: Double, freeDiskGib: Double): AppPaths {
+        memory(totalGib, availGib)
+        val paths = AppPaths(folder.newFolder(), folder.newFolder())
+        freeDisk(paths.modelRoot, freeDiskGib)
+        return paths
+    }
+
+    private fun memory(totalGib: Double, availGib: Double) {
         val memory = ActivityManager.MemoryInfo().apply {
             totalMem = (totalGib * GIB).toLong()
             availMem = (availGib * GIB).toLong()
         }
         shadowOf(context.getSystemService(ActivityManager::class.java)).setMemoryInfo(memory)
-        val paths = AppPaths(folder.newFolder(), folder.newFolder())
-        // ShadowStatFs counts 4 KiB blocks as Int: 40 GiB is about 10.5 million blocks.
+    }
+
+    /** ShadowStatFs counts 4 KiB blocks as Int: 40 GiB is about 10.5 million blocks. */
+    private fun freeDisk(directory: File, freeDiskGib: Double) {
         val blocks = (freeDiskGib * GIB / STATFS_BLOCK).toInt()
-        ShadowStatFs.registerStats(paths.modelRoot, blocks * 2, blocks, blocks)
-        return paths
+        ShadowStatFs.registerStats(directory, blocks * 2, blocks, blocks)
     }
 
     /** Counts dispatches so the test proves the probe ran on the given dispatcher, not inline on the caller. */
@@ -78,6 +88,29 @@ class LocalLlmTierProbeTest {
         val busy =
             LocalLlmTierProbe(context, device(totalGib = 7.4, availGib = 2.0, freeDiskGib = 40.0), Dispatchers.IO)
         assertEquals(TierSelection.Unavailable(TierSelection.Reason.TOO_CONSTRAINED), busy.select())
+    }
+
+    /** D-1473: a 12 GB phone short of storage for Tier 2 weights keeps a local model at Tier 1. */
+    @Test fun twelveGigabytePhoneShortOfStorageDowngradesToTierOne() = runTest {
+        val probe =
+            LocalLlmTierProbe(context, device(totalGib = 11.2, availGib = 9.0, freeDiskGib = 5.0), Dispatchers.IO)
+        assertEquals(5.0, probe.probe().freeDiskGib, 0.01)
+        val selection = probe.select() as TierSelection.Local
+        assertEquals("low-ram", selection.tier.id)
+        assertEquals("gemma-4-e2b-it-iq4_xs-q8_0", selection.modelId)
+    }
+
+    /** Before the first download the model directory does not exist: free space comes from its nearest parent. */
+    @Test fun missingModelDirectoryReadsFreeSpaceFromItsNearestParent() = runTest {
+        memory(totalGib = 11.2, availGib = 9.0)
+        val root = folder.newFolder()
+        val paths = AppPaths(root, folder.newFolder(), modelRoot = File(root, "models/llm"))
+        assertFalse(paths.modelRoot.exists())
+        freeDisk(root, 4.0)
+        val probe = LocalLlmTierProbe(context, paths, Dispatchers.IO)
+        assertEquals(4.0, probe.probe().freeDiskGib, 0.01)
+        assertEquals("low-ram", (probe.select() as TierSelection.Local).tier.id)
+        assertFalse("probing never creates the directory", paths.modelRoot.exists())
     }
 
     @Test fun refusedMemoryInspectionNeverRecommendsATier() = runTest {

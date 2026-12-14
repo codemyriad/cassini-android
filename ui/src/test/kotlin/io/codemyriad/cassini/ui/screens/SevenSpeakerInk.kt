@@ -25,7 +25,7 @@ internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertSevenS
                 useUnmergedTree = true,
             ).fetchSemanticsNode()
             val layouts = mutableListOf<TextLayoutResult>()
-            word.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val _ = word.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             assertEquals("speaker $index paragraph keeps neutral ink", ink, layouts.single().layoutInput.style.color)
         }
     } finally {

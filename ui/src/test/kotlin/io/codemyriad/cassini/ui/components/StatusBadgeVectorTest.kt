@@ -70,7 +70,7 @@ class StatusBadgeVectorTest {
                 assertEquals(vector.getString("id"), expected.getString("glyph"), value.kind.glyph.name.lowercase())
                 val text = rule.onNodeWithText(expected.getString("text"), useUnmergedTree = true)
                 val layouts = mutableListOf<TextLayoutResult>()
-                text.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                val _ = text.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                 val colors = if (mode) DarkColors else LightColors
                 val ink = when (value.kind.tone) {
                     StatusBadgeTone.Red -> colors.recordInk

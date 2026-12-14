@@ -256,7 +256,7 @@ class SharedFileTest {
         GrantedProvider.held = { activityAlive }
         GrantedProvider.gate = CountDownLatch(1)
         val scenario = ActivityScenario.launch<MainActivity>(send(uri))
-        importStarts().single()
+        val _ = importStarts().single()
         // The import as it ran before the fix: on the app's scope, with no service holding the grant.
         val outcome = app.graph.notices.imports.start(uri)
         assertTrue(GrantedProvider.entered.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))

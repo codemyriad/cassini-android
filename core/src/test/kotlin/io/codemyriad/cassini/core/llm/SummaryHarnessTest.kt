@@ -147,6 +147,49 @@ class SummaryHarnessTest {
         }
     }
 
+    /** D-1473: one echoed template line is enough to fail; grounded lines that merely start alike pass. */
+    @Test fun anySingleEchoedPlaceholderLineFailsVerification() {
+        val echoes = listOf(
+            "- Point 1",
+            "- Decision 12",
+            "  - question 3  ",
+            "- [ ] Owner - action item, due date if known",
+            "One short paragraph covering the purpose of the meeting, the main outcome, and the current status.",
+            "One short paragraph describing the most likely immediate follow-up.",
+        )
+        for (echo in echoes) {
+            val risk = "- Webhook retries are the main risk."
+            val summary = verified.replace(risk, "$risk\n$echo")
+            val verification = SummaryVerifier.verify(summary)
+            assertTrue(echo, verification.placeholdersEchoed)
+            assertEquals(echo, listOf("template placeholders echoed"), verification.reasons)
+        }
+        for (grounded in listOf(
+            "- Point 1 of the contract was renegotiated",
+            "- Decision 2026 budget approved by Anna",
+            "- [ ] Bob O'Neil - action item from the audit, Friday",
+            "- Points 1 to 3 were deferred",
+        )) {
+            val summary = verified.replace("- Webhook retries are the main risk.", grounded)
+            assertTrue(grounded, SummaryVerifier.verify(summary).ok)
+        }
+    }
+
+    /** The repair pass is bounded: a repair that still echoes the template keeps the draft and reports the failure. */
+    @Test fun stubbornPlaceholderEchoIsReportedNotAccepted() {
+        val template = SummaryPrompt.TEMPLATE.removePrefix("Template:\n\n")
+        val backend = FakeBackend(LlmCompletion(template), LlmCompletion(template))
+        val result = SummaryHarness.summarize(backend, SummaryPrompt.compile(transcript(), 16384), 16384)
+        assertEquals(2, backend.requests.size)
+        assertFalse(result.repaired)
+        assertFalse(result.verification.ok)
+        assertTrue(result.verification.placeholdersEchoed)
+        assertTrue(
+            "the repair names the echo",
+            backend.requests[1].messages.any { it.content.contains("template placeholders echoed") },
+        )
+    }
+
     @Test fun thinkingBudgetIsReservedOnTopOfTheAnswer() {
         val backend = FakeBackend(LlmCompletion(verified))
         SummaryHarness.summarize(

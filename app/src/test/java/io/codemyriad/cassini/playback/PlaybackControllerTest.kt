@@ -234,7 +234,7 @@ class PlaybackControllerTest {
             advanceTimeBy(1_000)
             platform.loseFocusForNow()
             runCurrent()
-            act()
+            val _ = act()
             runCurrent()
             assertFalse("action $index: the focus is given back", platform.focused)
             platform.regainFocus()
@@ -333,7 +333,7 @@ class PlaybackControllerTest {
             val before = players.single().positionMs
             assertTrue(playback.playRange(NOTE, startMs = 40_000, endMs = 45_000))
             advanceTimeBy(500)
-            interrupt()
+            val _ = interrupt()
             runCurrent()
             val state = playback.state.value
             assertFalse("interruption $index: paused", state.playing)

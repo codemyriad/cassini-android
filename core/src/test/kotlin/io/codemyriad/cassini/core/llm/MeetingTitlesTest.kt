@@ -160,6 +160,110 @@ class MeetingTitlesTest {
         assertEquals("Orionの請求移行計画", cjk)
     }
 
+    /** D-1473: Stage 2 sends at most 4500 code points of the summary and never splits a surrogate pair. */
+    @Test fun stageTwoCutsALongCjkSummaryOnACodePointBoundary() {
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        val prefix = "Speakers: Anna, Bob O'Neil, Chiara\n\nSummary:\n"
+        fun sent(summary: String, ctxSize: Int): String {
+            val backend = FakeBackend(LlmCompletion("""{"candidates": ["Orion billing cutover postponed"]}"""))
+            MeetingTitles.refine(backend, compiled, summary, ctxSize)
+            return backend.requests.single().messages[1].content.removePrefix(prefix)
+        }
+        // CJK Extension B ideographs are two UTF-16 units each; a cut by char index would leave half of one.
+        val supplementary = "\uD840\uDC00\uD840\uDC01\uD840\uDC02".repeat(2000)
+        val wide = sent(supplementary, 32768)
+        assertEquals(4500, wide.codePointCount(0, wide.length))
+        assertEquals(supplementary.substring(0, supplementary.offsetByCodePoints(0, 4500)), wide)
+        assertTrue(wide.isWellFormedUtf16())
+        val bmp = "請求移行計画を監査後に延期".repeat(500)
+        assertEquals(bmp.substring(0, 4500), sent(bmp, 32768))
+        // A small context trims further, still on code point boundaries and within the byte budget.
+        val tight = sent(supplementary, 2048)
+        assertTrue(tight.isNotEmpty() && tight.length < wide.length)
+        assertTrue(tight.isWellFormedUtf16())
+    }
+
+    /** CJK titles are counted in code points without spaces: 4 to 28 pass, longer ones are rejected, never cut. */
+    @Test fun cjkTitleLengthIsBoundedAndOverlongCandidatesAreSkipped() {
+        val ideographs = "請求移行計画監査延期決定顧客契約更新予算承認会計締切配信開始準備完了"
+        fun title(length: Int) = ideographs.substring(0, length)
+        assertNull(TitleRules.specificity(title(3), emptyList()))
+        assertEquals(4, TitleRules.specificity(title(4), emptyList()))
+        assertEquals(28, TitleRules.specificity(title(28), emptyList()))
+        assertNull(TitleRules.specificity(title(29), emptyList()))
+        val spaced = title(14) + " " + title(28).substring(14)
+        assertEquals("spaces do not count", 28, TitleRules.specificity(spaced, emptyList()))
+        assertNull("generic CJK", TitleRules.specificity("会议纪要", emptyList()))
+        assertNull("generic Korean", TitleRules.specificity("회의록", emptyList()))
+        assertEquals(7, TitleRules.specificity("결제 시스템 이전", emptyList()))
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        val backend = FakeBackend(LlmCompletion("""{"candidates": ["${title(29)}", "会議", "${title(10)}"]}"""))
+        val result = MeetingTitles.refine(backend, compiled, summary, 16384)
+        assertEquals(title(10), result.refined)
+        assertEquals(3, result.candidates.size)
+    }
+
+    /** Broken, mistyped or chatty JSON never becomes a title: the parser falls back, then Stage 2 keeps Stage 1. */
+    @Test fun malformedTitleJsonFallsBackWithoutPromotingRawText() {
+        assertEquals(emptyList<String>(), MeetingTitles.parseCandidates("""{"candidates": ["Orion billing", "Stripe"""))
+        assertEquals(emptyList<String>(), MeetingTitles.parseCandidates("""{"candidates": "Orion billing cutover"}"""))
+        assertEquals(
+            listOf("Orion billing cutover"),
+            MeetingTitles.parseCandidates("""{"candidates": [42, null, "  Orion billing cutover ", "", true]}""")
+        )
+        assertEquals(
+            listOf("Orion billing cutover", "Stripe webhook retries"),
+            MeetingTitles.parseCandidates(
+                "Sure! Here are the titles:\n{\"candidates\": [\"Orion billing cutover\", \"Stripe webhook retries\"]}" +
+                    "\nLet me know if you need more."
+            )
+        )
+        assertEquals(
+            listOf("Orion billing cutover", "Stripe webhook retries"),
+            MeetingTitles.parseCandidates(
+                "Here are three options:\n1. Orion billing cutover\n2) \"Stripe webhook retries\"",
+            ),
+        )
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        for (reply in listOf(
+            """{"candidates": ["Orion billing cutover", "Stripe""",
+            """{"candidates": "Orion billing cutover"}""",
+            """{"candidates": []}""",
+            "",
+        )) {
+            val backend = FakeBackend(LlmCompletion(reply))
+            val result = MeetingTitles.refine(backend, compiled, summary, 16384, instant = "Orion billing migration")
+            assertEquals(reply, "Orion billing migration", result.refined)
+        }
+        fun instant(reply: String) = MeetingTitles.instant(FakeBackend(LlmCompletion(reply)), compiled, 16384)
+        assertNull(instant("""{"best_title": "Orion billing migration", "title_candidates": ["""))
+        assertNull(instant("""["Orion billing migration"]"""))
+        assertEquals(
+            "a non-string best_title falls back to the candidates",
+            "Stripe webhook retries",
+            instant("""{"best_title": 7, "title_candidates": ["Weekly Sync", "Stripe webhook retries"]}""")
+        )
+    }
+
+    /** A model that echoes the prompt's JSON template or an English placeholder yields no title at either stage. */
+    @Test fun echoedTitlePlaceholdersAreRejected() {
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        val instantEcho = """{"title_candidates": ["...", "...", "..."], "best_title": "..."}"""
+        assertNull(MeetingTitles.instant(FakeBackend(LlmCompletion(instantEcho)), compiled, 16384))
+        for (echo in listOf(
+            """{"candidates": ["...", "...", "..."]}""",
+            """{"candidates": ["Untitled Meeting", "Meeting Summary", "Title: Meeting"]}""",
+        )) {
+            val none = MeetingTitles.refine(FakeBackend(LlmCompletion(echo)), compiled, summary, 16384)
+            assertNull(echo, none.refined)
+            val backend = FakeBackend(LlmCompletion(echo))
+            val kept = MeetingTitles.refine(backend, compiled, summary, 16384, instant = "Orion billing migration")
+            assertEquals(echo, "Orion billing migration", kept.refined)
+        }
+    }
+
+    private fun String.isWellFormedUtf16(): Boolean = String(toByteArray(Charsets.UTF_8), Charsets.UTF_8) == this
+
     @Test fun pipelineDeliversTheInstantTitleBeforeTheSummaryRequest() {
         val events = ArrayList<String>()
         val backend = object : LlmBackend {

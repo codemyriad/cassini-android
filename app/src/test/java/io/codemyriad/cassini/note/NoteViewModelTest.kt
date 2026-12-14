@@ -362,7 +362,7 @@ class NoteViewModelTest {
         val store = ViewModelStore()
         val created = NoteViewModel(saved, NoteKey(NOTE), ports, CLOCK, dispatcher, recentWords)
         val factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = modelClass.cast(created)
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = checkNotNull(modelClass.cast(created))
         }
         val viewModel = ViewModelProvider(store, factory)[NoteViewModel::class.java]
         backgroundScope.launch { viewModel.state.collect {} }

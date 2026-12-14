@@ -94,7 +94,7 @@ class TranscribingStatusTest {
         ).fetchSemanticsNodes()
         val layouts = nodes.flatMap { node ->
             val results = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+            val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
             results
         }
         val status = layouts.single { it.layoutInput.text.text.startsWith(heading) }

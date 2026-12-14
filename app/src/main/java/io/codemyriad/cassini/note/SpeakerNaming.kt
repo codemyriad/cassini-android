@@ -290,7 +290,7 @@ object SpeakerNaming {
         val linked = input.match?.takeIf { it.state == Match.State.AUTO || it.state == Match.State.CONFIRMED }
         val voice = linked?.let { match -> input.voices.firstOrNull { it.id == match.voiceId } }
         // A CONFIRMED voice is this speaker even when the label was written differently; an AUTO one only by name.
-        val bound = voice?.takeIf { linked?.state == Match.State.CONFIRMED || same(it.name, name) }?.id
+        val bound = voice?.takeIf { linked.state == Match.State.CONFIRMED || same(it.name, name) }?.id
         // "Remember people I name" (D103) is the default for a new voice; a voice already bound stays remembered.
         val chosen = input.remembered ?: (input.rememberDefault || bound != null)
         val remember = rememberReason(input) == null && !input.voicesReadOnly && chosen

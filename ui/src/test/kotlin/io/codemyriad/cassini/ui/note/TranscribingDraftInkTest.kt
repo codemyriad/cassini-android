@@ -45,7 +45,7 @@ class TranscribingDraftInkTest {
         }
         fun layout(): TextLayoutResult {
             val results = mutableListOf<TextLayoutResult>()
-            rule.onNodeWithTag("draft-ink").fetchSemanticsNode()
+            val _ = rule.onNodeWithTag("draft-ink").fetchSemanticsNode()
                 .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
             return results.single()
         }

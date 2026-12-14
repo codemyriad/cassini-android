@@ -819,8 +819,7 @@ class NoteViewModel(
      */
     private suspend fun retryPlayer(positionMs: Long?) {
         val note = details.value?.details?.note ?: return
-        val file = note.audioFile ?: return
-        if (ports.openPlayer(noteId, file, positionMs ?: note.positionMs)) {
+        if (ports.openPlayer(noteId, note.audioFile, positionMs ?: note.positionMs)) {
             ports.play()
         } else {
             snackbar(SnackbarKind.PLAYBACK_FAILED, null)
@@ -1253,7 +1252,7 @@ class NoteViewModel(
         val target = ports.shareTarget(file.name)
         val ok = target != null && write(details, kind, target.file)
         closeSheet()
-        if (ok && target != null) {
+        if (ok) {
             emit(NoteEffect.Share(target.shared, file.mime, file.name, details.note.title))
         } else {
             snackbar(SnackbarKind.SHARE_FAILED, null)

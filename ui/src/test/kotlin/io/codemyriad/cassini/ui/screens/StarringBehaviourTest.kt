@@ -125,8 +125,8 @@ class StarringBehaviourTest {
         val star = plain.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Star" }
         val unstar = starred.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Unstar" }
         rule.runOnIdle {
-            star.action()
-            unstar.action()
+            val _ = star.action()
+            val _ = unstar.action()
         }
         assertEquals(listOf(NoteRowAction.STAR, NoteRowAction.UNSTAR), actions)
     }

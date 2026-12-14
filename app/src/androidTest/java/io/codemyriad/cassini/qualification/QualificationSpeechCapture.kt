@@ -275,7 +275,7 @@ internal class DeterministicOpusCaptureSource(
                 failure = err
                 prefixCommitted.completeExceptionally(err)
                 tailCommitted.completeExceptionally(err)
-                runCatching { muxer?.finish() }
+                val _ = runCatching { muxer?.finish() }
             } finally {
                 closeResources()
             }
@@ -286,17 +286,19 @@ internal class DeterministicOpusCaptureSource(
             queue(ShortArray(FRAME), FRAME, 0, info)
             queue(frame, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM, info)
             val deadline = SystemClock.elapsedRealtime() + EOS_DRAIN_MS
-            while (!drain(info, DRAIN_US) && SystemClock.elapsedRealtime() < deadline) Unit
+            do {
+                val drained = drain(info, DRAIN_US)
+            } while (!drained && SystemClock.elapsedRealtime() < deadline)
             muxer?.let { it.finish(it.preSkip + samples) }
         }
 
         private fun closeResources() {
-            runCatching {
+            val _ = runCatching {
                 stream.flush()
                 output.fd.sync()
             }
-            runCatching { stream.close() }
-            runCatching { codec.stop() }
+            val _ = runCatching { stream.close() }
+            val _ = runCatching { codec.stop() }
             codec.release()
         }
 

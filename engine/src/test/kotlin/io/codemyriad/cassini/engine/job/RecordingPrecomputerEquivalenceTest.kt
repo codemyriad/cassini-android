@@ -591,7 +591,7 @@ class RecordingPrecomputerEquivalenceTest {
                     }
                 }
                 opened.complete(Unit)
-                runCatching { releaseOpen.await(10, TimeUnit.SECONDS) }
+                val _ = runCatching { releaseOpen.await(10, TimeUnit.SECONDS) }
                 Thread.interrupted()
                 tracked
             },

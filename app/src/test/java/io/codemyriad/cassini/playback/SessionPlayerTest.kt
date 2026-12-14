@@ -6,6 +6,7 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
@@ -53,6 +54,7 @@ class SessionPlayerTest {
         override fun unwatchNoisy() = Unit
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun TestScope.controller(audio: Player1) = PlaybackController(
         PlaybackController.Parts(
             scope = scope,
