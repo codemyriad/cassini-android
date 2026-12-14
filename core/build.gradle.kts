@@ -56,6 +56,13 @@ val uxPin: File = uxVendor.resolve("UPSTREAM.json")
 val transcriptionParityVectors: File = uxVendor.resolve("vectors/transcription-parity")
 // SemanticSearchVectorTest reads the D119 semantic passage search vectors (D-1382).
 val semanticSearchVectors: File = uxVendor.resolve("vectors/semantic-search/cases.json")
+// LocalLlmTiersTest checks the D-1461 local LLM tier catalog and contract against their pins; the catalog itself is
+// bundled verbatim as a resource for LocalLlmTiers.bundled() (never edited here: update cassini-ux and re-pin).
+val localLlmTiers: File = uxVendor.resolve("contract/local-llm-tiers.json")
+val localLlmContract: File = uxVendor.resolve("contract/LOCAL-LLM-TIERS.md")
+tasks.processResources {
+    from(localLlmTiers) { into("io/codemyriad/cassini/core/llm") }
+}
 // StartedAtVectorsTest reads the D112 Set date and time round-trip vectors (D-1171).
 val roundTripVectors: List<File> = listOf("user-started-at", "legacy-import-time-date").flatMap { name ->
     listOf("opus", "expected.json").map { uxVendor.resolve("vectors/library-vectors/round-trip/$name.$it") }
@@ -76,6 +83,8 @@ tasks.test {
                 roundTripVectors,
                 fileTree(transcriptionParityVectors),
                 semanticSearchVectors,
+                localLlmTiers,
+                localLlmContract,
             ),
             properties = mapOf(
                 "cassini.conformance" to conformanceDirectory,

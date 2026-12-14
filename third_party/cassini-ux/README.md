@@ -61,3 +61,8 @@ Transcription.
 `third_party/cassini-gnome/cohere-final-v1` pin: cassini-ux promoted those three fixtures unchanged into
 `cohere-final-v1/`. `TranscriptionParityVectorTest`, `CohereFinalTest`, `CohereGoldenParityTest` and the
 `CohereFinalParityDeviceTest` assets read it; `docs/transcription-parity.md` is the audit.
+
+`contract/LOCAL-LLM-TIERS.md` and `contract/local-llm-tiers.json` (D-1461) are the Wave 0 local LLM harness contract
+and its 3-tier hardware catalog at cassini-ux `60778129f138a148c622dc8569ca57b2a0ff8f00` (#121), each pinned in its own
+`UPSTREAM.json` entry. The `:core` build copies the catalog verbatim into its resources for `LocalLlmTiers.bundled()`;
+`LocalLlmTiersTest` checks the copy and both pins. `docs/local-llm.md` describes the Android policy.

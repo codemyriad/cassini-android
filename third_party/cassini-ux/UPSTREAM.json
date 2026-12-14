@@ -234,6 +234,16 @@
       "source": "strings/strings.json",
       "sha256": "6dd9a9d78503820eb60ddda242a616e7b82bab330d842a8fc759660fa4331eaa",
       "commit": "60978f5ad0039207196f04ee837d083ea69ea6bf"
+    },
+    "contract/LOCAL-LLM-TIERS.md": {
+      "source": "contract/LOCAL-LLM-TIERS.md",
+      "sha256": "6117fa7340c95c60d2a479f95dd9ba286c299d4a18446c9a68f55474925332da",
+      "commit": "60778129f138a148c622dc8569ca57b2a0ff8f00"
+    },
+    "contract/local-llm-tiers.json": {
+      "source": "contract/local-llm-tiers.json",
+      "sha256": "204a1487e85135e0952884ca73f5dd5aef1299f958868ba00288365ea54fb2b5",
+      "commit": "60778129f138a148c622dc8569ca57b2a0ff8f00"
     }
   }
 }
