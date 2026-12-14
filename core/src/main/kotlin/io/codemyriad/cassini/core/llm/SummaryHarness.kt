@@ -86,10 +86,13 @@ object SummaryHarness {
         val maxOutput = maxTokens + backend.effectiveThinkingBudget(launch.thinkingBudget).coerceAtLeast(0)
         val compiled = SummaryPrompt.compile(transcript, launch.ctxSize, maxOutput, counter)
         val instant = onInstantTitle?.let { deliver ->
+            // A sketch that cannot fit is only a missing draft title; runtime failures still propagate.
             val title = try {
                 MeetingTitles.instant(backend, compiled, launch.ctxSize)
-            } catch (@Suppress("SwallowedException") error: IllegalArgumentException) {
-                null // a sketch that cannot fit is only a missing draft title
+            } catch (@Suppress("SwallowedException") error: ContextBudgetException) {
+                null
+            } catch (@Suppress("SwallowedException") error: BudgetExceededException) {
+                null
             }
             title?.also(deliver)
         }
