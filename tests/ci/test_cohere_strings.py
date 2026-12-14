@@ -51,7 +51,7 @@ class CohereStringsTest(unittest.TestCase):
 
     def test_catalog_names_its_own_commit(self):
         entry = self.pin['files'][COHERE.SOURCE]
-        self.assertEqual('9288b4a53cd25e29f5bca3aaad64c884ad5445c6', entry['commit'])
+        self.assertEqual('692d5b63d3d0b105f27ead6674ea200f6835f216', entry['commit'])
         del entry['commit']
         self.pin_path.write_text(json.dumps(self.pin))
         with self.assertRaisesRegex(ValueError, 'own commit'):
