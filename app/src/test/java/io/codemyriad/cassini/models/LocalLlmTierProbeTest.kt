@@ -36,7 +36,8 @@ class LocalLlmTierProbeTest {
         }
         shadowOf(context.getSystemService(ActivityManager::class.java)).setMemoryInfo(memory)
         val paths = AppPaths(folder.newFolder(), folder.newFolder())
-        val blocks = (freeDiskGib * GIB / STATFS_BLOCK).toLong()
+        // ShadowStatFs counts 4 KiB blocks as Int: 40 GiB is about 10.5 million blocks.
+        val blocks = (freeDiskGib * GIB / STATFS_BLOCK).toInt()
         ShadowStatFs.registerStats(paths.modelRoot, blocks * 2, blocks, blocks)
         return paths
     }
