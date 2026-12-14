@@ -76,3 +76,6 @@ and its 3-tier hardware catalog at cassini-ux `60778129f138a148c622dc8569ca57b2a
 `LocalLlmTiersTest` checks the copy and both pins. At cassini-ux `692d5b6` (D-1465) both files are byte-identical
 to this pin, as are `contract/SEMANTIC-SEARCH.md`, `contract/MODELS.md` (D119.1 `embeddinggemma-2-text-int8`) and
 `vectors/semantic-search/`. `docs/local-llm.md` describes the Android policy.
+D-1478 checked the pins against cassini-ux main `9a53764`: D-1475 (`63d86a5`) has since changed both local LLM files
+(model family names, disk sizes, the `near-luna` thinking budget, and no high-RAM `f16` KV promotion for
+`balanced`), so moving that pin needs the matching `LocalLlmTiers` change; Android stays at `6077812` until then.

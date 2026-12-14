@@ -39,7 +39,8 @@ The build needs JDK 17 and the Android SDK. [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ```
 :core       Pure Kotlin/JVM. The verbatim engine plus pure app rules (statuses, search,
-            trash arithmetic, exports, speaker stats, model plan).
+            trash arithmetic, exports, speaker stats, model plan), the semantic search
+            recipe, the recorder protocol and the local LLM summary harness.
 :app-logic  Pure Kotlin/JVM app policies (leaf state, import tracking, model-install
             ownership and sequencing).
 :data       Android library. Room catalogue, DataStore settings, file repositories.
@@ -68,6 +69,7 @@ bench, baselineprofile -(instrument)-> app
 - [`docs/architecture.md`](docs/architecture.md): modules, storage, background work and the build.
 - [`docs/data-formats.md`](docs/data-formats.md): storage layout, the portable document, exports and the differences from gocassini.
 - [`docs/native-runtime.md`](docs/native-runtime.md): the sherpa-onnx AAR and libopus.
+- [`docs/semantic-search.md`](docs/semantic-search.md) and [`docs/local-llm.md`](docs/local-llm.md): semantic passage search and the local LLM tiers, summary and titles.
 - [`docs/release.md`](docs/release.md): tags, signing and the F-Droid draft.
 - [`scripts/README.md`](scripts/README.md): the helper scripts, grouped by task.
 - [`SECURITY.md`](SECURITY.md), [`PRIVACY.md`](PRIVACY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and [`CHANGELOG.md`](CHANGELOG.md).

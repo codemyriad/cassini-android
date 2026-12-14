@@ -35,7 +35,7 @@ These files stay out of commits: `local.properties`, model weights, AAR download
 
 | Module | Content | Build needs |
 |---|---|---|
-| `:core` | Plain Kotlin on the JVM, package `io.codemyriad.cassini.core`. The portable format, the audio arithmetic, the recognition windows and the speaker rules. The model pins and downloads, the checkpoint codec, the library rules and the export writers. | JDK 17 and the submodule |
+| `:core` | Plain Kotlin on the JVM, package `io.codemyriad.cassini.core`. The portable format, the audio arithmetic, the recognition windows and the speaker rules. The model pins and downloads, the checkpoint codec, the library rules and the export writers. The semantic search recipe, the recorder protocol and the local LLM summary harness. | JDK 17 and the submodule |
 | `:app-logic` | Plain Kotlin/JVM app policies: service type, Unicode search, leaf state, import tracking and model-install ownership/sequencing. Android adapters stay in app. | JDK 17 and the submodule |
 | `:engine` | Android library, package `io.codemyriad.cassini.engine`. The sherpa-onnx wrappers, the MediaCodec decoder, the microphone capture, the Opus encoder with its JNI library `libcassini_opus.so`, and `TranscriptionJob` behind its ports. | The Android SDK, the NDK, CMake and `scripts/setup.sh` |
 | `:data` | Android library, package `io.codemyriad.cassini.data`. The Room catalogue, the DataStore settings and the file repositories. | The Android SDK |
@@ -149,7 +149,7 @@ The nightly `screenshot-refresh.yml` workflow keeps the goldens in step with `ma
 On macOS or Windows, do not run `ciTest` or `verifyRoborazziDebug`. Do not record or commit goldens there. Run the same tests without the pixel check:
 
 ```sh
-./gradlew :core:test :engine:testDebugUnitTest :data:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest
+./gradlew :core:test :app-logic:test :engine:testDebugUnitTest :data:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest
 ```
 
 The Compose accessibility checks (`enableAccessibilityChecks()`) do not operate under Robolectric. Thus the `:ui` tests do not have them. Two `@CiSmoke` device tests of `:app` run them on an emulator:
