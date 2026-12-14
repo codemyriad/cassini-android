@@ -68,12 +68,13 @@ The build modules are:
 
 ```
 :core    Pure Kotlin/JVM. The verbatim engine plus pure app rules (statuses, search,
-         trash arithmetic, exports, speaker stats, model plan). No android.*, no sherpa,
-         no coroutines. org.json is compileOnly.
+         trash arithmetic, exports, speaker stats, model plan), the semantic search
+         recipe, the recorder protocol and the local LLM summary harness. No android.*,
+         no sherpa, no coroutines. org.json and zstd-jni are compileOnly.
 :app-logic Pure Kotlin/JVM app policies, leaf state and model-install ownership/sequencing; depends on core and coroutines.
          Android/UI/repository adapters stay in app.
 :data    Android library. Room catalogue, DataStore settings, file repositories.
-:engine  Android library. Native wrappers (sherpa-onnx, libcassini_opus), MediaCodec
+:engine  Android library. Native wrappers (sherpa-onnx, Whistle, libcassini_opus), MediaCodec
          decoder, microphone capture, TranscriptionJob, ProgressTracker.
 :ui      Android library. Compose design system and stateless screens rendered from
          UiState. Depends only on Compose and kotlinx-collections-immutable.
@@ -112,12 +113,16 @@ The P1 move kept the bodies of the files, except for the listed edits. `scripts/
 |---|---|---|
 | `format` | `OggOpus`, `CassiniPayload`, `CassiniDocument`, `Transcript`, `OggRepair`, `SpeakerAttribution`, `SpeakerMerges` | Verbatim. `WordBodyBudget` is new: it counts the bytes of a word body without the body (section 3.7). `CassiniDocument` has a typed `DocumentState` (`PLAIN_AUDIO`, `UNKNOWN_FORMAT`, `INVALID_METADATA`, `UNVERIFIED`, `STALE_AUDIO`, `OK`, `UNREADABLE`). `UNREADABLE` means an I/O error. A note in this state stays openable, and you can transcribe it again. `seal` with an `existing` document uses its manifest again. Thus Transcribe again ignores the `title` argument. A new seal adds a `TITLE` tag only when the source has none. P3 added `CassiniDocument.retitle` next to the verbatim `relabel`. It has the same shape and requires `OK`. It sets `meeting.title` and replaces or adds the `TITLE` tag. It changes nothing else. |
 | `audio` | `Resampler`, `PcmSource`, `AudioLimits`, `PcmBuilder`, `WavDecoder` | P3 added `RecordingSpace` and `RecordingPolicy`. On 2026-10-11, `Limits.MAX_RECORDING_MS` (2 h) became `MAX_TRANSCRIBE_MS` (36 h), and `MAX_IMPORT_BYTES` became 4 GiB. We removed `RECORDING_WARNING_MS` (section 3.7). |
-| `asr` | `SpeechWindows`, `SeamMerge`, `WordGate`, `IncrementalTranscript`, `SpeechFeed`, `DecodeSession`, `TokenWords`, `TranscriptionProgress`, `ProcessingSpeed`, `BatteryProjection` | The algorithms did not change. |
+| `asr` | `SpeechWindows`, `SeamMerge`, `WordGate`, `IncrementalTranscript`, `SpeechFeed`, `DecodeSession`, `TokenWords`, `TranscriptionProgress`, `ProcessingSpeed`, `BatteryProjection` | The algorithms did not change. Later work added `SileroInputFilter` (D26.1), the Cohere helpers (`CohereFinal`, `CohereLanguage`, `CohereSegmentCache`, `CohereWords`), `TranscriptionMode`, `TrackPlacement`, `ProgressPace` and `whistle/WhistleSpeechGate` ([`whistle-speech-gate.md`](whistle-speech-gate.md)). |
 | `speakers` | `SpeakerAssignment`, `TurnHistory`, `VoiceMatcher`, `VoiceprintSelection`, `VoiceClipCache`, `SpeakerBudget`, `VoiceCodec`, `NoteVoiceCodec`, `DefaultLabels` | `DefaultLabels.PREFIXES` = the placeholder label of each shipped language (`Speaker `, `Voce `, `Intervenant `, `Hablante `, `Locutor `, `Orador `). It decides only the presentation of an unnamed speaker (amber, offered for naming); the text shown is the stored label (`DefaultLabels.stored`, D47). P3 added `SpeakerStats`, `SpeakerTint`, `NameMatch`, `VoiceStaleness`, and an `excluded` parameter on `VoiceMatcher.match`. |
 | `models` | `ModelCatalog`, `ArtifactFetcher` | `ArtifactFetcher` continues `.part` files with HTTP Range (section 5.6). P3 added `ModelPart`, `ModelPlan`, a progress callback for the digest, `VOICEPRINT_DIM = 512` and the redirect allow-list. D53 added `DistManifest` and the pins of the model host (one seekable Zstandard file for each model file). |
 | `checkpoint` | `CheckpointData`, `CheckpointState` | The codec of `checkpoint.json`. It reads and writes version 2 (section 3.5); a version 1 file does not resume (D51). `WordLog` is the codec of `words.log`. P3 added two optional members to `names.json` (section 3.6). |
 | `library` | `NoteRules` (P10 removed it) | P3 added the shared enums (`Origin`, `AudioKind`, `JobState`, `JobKind`, `PauseReason`, `VariantKind`), `NoteStatus`, `DayGroups`, `SearchQuery`, `TrashPolicy` and `PreviewText`. Two rules refine features.md section 1. Their KDoc gives the details. `PreviewText` stops at the first turn end after it holds 40 characters (a shorter turn continues, and board 00 stops before Speaker 3). It uses the transcript start at or after the end of the last word. `SearchQuery.fts` changes each character that is not a letter, a digit or a mark into a space inside the phrase (`e-mail` → `"e mail*"`, `caf.` → `"caf*"`), as unicode61 makes tokens. It removes terms without a letter or a digit. |
 | `export` | New in P3 | `ReadingTurns`, `ExportClock`, `TextExport`, `SubtitleCues`, `SrtWriter`, `VttWriter`, `ExportNames` (features.md section 9). |
+| `search` | New (D119) | `PassageChunker`, `EmbeddingRecipe`, `HybridSearch` and `LibraryRelevance`: the platform-free semantic passage search recipe ([`semantic-search.md`](semantic-search.md)). |
+| `llm` | New (D-1461) | `LocalLlmTiers`, `SummaryPrompt`, `SummaryVerifier`, `SummaryHarness`, `MeetingTitles` and their helpers: tier selection, the `strict-v3` summary and 2-stage titles, behind the `LlmBackend` port. No runtime implements it yet ([`local-llm.md`](local-llm.md)). |
+| `backup` | New (D97, D98) | `BackupChoices` and `BackupManifest` ([`backup.md`](backup.md)). |
+| `recorder` | New | The Cassini voice recorder protocol: `XrecClient`, `XrecProtocol`, `XrecAuth`, `XrecZCodec`, `CwxEncoder` and `Crc16CcittFalse` ([`recorder-sync.md`](recorder-sync.md)). |
 | (root) | `Failure` | Failure codes without string resources. `FailureMessages` in `:app` is the only place where a failure gets a string. |
 
 ### 2.2 `:engine` (package `io.codemyriad.cassini.engine`, and `io.codemyriad.cassini.NativeOpus`)
