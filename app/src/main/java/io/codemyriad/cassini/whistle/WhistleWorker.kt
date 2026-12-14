@@ -77,7 +77,7 @@ class WhistleWorker internal constructor(
         override fun onBindingDied(name: ComponentName) = died()
         override fun onNullBinding(name: ComponentName) = died()
     }
-    private lateinit var receiver: Messenger
+    private val receiver: Messenger
 
     init {
         check(Looper.myLooper() != Looper.getMainLooper()) { "Whistle worker requires the inference thread" }

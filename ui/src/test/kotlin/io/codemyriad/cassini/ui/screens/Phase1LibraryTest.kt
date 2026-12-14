@@ -196,7 +196,7 @@ class Phase1LibraryTest {
         field.assertIsDisplayed()
         val hint = rule.onNodeWithText("Rechercher", useUnmergedTree = true)
         val layouts = mutableListOf<TextLayoutResult>()
-        hint.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val _ = hint.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         assertFalse(layouts.single().isLineEllipsized(0))
         val bar = rule.onNodeWithTag("library-search-bar").getBoundsInRoot()
         field.performClick().performTextInput("budget")

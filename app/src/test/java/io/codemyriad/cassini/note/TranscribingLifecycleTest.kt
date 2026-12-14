@@ -131,7 +131,7 @@ class TranscribingLifecycleTest {
         rule.onNodeWithTag("transcribing-details-stop").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Saving…"))
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
-            .performSemanticsAction(SemanticsActions.Dismiss) { it() }
+            .performSemanticsAction(SemanticsActions.Dismiss) { val _ = it() }
         rule.onNodeWithContentDescription("More actions").performClick()
         rule.onNode(
             hasText("Stop and keep progress").and(hasClickAction())

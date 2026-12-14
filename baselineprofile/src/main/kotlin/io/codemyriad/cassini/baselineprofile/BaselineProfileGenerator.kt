@@ -145,7 +145,7 @@ internal fun awaitPlaybackProgress(
     val target = minOf(start.current + PROFILE_AUDIO_MS, start.end)
     var moved = false
     play()
-    awaitPosition("Playback did not reach $target ms") { position ->
+    val _ = awaitPosition("Playback did not reach $target ms") { position ->
         if (position.current != start.current) moved = true
         moved && position.current >= target
     }

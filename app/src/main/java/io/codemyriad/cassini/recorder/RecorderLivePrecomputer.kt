@@ -661,9 +661,9 @@ class RecorderLivePrecomputer(
         diarizer: StreamingDiarizer?,
         clips: PcmFile,
     ) {
-        runCatching { encoder?.close() }
-        runCatching { reader?.close() }
-        runCatching { diarizer?.close() }
+        val _ = runCatching { encoder?.close() }
+        val _ = runCatching { reader?.close() }
+        val _ = runCatching { diarizer?.close() }
         clips.close()
     }
 
@@ -689,10 +689,10 @@ class RecorderLivePrecomputer(
         var previousSaved: Long = -1L
 
         override fun close() {
-            runCatching { recognizer?.close() }
-            runCatching { diarizer?.close() }
-            runCatching { encoder.close() }
-            runCatching { reader.close() }
+            val _ = runCatching { recognizer?.close() }
+            val _ = runCatching { diarizer?.close() }
+            val _ = runCatching { encoder.close() }
+            val _ = runCatching { reader.close() }
             clips.close()
         }
     }

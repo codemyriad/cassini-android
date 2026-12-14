@@ -133,7 +133,7 @@ class CassiniDatabaseOpener(
                 override fun onCorruption(db: SupportSQLiteDatabase) {
                     val path = db.path ?: return
                     Log.e(TAG, "SQLite reports $path corrupt; setting it aside")
-                    runCatching { db.close() }
+                    val _ = runCatching { db.close() }
                     setAside(path)
                 }
             }

@@ -56,7 +56,7 @@ class RowMajorComparatorTest {
         }
         var called = false
         val custom = object : ImageComparator {
-            override fun compare(left: Image, right: Image, diffMask: Mask?): ImageComparator.ComparisonResult {
+            override fun compare(left: Image, right: Image, diff: Mask?): ImageComparator.ComparisonResult {
                 called = true
                 return ImageComparator.ComparisonResult(3, 4, 1, 4)
             }

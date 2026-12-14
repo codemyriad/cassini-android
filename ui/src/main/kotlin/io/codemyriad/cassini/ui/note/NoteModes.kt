@@ -215,7 +215,7 @@ private fun ColumnScope.DraftList(
         if (card != null) {
             TranscribingStatus(
                 progress = card,
-                stopBusy = (state.mode as? NoteMode.Processing)?.stopBusy == true,
+                stopBusy = state.mode.stopBusy, // card != null: the mode is Processing
                 onDetails = { detailsOpen = true },
                 onStop = { onEvent(NoteEvent.Stop) },
             )
@@ -226,7 +226,7 @@ private fun ColumnScope.DraftList(
     if (detailsOpen && card != null) {
         TranscribingDetails(
             progress = card,
-            stopBusy = (state.mode as? NoteMode.Processing)?.stopBusy == true,
+            stopBusy = state.mode.stopBusy, // card != null: the mode is Processing
             notificationsOff = state.notificationsOff,
             onStop = { onEvent(NoteEvent.Stop) },
             onDownloadAction = { action ->

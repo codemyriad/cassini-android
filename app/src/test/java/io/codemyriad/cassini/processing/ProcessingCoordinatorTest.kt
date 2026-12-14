@@ -308,7 +308,7 @@ class ProcessingCoordinatorTest {
 
         // A first Transcribe goes back to "Audio only": the row goes.
         job(0).send(JobEvent.Downloading(null))
-        coordinator.state.first { it.running?.noteId == fresh && it.running?.phase is JobPhase.Downloading }
+        coordinator.state.first { it.running?.noteId == fresh && it.running.phase is JobPhase.Downloading }
         coordinator.cancelDownload()
         assertEquals(PauseReason.USER, job(0).stopReason.get())
         assertEquals(resumed, job(1).noteId)
@@ -316,7 +316,7 @@ class ProcessingCoordinatorTest {
 
         // A note with a checkpoint goes back to PAUSED and keeps it.
         job(1).send(JobEvent.Downloading(null))
-        coordinator.state.first { it.running?.noteId == resumed && it.running?.phase is JobPhase.Downloading }
+        coordinator.state.first { it.running?.noteId == resumed && it.running.phase is JobPhase.Downloading }
         coordinator.cancelDownload()
         catalogue().jobs.awaitJobState(resumed, JobState.PAUSED, TIMEOUT_MS)
         val paused = requireNotNull(catalogue().jobs.job(resumed))

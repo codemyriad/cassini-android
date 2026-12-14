@@ -126,6 +126,81 @@ class LocalLlmTiersTest {
         )
     }
 
+    /** D-1473: short storage walks down one tier at a time; every floor is inclusive, as the contract's `>=`. */
+    @Test fun lowStorageDowngradesOneTierAtATimeAtInclusiveDiskFloors() {
+        fun tierAt(disk: Double, ram: Double? = 32.0, vram: Double? = null) =
+            (catalog.select(LlmHardware(ram, vram, disk)) as? TierSelection.Local)?.tier?.id
+        assertEquals("near-luna", tierAt(12.0))
+        assertEquals("balanced", tierAt(11.99))
+        assertEquals("balanced", tierAt(6.0))
+        assertEquals("low-ram", tierAt(5.99))
+        assertEquals("low-ram", tierAt(3.5))
+        assertNull(tierAt(3.49))
+        // A big GPU never lifts a disk floor: the weights still have to fit.
+        assertEquals("balanced", tierAt(11.99, ram = 4.0, vram = 24.0))
+        assertEquals(
+            "plenty of memory but no room for weights is too constrained, not unknown",
+            TierSelection.Unavailable(TierSelection.Reason.TOO_CONSTRAINED),
+            catalog.select(LlmHardware(freeRamGib = 32.0, vramGib = 24.0, freeDiskGib = 0.0)),
+        )
+        assertEquals(
+            "no memory figure is never a recommendation, whatever the disk says",
+            TierSelection.Unavailable(TierSelection.Reason.UNKNOWN_MEMORY),
+            catalog.select(LlmHardware(freeRamGib = null, vramGib = null, freeDiskGib = 0.0)),
+        )
+    }
+
+    /** A downgrade for storage keeps the lower tier's own runtime knobs; it never inherits the higher tier's KV. */
+    @Test fun storageDowngradeUsesTheLowerTiersModelAndKvCache() {
+        val desktop = catalog.select(LlmHardware(32.0, null, 5.99)) as TierSelection.Local
+        assertEquals("gemma-4-e2b-it-iq4_xs-q8_0", desktop.modelId)
+        assertEquals("q8_0", desktop.kvCache)
+        assertEquals(16384, desktop.ctxSize)
+        assertFalse(desktop.exceedsHardware)
+        val gpu = catalog.select(LlmHardware(4.0, 24.0, 11.99)) as TierSelection.Local
+        assertTrue(gpu.gpuBacked)
+        assertEquals("gemma-4-e4b-it-q4_k_m-f16", gpu.modelId)
+        assertEquals("f16", gpu.kvCache)
+    }
+
+    @Test fun phonePolicyBoundariesAreInclusive() {
+        fun tier(total: Double, avail: Double?, disk: Double) =
+            (PhoneTierPolicy.select(catalog, total, avail, disk) as? TierSelection.Local)?.tier?.id
+        // The 12 GB cap: totalMem of exactly 11 GiB qualifies, just below does not.
+        assertEquals("balanced", tier(PhoneTierPolicy.BALANCED_MIN_TOTAL_RAM_GIB, 9.0, 30.0))
+        assertEquals("low-ram", tier(10.99, 9.0, 30.0))
+        // Free RAM floors.
+        assertEquals("balanced", tier(11.2, 7.5, 30.0))
+        assertEquals("low-ram", tier(11.2, 7.49, 30.0))
+        assertEquals("low-ram", tier(7.4, 3.5, 30.0))
+        assertNull(tier(7.4, 3.49, 30.0))
+        // Free disk floors on a 12 GB phone: Tier 2 needs 6 GiB, Tier 1 3.5 GiB.
+        assertEquals("balanced", tier(11.2, 9.0, 6.0))
+        assertEquals("low-ram", tier(11.2, 9.0, 5.99))
+        assertEquals("low-ram", tier(11.2, 9.0, 3.5))
+        assertNull(tier(11.2, 9.0, 3.49))
+        // A refused availMem on a 12 GB phone: no tier on a guess.
+        assertEquals(
+            TierSelection.Unavailable(TierSelection.Reason.UNKNOWN_MEMORY),
+            PhoneTierPolicy.select(catalog, 11.2, null, 30.0),
+        )
+    }
+
+    @Test fun highRamKvPromotionStartsExactlyAtItsThreshold() {
+        fun kv(avail: Double) = (PhoneTierPolicy.select(catalog, 15.0, avail, 30.0) as TierSelection.Local).kvCache
+        assertEquals("f16", kv(10.5))
+        assertEquals("q8_0", kv(10.49))
+    }
+
+    @Test fun overrideOnLowStorageNeedsRoomForTheChosenWeights() {
+        val hardware = LlmHardware(freeRamGib = 4.0, vramGib = null, freeDiskGib = 5.99)
+        assertNull(catalog.choose("balanced", hardware))
+        val tight = checkNotNull(catalog.choose("balanced", hardware.copy(freeDiskGib = 6.0)))
+        assertTrue("4 GiB free is below the Tier 2 RAM floor", tight.exceedsHardware)
+        assertFalse(checkNotNull(catalog.choose("low-ram", hardware)).exceedsHardware)
+        assertNull(catalog.choose("low-ram", hardware.copy(freeDiskGib = 3.49)))
+    }
+
     @Test fun userOverrideGoesDownFreelyAndUpWithAMemoryWarning() {
         val hardware = LlmHardware(freeRamGib = 8.0, vramGib = null, freeDiskGib = 30.0)
         val down = checkNotNull(catalog.choose("low-ram", hardware))

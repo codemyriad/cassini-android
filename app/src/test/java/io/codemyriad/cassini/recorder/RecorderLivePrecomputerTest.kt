@@ -451,7 +451,7 @@ class RecorderLivePrecomputerTest {
         finalAudio.writeBytes(wav)
         val checkpointFile = File(stagingDir, "checkpoint.json")
         val checkpoint = JSONObject(checkpointFile.readText())
-        File(stagingDir, "live-source.json").writeText(checkpoint.remove("liveSource").toString())
+        File(stagingDir, "live-source.json").writeText(checkNotNull(checkpoint.remove("liveSource")).toString())
         checkpointFile.writeText(checkpoint.toString())
         RecorderLivePrecomputeStore.installIntoNote(
             noteId = "note-poststop",

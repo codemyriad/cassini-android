@@ -77,7 +77,7 @@ class DistManifestTest {
         val encoder = ModelCatalog.parakeetArtifacts.first()
         val id = encoder.download!!.sha256
         val changes = listOf<(JSONObject) -> Unit>(
-            { it.artifact(id).put("size", encoder.download!!.size + 1) },
+            { it.artifact(id).put("size", encoder.download.size + 1) },
             { it.artifact(id).put("sha256", "1".repeat(64)) },
             { it.artifact(id).put("uncompressed_size", encoder.size - 1) },
             { it.artifact(id).put("uncompressed_sha256", "2".repeat(64)) },

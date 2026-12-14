@@ -110,7 +110,7 @@ class TrashViewModel(
     private fun guarded(what: String, block: suspend () -> Any) {
         viewModelScope.launch {
             try {
-                block()
+                val _ = block()
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {

@@ -208,7 +208,7 @@ class NameSpeakerLocalesTest {
 
     private fun overflowDescription(node: SemanticsNode): String? {
         val results = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         val layout = results.firstOrNull() ?: return null
         val lines = 0 until layout.lineCount
         val how = when {

@@ -89,7 +89,9 @@ class ModelFetcherNetworkTest {
                     server.accept().use { socket ->
                         val reader = socket.getInputStream().bufferedReader()
                         val path = reader.readLine().orEmpty().split(" ").getOrElse(1) { "" }
-                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        do {
+                            val header = reader.readLine()
+                        } while (!header.isNullOrEmpty())
                         requests += path
                         val body = byPath[path]
                         val status = if (body == null) "404 Not Found" else "200 OK"

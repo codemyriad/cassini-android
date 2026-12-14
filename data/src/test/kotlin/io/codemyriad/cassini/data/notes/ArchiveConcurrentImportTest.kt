@@ -54,7 +54,7 @@ class ArchiveConcurrentImportTest {
         val release = CountDownLatch(1)
         // Both imports have already checked the digest and classified the document, but neither has committed.
         h.reader.beforeRead = { file ->
-            assertTrue("Importer must use the controlled IDs", file.parentFile.name in ids)
+            assertTrue("Importer must use the controlled IDs", file.parentFile?.name in ids)
             if (readers.incrementAndGet() == 2) arrived.complete(Unit)
             check(release.await(20, TimeUnit.SECONDS)) { "Document readers were not released" }
         }

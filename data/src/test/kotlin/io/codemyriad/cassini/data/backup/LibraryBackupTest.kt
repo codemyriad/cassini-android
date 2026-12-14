@@ -40,7 +40,7 @@ class LibraryBackupTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private fun put(root: File, path: String, text: String): File = File(root, path).also {
-        Files.createDirectories(it.parentFile.toPath())
+        Files.createDirectories(checkNotNull(it.parentFile).toPath())
         it.writeText(text)
     }
 

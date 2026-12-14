@@ -257,10 +257,10 @@ class HandsetQualificationDeviceTest {
                 snap,
             )
         } finally {
-            runCatching { livePcmOut?.close() }
-            runCatching { decoder?.close() }
-            runCatching { livePcmFile.delete() }
-            runCatching { screen?.close() }
+            val _ = runCatching { livePcmOut?.close() }
+            val _ = runCatching { decoder?.close() }
+            val _ = runCatching { livePcmFile.delete() }
+            val _ = runCatching { screen?.close() }
         }
     }
 
@@ -408,7 +408,7 @@ class HandsetQualificationDeviceTest {
             "OpusCapture must advance >= $BACKGROUND_DURATION_MS ms in background (actual=${afterBgMs - beforeBgMs} ms)",
             afterBgMs >= targetBgMs,
         )
-        runCatching { initialScreen.close() }
+        val _ = runCatching { initialScreen.close() }
         val reopened = ActivityScenario.launch(MainActivity::class.java).also { awaitVisible(true) }
         return reopened to BackgroundEvidence(beforeBgMs, afterBgMs)
     }
@@ -1436,7 +1436,7 @@ class HandsetQualificationDeviceTest {
             competing = null
             withTimeout(EVENT_TIMEOUT_MS) { gainedAfterLossDeferred.await() }
         } finally {
-            competing?.let { runCatching { abandonTransientFocus(it) } }
+            competing?.let { val _ = runCatching { abandonTransientFocus(it) } }
             instrumentation.runOnMainSync { platform.abandonFocus() }
         }
         val snapshot = synchronized(observed) { observed.toList() }

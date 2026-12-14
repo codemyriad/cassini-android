@@ -49,7 +49,7 @@ class MeetingFindTransitionsTest {
 
     @Test fun openingFindPartwayThroughMetadataDoesNotClipTheFirstMatch() {
         show()
-        rule.onNodeWithTag("transcript-list").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+        rule.onNodeWithTag("transcript-list").performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 40f) }
         rule.onNodeWithTag("meeting-scrolled-edge").assertIsDisplayed()
         search()
         val pane = rule.onNodeWithTag("transcript-list").getBoundsInRoot()
@@ -61,7 +61,7 @@ class MeetingFindTransitionsTest {
     @Test fun aNewFirstMatchClearsAClippedTurnWhileFindIsAlreadyOpen() {
         show()
         search()
-        rule.onNodeWithTag("transcript-list").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+        rule.onNodeWithTag("transcript-list").performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 40f) }
         rule.runOnIdle {
             state = state.copy(search = TranscriptSearchUi("paragraph0", persistentListOf(TranscriptMatch(turns[0].id, 0..9)), 0))
         }

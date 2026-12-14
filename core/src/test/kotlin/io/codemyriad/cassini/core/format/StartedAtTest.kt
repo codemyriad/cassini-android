@@ -202,7 +202,7 @@ class StartedAtTest {
         assertTrue(written.comments.contains("CASSINI_RECORDED_AT_LOCAL=2026-11-23T14:36:00"))
         assertFalse(
             "Android keeps no Library v2 session",
-            written.manifest!!.optJSONObject("x")?.has(MeetingTime.UX_NAMESPACE) == true
+            written.manifest.optJSONObject("x")?.has(MeetingTime.UX_NAMESPACE) == true
         )
 
         // Setting another start replaces it; the tags are not duplicated.

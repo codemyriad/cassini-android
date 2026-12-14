@@ -119,13 +119,13 @@ class CheckpointStateTest {
         assertEquals(words, back.recognition.chunks.words)
         val encoder = back.encoder!!
         assertArrayEquals(state.encoder!!.history, encoder.history, 0f)
-        assertArrayEquals(state.encoder!!.frame, encoder.frame, 0f)
-        assertArrayEquals(state.encoder!!.packet, encoder.packet)
+        assertArrayEquals(state.encoder.frame, encoder.frame, 0f)
+        assertArrayEquals(state.encoder.packet, encoder.packet)
         assertEquals(listOf(448_000L, 2000L, 1_498_560L), listOf(encoder.samples, encoder.length, encoder.granule))
         assertEquals(listOf(192, -767_747_305, 1562), listOf(encoder.pending, encoder.serial, encoder.sequence))
         assertArrayEquals(state.diarizer!!.cache, back.diarizer!!.cache, 0f)
-        assertEquals(state.diarizer!!.turns, back.diarizer!!.turns)
-        assertEquals(2458L, back.diarizer!!.elapsedMs)
+        assertEquals(state.diarizer.turns, back.diarizer.turns)
+        assertEquals(2458L, back.diarizer.elapsedMs)
     }
 
     @Test fun aJobWithoutEncoderOrDiarizerOmitsThem() {
