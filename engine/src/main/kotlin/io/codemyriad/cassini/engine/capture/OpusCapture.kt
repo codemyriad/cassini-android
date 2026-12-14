@@ -103,9 +103,7 @@ internal class OpusCapture(
             queue(ShortArray(FRAME), FRAME, 0, info)
             queue(frame, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM, info)
             val deadline = SystemClock.elapsedRealtime() + 5000
-            do {
-                val drained = drain(info, 10_000)
-            } while (!drained && SystemClock.elapsedRealtime() < deadline)
+            while (!drain(info, 10_000) && SystemClock.elapsedRealtime() < deadline) Unit
             muxer?.let { it.finish(it.preSkip + samples) }
         } catch (error: Throwable) {
             failure = error
