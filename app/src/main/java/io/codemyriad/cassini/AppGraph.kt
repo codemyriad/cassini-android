@@ -72,6 +72,7 @@ import io.codemyriad.cassini.engine.job.RecordingInference
 import io.codemyriad.cassini.engine.job.RecordingPrecomputer
 import io.codemyriad.cassini.engine.search.EmbeddingNative
 import io.codemyriad.cassini.engine.search.EmbeddingRuntime
+import io.codemyriad.cassini.models.LocalLlmTierProbe
 import io.codemyriad.cassini.models.ParakeetRecommendation
 import io.codemyriad.cassini.models.SpeechSelection
 import io.codemyriad.cassini.nav.ViewedImports
@@ -288,6 +289,9 @@ class AppGraph(context: Context, val config: Config) {
         speech.included,
         dispatchers.io,
     )
+
+    /** D-1461: the local LLM tier for this phone, probed off the main thread from the bundled cassini-ux catalog. */
+    val localLlmTier = LocalLlmTierProbe(app, paths, dispatchers.io)
     val installOwner = ModelInstallOwner(
         RepositoryModelInstallBackend(models, paths.modelRoot, network, dispatchers.io),
         appScope,

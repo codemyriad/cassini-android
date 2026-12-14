@@ -48,6 +48,10 @@ OWN_COMMIT |= {'contract/SEMANTIC-SEARCH.md'} | {
 }
 
 
+# D-1461: the Wave 0 local LLM tier catalog and harness contract (LocalLlmTiersTest, the bundled :core resource), pinned
+# at the cassini-ux #121 merge.
+OWN_COMMIT |= {'contract/LOCAL-LLM-TIERS.md', 'contract/local-llm-tiers.json'}
+
 def check(root):
     pin = json.loads((root / VENDOR / 'UPSTREAM.json').read_text())
     if not re.fullmatch(r'[0-9a-f]{40}', pin['commit']):
