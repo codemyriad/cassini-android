@@ -135,9 +135,12 @@ class MeetingSummariesTest {
         catalogue.jobs.claimNext()
         val storage = catalogue.jobStorage
         storage.workFiles(id)
+        val words = "Orion billing. Orion billing migration.".split(' ').mapIndexed { index, text ->
+            Word("S1", index * 300L, index * 300L + 240L, text)
+        }
         val document = CassiniDocument.create(
             audio,
-            Transcript(listOf(Word("S1", 0, 400, "Orion billing. Orion billing migration."))),
+            Transcript(words),
             "Meeting",
             JSONObject().put("engine", "test"),
             null,
