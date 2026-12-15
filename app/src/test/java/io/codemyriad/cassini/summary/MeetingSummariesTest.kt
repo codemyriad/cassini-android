@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -73,15 +74,15 @@ class MeetingSummariesTest {
         seed("Alex")
     }
 
-    private suspend fun seed(name: String) {
+    private suspend fun seed(name: String, id: String = "id") {
         val note = NoteEntity(
-            "id", "Original", createdAt = 1, addedAt = 2, origin = Origin.RECORDED,
+            id, "Original", createdAt = 1, addedAt = 2, origin = Origin.RECORDED,
             audioFile = "file", audioKind = AudioKind.DOCUMENT, documentState = DocumentState.OK, updatedAt = 3,
         )
-        val variant = VariantEntity("id", "v", 0, true, wordCount = 1)
-        val speaker = SpeakerEntity("id", "v", "a", 0, name, false)
+        val variant = VariantEntity(id, "v", 0, true, wordCount = 1)
+        val speaker = SpeakerEntity(id, "v", "a", 0, name, false)
         val text = "We decided to start the Orion billing migration on Friday."
-        val word = WordEntity("id", "v", 0, 0, 100, "a", text)
+        val word = WordEntity(id, "v", 0, 0, 100, "a", text)
         val cache = NoteCache(note, listOf(variant), listOf(speaker), listOf(word), text)
         graph.ready.await().database.cache().replaceCache(cache)
     }
@@ -133,6 +134,72 @@ class MeetingSummariesTest {
         assertNull(dao.saved("id")?.body)
     }
 
+    @Test fun speechPreemptsBothActiveAndWaitingSummaries() = runBlocking(Dispatchers.IO) {
+        seed("Alex", "second")
+        val dao = graph.ready.await().database.summaries()
+        summaries.enqueue("id")
+        summaries.enqueue("second")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) {
+            session.entered.await()
+            summaries.status.first { it.size == 2 }
+            graph.withSpeechModels {
+                summaries.status.first { it.isEmpty() }
+                assertTrue(session.closed)
+                assertEquals(1, session.opens.get())
+                assertEquals(setOf("id", "second"), dao.pending().toSet())
+            }
+        }
+    }
+
+    @Test fun foregroundDuringRecordingKeepsPending() = runBlocking(Dispatchers.IO) {
+        assertTrue(graph.recording.start(""))
+        withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Active } }
+        try {
+            assertDeferred()
+        } finally {
+            graph.recording.finish()
+            withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Ended } }
+        }
+    }
+
+    @Test fun temporaryTierShortageKeepsPendingUntilRetry() = runBlocking(Dispatchers.IO) {
+        session.available = false
+        assertDeferred()
+        session.available = true
+        summaries.resumePending()
+        withTimeout(TIMEOUT) { session.entered.await() }
+        summaries.cancel("id")
+        awaitCleanup()
+        assertTrue(graph.ready.await().database.summaries().pending().isEmpty())
+    }
+
+    private suspend fun assertDeferred() {
+        summaries.enqueue("id")
+        withTimeout(TIMEOUT) {
+            // Hold the lock to observe the foreground retry before it checks resources.
+            summaries.models.lock.withLock {
+                visibility.visible.value = true
+                summaries.status.first { it["id"] == SummaryStatus.RUNNING }
+            }
+            summaries.status.first { it["id"] != SummaryStatus.RUNNING }
+        }
+        assertNull(summaries.status.value["id"])
+        assertEquals(0, session.opens.get())
+        assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+    }
+
+    @Test fun unsupportedInstalledModelIsTerminal() = runBlocking(Dispatchers.IO) {
+        session.available = false
+        session.supported = false
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.LIMITED } }
+        summaries.models.lock.withLock {
+            assertTrue(graph.ready.await().database.summaries().pending().isEmpty())
+        }
+    }
+
     @Test fun failedDecodeDoesNotRetryOnForeground() = assertTerminalFailure(IllegalStateException())
 
     @Test fun missingNativeSymbolDoesNotRetryOnForeground() = assertTerminalFailure(UnsatisfiedLinkError())
@@ -180,10 +247,16 @@ class MeetingSummariesTest {
         var blockLoad = false
         var closed = false
 
+        var available = true
+        var supported = true
+        override suspend fun hasSupportedModel() = supported
         override fun installed() = true
         override fun session(model: String) = apply { opens.incrementAndGet() }
-        override suspend fun verifiedTier() =
+        override suspend fun verifiedTier() = if (available) {
             PhoneTierPolicy.select(LocalLlmTiers.bundled(), 8.0, 5.0, 12.0) as TierSelection.Local
+        } else {
+            null
+        }
 
         override fun load(path: String, launch: LlamaLaunch) {
             if (blockLoad) block()

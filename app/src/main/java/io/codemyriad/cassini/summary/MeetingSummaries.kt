@@ -93,20 +93,14 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         if (id in jobs) return
         val job = graph.appScope.launch(graph.dispatchers.io, start = CoroutineStart.LAZY) {
             try {
-                val dao = graph.awaitCatalogue().database.summaries()
                 if (automatic && !graph.visibility.visible.value) return@launch
                 if (automatic && !runtime.installed()) {
-                    dao.finish(id)
+                    graph.awaitCatalogue().database.summaries().finish(id)
                     return@launch
                 }
                 status.update { it + (id to SummaryStatus.RUNNING) }
                 graph.processing.hasForegroundWork.first { !it }
-                models.lock.withLock {
-                    if (automatic && !graph.visibility.visible.value) return@launch
-                    generate(id, automatic)
-                    currentCoroutineContext().ensureActive()
-                    dao.finish(id)
-                }
+                runWhenIdle(id, automatic)
             } catch (cancelled: UserCancel) {
                 withContext(NonCancellable) { graph.awaitCatalogue().database.summaries().finish(id) }
                 throw cancelled
@@ -128,6 +122,26 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         job.start()
     }
 
+    private suspend fun runWhenIdle(id: String, automatic: Boolean) {
+        val dao = graph.awaitCatalogue().database.summaries()
+        models.lock.withLock {
+            val context = currentCoroutineContext()
+            active = context.job
+            try {
+                context.ensureActive()
+                if (automatic && (!graph.visibility.visible.value || !graph.maySummarize())) return@withLock
+                if (generate(id, automatic)) {
+                    context.ensureActive()
+                    dao.finish(id)
+                }
+            } finally {
+                active = null
+                // Native calls can throw on stop. Preserve the cancellation cause for cleanup.
+                context.ensureActive()
+            }
+        }
+    }
+
     private suspend fun fail(id: String, automatic: Boolean) {
         currentCoroutineContext().ensureActive()
         // Only interrupted work should resume on the next foreground transition.
@@ -141,25 +155,29 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         status.update { it + (id to SummaryStatus.FAILED) }
     }
 
-    private suspend fun generate(id: String, automatic: Boolean) {
+    /** False keeps automatic work pending for the next foreground retry. */
+    private suspend fun generate(id: String, automatic: Boolean): Boolean {
         val catalogue = graph.awaitCatalogue()
         val context = currentCoroutineContext()
         val pipeline = SummaryPipeline(catalogue.database.summaries(), graph::speakerLabel, graph.config.clock) {
             context.ensureActive()
         }
-        val input = pipeline.prepare(id, automatic) ?: return
-        active = context.job
-        try {
-            graph.yieldEmbeddingSession()
-            val tier = runtime.verifiedTier()
-            if (tier == null) {
-                val reason = if (runtime.installed()) SummaryStatus.LIMITED else SummaryStatus.MISSING
+        val input = pipeline.prepare(id, automatic) ?: return true
+        context.ensureActive()
+        graph.yieldEmbeddingSession()
+        val tier = runtime.verifiedTier()
+        return if (tier == null) {
+            val installed = runtime.installed()
+            val defer = automatic && installed && runtime.hasSupportedModel()
+            if (!defer) {
+                val reason = if (installed) SummaryStatus.LIMITED else SummaryStatus.MISSING
                 status.update { it + (id to reason) }
-                return
             }
+            !defer
+        } else {
             val model = phoneModels.single { it.id == tier.tier.model.id }
             val root = graph.paths.modelRoot
-            currentCoroutineContext().ensureActive()
+            context.ensureActive()
             suspendCancellableCoroutine { continuation ->
                 runtime.session(tier.modelId).use { session ->
                     continuation.invokeOnCancellation { session.stop() }
@@ -169,17 +187,16 @@ internal class MeetingSummaries(private val graph: AppGraph) {
                 }
                 continuation.resume(Unit)
             }
-        } finally {
-            active = null
-            // Native load and decode can throw on stop. Preserve the cancellation cause for cleanup.
             context.ensureActive()
+            catalogue.documents.retitle(id)
+            true
         }
-        catalogue.documents.retitle(id)
     }
 }
 
 internal interface SummaryRuntime {
     fun installed(): Boolean
+    suspend fun hasSupportedModel(): Boolean
     suspend fun verifiedTier(): TierSelection.Local?
     fun session(model: String): SummarySession
 }
@@ -198,12 +215,16 @@ private class PhoneRuntime(private val graph: AppGraph) : SummaryRuntime {
         return tier.takeIf { graph.maySummarize() && select()?.tier == tier.tier }
     }
 
+    override suspend fun hasSupportedModel() = installedTiers(graph.localLlmTier.probe().totalRamGib).any()
+
+    private fun installedTiers(totalRamGib: Double) = catalog.tiers.asSequence()
+        .filter { it.rank <= PhoneTierPolicy.maxRank(catalog, totalRamGib) }
+        .filter { tier -> phoneModels.any { it.id == tier.model.id && it.ready(graph.paths.modelRoot) } }
+
     private suspend fun select(): TierSelection.Local? {
         val memory = graph.localLlmTier.probe()
         val hardware = LlmHardware(memory.availRamGib, null, memory.freeDiskGib)
-        val cap = PhoneTierPolicy.maxRank(catalog, memory.totalRamGib)
-        return catalog.tiers.asSequence().filter { it.rank <= cap }
-            .filter { tier -> phoneModels.any { it.id == tier.model.id && it.ready(graph.paths.modelRoot) } }
+        return installedTiers(memory.totalRamGib)
             .mapNotNull { catalog.choose(it.id, hardware) }
             .firstOrNull { !it.exceedsHardware }
             // Phone KV follows the base catalog setting even on tablets (Wave 9).

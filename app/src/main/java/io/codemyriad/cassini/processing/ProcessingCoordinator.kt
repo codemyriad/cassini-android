@@ -193,10 +193,10 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         .map { ProcessingState.foregroundNeed(it, parts.sdkInt) }
         .stateIn(scope, SharingStarted.Eagerly, ForegroundNeed.NONE)
 
-    /** True while any saved-audio transcription or model download owns foreground processing budget. */
+    /** True until the queue loads and while any saved-audio transcription or model download owns foreground processing budget. */
     val hasForegroundWork: StateFlow<Boolean> = state
-        .map { it.running != null || it.downloading || (it.hold == null && it.queue.isNotEmpty()) }
-        .stateIn(scope, SharingStarted.Eagerly, false)
+        .map { it.loading || it.running != null || it.downloading || (it.hold == null && it.queue.isNotEmpty()) }
+        .stateIn(scope, SharingStarted.Eagerly, true)
 
     init {
         scope.launch { watchVoices() }
