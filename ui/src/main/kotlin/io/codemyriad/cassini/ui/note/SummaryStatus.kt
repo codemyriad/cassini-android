@@ -22,9 +22,14 @@ enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, INTERRUPT
 fun SummaryEntry(status: SummaryStatus?, open: () -> Unit, cancel: () -> Unit) {
     FlowRow {
         TextButton(stringResource(R.string.ui_summary_heading), open)
-        if (status == SummaryStatus.PREPARING || status == SummaryStatus.RUNNING) {
-            TextButton(stringResource(R.string.ui_action_cancel), cancel)
-        }
+        CancelSummary(status, cancel)
+    }
+}
+
+@Composable
+private fun CancelSummary(status: SummaryStatus?, cancel: () -> Unit) {
+    if (status == SummaryStatus.PREPARING || status == SummaryStatus.RUNNING || status == SummaryStatus.INTERRUPTED) {
+        TextButton(stringResource(R.string.ui_action_cancel), cancel)
     }
 }
 
@@ -82,15 +87,14 @@ private fun SummaryContent(
         }
         FlowRow {
             when (status) {
-                SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
-                    TextButton(stringResource(R.string.ui_action_cancel), cancel)
-                }
+                SummaryStatus.PREPARING, SummaryStatus.RUNNING -> Unit
                 SummaryStatus.MISSING -> TextButton(stringResource(R.string.ui_settings_title), settings)
                 else -> {
                     val action = if (body == null) R.string.ui_summary_generate else R.string.ui_summary_regenerate
                     TextButton(stringResource(action), generate)
                 }
             }
+            CancelSummary(status, cancel)
             if (body != null) TextButton(stringResource(R.string.ui_summary_copy), copy)
         }
         if (body != null) SummaryBody(body)

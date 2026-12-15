@@ -188,6 +188,42 @@ class MeetingSummariesTest {
         assertInterrupted()
     }
 
+    @Test fun cancelWinsWhileInterruptedDecodeIsUnwinding() = runBlocking(Dispatchers.IO) {
+        val gate = CountDownLatch(1)
+        session.decodeExit = gate
+        try {
+            start()
+            summaries.interrupt()
+            assertEquals(0L, session.stopped.count)
+            summaries.cancel("id")
+        } finally {
+            gate.countDown()
+        }
+        assertStopped()
+        assertEquals(0, graph.ready.await().database.summaries().saved("id")?.attempts)
+    }
+
+    @Test fun cancelWithdrawsInterruptedRetryAfterDecodeHasStopped() = runBlocking(Dispatchers.IO) {
+        start()
+        summaries.interrupt()
+        assertInterrupted()
+        summaries.cancel("id")
+        assertStopped()
+        visibility.visible.value = true
+        summaries.resumePending()
+        assertEquals(1, session.opens.get())
+    }
+
+    @Test fun noteWithoutTranscriptClearsPreparationWithoutRetry() = runBlocking(Dispatchers.IO) {
+        val catalogue = graph.ready.await()
+        val id = catalogue.notes.createRecording("Meeting", 1_000, "opus")
+        assertTrue(catalogue.notes.finishRecording(id, 4_000))
+        summaries.start(id)
+        withTimeout(TIMEOUT) { summaries.status.first { id !in it } }
+        assertFalse(requireNotNull(catalogue.database.summaries().saved(id)).pending)
+        assertEquals(0, session.opens.get())
+    }
+
     private suspend fun assertInterrupted() {
         withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.INTERRUPTED } }
         val saved = requireNotNull(graph.ready.await().database.summaries().saved("id"))
@@ -476,6 +512,7 @@ class MeetingSummariesTest {
     private class BlockingSession : SummaryRuntime, SummarySession {
         val entered = CompletableDeferred<Unit>()
         val stopped = CountDownLatch(1)
+        var decodeExit: CountDownLatch? = null
         val opens = AtomicInteger()
         var failure: Throwable? = null
         var blockLoad = false
@@ -516,6 +553,7 @@ class MeetingSummariesTest {
         private fun block() {
             entered.complete(Unit)
             stopped.await()
+            decodeExit?.await()
         }
 
         override fun stop() = stopped.countDown()

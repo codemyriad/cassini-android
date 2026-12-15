@@ -47,7 +47,8 @@ the request and shows a memory warning if the model no longer fits. The app chec
 clears and when pending notes change. If memory is short, it checks again after delays of 5, 15 and
 60 seconds. After that it waits for another event. Memory trims during generation use the same increasing
 cooldowns across reloads. A fourth interruption suspends retries until the next foreground transition. Deferred requests leave passage indexing alone.
-Choosing Cancel clears the request. A held transcription queue does not block summaries.
+Cancel clears the pending request, even while the model is stopping or the dialog shows Interrupted.
+A note without usable transcript text returns to idle. A held transcription queue does not block summaries.
 If the transcript or its speaker labels change, the app keeps the verified summary with a warning,
 even if the change comes during generation. It skips any title update based on the old transcript.
 Choose Regenerate to use the current text and names.
@@ -58,8 +59,8 @@ dot-product or dot-product plus i8mm library before loading llama.cpp. Only one 
 
 Room version 8 adds `note_summaries`. It keeps the verified Markdown, strict-v3 prompt identifier,
 model ID, weights SHA-256 and SHA-256 of the speaker-labelled text of the selected transcript.
-Before native load, Room increments the attempt count. A clean stop resets it. After two consecutive
-unclean exits, startup clears the request and shows failure. A manual retry starts a new count.
+Room version 9 adds the attempt count, initially zero. Room increments it before native load.
+A clean stop resets it. After two consecutive unclean exits, startup clears the request and shows failure. A manual retry starts a new count.
 Saving a verified body clears the request in the same transaction, before optional title refinement.
 Each publication checks the input again in a transaction. The note and its search title change together.
 A user rename protects the title at both stages. Imported names (including ZIP entries and external recorder
