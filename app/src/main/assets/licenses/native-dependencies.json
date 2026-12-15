@@ -89,5 +89,11 @@
     "version": "0.2.1",
     "url": "https://codeload.github.com/google/sentencepiece/tar.gz/refs/tags/v0.2.1",
     "sha256": "c1a59e9259c9653ad0ade653dadff074cd31f0a6ff2a11316f67bee4189a8f1b"
+  },
+  {
+    "name": "llama.cpp",
+    "version": "0da2b846c5ab3a009f8ee022e065c95a3c4f4ac4",
+    "url": "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/0da2b846c5ab3a009f8ee022e065c95a3c4f4ac4",
+    "sha256": "07192b9ee60e6ec97a545945faa436f10ef6839e5d36351b764f740ee31b16b1"
   }
 ]

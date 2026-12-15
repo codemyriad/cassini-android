@@ -25,6 +25,7 @@ esac
 
 scripts/fetch-opus-source.sh
 scripts/fetch-opus-source.sh sentencepiece
+scripts/fetch-opus-source.sh llama.cpp
 scripts/fetch-transcribe-source.sh
 # Whistle is bundled offline; prepare only pinned build inputs, never fetch from the installed app.
 # The AAR recipe can use a different ANDROID_NDK; Whistle requires the project's pinned SDK NDK.
