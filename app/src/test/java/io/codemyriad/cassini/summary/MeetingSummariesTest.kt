@@ -188,8 +188,47 @@ class MeetingSummariesTest {
         assertInterrupted()
     }
 
+    @Test fun cancelWinsWhileInterruptedDecodeIsUnwinding() = runBlocking(Dispatchers.IO) {
+        val gate = CountDownLatch(1)
+        session.decodeExit = gate
+        try {
+            start()
+            summaries.interrupt()
+            assertEquals(0L, session.stopped.count)
+            summaries.cancel("id")
+        } finally {
+            gate.countDown()
+        }
+        assertStopped()
+        assertEquals(0, graph.ready.await().database.summaries().saved("id")?.attempts)
+    }
+
+    @Test fun cancelWithdrawsInterruptedRetryAfterDecodeHasStopped() = runBlocking(Dispatchers.IO) {
+        start()
+        summaries.interrupt()
+        assertInterrupted()
+        summaries.cancel("id")
+        assertStopped()
+        visibility.visible.value = true
+        summaries.resumePending()
+        assertEquals(1, session.opens.get())
+    }
+
+    @Test fun noteWithoutTranscriptClearsPreparationWithoutRetry() = runBlocking(Dispatchers.IO) {
+        val catalogue = graph.ready.await()
+        val id = catalogue.notes.createRecording("Meeting", 1_000, "opus")
+        assertTrue(catalogue.notes.finishRecording(id, 4_000))
+        summaries.start(id)
+        withTimeout(TIMEOUT) { summaries.status.first { id !in it } }
+        assertFalse(requireNotNull(catalogue.database.summaries().saved(id)).pending)
+        assertEquals(0, session.opens.get())
+    }
+
     private suspend fun assertInterrupted() {
-        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.FAILED } }
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.INTERRUPTED } }
+        val saved = requireNotNull(graph.ready.await().database.summaries().saved("id"))
+        assertTrue(saved.pending)
+        assertEquals(0, saved.attempts)
         assertFalse(summaries.busy)
         assertTrue(session.closed)
         assertEquals(0L, session.stopped.count)
@@ -238,6 +277,49 @@ class MeetingSummariesTest {
         summaries.models.lock.withLock {
             assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
         }
+    }
+
+    @Test fun twoUnfinishedAttemptsAcrossReopensStopAutomaticLoading() = runBlocking(Dispatchers.IO) {
+        summaries.enqueue("id")
+        repeat(2) { previous ->
+            val dao = graph.ready.await().database.summaries()
+            assertEquals(previous, dao.saved("id")?.attempts)
+            assertEquals(1, dao.beginAttempt("id"))
+            val config = graph.config
+            graph.close()
+            graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
+            summaries.runtime = session
+        }
+        val dao = graph.ready.await().database.summaries()
+        assertTrue(dao.pending().isEmpty())
+        assertEquals(SummaryStatus.FAILED, summaries.status.value["id"])
+        visibility.visible.value = true
+        summaries.resumePending()
+        assertEquals(0, session.opens.get())
+        // The synthetic note has no backing Opus file. Restore its transcript after startup reconciliation.
+        seed("Alex")
+        start()
+        assertEquals(1, dao.saved("id")?.attempts)
+        summaries.cancel("id")
+        assertStopped()
+        assertEquals(0, dao.saved("id")?.attempts)
+    }
+
+    @Test fun joiningAutomaticVerificationReportsMemoryShortage() = runBlocking(Dispatchers.IO) {
+        val gate = CompletableDeferred<Unit>()
+        session.verificationGate = gate
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) {
+            session.verifying.await()
+            summaries.start("id")
+            assertEquals(SummaryStatus.PREPARING, summaries.status.value["id"])
+            session.available = false
+            gate.complete(Unit)
+            summaries.status.first { it["id"] == SummaryStatus.LIMITED }
+        }
+        assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+        assertEquals(0, session.opens.get())
     }
 
     @Test fun automaticPressureBacksOffAcrossReloads() = runBlocking(Dispatchers.IO) {
@@ -417,7 +499,7 @@ class MeetingSummariesTest {
 
     private suspend fun assertStopped() {
         awaitCleanup()
-        assertNull(graph.ready.await().database.summaries().saved("id"))
+        assertFalse(requireNotNull(graph.ready.await().database.summaries().saved("id")).pending)
     }
 
     private suspend fun awaitCleanup() {
@@ -430,6 +512,7 @@ class MeetingSummariesTest {
     private class BlockingSession : SummaryRuntime, SummarySession {
         val entered = CompletableDeferred<Unit>()
         val stopped = CountDownLatch(1)
+        var decodeExit: CountDownLatch? = null
         val opens = AtomicInteger()
         var failure: Throwable? = null
         var blockLoad = false
@@ -441,9 +524,13 @@ class MeetingSummariesTest {
         override suspend fun hasSupportedModel() = supported
         override fun installed() = true
         override fun session(model: String) = apply { opens.incrementAndGet() }
+        val verifying = CompletableDeferred<Unit>()
+        var verificationGate: CompletableDeferred<Unit>? = null
         val verifications = AtomicInteger()
         override suspend fun verifiedTier(): TierSelection.Local? {
             verifications.incrementAndGet()
+            verifying.complete(Unit)
+            verificationGate?.await()
             return select()
         }
 
@@ -466,6 +553,7 @@ class MeetingSummariesTest {
         private fun block() {
             entered.complete(Unit)
             stopped.await()
+            decodeExit?.await()
         }
 
         override fun stop() = stopped.countDown()

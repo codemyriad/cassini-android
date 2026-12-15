@@ -16,15 +16,20 @@ import io.codemyriad.cassini.ui.components.CassiniDialog
 import io.codemyriad.cassini.ui.components.TextButton
 import io.codemyriad.cassini.ui.theme.CassiniTheme
 
-enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, FAILED }
+enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, INTERRUPTED, FAILED }
 
 @Composable
 fun SummaryEntry(status: SummaryStatus?, open: () -> Unit, cancel: () -> Unit) {
     FlowRow {
         TextButton(stringResource(R.string.ui_summary_heading), open)
-        if (status == SummaryStatus.PREPARING || status == SummaryStatus.RUNNING) {
-            TextButton(stringResource(R.string.ui_action_cancel), cancel)
-        }
+        CancelSummary(status, cancel)
+    }
+}
+
+@Composable
+private fun CancelSummary(status: SummaryStatus?, cancel: () -> Unit) {
+    if (status == SummaryStatus.PREPARING || status == SummaryStatus.RUNNING || status == SummaryStatus.INTERRUPTED) {
+        TextButton(stringResource(R.string.ui_action_cancel), cancel)
     }
 }
 
@@ -52,6 +57,12 @@ fun SummaryDialog(
     )
 }
 
+private fun SummaryStatus.progressText() = if (this == SummaryStatus.PREPARING) {
+    R.string.ui_stage_preparing
+} else {
+    R.string.ui_summary_generating
+}
+
 @Composable
 private fun SummaryContent(
     body: String?,
@@ -64,27 +75,26 @@ private fun SummaryContent(
     Column {
         when (status) {
             SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
-                val text = if (status == SummaryStatus.PREPARING) R.string.ui_stage_preparing else R.string.ui_summary_generating
-                Text(stringResource(text))
+                Text(stringResource(status.progressText()))
                 LinearProgressIndicator()
             }
             SummaryStatus.DISK -> Text(stringResource(R.string.ui_summary_disk))
             SummaryStatus.LIMITED -> Text(stringResource(R.string.ui_summary_limited))
             SummaryStatus.MISSING -> Text(stringResource(R.string.ui_summary_missing))
+            SummaryStatus.INTERRUPTED -> Text(stringResource(R.string.ui_badge_interrupted))
             SummaryStatus.FAILED -> Text(stringResource(R.string.ui_summary_failed))
             null -> Unit
         }
         FlowRow {
             when (status) {
-                SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
-                    TextButton(stringResource(R.string.ui_action_cancel), cancel)
-                }
+                SummaryStatus.PREPARING, SummaryStatus.RUNNING -> Unit
                 SummaryStatus.MISSING -> TextButton(stringResource(R.string.ui_settings_title), settings)
                 else -> {
                     val action = if (body == null) R.string.ui_summary_generate else R.string.ui_summary_regenerate
                     TextButton(stringResource(action), generate)
                 }
             }
+            CancelSummary(status, cancel)
             if (body != null) TextButton(stringResource(R.string.ui_summary_copy), copy)
         }
         if (body != null) SummaryBody(body)

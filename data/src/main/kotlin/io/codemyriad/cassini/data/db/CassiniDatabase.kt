@@ -35,10 +35,11 @@ import androidx.room.TypeConverters
 @TypeConverters(Converters::class)
 abstract class CassiniDatabase : RoomDatabase() {
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
+        private const val SUMMARIES_VERSION = 8
         private const val MOMENTS_VERSION = 7
 
-        val MIGRATION_7_8 = object : androidx.room.migration.Migration(MOMENTS_VERSION, VERSION) {
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(MOMENTS_VERSION, SUMMARIES_VERSION) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE note_summaries (note_id TEXT NOT NULL PRIMARY KEY, titleSource TEXT NOT NULL, " +
@@ -48,6 +49,12 @@ abstract class CassiniDatabase : RoomDatabase() {
                 )
                 // Older builds never tracked who named a recording. Preserve all existing titles.
                 db.execSQL("INSERT INTO note_summaries(note_id, titleSource) SELECT id, 'user' FROM notes")
+            }
+        }
+
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(SUMMARIES_VERSION, VERSION) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE note_summaries ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
             }
         }
 
