@@ -219,6 +219,7 @@ class AppGraph(context: Context, val config: Config) {
         val thermal: ThermalMonitor? = null,
         val environment: ((JobEnvironment) -> JobEnvironment)? = null,
         val engines: ((SpeechModel, JobEngines, Boolean) -> JobEngines)? = null,
+        val onTranscribed: ((String) -> Unit)? = null,
         val onWhistleFinish: ((android.os.Bundle) -> Unit)? = null,
         val onWhistleSegment: ((android.os.Bundle, Boolean) -> Unit)? = null,
         val onPrecomputeCheckpointed: ((String, Long) -> Unit)? = null,
@@ -807,6 +808,7 @@ class AppGraph(context: Context, val config: Config) {
             battery = hooks.battery ?: BatterySource { elapsedMs -> BatteryReader.read(app, elapsedMs) },
             placeholderLabel = { number -> InstalledEngines.speakerLabel(app, number) },
             sdkInt = hooks.sdkInt,
+            onTranscribed = hooks.onTranscribed ?: { summaries.start(it, automatic = true) },
             onPreemptPrecompute = ::preemptRecordingPrecompute,
         )
         val coordinator = ProcessingCoordinator(this, parts)

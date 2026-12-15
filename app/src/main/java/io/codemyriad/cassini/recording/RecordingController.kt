@@ -265,7 +265,12 @@ class RecordingController(private val parts: Parts) {
             val createdAt = parts.clock()
             fallbackTitle = parts.defaultTitle(createdAt)
             val format = parts.capture.format()
-            val id = notes.create(NoteTitles.clean(title) ?: fallbackTitle, createdAt, format)
+            val name = NoteTitles.clean(title)
+            val id = if (name == null) {
+                notes.create(fallbackTitle, createdAt, format)
+            } else {
+                notes.createNamed(name, createdAt, format)
+            }
             noteId = id
             active.value = id
             enterForeground()

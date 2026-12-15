@@ -40,7 +40,7 @@ internal fun SummarySection(id: String, settings: () -> Unit) {
     val summaries = (context.applicationContext as CassiniApplication).graph.summaries
     val statuses by summaries.status.collectAsStateWithLifecycle()
     var open by rememberSaveable(id) { mutableStateOf(false) }
-    val title = stringResource(R.string.summary_heading)
+    val title = stringResource(R.string.ui_summary_heading)
     SummaryEntry(statuses[id], { open = true }, { summaries.cancel(id) })
     if (open) {
         val body by remember(id) { summaries.saved(id) }.collectAsStateWithLifecycle(null)
@@ -76,8 +76,8 @@ internal fun SummarySettings(models: SummaryModels) {
     val files by models.state.collectAsStateWithLifecycle()
     LaunchedEffect(models) { models.refresh() }
     Column(Modifier.padding(20.dp)) {
-        Text(stringResource(R.string.summary_heading))
-        Text(stringResource(R.string.summary_automatic))
+        Text(stringResource(R.string.ui_summary_heading))
+        Text(stringResource(R.string.ui_summary_automatic))
         files.error?.let { Text(stringResource(it)) }
         phoneModels.forEach { model -> ModelRow(model, files, models) }
     }
@@ -108,12 +108,12 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
         TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
     } else if (files.operation == null && files.eligible != null) {
         val eligible = model.id in files.eligible
-        if (!eligible) Text(stringResource(R.string.summary_limited))
+        if (!eligible) Text(stringResource(R.string.ui_summary_limited))
         if (model.id !in files.installed && eligible) {
             if (artifact.download != null) {
                 TextButton(stringResource(R.string.ui_action_download), { models.install(model) })
             } else {
-                Text(stringResource(R.string.summary_import))
+                Text(stringResource(R.string.ui_summary_import))
             }
             TextButton(stringResource(R.string.ui_action_import), { picker.launch(arrayOf("*/*")) })
         }

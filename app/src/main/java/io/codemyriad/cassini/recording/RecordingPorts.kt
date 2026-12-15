@@ -188,6 +188,8 @@ class AndroidRecordingPlatform(context: Context) : RecordingPlatform {
 interface RecordingNotes {
     /** Creates `notes/<id>/` and the LIVE_CAPTURE row; returns the id. */
     suspend fun create(title: String, createdAt: Long, format: CaptureFormat): String
+    suspend fun createNamed(title: String, createdAt: Long, format: CaptureFormat): String =
+        create(title, createdAt, format)
 
     fun directory(noteId: String): File
 
@@ -208,6 +210,9 @@ class RepositoryRecordingNotes(private val notes: NoteRepository, private val di
     RecordingNotes {
     override suspend fun create(title: String, createdAt: Long, format: CaptureFormat): String =
         notes.createRecording(title, createdAt, format.extension)
+
+    override suspend fun createNamed(title: String, createdAt: Long, format: CaptureFormat): String =
+        notes.createRecording(title, createdAt, format.extension, userTitle = true)
 
     override fun directory(noteId: String): File = directory.invoke(noteId)
 

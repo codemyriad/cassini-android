@@ -130,7 +130,7 @@ internal class SummaryModels(private val graph: AppGraph) {
             cause == Failure.SPACE -> R.string.ui_banner_dl_no_space_title
             cause == Failure.VERIFY -> R.string.ui_banner_dl_file_check_title
             generateSequence<Throwable>(error) { it.cause }.any { it is SocketTimeoutException } ->
-                R.string.summary_timeout
+                R.string.ui_summary_timeout
             cause == Failure.DOWNLOAD && !graph.network.validated() -> R.string.ui_banner_dl_no_connection_title
             else -> R.string.ui_banner_dl_install_failed_title
         }

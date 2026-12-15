@@ -70,6 +70,10 @@ abstract class SummaryDao {
         return SummaryInput(text, digest, saved(id)?.titleSource == "user")
     }
 
+    /** Imported and rebuilt documents can carry a title set on another device. */
+    @Query("INSERT OR IGNORE INTO note_summaries(note_id, titleSource) VALUES (:id, 'user')")
+    abstract fun protectImportedTitle(id: String)
+
     @Upsert
     protected abstract fun save(summary: NoteSummary)
 

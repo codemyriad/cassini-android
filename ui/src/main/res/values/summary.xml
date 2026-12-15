@@ -1,12 +1,12 @@
 <resources>
-    <string name="summary_heading">Summary</string>
-    <string name="summary_generate">Summarize</string>
-    <string name="summary_regenerate">Regenerate</string>
-    <string name="summary_copy">Copy</string>
-    <string name="summary_limited">Not enough free memory or storage. Free up space or close other apps and try again.</string>
-    <string name="summary_missing">Install a summary model in Settings under Transcription.</string>
-    <string name="summary_failed">Couldn’t create a verified summary. Try again.</string>
-    <string name="summary_timeout">Download timed out. Try again.</string>
-    <string name="summary_automatic">Install a model to generate summaries and titles on this device after transcription. Titles you set are kept.</string>
-    <string name="summary_import">Download unavailable. Import the exact GGUF file shown above.</string>
+    <string name="ui_summary_heading">Summary</string>
+    <string name="ui_summary_generate">Summarize</string>
+    <string name="ui_summary_regenerate">Regenerate</string>
+    <string name="ui_summary_copy">Copy</string>
+    <string name="ui_summary_limited">Not enough free memory or storage. Free up space or close other apps and try again.</string>
+    <string name="ui_summary_missing">Install a summary model in Settings under Transcription.</string>
+    <string name="ui_summary_failed">Couldn’t create a verified summary. Try again.</string>
+    <string name="ui_summary_timeout">Download timed out. Try again.</string>
+    <string name="ui_summary_automatic">Install a model to generate summaries and titles on this device after transcription. Titles you set are kept.</string>
+    <string name="ui_summary_import">Download unavailable. Import the exact GGUF file shown above.</string>
 </resources>

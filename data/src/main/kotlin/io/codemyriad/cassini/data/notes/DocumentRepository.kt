@@ -170,6 +170,7 @@ class DocumentRepository(
             Callable<String?> {
                 duplicateOf() ?: run {
                     cache.replaceCacheBlocking(DocumentDerivation.derive(described, document, signature, clock()))
+                    if (!document.title.isNullOrBlank()) database.summaries().protectImportedTitle(row.id)
                     job?.let(jobs::insertAtBackBlocking)
                     null
                 }

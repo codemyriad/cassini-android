@@ -1,12 +1,12 @@
 <resources>
-    <string name="summary_heading">Resumo</string>
-    <string name="summary_generate">Resumir</string>
-    <string name="summary_regenerate">Gerar novamente</string>
-    <string name="summary_copy">Copiar</string>
-    <string name="summary_limited">Memória ou armazenamento insuficiente. Libere espaço ou feche outros apps e tente novamente.</string>
-    <string name="summary_missing">Instale um modelo de resumo nas configurações de transcrição.</string>
-    <string name="summary_failed">Não foi possível criar um resumo verificado. Tente novamente.</string>
-    <string name="summary_timeout">O tempo de download acabou. Tente novamente.</string>
-    <string name="summary_automatic">Instale um modelo para gerar resumos e títulos neste dispositivo após a transcrição. Seus títulos serão mantidos.</string>
-    <string name="summary_import">Download indisponível. Importe o arquivo GGUF exato indicado acima.</string>
+    <string name="ui_summary_heading">Resumo</string>
+    <string name="ui_summary_generate">Resumir</string>
+    <string name="ui_summary_regenerate">Gerar novamente</string>
+    <string name="ui_summary_copy">Copiar</string>
+    <string name="ui_summary_limited">Memória ou armazenamento insuficiente. Libere espaço ou feche outros apps e tente novamente.</string>
+    <string name="ui_summary_missing">Instale um modelo de resumo nas configurações de transcrição.</string>
+    <string name="ui_summary_failed">Não foi possível criar um resumo verificado. Tente novamente.</string>
+    <string name="ui_summary_timeout">O tempo de download acabou. Tente novamente.</string>
+    <string name="ui_summary_automatic">Instale um modelo para gerar resumos e títulos neste dispositivo após a transcrição. Seus títulos serão mantidos.</string>
+    <string name="ui_summary_import">Download indisponível. Importe o arquivo GGUF exato indicado acima.</string>
 </resources>

@@ -177,8 +177,9 @@ abstract class NoteDao {
 
     /** Inserts a new note and its searchable text ([body], "" without a transcript). Fails if the id exists. */
     @Transaction
-    open suspend fun insert(note: NoteEntity, body: String = "") {
+    open suspend fun insert(note: NoteEntity, body: String = "", userTitle: Boolean = false) {
         insertRow(note)
+        if (userTitle) protectNewTitle(note.id)
         putText(note.id, note.title, body)
     }
 

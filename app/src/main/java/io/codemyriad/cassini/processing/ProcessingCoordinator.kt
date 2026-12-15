@@ -126,6 +126,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         val placeholderLabel: (Int) -> String,
         val sdkInt: Int = Build.VERSION.SDK_INT,
         val onPreemptPrecompute: () -> Unit = {},
+        val onTranscribed: (String) -> Unit = {},
     )
 
     /**
@@ -688,14 +689,14 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
             // Adopt removed the row; this covers a race with a row written meanwhile.
             JobOutcome.Done -> {
                 jobs.remove(noteId)
-                graph.summaries.start(noteId, automatic = true)
+                parts.onTranscribed(noteId)
             }
             JobOutcome.AdoptPending -> {
                 // As reconcileOnStart does. When it still cannot finish, the marker stays and the row goes: the next
                 // enqueue or start finishes the adopt first. The note is never FAILED for it.
                 val adopted = catalogue.adopter.adopt(noteId)
                 jobs.remove(noteId)
-                if (adopted is AdoptOutcome.Adopted) graph.summaries.start(noteId, automatic = true)
+                if (adopted is AdoptOutcome.Adopted) parts.onTranscribed(noteId)
             }
             is JobOutcome.Paused -> markPaused(catalogue, noteId, outcome.reason)
             is JobOutcome.Failed -> jobs.markFailed(noteId, outcome.failure.code)
