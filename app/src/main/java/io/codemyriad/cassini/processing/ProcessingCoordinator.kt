@@ -16,6 +16,7 @@ import io.codemyriad.cassini.data.db.QueueRow
 import io.codemyriad.cassini.data.jobs.ClaimOutcome
 import io.codemyriad.cassini.data.jobs.EnqueueOutcome
 import io.codemyriad.cassini.data.jobs.EnqueueRefusal
+import io.codemyriad.cassini.data.notes.AdoptOutcome
 import io.codemyriad.cassini.data.settings.QueueHold
 import io.codemyriad.cassini.engine.job.BatterySource
 import io.codemyriad.cassini.engine.job.DraftSources
@@ -685,12 +686,16 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         val jobs = catalogue.jobs
         when (outcome) {
             // Adopt removed the row; this covers a race with a row written meanwhile.
-            JobOutcome.Done -> jobs.remove(noteId)
+            JobOutcome.Done -> {
+                jobs.remove(noteId)
+                graph.summaries.start(noteId, automatic = true)
+            }
             JobOutcome.AdoptPending -> {
                 // As reconcileOnStart does. When it still cannot finish, the marker stays and the row goes: the next
                 // enqueue or start finishes the adopt first. The note is never FAILED for it.
-                catalogue.adopter.adopt(noteId)
+                val adopted = catalogue.adopter.adopt(noteId)
                 jobs.remove(noteId)
+                if (adopted is AdoptOutcome.Adopted) graph.summaries.start(noteId, automatic = true)
             }
             is JobOutcome.Paused -> markPaused(catalogue, noteId, outcome.reason)
             is JobOutcome.Failed -> jobs.markFailed(noteId, outcome.failure.code)

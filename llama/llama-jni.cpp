@@ -1,6 +1,7 @@
 #include <nlohmann/json.hpp>
 #include "chat.h"
 #include "common.h"
+#include "reasoning-budget.h"
 #include "llama-cpp.h"
 #include <jni.h>
 #include <atomic>
@@ -77,6 +78,21 @@ std::string generate(Session &s, const nlohmann::json &request) {
         decode(s, prompt.data() + offset, std::min<size_t>(llama_n_batch(ctx), prompt.size() - offset));
     }
     llama_sampler_ptr chain(llama_sampler_chain_init(llama_sampler_chain_default_params()));
+    // Mirror llama-server's zero reasoning budget as well as disabling thinking in Jinja.
+    if (!chat.thinking_start_tag.empty() && !chat.thinking_end_tags.empty()) {
+        auto start = common_tokenize(vocab, chat.thinking_start_tag, false, true);
+        std::vector<llama_tokens> ends;
+        for (const auto &tag : chat.thinking_end_tags) {
+            if (!tag.empty()) ends.push_back(common_tokenize(vocab, tag, false, true));
+        }
+        if (!ends.empty()) {
+            auto budget = common_reasoning_budget_init(vocab, {start}, ends, ends.front(), 0);
+            for (auto token : common_tokenize(vocab, chat.generation_prompt, false, true)) {
+                llama_sampler_accept(budget, token);
+            }
+            llama_sampler_chain_add(chain.get(), budget);
+        }
+    }
     if (!chat.grammar.empty()) {
         auto grammar = llama_sampler_init_grammar(vocab, chat.grammar.c_str(), "root");
         if (!grammar) throw std::runtime_error("grammar");

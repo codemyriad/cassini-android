@@ -46,6 +46,14 @@ class CassiniApplication : Application() {
     lateinit var backupDirectory: File
         private set
 
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (graphDelegate.isInitialized() && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            graph.summaries.pressure()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Set before either the Whistle worker branch or main-process graph/sherpa initialization can load ORT.

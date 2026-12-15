@@ -88,3 +88,20 @@ internal fun removeModelSpec(name: String, bytes: Long): ConfirmSpec = ConfirmSp
     confirm = stringResource(R.string.ui_models_remove_primary),
     destructive = true,
 )
+
+/** Same two-step removal for locally imported and downloaded summary weights. */
+@Composable
+fun SummaryModelOptions(name: String, bytes: Long, remove: () -> Unit) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    ModelOptions(name, { confirming = true })
+    if (confirming) {
+        ConfirmDialog(
+            spec = removeModelSpec(name, bytes),
+            onConfirm = {
+                confirming = false
+                remove()
+            },
+            onDismiss = { confirming = false },
+        )
+    }
+}

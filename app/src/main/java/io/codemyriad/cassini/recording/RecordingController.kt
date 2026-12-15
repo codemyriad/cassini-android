@@ -460,7 +460,12 @@ class RecordingController(private val parts: Parts) {
                 outcome = RecordingOutcome.MicrophoneFailed
             } else {
                 guarded("save the recording") {
-                    notes.rename(current.noteId, NoteTitles.clean(typed) ?: fallbackTitle)
+                    val name = NoteTitles.clean(typed)
+                    if (name == null) {
+                        notes.defaultName(current.noteId, fallbackTitle)
+                    } else {
+                        notes.rename(current.noteId, name)
+                    }
                     notes.finish(current.noteId, mic.elapsedMs)
                 }
                 if (outcome is RecordingOutcome.Saved) outcome = outcome.copy(next = next(current.noteId, mic.elapsedMs))

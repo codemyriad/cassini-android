@@ -1,0 +1,12 @@
+<resources>
+    <string name="summary_heading">Resumo</string>
+    <string name="summary_generate">Resumir</string>
+    <string name="summary_regenerate">Gerar novamente</string>
+    <string name="summary_copy">Copiar</string>
+    <string name="summary_limited">Memória ou armazenamento insuficiente. Liberte espaço ou feche outras aplicações e tente novamente.</string>
+    <string name="summary_missing">Instale um modelo de resumo nas definições de transcrição.</string>
+    <string name="summary_failed">Não foi possível criar um resumo verificado. Tente novamente.</string>
+    <string name="summary_timeout">O tempo da transferência expirou. Tente novamente.</string>
+    <string name="summary_automatic">Instale um modelo para gerar resumos e títulos neste dispositivo após a transcrição. Os seus títulos serão mantidos.</string>
+    <string name="summary_import">Transferência indisponível. Importe o ficheiro GGUF exato indicado acima.</string>
+</resources>

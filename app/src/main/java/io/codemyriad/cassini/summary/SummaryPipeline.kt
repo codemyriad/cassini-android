@@ -1,0 +1,53 @@
+package io.codemyriad.cassini.summary
+
+import io.codemyriad.cassini.core.llm.BudgetExceededException
+import io.codemyriad.cassini.core.llm.ContextBudgetException
+import io.codemyriad.cassini.core.llm.LlmBackend
+import io.codemyriad.cassini.core.llm.MeetingTitles
+import io.codemyriad.cassini.core.llm.SummaryHarness
+import io.codemyriad.cassini.core.llm.SummaryPrompt
+import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.llm.TokenCounter
+import io.codemyriad.cassini.data.db.NoteSummary
+import io.codemyriad.cassini.data.db.SummaryDao
+import io.codemyriad.cassini.data.db.SummaryInput
+
+/** The blocking worker owns no Room transaction while it is in the model. */
+internal class SummaryPipeline(
+    private val dao: SummaryDao,
+    private val label: (Int) -> String,
+    private val clock: () -> Long,
+    private val checkpoint: () -> Unit,
+) {
+    fun prepare(id: String, automatic: Boolean): SummaryInput? =
+        dao.input(id, label)?.takeUnless { automatic && it.userTitle }
+
+    fun run(id: String, input: SummaryInput, tier: TierSelection.Local, weights: String, backend: LlmBackend) {
+        val record = NoteSummary(
+            id,
+            digest = input.digest,
+            model = tier.modelId,
+            weights = weights,
+            prompt = "strict-v3",
+        )
+        val compiled = SummaryPrompt.compile(input.text, tier.ctxSize, counter = TokenCounter.of(backend))
+        checkpoint()
+        val instant = try {
+            if (input.userTitle) null else MeetingTitles.instant(backend, compiled, tier.ctxSize)
+        } catch (_: BudgetExceededException) {
+            null
+        } catch (_: ContextBudgetException) {
+            null
+        }
+        checkpoint()
+        if (instant != null && !dao.publish(record, instant, label, clock())) return
+        val summary = SummaryHarness.summarize(backend, compiled, tier.ctxSize, thinkingBudget = tier.thinkingBudget)
+        checkpoint()
+        check(summary.verification.ok)
+        val verified = record.copy(body = summary.summary)
+        if (!dao.publish(verified, null, label, clock()) || input.userTitle || dao.saved(id)?.titleSource == "user") return
+        val title = MeetingTitles.refine(backend, compiled, summary.summary, tier.ctxSize, instant).refined
+        checkpoint()
+        if (title != null && title != instant) dao.publish(record, title, label, clock())
+    }
+}

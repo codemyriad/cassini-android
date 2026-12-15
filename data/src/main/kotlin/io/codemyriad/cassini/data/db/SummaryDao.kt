@@ -1,0 +1,119 @@
+package io.codemyriad.cassini.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import io.codemyriad.cassini.data.notes.NoteTitles
+import kotlinx.coroutines.flow.Flow
+import java.security.MessageDigest
+
+/** Kept outside the derived transcript cache so rebuilding it cannot revert title ownership. */
+@Entity(
+    tableName = "note_summaries",
+    foreignKeys = [
+        ForeignKey(
+            entity = NoteEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["note_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class NoteSummary(
+    @PrimaryKey @ColumnInfo(name = "note_id") val noteId: String,
+    val titleSource: String = "default",
+    val body: String? = null,
+    val digest: String? = null,
+    val model: String? = null,
+    val weights: String? = null,
+    val prompt: String? = null,
+)
+
+data class SummaryInput(val text: String, val digest: String, val userTitle: Boolean)
+
+data class SummaryWord(val speaker: String, val label: String, val number: Int?, val text: String)
+
+data class SummaryVersion(val signature: String?, val variant: String?, val digest: String?, val body: String?)
+
+private const val LIVE = " FROM notes n WHERE n.id = :id AND n.trashed_at IS NULL AND n.document_state = 'OK'"
+
+@Dao
+abstract class SummaryDao {
+    @Query("SELECT * FROM note_summaries WHERE note_id = :id")
+    abstract fun saved(id: String): NoteSummary?
+
+    @Query(
+        "SELECT n.document_signature AS signature, n.selected_variant AS variant, s.digest, s.body " +
+            "FROM notes n LEFT JOIN note_summaries s ON n.id = s.note_id WHERE n.id = :id AND n.trashed_at IS NULL",
+    )
+    abstract fun changes(id: String): Flow<SummaryVersion?>
+
+    @Query(
+        "SELECT w.speaker, COALESCE(s.label, '') AS label, s.placeholder_number AS number, w.text " +
+            "FROM words w LEFT JOIN speakers s ON s.note_id = w.note_id AND s.variant_id = w.variant_id " +
+            "AND s.speaker_id = w.speaker WHERE w.note_id = :id AND COALESCE(s.background, 0) = 0 " +
+            "AND w.variant_id = (SELECT ${Sql.SELECTED_VARIANT}$LIVE) ORDER BY w.idx",
+    )
+    protected abstract fun words(id: String): List<SummaryWord>
+
+    @Transaction
+    open fun input(id: String, speaker: (Int) -> String): SummaryInput? {
+        val text = render(words(id), speaker)
+        if (text.isBlank()) return null
+        val bytes = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+        val digest = bytes.joinToString("") { "%02x".format(it) }
+        return SummaryInput(text, digest, saved(id)?.titleSource == "user")
+    }
+
+    @Upsert
+    protected abstract fun save(summary: NoteSummary)
+
+    @Query("UPDATE notes SET title = :title, title_dirty = 1, updated_at = :now WHERE id = :id")
+    protected abstract fun title(id: String, title: String, now: Long)
+
+    @Query("UPDATE note_text SET title = :title WHERE note_id = :id")
+    protected abstract fun searchTitle(id: String, title: String)
+
+    /** Compare and publish in one transaction. A rename, merge, edit or deletion may race either stage. */
+    @Transaction
+    open fun publish(result: NoteSummary, candidate: String?, speaker: (Int) -> String, now: Long): Boolean {
+        val id = result.noteId
+        val current = input(id, speaker)?.takeIf { it.digest == result.digest } ?: return false
+        val old = saved(id) ?: NoteSummary(id)
+        val next = if (result.body == null) old else result.copy(titleSource = old.titleSource)
+        val clean = candidate?.let(NoteTitles::clean)?.takeUnless { current.userTitle }
+        if (clean != null) {
+            title(id, clean, now)
+            searchTitle(id, clean)
+            save(next.copy(titleSource = "auto"))
+        } else if (result.body != null) {
+            save(next)
+        }
+        return true
+    }
+
+    companion object {
+        internal fun render(words: List<SummaryWord>, speaker: (Int) -> String): String = buildString {
+            var last: String? = null
+            val labels = mutableMapOf<String, String>()
+            for (word in words) {
+                if (word.text.isBlank()) continue
+                if (last != word.speaker) {
+                    if (isNotEmpty()) appendLine()
+                    val name = labels.getOrPut(word.speaker) {
+                        word.number?.let(speaker) ?: word.label.ifBlank { speaker(labels.size + 1) }
+                    }
+                    append(name)
+                    append(':')
+                    last = word.speaker
+                }
+                append(' ').append(word.text.trim())
+            }
+        }
+    }
+}

@@ -292,6 +292,7 @@ class AppGraph(context: Context, val config: Config) {
 
     /** D-1461: the local LLM tier for this phone, probed off the main thread from the bundled cassini-ux catalog. */
     val localLlmTier = LocalLlmTierProbe(app, paths, dispatchers.io)
+    internal val summaries = io.codemyriad.cassini.summary.MeetingSummaries(this)
     val installOwner = ModelInstallOwner(
         RepositoryModelInstallBackend(models, paths.modelRoot, network, dispatchers.io),
         appScope,
@@ -612,6 +613,9 @@ class AppGraph(context: Context, val config: Config) {
             processing
             followRecorderSwitch()
         }
+        appScope.launch {
+            thermalHolder.value.throttled.collect { hot -> if (hot) summaries.pressure() }
+        }
         if (config.passageIndexing) appScope.launch { indexPassages() }
     }
 
@@ -619,12 +623,15 @@ class AppGraph(context: Context, val config: Config) {
      * D119: keeps the passage index in step with the library while the process lives. Inference waits for
      * transcription, diarization, model downloads and recordings, memory pressure and serious heat.
      */
-    internal fun mayEmbed(): Boolean = !models.inUse.value && !foregroundBusy.value && !thermalHolder.value.throttled.value &&
+    internal fun mayEmbed(): Boolean = !summaries.busy && maySummarize()
+
+    internal fun maySummarize(): Boolean = !models.inUse.value && !foregroundBusy.value && !thermalHolder.value.throttled.value &&
         !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
 
     internal suspend fun yieldEmbeddingSession() = withContext(dispatchers.io) { installedPassages.releaseSession() }
 
     internal suspend fun <T> withSpeechModels(run: suspend () -> T): T = models.withModels {
+        summaries.yieldToSpeech()
         yieldEmbeddingSession()
         run()
     }
@@ -820,7 +827,11 @@ class AppGraph(context: Context, val config: Config) {
         val parts = RecordingController.Parts(
             scope = appScope,
             dispatcher = recorderThread.asCoroutineDispatcher(),
-            ready = { ready.await() },
+            ready = {
+                ready.await()
+                summaries.pressure()
+                summaries.yieldToSpeech()
+            },
             notes = {
                 val catalogue = awaitCatalogue()
                 hooks.notes?.invoke(catalogue) ?: RepositoryRecordingNotes(catalogue.notes, paths::note)
@@ -950,6 +961,7 @@ class AppGraph(context: Context, val config: Config) {
         // D117: the worker holds the models until it stops, so Settings cannot remove files it still reads.
         val modelUse = models.use()
         val precomputer = try {
+            summaries.yieldToSpeech()
             yieldEmbeddingSession()
             newRecorderLivePrecomputer(partFile, onWords)
         } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {

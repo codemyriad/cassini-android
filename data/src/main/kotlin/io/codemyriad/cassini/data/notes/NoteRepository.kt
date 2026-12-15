@@ -156,6 +156,10 @@ class NoteRepository(
 
     // Recording.
 
+    suspend fun restoreRecordingDefault(id: String, title: String) {
+        if (notes.note(id)?.title != title) notes.restoreDefault(id, title, clock())
+    }
+
     /**
      * Creates `notes/<id>/` and a LIVE_CAPTURE row before capture starts; the capture file is `capture.<format>`
      * (`opus` or `m4a`). Returns the new note id.

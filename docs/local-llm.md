@@ -4,8 +4,44 @@ D-1461 brings the Wave 0 local LLM contract of cassini-ux (`contract/LOCAL-LLM-T
 `contract/local-llm-tiers.json`, vendored in [`third_party/cassini-ux`](../third_party/cassini-ux/README.md)) to
 Android. The harness is plain Kotlin in `:core` (`io.codemyriad.cassini.core.llm`), a port of the reference harness
 in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.py`, `bin/transcript_compress.py` at
-`9243820`). The app has no on-device llama.cpp runtime yet: a runtime implements `LlmBackend` and plugs into
-`SummaryHarness.run`. Until then nothing in the UI changes.
+`9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
+The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
+
+## Install a model
+
+Open Settings, then Transcription. The summary section lists the two phone files and their sizes.
+Installation opts in to automatic summaries and titles. Use the model menu to remove the weights.
+A saved summary stays readable after removal.
+
+The Cassini dist manifest has no compressed pins for these models as of 15 December 2026.
+Until publication, use Import with the exact GGUF from the reference harness.
+The app checks the decoded length and SHA-256 from the upstream Git LFS object before installation.
+
+| File | SHA-256 |
+| --- | --- |
+| [gemma-4-E2B-it-IQ4_XS.gguf](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/main/gemma-4-E2B-it-IQ4_XS.gguf) | `c149620926221669c4941ae6dac259953cc729c48e4a4edb69e9807b782fd1e3` |
+| [gemma-4-E4B-it-Q4_K_M.gguf](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/blob/main/gemma-4-E4B-it-Q4_K_M.gguf) | `85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87` |
+
+For each publication, check the manifest pair and add the compressed artifact to the corresponding
+`ModelDescriptor` in `SummaryModels.kt`. Download then uses the normal dist-only installer.
+It resumes partial transfers by HTTP Range and checks both digests. The app never fetches weights from Hugging Face.
+The APK has no model weights for summaries.
+
+## Meeting and storage
+
+Open Summary above the transcript to start, cancel, regenerate or copy a summary.
+The phone uses one model at a time. Speech processing takes priority. A recording start, memory trim
+or severe thermal status cancels generation. Retry after the device recovers.
+The app does not run a server. Android uses the base KV setting of each phone tier (currently q8_0)
+even where the older bundled selector suggests f16. Both phone models have a zero thinking budget.
+
+Room version 8 adds `note_summaries`. It keeps the verified Markdown, strict-v3 prompt identifier,
+model ID, weights SHA-256 and SHA-256 of the speaker-labelled text of the selected transcript.
+Each publication checks the input again in a transaction. The note and its search title change together.
+A user rename protects the title at both stages. Migration protects all existing titles because earlier
+versions did not track ownership. A purge deletes the summary with the note.
+The title follows the existing portable document rewrite path. Summaries are local to the catalogue.
+Neither the complete portable Opus artifact nor the word-body JSON export carries the summary.
 
 ## Tier selection
 

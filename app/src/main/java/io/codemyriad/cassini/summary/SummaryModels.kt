@@ -1,0 +1,177 @@
+package io.codemyriad.cassini.summary
+
+import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.models.Artifact
+import io.codemyriad.cassini.core.models.ArtifactFetcher
+import io.codemyriad.cassini.core.models.ModelDescriptor
+import io.codemyriad.cassini.ui.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.SocketTimeoutException
+import java.nio.file.Files
+import java.security.MessageDigest
+
+/** Decoded pins from the reference harness GGUFs. Add Artifact.download only with a published dist pin. */
+@Suppress("MagicNumber") // Exact upstream byte lengths.
+internal val phoneModels = listOf(
+    gguf(
+        "gemma-4-e2b-it-iq4_xs-q8_0",
+        "gemma-4-E2B-it-IQ4_XS.gguf",
+        2_983_944_288L,
+        "c149620926221669c4941ae6dac259953cc729c48e4a4edb69e9807b782fd1e3",
+    ),
+    gguf(
+        "gemma-4-e4b-it-q4_k_m-q8_0",
+        "gemma-4-E4B-it-Q4_K_M.gguf",
+        4_977_171_584L,
+        "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+    ),
+)
+
+private fun gguf(id: String, name: String, bytes: Long, hash: String) =
+    ModelDescriptor(id, hash, listOf(Artifact(name, bytes, hash)))
+
+internal data class ModelFiles(
+    val installed: Set<String> = emptySet(),
+    val partial: Set<String> = emptySet(),
+    val operation: String? = null,
+    val percent: Int = 0,
+    val error: Int? = null,
+    val eligible: Set<String>? = null,
+)
+
+internal class SummaryModels(private val graph: AppGraph) {
+    private val root = graph.paths.modelRoot
+    val lock = Mutex()
+    private val files = MutableStateFlow(ModelFiles())
+    val state = files.asStateFlow()
+    private var task: Job? = null
+
+    suspend fun refresh() = kotlinx.coroutines.withContext(graph.dispatchers.io) {
+        lock.withLock { inspect() }
+    }
+
+    private suspend fun inspect(error: Int? = null) {
+        val selected = graph.localLlmTier.select() as? TierSelection.Local
+        files.value = ModelFiles(
+            installed = phoneModels.filter { it.ready(root) }.map { it.id }.toSet(),
+            partial = phoneModels.filter { it.directory(root).exists() }.map { it.id }.toSet(),
+            eligible = phoneModels.take(selected?.tier?.rank ?: 0).map { it.id }.toSet(),
+            error = error,
+        )
+    }
+
+    fun cancel() = task?.cancel()
+
+    fun remove(model: ModelDescriptor) = change(model) {
+        val dir = model.directory(root)
+        Files.deleteIfExists(File(dir, model.markerFile).toPath())
+        if (!dir.deleteRecursively()) throw IOException("remove")
+    }
+
+    fun install(model: ModelDescriptor, source: (() -> InputStream)? = null) = change(model) {
+        if (!model.ready(root)) {
+            val artifact = model.artifacts.single()
+            val download = artifact.download
+            val remaining = download?.let { ArtifactFetcher.bytesToFetch(it, model.directory(root)) } ?: 0L
+            val required = if (source == null) artifact.size + remaining else artifact.size
+            if (root.usableSpace < required + ArtifactFetcher.SLACK_BYTES) throw UserFacingException(Failure.SPACE)
+            if (source != null) {
+                source().use { importVerified(model, root, it) { bytes -> progress(bytes, artifact.size) } }
+            } else {
+                checkNotNull(download)
+                graph.models.installSession {
+                    graph.models.installModelBlocking(model) { bytes, _ -> progress(bytes, download.size) }
+                }
+            }
+        }
+    }
+
+    private fun progress(bytes: Long, total: Long) {
+        files.value = files.value.copy(percent = (bytes.coerceIn(0, total) * PERCENT / total).toInt())
+    }
+
+    @Synchronized
+    private fun change(model: ModelDescriptor, action: () -> Unit) {
+        if (task?.isCompleted == false) return
+        task = graph.appScope.launch(graph.dispatchers.io) {
+            lock.withLock {
+                files.value = files.value.copy(operation = model.id, percent = 0, error = null)
+                var error: Int? = null
+                try {
+                    runInterruptible { action() }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                    error = message(failure)
+                } finally {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { inspect(error) }
+                }
+            }
+        }
+    }
+
+    private fun message(error: Exception): Int? {
+        val cause = (error as? UserFacingException)?.failure ?: (error as? IOException)?.let(ArtifactFetcher::localFailure)
+        return when {
+            cause == Failure.CANCELLED -> null
+            cause == Failure.SPACE -> R.string.ui_banner_dl_no_space_title
+            cause == Failure.VERIFY -> R.string.ui_banner_dl_file_check_title
+            generateSequence<Throwable>(error) { it.cause }.any { it is SocketTimeoutException } ->
+                R.string.summary_timeout
+            cause == Failure.DOWNLOAD && !graph.network.validated() -> R.string.ui_banner_dl_no_connection_title
+            else -> R.string.ui_banner_dl_install_failed_title
+        }
+    }
+
+    private companion object {
+        const val PERCENT = 100
+    }
+}
+
+@Suppress("ThrowsCount", "NestedBlockDepth") // Abort the copy immediately on cancellation, short input or a bad digest.
+internal fun importVerified(model: ModelDescriptor, root: File, source: InputStream, progress: (Long) -> Unit) {
+    val directory = model.directory(root)
+    Files.createDirectories(directory.toPath())
+    val file = model.artifacts.single()
+    val temporary = File(directory, "import.part")
+    val digest = MessageDigest.getInstance("SHA-256")
+    try {
+        temporary.outputStream().use { out ->
+            val bytes = ByteArray(DEFAULT_BUFFER_SIZE)
+            var copied = 0L
+            while (copied < file.size) {
+                if (Thread.currentThread().isInterrupted) throw UserFacingException(Failure.CANCELLED)
+                val count = source.read(bytes, 0, minOf(bytes.size.toLong(), file.size - copied).toInt())
+                if (count <= 0) throw UserFacingException(Failure.VERIFY)
+                out.write(bytes, 0, count)
+                digest.update(bytes, 0, count)
+                copied += count
+                progress(copied)
+            }
+            out.fd.sync()
+        }
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        if (hash != file.sha256) throw UserFacingException(Failure.VERIFY)
+        if (!temporary.renameTo(File(directory, file.name))) throw IOException("install")
+        temporary.outputStream().use {
+            it.write(model.markerValue.toByteArray())
+            it.fd.sync()
+        }
+        if (!temporary.renameTo(File(directory, model.markerFile))) throw IOException("marker")
+    } finally {
+        temporary.delete()
+    }
+}

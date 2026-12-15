@@ -62,6 +62,7 @@ fun NoteScreen(
     state: NoteUiState,
     onEvent: (NoteEvent) -> Unit,
     modifier: Modifier = Modifier,
+    summary: @Composable () -> Unit = {},
 ) {
     val search = state.search
     BackHandler(enabled = search != null) { onEvent(NoteEvent.CloseSearch) }
@@ -88,6 +89,7 @@ fun NoteScreen(
             .screenContentWidth(),
     ) {
         NoteHeader(state, scrolled, draftMode && draftScrolled, onEvent)
+        if (state.mode == NoteMode.Reading && search == null) summary()
         Box(
             Modifier
                 .weight(1f)

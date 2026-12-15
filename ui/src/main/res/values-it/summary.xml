@@ -1,0 +1,12 @@
+<resources>
+    <string name="summary_heading">Riepilogo</string>
+    <string name="summary_generate">Riassumi</string>
+    <string name="summary_regenerate">Rigenera</string>
+    <string name="summary_copy">Copia</string>
+    <string name="summary_limited">Memoria o spazio insufficiente. Libera spazio o chiudi altre app e riprova.</string>
+    <string name="summary_missing">Installa un modello per i riepiloghi in Impostazioni, nella sezione Trascrizione.</string>
+    <string name="summary_failed">Impossibile creare un riepilogo verificato. Riprova.</string>
+    <string name="summary_timeout">Tempo scaduto per il download. Riprova.</string>
+    <string name="summary_automatic">Installa un modello per generare riepiloghi e titoli sul dispositivo dopo la trascrizione. I titoli che hai impostato vengono mantenuti.</string>
+    <string name="summary_import">Download non disponibile. Importa il file GGUF esatto indicato sopra.</string>
+</resources>

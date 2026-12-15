@@ -90,7 +90,9 @@ fun NoteRoute(
         viewModel.onResume()
         onPauseOrDispose { }
     }
-    NoteScreen(state = state, onEvent = viewModel::onEvent, modifier = modifier)
+    NoteScreen(state = state, onEvent = viewModel::onEvent, modifier = modifier) {
+        io.codemyriad.cassini.summary.SummarySection(viewModel.noteId) { navigator.open(SettingsKey) }
+    }
 }
 
 /** `ACTION_CREATE_DOCUMENT` with a MIME type and a suggested name chosen per export. */

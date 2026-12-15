@@ -191,6 +191,7 @@ interface RecordingNotes {
 
     fun directory(noteId: String): File
 
+    suspend fun defaultName(noteId: String, title: String) = rename(noteId, title)
     suspend fun rename(noteId: String, title: String)
 
     /** The row becomes PLAIN with [durationMs]. */
@@ -209,6 +210,10 @@ class RepositoryRecordingNotes(private val notes: NoteRepository, private val di
         notes.createRecording(title, createdAt, format.extension)
 
     override fun directory(noteId: String): File = directory.invoke(noteId)
+
+    override suspend fun defaultName(noteId: String, title: String) {
+        notes.restoreRecordingDefault(noteId, title)
+    }
 
     override suspend fun rename(noteId: String, title: String) {
         notes.rename(noteId, title)

@@ -67,6 +67,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, navigator: ScreenNavigator, modi
             exportEnabled = enabled,
             onExport = onExport,
             extraRow = recorderRow,
+            summary = { io.codemyriad.cassini.summary.SummarySettings(graph.summaries.models) },
             onExtraRow = { navigator.open(RecorderKey) },
         )
     }
