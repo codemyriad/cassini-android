@@ -25,6 +25,7 @@ import io.codemyriad.cassini.recording.FakeCaptureSource
 import io.codemyriad.cassini.recording.FakePlatform
 import io.codemyriad.cassini.recording.RecordingState
 import io.codemyriad.cassini.testing.NoUncaughtCoroutines
+import io.codemyriad.cassini.ui.note.SummaryStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +44,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MeetingSummariesTest {
@@ -131,6 +133,27 @@ class MeetingSummariesTest {
         assertNull(dao.saved("id")?.body)
     }
 
+    @Test fun failedDecodeDoesNotRetryOnForeground() = assertTerminalFailure(IllegalStateException())
+
+    @Test fun missingNativeSymbolDoesNotRetryOnForeground() = assertTerminalFailure(UnsatisfiedLinkError())
+
+    private fun assertTerminalFailure(failure: Throwable) = runBlocking(Dispatchers.IO) {
+        val dao = graph.ready.await().database.summaries()
+        session.failure = failure
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.FAILED } }
+        assertTrue(session.closed)
+        assertTrue(dao.pending().isEmpty())
+        assertNull(dao.saved("id")?.body)
+
+        visibility.visible.value = false
+        visibility.visible.value = true
+        summaries.resumePending()
+        assertEquals(1, session.opens.get())
+        assertEquals(SummaryStatus.FAILED, summaries.status.value["id"])
+    }
+
     private suspend fun start() {
         summaries.start("id")
         withTimeout(TIMEOUT) { session.entered.await() }
@@ -152,11 +175,13 @@ class MeetingSummariesTest {
     private class BlockingSession : SummaryRuntime, SummarySession {
         val entered = CompletableDeferred<Unit>()
         val stopped = CountDownLatch(1)
+        val opens = AtomicInteger()
+        var failure: Throwable? = null
         var blockLoad = false
         var closed = false
 
         override fun installed() = true
-        override fun session(model: String) = this
+        override fun session(model: String) = apply { opens.incrementAndGet() }
         override suspend fun verifiedTier() =
             PhoneTierPolicy.select(LocalLlmTiers.bundled(), 8.0, 5.0, 12.0) as TierSelection.Local
 
@@ -165,6 +190,7 @@ class MeetingSummariesTest {
         }
 
         override fun complete(request: LlmRequest): LlmCompletion {
+            failure?.let { throw it }
             block()
             error("Native decode aborted")
         }

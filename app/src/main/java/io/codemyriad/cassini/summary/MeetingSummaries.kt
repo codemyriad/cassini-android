@@ -1,5 +1,7 @@
 package io.codemyriad.cassini.summary
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.core.llm.LlmHardware
 import io.codemyriad.cassini.core.llm.LocalLlmTiers
@@ -111,11 +113,9 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-                currentCoroutineContext().ensureActive()
-                status.update { it + (id to SummaryStatus.FAILED) }
+                fail(id, automatic)
             } catch (_: LinkageError) {
-                currentCoroutineContext().ensureActive()
-                status.update { it + (id to SummaryStatus.FAILED) }
+                fail(id, automatic)
             }
         }
         jobs[id] = job
@@ -126,6 +126,19 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             }
         }
         job.start()
+    }
+
+    private suspend fun fail(id: String, automatic: Boolean) {
+        currentCoroutineContext().ensureActive()
+        // Only interrupted work should resume on the next foreground transition.
+        if (automatic) {
+            try {
+                graph.awaitCatalogue().database.summaries().finish(id)
+            } catch (error: SQLiteException) {
+                Log.e("MeetingSummaries", "Cannot clear pending summary", error)
+            }
+        }
+        status.update { it + (id to SummaryStatus.FAILED) }
     }
 
     private suspend fun generate(id: String, automatic: Boolean) {
