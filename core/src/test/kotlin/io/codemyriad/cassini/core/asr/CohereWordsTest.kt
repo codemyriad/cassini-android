@@ -54,8 +54,39 @@ class CohereWordsTest {
         assertEquals(9, coarse.size)
     }
 
-    private fun mixedScriptFixture(): JSONObject {
-        val stream = checkNotNull(javaClass.getResourceAsStream("/asr/cohere-mixed-script.json"))
+    /**
+     * D-1483: the patched grouping gives a supplementary-plane Han character such as 𠮷 (two UTF-16 units) its own row
+     * (rows captured by `scripts/cohere-grouping-check.sh`, fixture `asr/cohere-supplementary-han.json`). It is a word
+     * with its own time, at the start of a run, mid-sentence and with punctuation, not punctuation that is dropped or
+     * joins the word before it.
+     */
+    @Test fun aSupplementaryHanCharacterIsAWordWithItsOwnTime() {
+        val fixture = fixture("/asr/cohere-supplementary-han.json")
+        for (name in listOf("leading", "middle", "punctuated")) {
+            val rows = fixture.getJSONArray(name)
+            val words = fixture.run(name)
+            assertEquals(name, List(rows.length()) { rows.getJSONArray(it).getString(0) }, words.map { it.word.text })
+            assertEquals(name, List(rows.length()) { rows.getJSONArray(it).getLong(1) }, words.map { it.word.startMs })
+            assertEquals(name, List(rows.length()) { rows.getJSONArray(it).getLong(2) }, words.map { it.word.endMs })
+        }
+        assertEquals("𠮷", fixture.run("leading").first().word.text)
+        assertEquals(700L to 940L, fixture.run("middle")[3].word.let { it.startMs to it.endMs })
+    }
+
+    @Test fun lettersAndDigitsAreJudgedByCodePoint() {
+        val words = CohereWords.fromRun(
+            arrayOf("\uD842\uDFB7", "\uD835\uDFD9", "\uD83D\uDE00", "𠮷"),
+            longArrayOf(0, 100, 200, 300),
+            longArrayOf(100, 200, 300, 400),
+        )
+        // 𠮷 and MATHEMATICAL DOUBLE-STRUCK DIGIT ONE are words; an emoji has no letter, so it joins the word before.
+        assertEquals(listOf("𠮷", "\uD835\uDFD9\uD83D\uDE00", "𠮷"), words.map { it.word.text })
+    }
+
+    private fun mixedScriptFixture(): JSONObject = fixture("/asr/cohere-mixed-script.json")
+
+    private fun fixture(path: String): JSONObject {
+        val stream = checkNotNull(javaClass.getResourceAsStream(path))
         return JSONObject(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
     }
 

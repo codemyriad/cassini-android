@@ -346,7 +346,9 @@ private fun wordAt(layout: TextLayoutResult, words: List<WordUi>, starts: IntArr
  * so the character before [caret] wins when its box on the tapped line holds the position.
  */
 private fun characterAt(layout: TextLayoutResult, position: Offset, caret: Int): Int {
-    val before = caret - 1
+    // One code point back: a supplementary-plane character such as 𠮷 is two UTF-16 units.
+    val text = layout.layoutInput.text.text
+    val before = if (caret > 0) caret - Character.charCount(text.codePointBefore(caret)) else -1
     val holds = before >= 0 &&
         layout.getLineForOffset(before) == layout.getLineForVerticalPosition(position.y) &&
         layout.getBoundingBox(before).let { position.x >= it.left && position.x <= it.right }

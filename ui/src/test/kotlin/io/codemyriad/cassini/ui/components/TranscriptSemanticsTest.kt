@@ -183,6 +183,8 @@ class TranscriptSemanticsTest {
         assertEquals("", sep("刚刚,", "呃,"))
         assertEquals("", sep("カメラ", "です"))
         assertEquals("", sep("コーヒー", "を"))
+        assertEquals("", sep("𠮷", "野"))
+        assertEquals("", sep("家", "𠮷"))
         assertEquals(" ", sep("lunch.", "我"))
         assertEquals(" ", sep("面。", "Then"))
         assertEquals(" ", sep("space", "旁"))
