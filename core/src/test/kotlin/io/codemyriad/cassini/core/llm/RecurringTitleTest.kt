@@ -23,9 +23,15 @@ class RecurringTitleTest {
     }
 
     @Test fun onlyAudibleWordsWithinOneTurn() {
-        val turn = listOf(word("cloud"), word("migration", "b"), word("hidden topic", "noise"), Word("a", 1, 1, "fake topic"))
+        val turn = listOf(
+            word("cloud"),
+            word("migration", "b"),
+            word("hidden topic", "noise"),
+            Word("a", 1, 1, "fake topic"),
+        )
         assertNull(RecurringTitle.topics(turn + turn, setOf("noise")))
-        assertEquals("cloud migration", RecurringTitle.topics(List(2) { listOf(word("cloud"), word("migration.")) }.flatten()))
+        val phrase = listOf(word("cloud"), word("migration."))
+        assertEquals("cloud migration", RecurringTitle.topics(phrase + phrase))
     }
 
     @Test fun noHistoryOrInventedDate() {

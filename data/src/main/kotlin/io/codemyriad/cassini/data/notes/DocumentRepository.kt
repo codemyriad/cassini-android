@@ -621,8 +621,19 @@ class DocumentRepository(
             Callable {
                 notes.noteBlocking(noteId)?.let { row ->
                     if (removeJob) jobs.deleteBlocking(noteId)
-                    val derived = DocumentDerivation.derive(row, document, signature, clock(), select, clearMomentsDirty)
-                    val result = if (transcript == null || row.trashedAt != null) derived else draft(derived, document, topics)
+                    val derived = DocumentDerivation.derive(
+                        row,
+                        document,
+                        signature,
+                        clock(),
+                        select,
+                        clearMomentsDirty,
+                    )
+                    val result = if (transcript == null || row.trashedAt != null) {
+                        derived
+                    } else {
+                        draft(derived, document, topics)
+                    }
                     result.also(cache::replaceCacheBlocking)
                 }
             },
@@ -633,8 +644,8 @@ class DocumentRepository(
         val row = derived.note
         val room = document.manifest?.optJSONObject("meeting")?.opt("roomName") as? String
         val title = topics ?: RecurringTitle.fallback(room, row.recordingTime()?.day(ZoneId.systemDefault()))
-        val clean = title?.let(NoteTitles::clean) ?: return derived
-        if (!database.summaries().claimDraft(row.id)) return derived
+        val clean = title?.let(NoteTitles::clean)
+        if (clean == null || !database.summaries().claimDraft(row.id)) return derived
         return derived.copy(note = row.copy(title = clean, titleDirty = clean != document.title))
     }
 

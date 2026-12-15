@@ -148,7 +148,8 @@ internal class MeetingSummaries(private val graph: AppGraph) {
     @Synchronized
     fun start(id: String, automatic: Boolean = false) {
         val coolingDown = automatic && cooling.value
-        if ((!automatic && !graph.config.summaryPreview) || coolingDown || id in cancelling) return
+        val manualDisabled = !automatic && !graph.config.summaryPreview
+        if (manualDisabled || coolingDown || id in cancelling) return
         // A tap can also join an automatic job still waiting for the model lock or checksum.
         if (!automatic) {
             requested.add(id)
@@ -271,9 +272,8 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             }
             if (defer) Result.DEFERRED else Result.UNAVAILABLE
         } else {
-            val input = pipeline.prepare(id) ?: return Result.NO_INPUT
             val titleOnly = !graph.config.summaryPreview
-            if (titleOnly && input.userTitle) return Result.NO_INPUT
+            val input = pipeline.prepare(id, titleOnly) ?: return Result.NO_INPUT
             context.ensureActive()
             graph.yieldEmbeddingSession()
             status.update { it + (id to SummaryStatus.RUNNING) }

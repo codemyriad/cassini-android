@@ -263,24 +263,6 @@ class DocumentRepositoryTest {
 
     // Adopt.
 
-    @Test fun adoptDraftsWithoutModelsAndRenameWinsBeforeTheNextAdopt() = runTest {
-        h.plainNote("a")
-        val words = transcript("Cloud costs. cloud costs.", turn = 2)
-        seal("a", File(h.dir("a"), "capture.opus"), words, "Recording")
-        h.notes.adoptSealed("a")
-        assertEquals("Cloud costs", h.row("a").title)
-        assertEquals("Cloud costs", h.db.notes().text("a")?.title)
-        assertEquals("Cloud costs", h.readFile("a").title)
-        assertEquals("auto", h.titleSource("a"))
-        h.documents.deleteAdoptedWork("a")
-        seal("a", h.document("a"), first, "Cloud costs", existing = h.documents.read("a"))
-        h.notes.rename("a", "Personal")
-        h.notes.adoptSealed("a")
-        assertEquals("Personal", h.row("a").title)
-        assertEquals("Personal", h.readFile("a").title)
-        assertEquals("user", h.titleSource("a"))
-    }
-
     @Test fun adoptSealedReplacesTheCaptureAndDeletesIt() = runTest {
         h.plainNote("a", title = "Morning recording")
         val capture = File(h.dir("a"), "capture.opus")

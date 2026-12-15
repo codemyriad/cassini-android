@@ -8,7 +8,8 @@ object RecurringTitle {
     private const val MAX_WORD = 40
     private const val MIN_WORD = 3
     private val tokens = Regex("""\p{L}++(?:[-'’]\p{L}++)*+|[^ \t]""")
-    private val article = Regex("""^(?:l|d|all|dall|dell|nell|sull|c|un|quest|quell|anch|cos|com)['’]""", RegexOption.IGNORE_CASE)
+    private val article =
+        Regex("""^(?:l|d|all|dall|dell|nell|sull|c|un|quest|quell|anch|cos|com)['’]""", RegexOption.IGNORE_CASE)
     private val spaces = Regex("""[\s\p{Z}]+""")
 
     // Combined D-1527 and D-1528 conversational boundaries, including code-switched turns.
@@ -68,7 +69,8 @@ object RecurringTitle {
     }
 
     fun fallback(room: String?, day: LocalDate?): String? =
-        listOfNotNull(room?.trim()?.replace(spaces, " ")?.ifEmpty { null }, day?.toString()).joinToString(" · ").ifEmpty { null }
+        listOfNotNull(room?.trim()?.replace(spaces, " ")?.ifEmpty { null }, day?.toString())
+            .joinToString(" · ").ifEmpty { null }
 
     private class Counter {
         private val counts = linkedMapOf<Pair<String, String>, Topic>()
