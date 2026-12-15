@@ -47,6 +47,7 @@ if (!staticChecksOnly) {
     include(":app-logic")
     include(":data")
     include(":engine")
+    include(":llama")
     include(":ui")
     include(":app")
     // Device experiments and calibration (com.android.test, instruments :app). Not part of ciTest.

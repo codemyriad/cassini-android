@@ -169,6 +169,18 @@ class RecordingControllerTest {
         assertEquals("Choir rehearsal", row(active.noteId)?.title)
     }
 
+    @Test fun prefilledTitleStaysAutomaticThroughDebounceAndStop() = runBlocking(Dispatchers.IO) {
+        val active = startRecording("")
+        val dao = graph.awaitCatalogue().database.summaries()
+        controller.setTitle(active.defaultTitle)
+        withTimeout(TIMEOUT_MS) { defaultWritten.await() }
+        assertNull(dao.saved(active.noteId))
+        controller.finish(active.defaultTitle)
+        awaitEnded()
+        assertEquals(active.defaultTitle, row(active.noteId)?.title)
+        assertNull(dao.saved(active.noteId))
+    }
+
     @Test fun aBlankTitleBecomesTheDefault() = runBlocking {
         val active = startRecording("")
         assertTrue(row(active.noteId)?.title.orEmpty().startsWith("Meeting "))
@@ -447,7 +459,14 @@ class RecordingControllerTest {
         controller.awaitPosted()
     }
 
+    private val defaultWritten = CompletableDeferred<Unit>()
+
     private inner class CountingNotes(private val inner: RecordingNotes) : RecordingNotes by inner {
+        override suspend fun defaultName(noteId: String, title: String) {
+            inner.defaultName(noteId, title)
+            defaultWritten.complete(Unit)
+        }
+
         override suspend fun rename(noteId: String, title: String) {
             renames.incrementAndGet()
             inner.rename(noteId, title)

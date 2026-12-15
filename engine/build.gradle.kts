@@ -60,6 +60,7 @@ kotlin {
 
 dependencies {
     api(project(":core"))
+    implementation(project(":llama"))
     api(project(":app-logic"))
     // The wrappers expose sherpa-onnx types (configs, results) and suspend functions to :app.
     api(libs.sherpa.onnx.nemotron)

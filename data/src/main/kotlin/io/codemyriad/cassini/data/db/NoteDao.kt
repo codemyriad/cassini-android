@@ -97,9 +97,12 @@ abstract class NoteDao {
      * of the same file cannot both be added. Returns the id of that live note, or null when [note] was inserted.
      */
     @Transaction
-    open suspend fun insertUnlessDuplicate(note: NoteEntity, body: String = ""): String? {
+    open suspend fun insertUnlessDuplicate(note: NoteEntity, protectTitle: Boolean): String? {
         val existing = note.sourceSha256?.let { liveWithSource(it) }
-        if (existing == null) insert(note, body)
+        if (existing == null) {
+            insert(note)
+            if (protectTitle) protectNewTitle(note.id)
+        }
         return existing
     }
 
@@ -177,8 +180,9 @@ abstract class NoteDao {
 
     /** Inserts a new note and its searchable text ([body], "" without a transcript). Fails if the id exists. */
     @Transaction
-    open suspend fun insert(note: NoteEntity, body: String = "") {
+    open suspend fun insert(note: NoteEntity, body: String = "", userTitle: Boolean = false) {
         insertRow(note)
+        if (userTitle) protectNewTitle(note.id)
         putText(note.id, note.title, body)
     }
 
@@ -193,10 +197,29 @@ abstract class NoteDao {
     @Query("UPDATE notes SET title = :title, title_dirty = :titleDirty, updated_at = :now WHERE id = :id")
     protected abstract suspend fun updateTitle(id: String, title: String, titleDirty: Boolean, now: Long): Int
 
+    @Query("INSERT OR IGNORE INTO note_summaries(note_id, titleSource) VALUES (:id, 'user')")
+    protected abstract suspend fun protectNewTitle(id: String)
+
+    @Query("UPDATE note_summaries SET titleSource = 'user' WHERE note_id = :id")
+    protected abstract suspend fun protectTitle(id: String)
+
+    @Query("DELETE FROM note_summaries WHERE note_id = :id AND body IS NULL")
+    protected abstract suspend fun clearRecordingName(id: String)
+
+    @Transaction
+    open suspend fun restoreDefault(id: String, title: String, now: Long) {
+        if (updateTitle(id, title, false, now) != 0) {
+            updateTextTitle(id, title)
+            clearRecordingName(id)
+        }
+    }
+
     /** Renames a note: `notes.title` and `note_text.title` change together. Returns false without a row. */
     @Transaction
     open suspend fun rename(id: String, title: String, titleDirty: Boolean, now: Long): Boolean {
         if (updateTitle(id, title, titleDirty, now) == 0) return false
+        protectNewTitle(id)
+        protectTitle(id)
         if (updateTextTitle(id, title) == 0) insertText(NoteTextEntity(noteId = id, title = title, body = ""))
         return true
     }

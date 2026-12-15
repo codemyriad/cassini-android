@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from cassini-ux 2ecd890454a1fdaa986607f90594e3a92ecc36af; do not edit. -->
+<resources>
+    <string name="ui_summary_heading">Riassunto</string>
+    <string name="ui_summary_generate">Riassumi</string>
+    <string name="ui_summary_regenerate">Rigenera</string>
+    <string name="ui_summary_generating">Riassunto in corso…</string>
+    <string name="ui_summary_limited">Memoria disponibile insufficiente per riassumere questa riunione.</string>
+    <string name="ui_summary_disk">Spazio insufficiente per scaricare il modello per i riassunti.</string>
+</resources>

@@ -74,6 +74,7 @@ class ProcessingCoordinatorTest {
 
     /** Every job the coordinator created, in order. */
     private val created = CopyOnWriteArrayList<FakeJob>()
+    private val automaticSummaries = CopyOnWriteArrayList<String>()
     private val createdCount = MutableStateFlow(0)
     private val starts = MutableStateFlow(0)
     private val visibility = FakeVisibility()
@@ -100,6 +101,7 @@ class ProcessingCoordinatorTest {
     ): AppGraph {
         paths = root
         val hooks = AppGraph.ProcessingHooks(
+            onTranscribed = { automaticSummaries.add(it) },
             jobs = if (realJobs) null else ({ g -> ProcessingJobFactory { createJob(it, g) } }),
             starter = { g ->
                 ServiceStarter {
@@ -156,6 +158,7 @@ class ProcessingCoordinatorTest {
         withTimeout(TIMEOUT_MS) { catalogue().jobs.queue().first { it.isEmpty() } }
         assertEquals(ids, created.map { it.noteId })
         coordinator.awaitIdle()
+        assertEquals(ids, automaticSummaries.toList())
         assertNull(coordinator.state.value.running)
     }
 
@@ -171,6 +174,7 @@ class ProcessingCoordinatorTest {
 
         assertTrue(coordinator.stop(a))
         assertEquals(PauseReason.USER, first.stopReason.get())
+        assertTrue(automaticSummaries.isEmpty())
         assertEquals(b, job(1).noteId)
         val paused = requireNotNull(catalogue().jobs.job(a))
         assertEquals(JobState.PAUSED, paused.state)
@@ -196,6 +200,10 @@ class ProcessingCoordinatorTest {
         assertEquals("the held queue starts nothing", 1, created.size)
         val held = coordinator.state.first { it.hold == QueueHold.USER && it.running == null }
         assertEquals(listOf(b), held.queue.map { it.noteId })
+        withTimeout(TIMEOUT_MS) {
+            coordinator.blocksSummaries.first { !it }
+            coordinator.hasForegroundWork.first { it }
+        }
 
         coordinator.continueQueue()
         assertEquals(b, job(1).noteId)

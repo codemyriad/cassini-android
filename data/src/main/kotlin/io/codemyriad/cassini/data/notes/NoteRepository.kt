@@ -156,11 +156,15 @@ class NoteRepository(
 
     // Recording.
 
+    suspend fun restoreRecordingDefault(id: String, title: String) {
+        if (notes.note(id)?.title != title) notes.restoreDefault(id, title, clock())
+    }
+
     /**
      * Creates `notes/<id>/` and a LIVE_CAPTURE row before capture starts; the capture file is `capture.<format>`
      * (`opus` or `m4a`). Returns the new note id.
      */
-    suspend fun createRecording(title: String, createdAt: Long, format: String): String {
+    suspend fun createRecording(title: String, createdAt: Long, format: String, userTitle: Boolean = false): String {
         val clean = requireNotNull(NoteTitles.clean(title)) { "Invalid title" }
         require(format in CAPTURE_FORMATS) { "Unknown capture format $format" }
         val id = UUID.randomUUID().toString()
@@ -179,6 +183,7 @@ class NoteRepository(
                 audioKind = AudioKind.LIVE_CAPTURE,
                 updatedAt = now,
             ),
+            userTitle = userTitle,
         )
         return id
     }

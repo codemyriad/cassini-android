@@ -27,6 +27,7 @@ import androidx.room.TypeConverters
         NoteVoiceLinkEntity::class,
         NoteStarEntity::class,
         NoteMomentEntity::class,
+        NoteSummary::class,
     ],
     version = CassiniDatabase.VERSION,
     exportSchema = true,
@@ -34,7 +35,21 @@ import androidx.room.TypeConverters
 @TypeConverters(Converters::class)
 abstract class CassiniDatabase : RoomDatabase() {
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
+        private const val MOMENTS_VERSION = 7
+
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(MOMENTS_VERSION, VERSION) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE note_summaries (note_id TEXT NOT NULL PRIMARY KEY, titleSource TEXT NOT NULL, " +
+                        "body TEXT, digest TEXT, model TEXT, weights TEXT, prompt TEXT, " +
+                        "pending INTEGER NOT NULL DEFAULT 0, " +
+                        "FOREIGN KEY(note_id) REFERENCES notes(id) ON DELETE CASCADE)",
+                )
+                // Older builds never tracked who named a recording. Preserve all existing titles.
+                db.execSQL("INSERT INTO note_summaries(note_id, titleSource) SELECT id, 'user' FROM notes")
+            }
+        }
 
         /** Schema 3: the file-derived speaker colour slot. */
         private const val SPEAKER_COLOUR_VERSION = 3
@@ -52,7 +67,7 @@ abstract class CassiniDatabase : RoomDatabase() {
          * Schema 7 (D116 / D-1290): portable marked moments (`note_moments`). Existing documents have their cached
          * signatures cleared so startup derives any moments already stored in their `.opus` files off-main.
          */
-        val MIGRATION_6_7 = object : androidx.room.migration.Migration(BACKGROUND_VOICE_VERSION, VERSION) {
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(BACKGROUND_VOICE_VERSION, MOMENTS_VERSION) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `note_moments` (`note_id` TEXT NOT NULL, `id` TEXT NOT NULL, " +
@@ -135,6 +150,7 @@ abstract class CassiniDatabase : RoomDatabase() {
         }
     }
 
+    abstract fun summaries(): SummaryDao
     abstract fun notes(): NoteDao
     abstract fun cache(): CacheDao
     abstract fun jobs(): JobDao

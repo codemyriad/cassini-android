@@ -201,6 +201,8 @@ class AppGraph(context: Context, val config: Config) {
         val cohereStore: ((AppGraph) -> CohereNanoStore)? = null,
         val modelCheck: ModelCheck = ModelCheck(),
         val embeddingRuntime: () -> EmbeddingRuntime = { EmbeddingNative },
+        val summaryPreview: Boolean = BuildConfig.SUMMARY_PREVIEW,
+        val summaryDelay: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
         val passageIndexing: Boolean = false,
         val passageEmbedders: PassageEmbedders? = null,
     )
@@ -219,6 +221,7 @@ class AppGraph(context: Context, val config: Config) {
         val thermal: ThermalMonitor? = null,
         val environment: ((JobEnvironment) -> JobEnvironment)? = null,
         val engines: ((SpeechModel, JobEngines, Boolean) -> JobEngines)? = null,
+        val onTranscribed: (suspend (String) -> Unit)? = null,
         val onWhistleFinish: ((android.os.Bundle) -> Unit)? = null,
         val onWhistleSegment: ((android.os.Bundle, Boolean) -> Unit)? = null,
         val onPrecomputeCheckpointed: ((String, Long) -> Unit)? = null,
@@ -292,6 +295,7 @@ class AppGraph(context: Context, val config: Config) {
 
     /** D-1461: the local LLM tier for this phone, probed off the main thread from the bundled cassini-ux catalog. */
     val localLlmTier = LocalLlmTierProbe(app, paths, dispatchers.io)
+    internal val summaries = io.codemyriad.cassini.summary.MeetingSummaries(this)
     val installOwner = ModelInstallOwner(
         RepositoryModelInstallBackend(models, paths.modelRoot, network, dispatchers.io),
         appScope,
@@ -612,6 +616,9 @@ class AppGraph(context: Context, val config: Config) {
             processing
             followRecorderSwitch()
         }
+        appScope.launch {
+            thermalHolder.value.throttled.collect { hot -> if (hot) summaries.interrupt() }
+        }
         if (config.passageIndexing) appScope.launch { indexPassages() }
     }
 
@@ -619,12 +626,19 @@ class AppGraph(context: Context, val config: Config) {
      * D119: keeps the passage index in step with the library while the process lives. Inference waits for
      * transcription, diarization, model downloads and recordings, memory pressure and serious heat.
      */
-    internal fun mayEmbed(): Boolean = !models.inUse.value && !foregroundBusy.value && !thermalHolder.value.throttled.value &&
-        !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
+    internal fun mayEmbed(): Boolean = !summaries.busy && !foregroundBusy.value && resourcesAvailable()
+
+    internal fun maySummarize(): Boolean = !processing.blocksSummaries.value && resourcesAvailable()
+
+    private fun resourcesAvailable(): Boolean = summaryIdle() && !lowMemory()
+
+    internal fun summaryIdle(): Boolean = !models.inUse.value && !thermalHolder.value.throttled.value &&
+        !isPhoneRecording() && recorderLivePrecompute.get() == null
 
     internal suspend fun yieldEmbeddingSession() = withContext(dispatchers.io) { installedPassages.releaseSession() }
 
     internal suspend fun <T> withSpeechModels(run: suspend () -> T): T = models.withModels {
+        summaries.yieldToSpeech()
         yieldEmbeddingSession()
         run()
     }
@@ -743,6 +757,13 @@ class AppGraph(context: Context, val config: Config) {
         }
         val recovered = bestEffort(STEP_RECOVER, failed) { catalogue.recovery.recover(active()) }
         val reconcile = bestEffort(STEP_RECONCILE, failed) { catalogue.jobs.reconcileOnStart(active()) }
+        val adopted = rebuild?.adopted.orEmpty() + reconcile?.adopted.orEmpty()
+        bestEffort(STEP_SUMMARIES, failed) {
+            // Startup already owns the catalogue. The visible coordinator resumes pending work after ready.
+            if (config.summaryPreview && adopted.isNotEmpty() && summaries.runtime.installed()) {
+                adopted.forEach { catalogue.database.summaries().enqueue(it) }
+            }
+        }
         val links = bestEffort(STEP_LINKS, failed) { catalogue.voices.syncLinks() }
         val purged = bestEffort(STEP_PURGE, failed) {
             val now = config.clock()
@@ -800,6 +821,7 @@ class AppGraph(context: Context, val config: Config) {
             battery = hooks.battery ?: BatterySource { elapsedMs -> BatteryReader.read(app, elapsedMs) },
             placeholderLabel = { number -> InstalledEngines.speakerLabel(app, number) },
             sdkInt = hooks.sdkInt,
+            onTranscribed = hooks.onTranscribed ?: summaries::enqueue,
             onPreemptPrecompute = ::preemptRecordingPrecompute,
         )
         val coordinator = ProcessingCoordinator(this, parts)
@@ -820,7 +842,11 @@ class AppGraph(context: Context, val config: Config) {
         val parts = RecordingController.Parts(
             scope = appScope,
             dispatcher = recorderThread.asCoroutineDispatcher(),
-            ready = { ready.await() },
+            ready = {
+                ready.await()
+                summaries.interrupt()
+                summaries.yieldToSpeech()
+            },
             notes = {
                 val catalogue = awaitCatalogue()
                 hooks.notes?.invoke(catalogue) ?: RepositoryRecordingNotes(catalogue.notes, paths::note)
@@ -950,6 +976,7 @@ class AppGraph(context: Context, val config: Config) {
         // D117: the worker holds the models until it stops, so Settings cannot remove files it still reads.
         val modelUse = models.use()
         val precomputer = try {
+            summaries.yieldToSpeech()
             yieldEmbeddingSession()
             newRecorderLivePrecomputer(partFile, onWords)
         } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
@@ -1183,6 +1210,7 @@ class AppGraph(context: Context, val config: Config) {
         const val STEP_MODELS = "models"
         const val STEP_RECOVER = "recover"
         const val STEP_RECONCILE = "reconcile"
+        const val STEP_SUMMARIES = "summaries"
         const val STEP_LINKS = "links"
         const val STEP_PURGE = "purge"
         const val STEP_SWEEP = "sweep"

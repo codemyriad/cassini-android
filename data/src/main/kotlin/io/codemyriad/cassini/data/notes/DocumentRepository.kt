@@ -160,6 +160,7 @@ class DocumentRepository(
     internal suspend fun catalogueDocument(
         row: NoteEntity,
         job: JobEntity? = null,
+        named: Boolean = false,
         duplicateOf: () -> String? = { null },
     ): String? = locks.withNoteLock(row.id, dispatchers.io) {
         val file = documentFile(row.id)
@@ -170,6 +171,7 @@ class DocumentRepository(
             Callable<String?> {
                 duplicateOf() ?: run {
                     cache.replaceCacheBlocking(DocumentDerivation.derive(described, document, signature, clock()))
+                    if (named || !document.title.isNullOrBlank()) database.summaries().protectImportedTitle(row.id)
                     job?.let(jobs::insertAtBackBlocking)
                     null
                 }

@@ -1,0 +1,129 @@
+@file:Suppress("FunctionNaming", "MagicNumber")
+
+package io.codemyriad.cassini.summary
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.codemyriad.cassini.CassiniApplication
+import io.codemyriad.cassini.core.models.ModelDescriptor
+import io.codemyriad.cassini.ui.R
+import io.codemyriad.cassini.ui.components.TextButton
+import io.codemyriad.cassini.ui.note.SummaryDialog
+import io.codemyriad.cassini.ui.note.SummaryEntry
+import io.codemyriad.cassini.ui.note.SummaryStatus
+import io.codemyriad.cassini.ui.settings.SummaryModelOptions
+import java.io.IOException
+
+@Composable
+internal fun SummarySection(id: String, settings: () -> Unit) {
+    val context = LocalContext.current
+    val graph = (context.applicationContext as CassiniApplication).graph
+    if (!graph.config.summaryPreview) return
+    val summaries = graph.summaries
+    val statuses by summaries.status.collectAsStateWithLifecycle()
+    var open by rememberSaveable(id) { mutableStateOf(false) }
+    val title = stringResource(R.string.ui_summary_heading)
+    SummaryEntry(statuses[id], { open = true }, { summaries.cancel(id) })
+    if (open) {
+        val saved by remember(id) { summaries.saved(id) }.collectAsStateWithLifecycle(null)
+        val files by summaries.models.state.collectAsStateWithLifecycle()
+        LaunchedEffect(id) { summaries.models.refresh() }
+        SummaryDialog(
+            saved?.body,
+            statuses[id]?.takeUnless { it == SummaryStatus.MISSING } ?: files.problem(),
+            { summaries.start(id) },
+            { summaries.cancel(id) },
+            {
+                val clip = ClipData.newPlainText(title, saved?.body)
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+            },
+            {
+                open = false
+                settings()
+            },
+            { open = false },
+            stale = saved?.stale == true,
+        )
+    }
+}
+
+internal fun ModelFiles.problem(): SummaryStatus? = when {
+    eligible == null -> null
+    installed.any { it in eligible } -> null
+    installed.isNotEmpty() -> SummaryStatus.LIMITED
+    eligible.isNotEmpty() -> SummaryStatus.MISSING
+    diskLimited.isNotEmpty() -> SummaryStatus.DISK
+    else -> SummaryStatus.LIMITED
+}
+
+@Composable
+internal fun SummarySettings(models: SummaryModels) {
+    val files by models.state.collectAsStateWithLifecycle()
+    LaunchedEffect(models) { models.refresh() }
+    Column(Modifier.padding(20.dp)) {
+        Text(stringResource(R.string.ui_summary_heading))
+        Text(stringResource(R.string.ui_summary_automatic))
+        files.error?.let { Text(stringResource(it)) }
+        phoneModels.forEach { model -> ModelRow(model, files, models) }
+    }
+}
+
+@Composable
+private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels) {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val resolver = context.applicationContext.contentResolver
+            models.install(model) { resolver.openInputStream(uri) ?: throw IOException("open") }
+        }
+    }
+    val artifact = model.artifacts.single()
+    Row(Modifier.padding(top = 16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(artifact.name)
+            Text(Formatter.formatFileSize(context, artifact.size))
+            if (model.id in files.installed) Text(stringResource(R.string.ui_settings_model_ready))
+        }
+        if (files.operation == null && model.id in files.partial) {
+            SummaryModelOptions(artifact.name, artifact.size) { models.remove(model) }
+        }
+    }
+    if (files.operation == model.id) {
+        LinearProgressIndicator(progress = { files.percent / 100f })
+        TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
+    } else if (files.operation == null && files.eligible != null) {
+        val eligible = model.id in files.eligible
+        if (!eligible) {
+            val reason = if (model.id in files.diskLimited) R.string.ui_summary_disk else R.string.ui_summary_limited
+            Text(stringResource(reason))
+        }
+        if (model.id !in files.installed && eligible) {
+            if (artifact.download != null) {
+                TextButton(stringResource(R.string.ui_action_download), { models.install(model) })
+            } else {
+                Text(stringResource(R.string.ui_summary_import))
+            }
+            TextButton(stringResource(R.string.ui_action_import), { picker.launch(arrayOf("*/*")) })
+        }
+    }
+}

@@ -101,3 +101,5 @@ texts and those component notices are included under `licenses/whistle/`.
 The private worker does not use sherpa's ONNX Runtime. Pins are in
 `whistle/pins.json` and `whistle/worker-pins.json`; model/runtime fetches happen
 at build time, with no model download performed by this worker.
+
+The local summary runtime uses [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/0da2b846c5ab3a009f8ee022e065c95a3c4f4ac4) and ggml (MIT). The APK includes the licence in licenses/llama.cpp.txt. Model weights are separate.

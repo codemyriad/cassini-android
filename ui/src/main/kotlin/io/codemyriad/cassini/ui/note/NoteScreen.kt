@@ -62,6 +62,7 @@ fun NoteScreen(
     state: NoteUiState,
     onEvent: (NoteEvent) -> Unit,
     modifier: Modifier = Modifier,
+    summary: @Composable () -> Unit = {},
 ) {
     val search = state.search
     BackHandler(enabled = search != null) { onEvent(NoteEvent.CloseSearch) }
@@ -88,6 +89,7 @@ fun NoteScreen(
             .screenContentWidth(),
     ) {
         NoteHeader(state, scrolled, draftMode && draftScrolled, onEvent)
+        if (state.showSummary()) summary()
         Box(
             Modifier
                 .weight(1f)
@@ -208,6 +210,8 @@ private fun NoteTopBar(state: NoteUiState, onEvent: (NoteEvent) -> Unit, compact
         )
     }
 }
+
+private fun NoteUiState.showSummary() = mode == NoteMode.Reading && search == null && turns.isNotEmpty()
 
 /** Read & listen (board 03): the chips row, the banners (margin 16 horizontal, 10 below) and the transcript pane. */
 @Composable

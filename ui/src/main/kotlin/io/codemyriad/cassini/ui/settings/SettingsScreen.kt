@@ -49,6 +49,7 @@ fun SettingsScreen(
     onExport: () -> Unit = {},
     extraRow: SettingsExtraRow? = null,
     onExtraRow: () -> Unit = {},
+    summary: @Composable () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(initialPage) }
     val back = {
@@ -76,7 +77,10 @@ fun SettingsScreen(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 when (page) {
                     SettingsPage.MAP -> SettingsMap(state, onEvent, exportEnabled, onExport) { page = it }
-                    SettingsPage.TRANSCRIPTION -> TranscriptionSettings(state, onEvent)
+                    SettingsPage.TRANSCRIPTION -> {
+                        TranscriptionSettings(state, onEvent)
+                        summary()
+                    }
                     SettingsPage.SPEAKERS -> SpeakerSettings(state, onEvent)
                     SettingsPage.BACKUP -> state.backup?.let {
                         BackupSection(it, onEvent, { page = SettingsPage.BACKUP_DETAILS }, exportEnabled, onExport)

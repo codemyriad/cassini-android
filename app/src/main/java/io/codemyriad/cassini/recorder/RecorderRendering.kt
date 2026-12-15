@@ -1,6 +1,5 @@
 package io.codemyriad.cassini.recorder
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -10,6 +9,8 @@ import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import io.codemyriad.cassini.core.recorder.CwxEncoder
 import io.codemyriad.cassini.core.recorder.CwxTranscript
 import io.codemyriad.cassini.core.recorder.CwxWord
@@ -23,10 +24,10 @@ import kotlin.math.floor
 @Suppress("MagicNumber") // 150 x 16 at 2x, four 2-bit samples per byte. See firmware CWR1 format.
 internal class RecorderRendering {
     private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        color = Color.WHITE
+        // CWR1 uses only glyph alpha. The default opaque paint supplies full coverage.
         textSize = 28f
     }
-    private val bitmap = Bitmap.createBitmap(300, 96, Bitmap.Config.ARGB_8888)
+    private val bitmap = createBitmap(300, 96)
     private val canvas = Canvas(bitmap)
     private val pixels = IntArray(300 * 96)
 
@@ -95,7 +96,7 @@ internal class RecorderRendering {
             Token(word, start, text.length)
         }
         val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, 296)
-            .setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
+            .setIncludePad(false)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
         if (Build.VERSION.SDK_INT >= 28) builder.setUseLineSpacingFromFallbacks(true)
         val layout = builder.build()
@@ -149,12 +150,12 @@ internal class RecorderRendering {
 
     private fun raster(layout: StaticLayout, line: Int): ByteArray {
         bitmap.eraseColor(Color.TRANSPARENT)
-        canvas.save()
-        val height = layout.getLineBottom(line) - layout.getLineTop(line)
-        canvas.clipRect(0, 0, 300, height)
-        canvas.translate(2f, -layout.getLineTop(line).toFloat())
-        layout.draw(canvas)
-        canvas.restore()
+        canvas.withSave {
+            val height = layout.getLineBottom(line) - layout.getLineTop(line)
+            clipRect(0, 0, 300, height)
+            translate(2f, -layout.getLineTop(line).toFloat())
+            layout.draw(this)
+        }
         bitmap.getPixels(pixels, 0, 300, 0, 0, 300, 96)
         val top = pixels.indexOfFirst { it != 0 }.coerceAtLeast(0) / 300
         val bottom = pixels.indexOfLast { it != 0 }.coerceAtLeast(0) / 300

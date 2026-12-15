@@ -265,7 +265,12 @@ class RecordingController(private val parts: Parts) {
             val createdAt = parts.clock()
             fallbackTitle = parts.defaultTitle(createdAt)
             val format = parts.capture.format()
-            val id = notes.create(NoteTitles.clean(title) ?: fallbackTitle, createdAt, format)
+            val name = NoteTitles.clean(title)
+            val id = if (name == null || name == fallbackTitle) {
+                notes.create(fallbackTitle, createdAt, format)
+            } else {
+                notes.createNamed(name, createdAt, format)
+            }
             noteId = id
             active.value = id
             enterForeground()
@@ -420,7 +425,10 @@ class RecordingController(private val parts: Parts) {
         titleWrite = parts.scope.launch(parts.dispatcher) {
             delay(timing.titleDebounceMs)
             val typed = (mutableState.value as? RecordingState.Active)?.title ?: return@launch
-            NoteTitles.clean(typed)?.let { guarded("write the title") { parts.notes().rename(noteId, it) } }
+            val name = NoteTitles.clean(typed) ?: return@launch
+            guarded("write the title") {
+                if (name == fallbackTitle) parts.notes().defaultName(noteId, name) else parts.notes().rename(noteId, name)
+            }
         }
     }
 
@@ -460,7 +468,12 @@ class RecordingController(private val parts: Parts) {
                 outcome = RecordingOutcome.MicrophoneFailed
             } else {
                 guarded("save the recording") {
-                    notes.rename(current.noteId, NoteTitles.clean(typed) ?: fallbackTitle)
+                    val name = NoteTitles.clean(typed)
+                    if (name == null || name == fallbackTitle) {
+                        notes.defaultName(current.noteId, fallbackTitle)
+                    } else {
+                        notes.rename(current.noteId, name)
+                    }
                     notes.finish(current.noteId, mic.elapsedMs)
                 }
                 if (outcome is RecordingOutcome.Saved) outcome = outcome.copy(next = next(current.noteId, mic.elapsedMs))

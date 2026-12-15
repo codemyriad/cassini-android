@@ -24,6 +24,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         // D98 (D-980): encrypted cloud backup is offered and on by default; the agent enforces the choices.
         buildConfigField("boolean", "CLOUD_BACKUP_ENABLED", "true")
+        buildConfigField("boolean", "SUMMARY_PREVIEW", "false")
         versionCode = 60
         versionName = "0.4.2"
         if (!abiApks) ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -58,6 +59,8 @@ android {
     buildTypes {
         getByName("debug") {
             // Distinct from the Play package so device checks install beside a user's app without touching its data.
+            val preview = providers.gradleProperty("summaryPreview").map { it.toBooleanStrict() }.getOrElse(false)
+            buildConfigField("boolean", "SUMMARY_PREVIEW", preview.toString())
             applicationIdSuffix = ".debug"
         }
         getByName("release") {

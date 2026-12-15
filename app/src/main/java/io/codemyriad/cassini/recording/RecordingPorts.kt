@@ -188,9 +188,12 @@ class AndroidRecordingPlatform(context: Context) : RecordingPlatform {
 interface RecordingNotes {
     /** Creates `notes/<id>/` and the LIVE_CAPTURE row; returns the id. */
     suspend fun create(title: String, createdAt: Long, format: CaptureFormat): String
+    suspend fun createNamed(title: String, createdAt: Long, format: CaptureFormat): String =
+        create(title, createdAt, format)
 
     fun directory(noteId: String): File
 
+    suspend fun defaultName(noteId: String, title: String) = rename(noteId, title)
     suspend fun rename(noteId: String, title: String)
 
     /** The row becomes PLAIN with [durationMs]. */
@@ -208,7 +211,14 @@ class RepositoryRecordingNotes(private val notes: NoteRepository, private val di
     override suspend fun create(title: String, createdAt: Long, format: CaptureFormat): String =
         notes.createRecording(title, createdAt, format.extension)
 
+    override suspend fun createNamed(title: String, createdAt: Long, format: CaptureFormat): String =
+        notes.createRecording(title, createdAt, format.extension, userTitle = true)
+
     override fun directory(noteId: String): File = directory.invoke(noteId)
+
+    override suspend fun defaultName(noteId: String, title: String) {
+        notes.restoreRecordingDefault(noteId, title)
+    }
 
     override suspend fun rename(noteId: String, title: String) {
         notes.rename(noteId, title)

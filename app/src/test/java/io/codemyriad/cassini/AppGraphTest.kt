@@ -135,6 +135,7 @@ class AppGraphTest {
                 AppGraph.STEP_MODELS,
                 AppGraph.STEP_RECOVER,
                 AppGraph.STEP_RECONCILE,
+                AppGraph.STEP_SUMMARIES,
                 AppGraph.STEP_LINKS,
                 AppGraph.STEP_PURGE,
                 AppGraph.STEP_SWEEP,

@@ -46,6 +46,15 @@ class ArchiveConcurrentImportTest {
 
     @After fun close() { h.close() }
 
+    @Test fun restoredAudioKeepsTheArchiveEntryName() = runBlocking {
+        NoteArchives().read(archive(fleurs("opus").readBytes()).inputStream(), folder.newFolder()) { file, name ->
+            importer.import(Uri.fromFile(file), name)
+        }
+        val row = h.db.notes().all().single()
+        assertEquals("Meeting", row.title)
+        assertEquals("user", h.titleSource(row.id))
+    }
+
     @Test fun bulkAndSingleDocumentImportsMeetAtTheCommitAndCreateOnlyOneNote() = runBlocking {
         val bytes = documentBytes(transcript("Stored words"), "Meeting")
         val input = folder.newFile().apply { writeBytes(bytes) }

@@ -1,4 +1,6 @@
 {"shots": [
+  {"screen": "meeting-summary", "label": "Meeting summary", "scheme": "light", "lang": "en", "device": "phone", "path": "light/meeting-summary.png"},
+  {"screen": "meeting-summary", "label": "Meeting summary", "scheme": "dark", "lang": "en", "device": "phone", "path": "dark/meeting-summary.png"},
   {"screen": "phase2-voices-save-error", "label": "Voices choice — save failure", "scheme": "light", "lang": "en", "device": "phone", "path": "light/phase2-voices-save-error.png"},
   {"screen": "phase2-voices-save-error", "label": "Voices choice — save failure", "scheme": "dark", "lang": "en", "device": "phone", "path": "dark/phase2-voices-save-error.png"},
   {"screen": "phase2-backup", "label": "Phase2 Backup", "scheme": "dark", "lang": "en", "device": "phone", "path": "dark/phase2-backup.png"},

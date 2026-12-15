@@ -1,0 +1,480 @@
+package io.codemyriad.cassini.summary
+
+import androidx.test.core.app.ApplicationProvider
+import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.format.CassiniDocument
+import io.codemyriad.cassini.core.format.DocumentState
+import io.codemyriad.cassini.core.format.Transcript
+import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.library.AudioKind
+import io.codemyriad.cassini.core.library.JobKind
+import io.codemyriad.cassini.core.library.Origin
+import io.codemyriad.cassini.core.llm.LlamaLaunch
+import io.codemyriad.cassini.core.llm.LlmCompletion
+import io.codemyriad.cassini.core.llm.LlmRequest
+import io.codemyriad.cassini.core.llm.LocalLlmTiers
+import io.codemyriad.cassini.core.llm.PhoneTierPolicy
+import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.models.ModelCheck
+import io.codemyriad.cassini.data.AppPaths
+import io.codemyriad.cassini.data.CassiniDispatchers
+import io.codemyriad.cassini.data.db.NoteCache
+import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.NoteSummary
+import io.codemyriad.cassini.data.db.SpeakerEntity
+import io.codemyriad.cassini.data.db.SummaryMatch
+import io.codemyriad.cassini.data.db.VariantEntity
+import io.codemyriad.cassini.data.db.WordEntity
+import io.codemyriad.cassini.engine.llm.SummarySession
+import io.codemyriad.cassini.models.PhoneMemory
+import io.codemyriad.cassini.processing.AppVisibility
+import io.codemyriad.cassini.recording.FakeCaptureSource
+import io.codemyriad.cassini.recording.FakePlatform
+import io.codemyriad.cassini.recording.RecordingState
+import io.codemyriad.cassini.testing.NoUncaughtCoroutines
+import io.codemyriad.cassini.ui.note.SummaryStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.io.RandomAccessFile
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+
+@RunWith(RobolectricTestRunner::class)
+class MeetingSummariesTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val uncaught = NoUncaughtCoroutines()
+
+    @get:Rule val folder = TemporaryFolder()
+    private lateinit var graph: AppGraph
+    private val summaries get() = graph.summaries
+    private val visibility = object : AppVisibility {
+        override val visible = MutableStateFlow(false)
+    }
+    private val session = BlockingSession()
+    private val delays = Channel<Long>()
+    private val retry = Channel<Unit>()
+
+    @Before fun setup() = runBlocking(Dispatchers.IO) {
+        val platform = FakePlatform()
+        val config = AppGraph.Config(
+            paths = AppPaths(folder.newFolder(), folder.newFolder(), modelRoot = folder.newFolder()),
+            dispatchers = CassiniDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.Unconfined),
+            summaryPreview = true,
+            summaryDelay = {
+                delays.send(it)
+                retry.receive()
+            },
+            modelCheck = ModelCheck { phoneModels.first().sourceSha256 },
+            processing = AppGraph.ProcessingHooks(visibility = visibility),
+            recording = AppGraph.RecordingHooks(platform = platform, capture = FakeCaptureSource()),
+        )
+        graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
+        platform.controller = { graph.recording }
+        summaries.runtime = session
+        seed("Alex")
+    }
+
+    private suspend fun seed(name: String, id: String = "id") {
+        val note = NoteEntity(
+            id, "Original", createdAt = 1, addedAt = 2, origin = Origin.RECORDED,
+            audioFile = "file", audioKind = AudioKind.DOCUMENT, documentState = DocumentState.OK, updatedAt = 3,
+        )
+        val variant = VariantEntity(id, "v", 0, true, wordCount = 1)
+        val speaker = SpeakerEntity(id, "v", "a", 0, name, false)
+        val text = "We decided to start the Orion billing migration on Friday."
+        val word = WordEntity(id, "v", 0, 0, 100, "a", text)
+        val cache = NoteCache(note, listOf(variant), listOf(speaker), listOf(word), text)
+        graph.ready.await().database.cache().replaceCache(cache)
+    }
+
+    @After fun close() = graph.close()
+
+    @Test fun startupAdoptsSealedTranscriptAndQueuesSummaryBeforeReady() = runBlocking(Dispatchers.IO) {
+        val catalogue = graph.ready.await()
+        val id = catalogue.notes.createRecording("Meeting", 1_000, "opus")
+        val audio = File(graph.paths.note(id), "capture.opus")
+        File(checkNotNull(System.getProperty("cassini.fixtures")), "audio/fleurs-it-short.opus").copyTo(audio)
+        assertTrue(catalogue.notes.finishRecording(id, 4_000))
+        catalogue.jobs.enqueue(id, JobKind.TRANSCRIBE)
+        catalogue.jobs.claimNext()
+        val storage = catalogue.jobStorage
+        storage.workFiles(id)
+        val document = CassiniDocument.create(
+            audio,
+            Transcript(listOf(Word("S1", 0, 400, "hello"))),
+            "Meeting",
+            JSONObject().put("engine", "test"),
+            null,
+            emptyMap(),
+            storage.sealTarget(id),
+        )
+        storage.markSealedBlocking(id, document)
+        val installed = CountDownLatch(1)
+        val config = graph.config.copy(onStartupStep = { if (it == AppGraph.STEP_DATABASE) installed.await() })
+        graph.close()
+        graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
+        summaries.runtime = session
+        installed.countDown()
+        val reopened = withTimeout(TIMEOUT) { graph.ready.await() }
+        assertEquals(listOf(id), graph.startupReport.value?.reconcile?.adopted)
+        assertEquals(listOf(id), reopened.database.summaries().pending())
+    }
+
+    @Test fun speakerRenameKeepsThePreviousSummaryWithAWarning() = runBlocking(Dispatchers.IO) {
+        val dao = graph.ready.await().database.summaries()
+        val digest = requireNotNull(dao.input("id", graph::speakerLabel)).digest
+        val result = NoteSummary("id", digest = digest, body = "Saved")
+        assertEquals(SummaryMatch.CURRENT, dao.publish(result, null, graph::speakerLabel, 1))
+        assertEquals(SavedSummary("Saved", false), summaries.saved("id").first())
+        seed("Morgan")
+        assertEquals(SavedSummary("Saved", true), summaries.saved("id").first())
+    }
+
+    @Test fun settingsCanInspectFilesAndCancelRemovalDuringDecode() = runBlocking(Dispatchers.IO) {
+        start()
+        val models = summaries.models
+        withTimeout(TIMEOUT) {
+            models.refresh()
+            assertTrue(models.state.value.eligible != null)
+            val model = phoneModels.first()
+            models.remove(model)
+            models.state.first { it.operation == model.id }
+            models.cancel()
+            models.state.first { it.operation == null }
+        }
+        assertTrue(summaries.busy)
+        summaries.cancel("id")
+        assertStopped()
+    }
+
+    @Test fun recordingWaitsForLoadToStop() = runBlocking(Dispatchers.IO) {
+        session.blockLoad = true
+        start()
+        assertTrue(graph.recording.start(""))
+        withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Active } }
+        assertInterrupted()
+        graph.recording.finish()
+        withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Ended } }
+        Unit
+    }
+
+    @Test fun speechWaitsForDecodeToStop() = runBlocking(Dispatchers.IO) {
+        start()
+        graph.withSpeechModels { assertInterrupted() }
+    }
+
+    @Test fun pressureStopsDecodeAndOffersRetry() = runBlocking(Dispatchers.IO) {
+        start()
+        summaries.pressure()
+        assertInterrupted()
+    }
+
+    private suspend fun assertInterrupted() {
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.FAILED } }
+        assertFalse(summaries.busy)
+        assertTrue(session.closed)
+        assertEquals(0L, session.stopped.count)
+    }
+
+    @Test fun manualRequestCanBeCancelledBehindTheQueue() = runBlocking(Dispatchers.IO) {
+        val catalogue = graph.ready.await()
+        val queued = catalogue.notes.createRecording("Meeting", 1_000, "opus")
+        assertTrue(catalogue.notes.finishRecording(queued, 4_000))
+        catalogue.jobs.enqueue(queued, JobKind.TRANSCRIBE)
+        withTimeout(TIMEOUT) {
+            graph.processing.state.first { it.queue.any { note -> note.noteId == queued } }
+            graph.processing.blocksSummaries.first { it }
+            summaries.enqueue("id")
+            summaries.start("id")
+            assertEquals(SummaryStatus.PREPARING, summaries.status.value["id"])
+            summaries.cancel("id")
+            summaries.status.first { "id" !in it }
+        }
+        assertTrue(catalogue.database.summaries().pending().isEmpty())
+        assertEquals(0, session.verifications.get())
+    }
+
+    @Test fun manualTapDuringRecordingWaitsWithoutReportingLowMemory() = runBlocking(Dispatchers.IO) {
+        assertTrue(graph.recording.start(""))
+        withTimeout(TIMEOUT) {
+            graph.recording.state.first { it is RecordingState.Active }
+            summaries.start("id")
+            assertEquals(5_000L, delays.receive())
+            assertEquals(SummaryStatus.PREPARING, summaries.status.value["id"])
+            assertEquals(0, session.verifications.get())
+            graph.recording.finish()
+            graph.recording.state.first { it is RecordingState.Ended }
+            retry.send(Unit)
+            session.entered.await()
+            summaries.cancel("id")
+            awaitCleanup()
+        }
+    }
+
+    @Test fun manualShortagePreservesAutomaticWork() = runBlocking(Dispatchers.IO) {
+        session.available = false
+        summaries.enqueue("id")
+        summaries.start("id")
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.LIMITED } }
+        summaries.models.lock.withLock {
+            assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+        }
+    }
+
+    @Test fun automaticPressureBacksOffAcrossReloads() = runBlocking(Dispatchers.IO) {
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) {
+            var current = session
+            for (interval in listOf(5_000L, 15_000L, 60_000L)) {
+                current.entered.await()
+                summaries.pressure()
+                summaries.status.first { it.isEmpty() }
+                assertTrue(current.closed)
+                assertEquals(interval, delays.receive())
+                current = BlockingSession()
+                summaries.runtime = current
+                summaries.resumePending()
+                assertFalse(summaries.busy)
+                assertTrue(summaries.cooling.value)
+                retry.send(Unit)
+            }
+            current.entered.await()
+            summaries.pressure()
+            summaries.status.first { it.isEmpty() }
+            assertTrue(summaries.cooling.value)
+            assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+        }
+    }
+
+    @Test fun backgroundWorkSurvivesPressureUntilVisibleAndCancelClearsPending() = runBlocking(Dispatchers.IO) {
+        val dao = graph.ready.await().database.summaries()
+        summaries.enqueue("id")
+        summaries.pressure()
+        assertEquals(listOf("id"), dao.pending())
+        assertFalse(summaries.busy)
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) { session.entered.await() }
+        summaries.cancel("id")
+        awaitCleanup()
+        assertTrue(dao.pending().isEmpty())
+        assertNull(dao.saved("id")?.body)
+    }
+
+    @Test fun speechPreemptsBothActiveAndWaitingSummaries() = runBlocking(Dispatchers.IO) {
+        seed("Alex", "second")
+        val dao = graph.ready.await().database.summaries()
+        summaries.enqueue("id")
+        summaries.enqueue("second")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) {
+            session.entered.await()
+            assertEquals(1, summaries.status.value.size)
+            graph.withSpeechModels {
+                summaries.status.first { it.isEmpty() }
+                assertTrue(session.closed)
+                assertEquals(1, session.opens.get())
+                assertEquals(setOf("id", "second"), dao.pending().toSet())
+            }
+        }
+    }
+
+    @Test fun foregroundDuringRecordingKeepsPending() = runBlocking(Dispatchers.IO) {
+        assertTrue(graph.recording.start(""))
+        withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Active } }
+        try {
+            assertDeferred()
+        } finally {
+            graph.recording.finish()
+            withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Ended } }
+        }
+    }
+
+    @Test fun temporaryTierShortageRetriesWhileStillVisible() = runBlocking(Dispatchers.IO) {
+        session.available = false
+        assertDeferred()
+        withTimeout(TIMEOUT) {
+            retry.send(Unit)
+            assertEquals(15_000L, delays.receive())
+            assertEquals(0, session.verifications.get())
+            session.available = true
+            retry.send(Unit)
+            session.entered.await()
+        }
+        summaries.cancel("id")
+        awaitCleanup()
+        assertTrue(graph.ready.await().database.summaries().pending().isEmpty())
+    }
+
+    private suspend fun assertDeferred() {
+        summaries.enqueue("id")
+        withTimeout(TIMEOUT) {
+            visibility.visible.value = true
+            assertEquals(5_000L, delays.receive())
+        }
+        assertNull(summaries.status.value["id"])
+        assertEquals(0, session.opens.get())
+        assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+    }
+
+    @Test fun installedTierNeedsRamButNoSecondDownload() = runBlocking(Dispatchers.IO) {
+        val runtime = PhoneRuntime(graph)
+        val model = phoneModels.first()
+        val home = model.directory(graph.paths.modelRoot)
+        assertTrue(home.mkdirs())
+        val artifact = model.artifacts.single()
+        RandomAccessFile(File(home, artifact.name), "rw").use { it.setLength(artifact.size) }
+        File(home, model.markerFile).writeText(model.markerValue)
+        val models = summaries.models
+        models.probe = { PhoneMemory(16.0, 10.0, 0.1) }
+        graph.processing.blocksSummaries.first { !it }
+        assertEquals(model.id, runtime.verifiedTier()?.modelId)
+        models.refresh()
+        assertEquals(setOf(model.id), models.state.value.eligible)
+        assertEquals(setOf(phoneModels.last().id), models.state.value.diskLimited)
+        assertNull(models.state.value.problem())
+        models.probe = { PhoneMemory(16.0, 0.5, 10.0) }
+        assertNull(runtime.verifiedTier())
+        models.refresh()
+        assertEquals(SummaryStatus.LIMITED, models.state.value.problem())
+    }
+
+    @Test fun disabledPreviewLeavesPendingWorkAndTitlesAlone() = runBlocking(Dispatchers.IO) {
+        val config = graph.config.copy(summaryPreview = false)
+        graph.close()
+        graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
+        summaries.runtime = session
+        val dao = graph.ready.await().database.summaries()
+        summaries.enqueue("id")
+        assertTrue(dao.pending().isEmpty())
+        dao.enqueue("id")
+        assertEquals(listOf("id"), dao.pending())
+        visibility.visible.value = true
+        summaries.resumePending()
+        summaries.start("id")
+        assertEquals(listOf("id"), dao.pending())
+        assertNull(dao.saved("id")?.body)
+        assertTrue(summaries.status.value.isEmpty())
+        assertEquals(0, session.opens.get())
+    }
+
+    @Test fun unsupportedInstalledModelIsTerminal() = runBlocking(Dispatchers.IO) {
+        session.available = false
+        session.supported = false
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.LIMITED } }
+        summaries.models.lock.withLock {
+            assertTrue(graph.ready.await().database.summaries().pending().isEmpty())
+        }
+    }
+
+    @Test fun failedDecodeDoesNotRetryOnForeground() = assertTerminalFailure(IllegalStateException())
+
+    @Test fun missingNativeSymbolDoesNotRetryOnForeground() = assertTerminalFailure(UnsatisfiedLinkError())
+
+    private fun assertTerminalFailure(failure: Throwable) = runBlocking(Dispatchers.IO) {
+        val dao = graph.ready.await().database.summaries()
+        session.failure = failure
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.FAILED } }
+        assertTrue(session.closed)
+        assertTrue(dao.pending().isEmpty())
+        assertNull(dao.saved("id")?.body)
+
+        visibility.visible.value = false
+        visibility.visible.value = true
+        summaries.resumePending()
+        assertEquals(1, session.opens.get())
+        assertEquals(SummaryStatus.FAILED, summaries.status.value["id"])
+    }
+
+    private suspend fun start() {
+        summaries.start("id")
+        withTimeout(TIMEOUT) { session.entered.await() }
+        assertTrue(summaries.busy)
+    }
+
+    private suspend fun assertStopped() {
+        awaitCleanup()
+        assertNull(graph.ready.await().database.summaries().saved("id"))
+    }
+
+    private suspend fun awaitCleanup() {
+        withTimeout(TIMEOUT) { summaries.status.first { "id" !in it } }
+        assertFalse(summaries.busy)
+        assertTrue(session.closed)
+        assertEquals(0L, session.stopped.count)
+    }
+
+    private class BlockingSession : SummaryRuntime, SummarySession {
+        val entered = CompletableDeferred<Unit>()
+        val stopped = CountDownLatch(1)
+        val opens = AtomicInteger()
+        var failure: Throwable? = null
+        var blockLoad = false
+        var closed = false
+
+        @Volatile
+        var available = true
+        var supported = true
+        override suspend fun hasSupportedModel() = supported
+        override fun installed() = true
+        override fun session(model: String) = apply { opens.incrementAndGet() }
+        val verifications = AtomicInteger()
+        override suspend fun verifiedTier(): TierSelection.Local? {
+            verifications.incrementAndGet()
+            return select()
+        }
+
+        override suspend fun select() = if (available) {
+            PhoneTierPolicy.select(LocalLlmTiers.bundled(), 8.0, 5.0, 12.0) as TierSelection.Local
+        } else {
+            null
+        }
+
+        override fun load(path: String, launch: LlamaLaunch) {
+            if (blockLoad) block()
+        }
+
+        override fun complete(request: LlmRequest): LlmCompletion {
+            failure?.let { throw it }
+            block()
+            error("Native decode aborted")
+        }
+
+        private fun block() {
+            entered.complete(Unit)
+            stopped.await()
+        }
+
+        override fun stop() = stopped.countDown()
+        override fun close() {
+            closed = true
+        }
+    }
+
+    private companion object {
+        const val TIMEOUT = 10_000L
+    }
+}

@@ -4,8 +4,68 @@ D-1461 brings the Wave 0 local LLM contract of cassini-ux (`contract/LOCAL-LLM-T
 `contract/local-llm-tiers.json`, vendored in [`third_party/cassini-ux`](../third_party/cassini-ux/README.md)) to
 Android. The harness is plain Kotlin in `:core` (`io.codemyriad.cassini.core.llm`), a port of the reference harness
 in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.py`, `bin/transcript_compress.py` at
-`9243820`). The app has no on-device llama.cpp runtime yet: a runtime implements `LlmBackend` and plugs into
-`SummaryHarness.run`. Until then nothing in the UI changes.
+`9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
+The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
+
+## Debug preview only
+
+Summary UI, model import, generation and automatic titles are off by default. Release builds keep them off.
+For development on a scratch library, build with `./gradlew -PsummaryPreview=true :app:assembleDebug`.
+Do not enable this by default until the shared layouts and remaining copy are approved, the dist weights
+are pinned in MODELS.md, and portable title ownership survives a round trip.
+The shared D123 actions and resource warnings come from the pinned cassini-ux catalog.
+Other preview messages are provisional.
+
+## Install a model
+
+Open Settings, then Transcription. The summary section lists the two phone files and their sizes.
+Installation opts in to automatic summaries and titles. Use the model menu to remove the weights.
+A saved summary stays readable after removal.
+
+The Cassini dist manifest has no compressed pins for these models as of 15 December 2026.
+Until publication, use Import with the exact GGUF from the reference harness.
+The app checks the decoded length and SHA-256 from the upstream Git LFS object before installation.
+
+| File | SHA-256 |
+| --- | --- |
+| [gemma-4-E2B-it-IQ4_XS.gguf](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/main/gemma-4-E2B-it-IQ4_XS.gguf) | `c149620926221669c4941ae6dac259953cc729c48e4a4edb69e9807b782fd1e3` |
+| [gemma-4-E4B-it-Q4_K_M.gguf](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/blob/main/gemma-4-E4B-it-Q4_K_M.gguf) | `85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87` |
+
+For each publication, check the manifest pair and add the compressed artifact to the corresponding
+`ModelDescriptor` in `SummaryModels.kt`. Download then uses the normal dist-only installer.
+It resumes partial transfers by HTTP Range and checks both digests. The app never fetches weights from Hugging Face.
+The APK has no model weights for summaries.
+
+## Meeting and storage
+
+Open Summary above the transcript to start, cancel, regenerate or copy a summary.
+The phone uses one model at a time. Speech processing takes priority. A recording start, memory trim
+or severe thermal status cancels generation. Manual requests show Preparing with Cancel while waiting for
+resources or verifying the model. An interruption leaves a retry action. Room keeps automatic requests pending if the app is hidden
+after transcription or if generation is interrupted. The app checks pending work on foreground entry, when the queue
+clears and when pending notes change. If memory is short, it checks again after delays of 5, 15 and
+60 seconds. After that it waits for another event. Memory trims during generation use the same increasing
+cooldowns across reloads. A fourth interruption suspends retries until the next foreground transition. Deferred requests leave passage indexing alone.
+Choosing Cancel clears the request. A held transcription queue does not block summaries.
+If the transcript or its speaker labels change, the app keeps the verified summary with a warning,
+even if the change comes during generation. It skips any title update based on the old transcript.
+Choose Regenerate to use the current text and names.
+The app does not run a server. Android uses the base KV setting of each phone tier (currently q8_0)
+even where the older bundled selector suggests f16. Both phone models have a zero thinking budget.
+
+Room version 8 adds `note_summaries`. It keeps the verified Markdown, strict-v3 prompt identifier,
+model ID, weights SHA-256 and SHA-256 of the speaker-labelled text of the selected transcript.
+Each publication checks the input again in a transaction. The note and its search title change together.
+A user rename protects the title at both stages. Imported names (including ZIP entries and external recorder
+filenames) and titles recovered from sealed documents receive the same protection. Fallback names remain
+eligible for generated titles. Protected titles still allow automatic summaries.
+The input repeats the speaker label at sentence boundaries and every 40 words so a single question or date
+does not protect a whole lecture from compression.
+Migration protects all existing titles because earlier
+versions did not track ownership. A purge deletes the summary with the note.
+In the preview, the portable document rewrite still projects a generated title as a user title.
+Other apps and catalogue rebuilds cannot recover its ownership. Summaries are local to the catalogue.
+Neither the complete portable Opus artifact nor the word-body JSON export carries the summary.
 
 ## Tier selection
 
@@ -28,7 +88,8 @@ free space of the model directory on the IO dispatcher. `PhoneTierPolicy` then d
 - Tier 3 (`near-luna`) is a desktop tier. It is never selected automatically on a phone.
 - Within that cap the contract's walk applies to `availMem` and free storage. A busy phone moves down a tier, or gets
   no local model below the Tier 1 floor (3.5 GiB free RAM, 3.5 GiB free storage). Free memory changes all the time,
-  so probe again before each summary.
+  so probe again before each summary. The disk minimum applies only to models that still need installation.
+  Settings and the runtime check installed files against the phone cap and available RAM.
 
 `TierSelection.Local.launch()` gives the llama.cpp settings: `-c <ctx>`, `-ctk q8_0 -ctv q8_0` (left out for `f16`),
 `-fa on`, and explicit reasoning control. Thinking budget 0 means `--reasoning off --reasoning-budget 0` and
@@ -75,3 +136,11 @@ name. It never uses an English placeholder.
 files or sleeps. They compare the prompts, verifier, sanitizer, sketch, compressor and tier choices with outputs
 of the reference harness, saved in `core/src/test/resources/llm/harness-parity.json`. `LocalLlmTierProbeTest`
 (`:app`, Robolectric) covers the phone probe.
+
+### Native smoke test
+
+Run `scripts/device-smoke.sh --class io.codemyriad.cassini.LlamaSessionDeviceTest` on an x86_64 emulator
+or arm64 device. The CI smoke suite also runs this test. It builds a one-layer GGUF in temporary
+storage, loads the JNI library with a 16K context and q8_0 KV, tokenizes a prompt and checks the exact
+completion. It checks stop before another completion or load, then releases the session.
+It does not validate Gemma quality, the phone memory budget or cancellation during a live Gemma decode.

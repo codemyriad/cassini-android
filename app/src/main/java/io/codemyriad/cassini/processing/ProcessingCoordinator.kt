@@ -16,6 +16,7 @@ import io.codemyriad.cassini.data.db.QueueRow
 import io.codemyriad.cassini.data.jobs.ClaimOutcome
 import io.codemyriad.cassini.data.jobs.EnqueueOutcome
 import io.codemyriad.cassini.data.jobs.EnqueueRefusal
+import io.codemyriad.cassini.data.notes.AdoptOutcome
 import io.codemyriad.cassini.data.settings.QueueHold
 import io.codemyriad.cassini.engine.job.BatterySource
 import io.codemyriad.cassini.engine.job.DraftSources
@@ -23,6 +24,7 @@ import io.codemyriad.cassini.engine.job.JobFailure
 import io.codemyriad.cassini.engine.job.JobOutcome
 import io.codemyriad.cassini.engine.job.JobPhase
 import io.codemyriad.cassini.engine.job.ProgressTracker
+import io.codemyriad.cassini.summary.retryPendingSummaries
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -125,6 +127,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         val placeholderLabel: (Int) -> String,
         val sdkInt: Int = Build.VERSION.SDK_INT,
         val onPreemptPrecompute: () -> Unit = {},
+        val onTranscribed: suspend (String) -> Unit = {},
     )
 
     /**
@@ -191,13 +194,20 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         .map { ProcessingState.foregroundNeed(it, parts.sdkInt) }
         .stateIn(scope, SharingStarted.Eagerly, ForegroundNeed.NONE)
 
-    /** True while any saved-audio transcription or model download owns foreground processing budget. */
     val hasForegroundWork: StateFlow<Boolean> = state
         .map { it.running != null || it.queue.isNotEmpty() || it.downloading }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** True until the queue loads and while any saved-audio transcription or model download owns foreground processing budget. */
+    val blocksSummaries: StateFlow<Boolean> = state
+        .map { it.loading || it.running != null || it.downloading || (it.hold == null && it.queue.isNotEmpty()) }
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
     init {
         scope.launch { watchVoices() }
+        if (graph.config.summaryPreview) {
+            scope.launch { guarded("retry summaries") { graph.retryPendingSummaries() } }
+        }
         scope.launch { parts.visibility.visible.collect { visible -> if (visible) onAppStarted() } }
         scope.launch { announceInterrupted() }
     }
@@ -685,12 +695,16 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         val jobs = catalogue.jobs
         when (outcome) {
             // Adopt removed the row; this covers a race with a row written meanwhile.
-            JobOutcome.Done -> jobs.remove(noteId)
+            JobOutcome.Done -> {
+                jobs.remove(noteId)
+                parts.onTranscribed(noteId)
+            }
             JobOutcome.AdoptPending -> {
                 // As reconcileOnStart does. When it still cannot finish, the marker stays and the row goes: the next
                 // enqueue or start finishes the adopt first. The note is never FAILED for it.
-                catalogue.adopter.adopt(noteId)
+                val adopted = catalogue.adopter.adopt(noteId)
                 jobs.remove(noteId)
+                if (adopted is AdoptOutcome.Adopted) parts.onTranscribed(noteId)
             }
             is JobOutcome.Paused -> markPaused(catalogue, noteId, outcome.reason)
             is JobOutcome.Failed -> jobs.markFailed(noteId, outcome.failure.code)
