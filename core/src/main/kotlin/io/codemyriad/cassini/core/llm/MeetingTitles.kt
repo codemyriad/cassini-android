@@ -14,20 +14,35 @@ data class TitleResult(
     val candidates: List<String>,
 )
 
+/** Parsed fields of a refined-title JSON or plain-text reply. */
+data class ParsedTitleReply(
+    val candidates: List<String>,
+    val bestTitle: String,
+)
+
 /**
- * 2-stage progressive titles (`contract/LOCAL-LLM-TIERS.md` §4). Stage 1 ([instant]) names the meeting from the
- * opening sketch before the summary finishes, so the UI never shows a generic placeholder; it is optional and its
- * failure never blocks the summary. Stage 2 ([refine]) asks for 3 JSON candidates from the verified summary and picks
- * the most specific one that passes the script-aware anti-generic validation, in the transcript's language.
+ * 2-stage progressive titles (`contract/LOCAL-LLM-TIERS.md` §4, Wave 10 `title-v2-hybrid`). Stage 1 ([instant]) names
+ * the meeting from the opening sketch before the summary finishes, so the UI never shows a generic placeholder; it is
+ * optional and its failure never blocks the summary. Stage 2 ([refine]) sends the verified summary plus a compact
+ * opening/closing transcript anchor, asks for 3 grounded candidates plus `best_title`, and honors a valid sanitized
+ * `best_title` before falling back to the most specific valid candidate in the transcript's language.
  */
 @Suppress("TooManyFunctions") // both title stages and their reply parsing, kept together for parity review
 object MeetingTitles {
+    const val TITLE_ANCHOR_MAX_CHARS = 1200
+    internal const val TITLE_ANCHOR_HEADER = "\n\nTranscript excerpt (opening and closing):\n"
+    internal const val TITLE_ANCHOR_GAP = "\n[...]\n"
+
     private const val INSTANT_MAX_TOKENS = 96
     private const val REFINED_MAX_TOKENS = 160
     private const val SUMMARY_CHARS = 4500
     private const val MAX_FALLBACK_CANDIDATES = 5
     private const val CANDIDATES = 3
+    private const val TITLE_ANCHOR_MIN_CLIP = 24
+    private const val ANCHOR_WINDOW_MULTIPLIER = 4
+    private const val ANCHOR_BUDGET_DIVISOR = 3
     private val NOT_PLAIN_TITLE = listOf("{", "[", "```")
+    private val TIMESTAMP_PREFIX = Regex("^\\s*\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]\\s*")
 
     /** Constant across meetings so a prompt cache keeps the prefix warm (fast_title `SYSTEM_PROMPT`). */
     val INSTANT_SYSTEM_PROMPT = """
@@ -40,7 +55,7 @@ object MeetingTitles {
         Reply with JSON only: {"title_candidates": ["...", "...", "..."], "best_title": "..."}
     """.trimIndent()
 
-    /** The Stage 2 `response_format`: exactly 3 string candidates. */
+    /** The Stage 2 `response_format`: 3 string candidates plus the model's chosen `best_title`. */
     val TITLE_SCHEMA: String = JSONObject()
         .put("type", "json_schema")
         .put(
@@ -54,13 +69,15 @@ object MeetingTitles {
                         .put("type", "object")
                         .put(
                             "properties",
-                            JSONObject().put(
-                                "candidates",
-                                JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))
-                                    .put("minItems", CANDIDATES).put("maxItems", CANDIDATES),
-                            ),
+                            JSONObject()
+                                .put(
+                                    "candidates",
+                                    JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))
+                                        .put("minItems", CANDIDATES).put("maxItems", CANDIDATES),
+                                )
+                                .put("best_title", JSONObject().put("type", "string")),
                         )
-                        .put("required", JSONArray().put("candidates"))
+                        .put("required", JSONArray().put("candidates").put("best_title"))
                         .put("additionalProperties", false),
                 ),
         )
@@ -77,11 +94,41 @@ object MeetingTitles {
     }
 
     fun refinedSystemPrompt(languageName: String): String =
-        "You write concise, specific meeting titles. Return JSON matching " +
-            "{\"candidates\": [\"...\", \"...\", \"...\"]} with 3 distinct candidate titles " +
-            "in $languageName. Each title must be 3-9 words (or <= 24 chars " +
-            "for CJK), name the concrete topic/project/decision, and avoid generic fillers " +
-            "like 'Meeting Summary', 'Weekly Sync', 'Team Discussion', or 'Update'."
+        "You write short, faithful meeting titles. Return JSON only, matching " +
+            "{\"candidates\": [\"...\", \"...\", \"...\"], \"best_title\": \"...\"}: 3 distinct candidate " +
+            "titles in $languageName, then copy the single most specific and " +
+            "faithful candidate into best_title. Each title must be 3-7 words (or <= 24 " +
+            "characters for CJK). Strictly use only concrete topics, projects, products, " +
+            "people or decisions explicitly stated in the summary or transcript excerpt. " +
+            "Never invent names, dates or numbers, and never claim a decision was made if " +
+            "it was only discussed. Prefer the main recurring topic or deliverable over a " +
+            "side remark. Avoid generic fillers like 'Meeting Summary', 'Weekly Sync', " +
+            "'Team Discussion' or 'Update'. Plain text only: no quotes, emoji or Markdown."
+
+    /**
+     * Compact opening + closing transcript excerpt (`<= maxChars` chars) for the refined-title prompt.
+     * Exact product and feature names often survive only in the transcript, so the refined title sees them next to
+     * the summary. Only bounded head/tail windows are scanned so cost stays constant on 11-hour transcripts.
+     */
+    fun buildTitleAnchor(transcript: String, maxChars: Int = TITLE_ANCHOR_MAX_CHARS): String {
+        if (maxChars <= 0 || transcript.isEmpty()) return ""
+        val window = maxChars.toLong() * ANCHOR_WINDOW_MULTIPLIER
+        val whole = if (transcript.length.toLong() <= window + window) anchorLines(transcript) else null
+        val joined = whole?.joinToString("\n")
+        return when {
+            joined != null && joined.length <= maxChars -> joined
+            maxChars <= TITLE_ANCHOR_GAP.length -> ""
+            else -> {
+                val span = window.toInt()
+                val headLines = whole ?: anchorLines(transcript.substring(0, TextRules.safeCut(transcript, span)))
+                val tailLines = whole ?: anchorLines(safeTailSubstring(transcript, span))
+                val bodyBudget = maxChars - TITLE_ANCHOR_GAP.length
+                val head = takeAnchorLines(headLines, bodyBudget / 2, fromEnd = false).joinToString("\n")
+                val tail = takeAnchorLines(tailLines, bodyBudget - head.length, fromEnd = true).joinToString("\n")
+                listOf(head, tail).filter(String::isNotEmpty).joinToString(TITLE_ANCHOR_GAP)
+            }
+        }
+    }
 
     /**
      * Stage 1: one short request at temperature 0 with reasoning off. Null when the reply was truncated, empty or held
@@ -115,8 +162,9 @@ object MeetingTitles {
     }
 
     /**
-     * Stage 2: 3 candidates from the verified [summary] (JSON schema, with a plain-text list fallback), ranked by
-     * specificity. Falls back to [instant] when no candidate is acceptable or the reply was truncated.
+     * Stage 2: 3 candidates + `best_title` from the verified [summary] and an opening/closing transcript anchor
+     * (JSON schema, with legacy candidate-only and plain-text fallbacks). Honors a valid sanitized `best_title`,
+     * else picks the most specific candidate, else falls back to [instant].
      */
     fun refine(
         backend: LlmBackend,
@@ -129,38 +177,128 @@ object MeetingTitles {
         val system = refinedSystemPrompt(compiled.languageName)
         val output = REFINED_MAX_TOKENS + backend.effectiveThinkingBudget(0).coerceAtLeast(0)
         val prefix = "Speakers: ${compiled.speakers.joinToString(", ").ifEmpty { "Unknown" }}\n\nSummary:\n"
-        val fixed = counter.count(system) + counter.count(prefix) + SummaryPrompt.FRAMING_TOKENS
+        val fixed = counter.count(system) + counter.count(prefix) +
+            counter.count(TITLE_ANCHOR_HEADER) + SummaryPrompt.FRAMING_TOKENS
         val available = ctxSize - output - fixed
         if (available <= 0) {
             throw ContextBudgetException(
                 "Insufficient context budget for refined title: ctx_size=$ctxSize, output=$output, fixed=$fixed"
             )
         }
+        val anchor = buildTitleAnchor(compiled.text)
+        val boundedAnchor = if (anchor.isNotEmpty()) {
+            TranscriptCompressor.trimToBudget(
+                anchor,
+                minOf(counter.count(anchor), available / ANCHOR_BUDGET_DIVISOR),
+                counter,
+            )
+        } else {
+            ""
+        }
+        val summaryBudget = available - if (boundedAnchor.isNotEmpty()) counter.count(boundedAnchor) else 0
         val head = summary.substring(0, TextRules.safeCut(summary, summary.offsetByCodePointsOrEnd(SUMMARY_CHARS)))
-        val bounded = TranscriptCompressor.trimToBudget(head, available, counter)
+        val boundedSummary = TranscriptCompressor.trimToBudget(head, summaryBudget, counter)
+        val userContent = buildString {
+            append(prefix)
+            append(boundedSummary)
+            if (boundedAnchor.isNotEmpty()) {
+                append(TITLE_ANCHOR_HEADER)
+                append(boundedAnchor)
+            }
+        }
         val request = LlmRequest(
-            messages = listOf(LlmMessage.system(system), LlmMessage.user(prefix + bounded)),
+            messages = listOf(LlmMessage.system(system), LlmMessage.user(userContent)),
             maxTokens = output,
             temperature = 0.0,
             thinkingBudget = 0,
             responseFormat = TITLE_SCHEMA,
         )
         val reply = backend.complete(request)
-        val candidates = if (reply.truncated) emptyList() else parseCandidates(reply.content)
-        val refined = TitleRules.pickBest(candidates, compiled.speakers) ?: instant
-        return TitleResult(instant, refined, candidates)
+        val parsed = if (reply.truncated) ParsedTitleReply(emptyList(), "") else parseTitleReply(reply.content)
+        val refined = TitleRules.selectRefinedTitle(parsed.bestTitle, parsed.candidates, compiled.speakers) ?: instant
+        return TitleResult(instant, refined, parsed.candidates)
     }
 
     private val LIST_ITEM = Regex("^\\s*(?:[-*•]|\\d+[.)])\\s+(.+?)\\s*$")
 
-    /** `{"candidates": [...]}` or a bare array; else the list items of a plain reply, ignoring introductory prose. */
-    fun parseCandidates(raw: String): List<String> {
+    /** Parses a refined-title reply into `(candidates, bestTitle)`, falling back to plain-text list items. */
+    fun parseTitleReply(raw: String): ParsedTitleReply {
         val text = SummaryVerifier.stripReasoningAndFences(raw)
         val whole = parseValue(text)
-        val json = whole as? JSONArray
-            ?: (whole as? JSONObject)?.optJSONArray("candidates")
-            ?: embeddedObjects(text).firstNotNullOfOrNull { it.optJSONArray("candidates") }
-        return json?.strings() ?: plainCandidates(text)
+        val parsed = when (whole) {
+            is JSONObject -> replyFields(whole)
+            is JSONArray -> ParsedTitleReply(whole.strings(), "")
+            else -> null
+        } ?: embeddedObjects(text).firstNotNullOfOrNull(::replyFields)
+        return parsed ?: ParsedTitleReply(plainCandidates(text), "")
+    }
+
+    /** `{"candidates": [...]}` or a bare array; else the list items of a plain reply, ignoring introductory prose. */
+    fun parseCandidates(raw: String): List<String> = parseTitleReply(raw).candidates
+
+    private fun replyFields(obj: JSONObject): ParsedTitleReply? {
+        val rawCands = obj.opt("candidates") as? JSONArray ?: obj.opt("title_candidates") as? JSONArray
+        val rawBest = obj.opt("best_title") as? String
+        return if (rawCands == null && rawBest == null) {
+            null
+        } else {
+            ParsedTitleReply(rawCands.strings(), rawBest?.trim().orEmpty())
+        }
+    }
+
+    private fun anchorLines(text: String): List<String> = TextRules.splitLines(text).mapNotNull { raw ->
+        TextRules.collapse(TIMESTAMP_PREFIX.replace(raw, "")).takeIf(String::isNotEmpty)
+    }
+
+    private fun safeTailSubstring(text: String, span: Int): String {
+        val rawStart = (text.length - span).coerceAtLeast(0)
+        val start = if (
+            rawStart > 0 &&
+            Character.isLowSurrogate(text[rawStart]) &&
+            Character.isHighSurrogate(text[rawStart - 1])
+        ) {
+            rawStart + 1
+        } else {
+            rawStart
+        }
+        return text.substring(start)
+    }
+
+    private fun clipAnchorLine(line: String, room: Int, keepEnd: Boolean): String {
+        if (line.length <= room) return line
+        val keep = room - 1
+        return if (keepEnd) {
+            val raw = safeTailSubstring(line, keep)
+            val cut = raw.indexOf(' ')
+            val part = if (cut in 0 until keep / 2) raw.substring(cut + 1) else raw
+            "…$part"
+        } else {
+            val raw = line.substring(0, TextRules.safeCut(line, keep))
+            val cut = raw.lastIndexOf(' ')
+            val part = if (cut > keep / 2) raw.substring(0, cut) else raw
+            "$part…"
+        }
+    }
+
+    private fun takeAnchorLines(lines: List<String>, budget: Int, fromEnd: Boolean): List<String> {
+        val picked = ArrayList<String>()
+        var used = 0
+        val ordered = if (fromEnd) lines.asReversed() else lines
+        for (line in ordered) {
+            val sep = if (picked.isNotEmpty()) 1 else 0
+            if (used + sep + line.length <= budget) {
+                picked += line
+                used += sep + line.length
+            } else {
+                val room = budget - used - sep
+                if (room >= TITLE_ANCHOR_MIN_CLIP) {
+                    picked += clipAnchorLine(line, room, keepEnd = fromEnd)
+                }
+                break
+            }
+        }
+        if (fromEnd) picked.reverse()
+        return picked
     }
 
     /** List items of a plain reply, ignoring introductory prose; every non-empty line when there is no list. */

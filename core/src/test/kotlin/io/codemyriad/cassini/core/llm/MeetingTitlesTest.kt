@@ -4,7 +4,9 @@ import io.codemyriad.cassini.core.llm.HarnessParity.objects
 import io.codemyriad.cassini.core.llm.HarnessParity.sha256
 import io.codemyriad.cassini.core.llm.HarnessParity.stringOrNull
 import io.codemyriad.cassini.core.llm.HarnessParity.strings
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -122,7 +124,11 @@ class MeetingTitlesTest {
         assertEquals(MeetingTitles.TITLE_SCHEMA, request.responseFormat)
         assertEquals(160, request.maxTokens)
         assertTrue(request.messages[0].content.contains("3 distinct candidate titles in English"))
-        assertEquals("Speakers: Anna, Bob O'Neil, Chiara\n\nSummary:\n$summary", request.messages[1].content)
+        assertEquals(
+            "Speakers: Anna, Bob O'Neil, Chiara\n\nSummary:\n$summary" +
+                MeetingTitles.TITLE_ANCHOR_HEADER + MeetingTitles.buildTitleAnchor(compiled.text),
+            request.messages[1].content,
+        )
     }
 
     @Test fun stageTwoFallsBackToTheInstantTitleAndNeverToEnglishFiller() {
@@ -155,7 +161,7 @@ class MeetingTitlesTest {
             16384
         )
         assertEquals("Rilascio di Saturn 2.4 e demo Ferretti", result.refined)
-        assertTrue(backend.requests.single().messages[0].content.contains("in Italian."))
+        assertTrue(backend.requests.single().messages[0].content.contains("in Italian,"))
         val cjk = TitleRules.pickBest(listOf("会議", "Orionの請求移行計画"), emptyList())
         assertEquals("Orionの請求移行計画", cjk)
     }
@@ -167,7 +173,9 @@ class MeetingTitlesTest {
         fun sent(summary: String, ctxSize: Int): String {
             val backend = FakeBackend(LlmCompletion("""{"candidates": ["Orion billing cutover postponed"]}"""))
             MeetingTitles.refine(backend, compiled, summary, ctxSize)
-            return backend.requests.single().messages[1].content.removePrefix(prefix)
+            return backend.requests.single().messages[1].content
+                .substringBefore(MeetingTitles.TITLE_ANCHOR_HEADER)
+                .removePrefix(prefix)
         }
         // CJK Extension B ideographs are two UTF-16 units each; a cut by char index would leave half of one.
         val supplementary = "\uD840\uDC00\uD840\uDC01\uD840\uDC02".repeat(2000)
@@ -298,4 +306,245 @@ class MeetingTitlesTest {
         )
         assertEquals(2, noDraft.requests.size)
     }
+
+    @Test fun stageTwoSchemaRequiresCandidatesAndBestTitle() {
+        val root = JSONObject(MeetingTitles.TITLE_SCHEMA)
+        val jsonSchema = root.getJSONObject("json_schema")
+        assertTrue(jsonSchema.getBoolean("strict"))
+        val schema = jsonSchema.getJSONObject("schema")
+        assertEquals(listOf("candidates", "best_title"), schema.getJSONArray("required").strings())
+        assertFalse(schema.getBoolean("additionalProperties"))
+        val props = schema.getJSONObject("properties")
+        assertEquals("string", props.getJSONObject("best_title").getString("type"))
+        val cands = props.getJSONObject("candidates")
+        assertEquals(3, cands.getInt("minItems"))
+        assertEquals(3, cands.getInt("maxItems"))
+    }
+
+    @Test fun stageTwoHonorsSanitizedBestTitleOverMoreSpecificCandidate() {
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        val backend = FakeBackend(
+            LlmCompletion(
+                """{"candidates": ["Three-Tier Local LLM Selector Rollout Plan", "Tiers Catalog", "RAM Probe Wiring"], """ +
+                    """"best_title": "Tiers Catalog Schema"}""",
+            ),
+        )
+        val result = MeetingTitles.refine(backend, compiled, summary, 16384)
+        assertEquals("Tiers Catalog Schema", result.refined)
+        assertEquals("Three-Tier Local LLM Selector Rollout Plan", result.candidates.first())
+
+        val formatted = FakeBackend(
+            LlmCompletion(
+                """{"candidates": ["Weekly Sync", "Update", "Notes"], "best_title": "**\"Tiers Catalog Schema\"**"}""",
+            ),
+        )
+        assertEquals("Tiers Catalog Schema", MeetingTitles.refine(formatted, compiled, summary, 16384).refined)
+    }
+
+    @Test fun stageTwoInvalidBestTitleFallsBackToCandidateValidator() {
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        val candidates = """["Weekly Sync", "Tiers Catalog Schema Publication", "Notes"]"""
+        for (badBest in listOf(
+            "Weekly Sync",
+            "",
+            "   ",
+            "Anna Chiara",
+            "Tier ".repeat(12).trim(),
+            "2026-12-14",
+            "会议纪要",
+        )) {
+            val backend = FakeBackend(
+                LlmCompletion("""{"candidates": $candidates, "best_title": "$badBest"}"""),
+            )
+            assertEquals(
+                "bad best_title=$badBest",
+                "Tiers Catalog Schema Publication",
+                MeetingTitles.refine(backend, compiled, summary, 16384).refined,
+            )
+        }
+        val nonString = FakeBackend(
+            LlmCompletion("""{"candidates": ["Weekly Sync", "RAM Probe Wiring Plan", "Notes"], "best_title": 42}"""),
+        )
+        assertEquals("RAM Probe Wiring Plan", MeetingTitles.refine(nonString, compiled, summary, 16384).refined)
+
+        val allInvalid = FakeBackend(
+            LlmCompletion("""{"candidates": ["Weekly Sync", "Update", "Notes"], "best_title": "Meeting Summary"}"""),
+        )
+        assertNull(MeetingTitles.refine(allInvalid, compiled, summary, 16384, instant = null).refined)
+    }
+
+    @Test fun stageTwoLegacyAndFastTitleShapesParseBackwardCompatibly() {
+        val legacyJson = """{"candidates": ["Weekly Sync", "Local LLM Tier Catalog Plan", "Tiers"]}"""
+        assertEquals(
+            ParsedTitleReply(listOf("Weekly Sync", "Local LLM Tier Catalog Plan", "Tiers"), ""),
+            MeetingTitles.parseTitleReply(legacyJson),
+        )
+        assertEquals(
+            listOf("Weekly Sync", "Local LLM Tier Catalog Plan", "Tiers"),
+            MeetingTitles.parseCandidates(legacyJson),
+        )
+        val compiled = SummaryPrompt.compile(transcript, 16384)
+        assertEquals(
+            "Local LLM Tier Catalog Plan",
+            MeetingTitles.refine(FakeBackend(LlmCompletion(legacyJson)), compiled, summary, 16384).refined,
+        )
+        val fastShape = """Sure!
+```json
+{"title_candidates": ["RAM Probe Wiring Plan"], "best_title": "Tiers Catalog Schema"}
+```"""
+        assertEquals(
+            ParsedTitleReply(listOf("RAM Probe Wiring Plan"), "Tiers Catalog Schema"),
+            MeetingTitles.parseTitleReply(fastShape),
+        )
+        assertEquals(
+            ParsedTitleReply(emptyList(), "Tiers Catalog Schema"),
+            MeetingTitles.parseTitleReply("""{"best_title": "Tiers Catalog Schema"}"""),
+        )
+        assertEquals(
+            ParsedTitleReply(listOf("RAM Probe Wiring Plan", "Sync"), ""),
+            MeetingTitles.parseTitleReply("1. RAM Probe Wiring Plan\n2. Sync"),
+        )
+    }
+
+    @Test fun stageTwoGroundedPromptAndTranscriptAnchorReachModel() {
+        val longTranscript = buildLongTranscript()
+        val compiled = SummaryPrompt.compile(longTranscript, 32768)
+        val backend = FakeBackend(
+            LlmCompletion(
+                """{"candidates": ["Saturn Sync Engine Cutover", "Cutover Plan", "Wave 11"], """ +
+                    """"best_title": "Saturn Sync Engine Cutover"}""",
+            ),
+        )
+        MeetingTitles.refine(backend, compiled, summary, 32768)
+        val request = backend.requests.single()
+        val system = request.messages[0].content
+        for (phrase in listOf(
+            "best_title",
+            "3-7 words",
+            "<= 24",
+            "explicitly stated",
+            "Never invent",
+            "only discussed",
+            "Plain text only",
+        )) {
+            assertTrue("missing phrase: $phrase", system.contains(phrase))
+        }
+        val user = request.messages[1].content
+        assertTrue(user.startsWith("Speakers: Alice, Bob\n\nSummary:\n# Meeting Summary"))
+        assertTrue(user.contains(MeetingTitles.TITLE_ANCHOR_HEADER))
+        val anchor = user.substringAfter(MeetingTitles.TITLE_ANCHOR_HEADER)
+        assertTrue(anchor.length <= MeetingTitles.TITLE_ANCHOR_MAX_CHARS)
+        assertTrue(anchor.contains("Alice: Today we decide the Saturn Sync Engine cutover plan."))
+        assertTrue(anchor.contains("Alice: Closing: the Saturn Sync Engine cutover moves to Wave 11."))
+        assertFalse(anchor.contains("Filler discussion item 75 "))
+    }
+
+    @Test fun titleAnchorHandlesShortLongSingleLineAndSurrogates() {
+        val shortAnchor = MeetingTitles.buildTitleAnchor(transcript)
+        assertFalse(shortAnchor.contains("[00:"))
+        assertFalse(shortAnchor.contains("[...]"))
+        assertTrue(shortAnchor.startsWith("Anna: Hi everyone"))
+        assertTrue(shortAnchor.endsWith("Chiara: Bye"))
+        assertEquals("", MeetingTitles.buildTitleAnchor(""))
+        assertEquals("", MeetingTitles.buildTitleAnchor(transcript, maxChars = 0))
+
+        val longTranscript = buildLongTranscript()
+        val anchor = MeetingTitles.buildTitleAnchor(longTranscript)
+        assertTrue(anchor.length <= MeetingTitles.TITLE_ANCHOR_MAX_CHARS)
+        assertTrue(anchor.contains(MeetingTitles.TITLE_ANCHOR_GAP))
+        val head = anchor.substringBefore(MeetingTitles.TITLE_ANCHOR_GAP)
+        val tail = anchor.substringAfter(MeetingTitles.TITLE_ANCHOR_GAP)
+        assertTrue(head.startsWith("Alice: Today we decide the Saturn Sync Engine cutover plan."))
+        assertTrue(tail.endsWith("Alice: Closing: the Saturn Sync Engine cutover moves to Wave 11."))
+        for (cap in listOf(60, 200, 777, 1200, 3000)) {
+            assertTrue("cap=$cap", MeetingTitles.buildTitleAnchor(longTranscript, maxChars = cap).length <= cap)
+        }
+        val oneLine = "[00:00] Alice: " + (0 until 3000).joinToString(" ") { "word$it" }
+        val clipped = MeetingTitles.buildTitleAnchor(oneLine)
+        assertTrue(clipped.length <= MeetingTitles.TITLE_ANCHOR_MAX_CHARS)
+        assertTrue(clipped.startsWith("Alice: word0 word1"))
+        assertTrue(clipped.endsWith("word2998 word2999"))
+        assertTrue(clipped.contains("…\n[...]\n…"))
+
+        val supplementary = "[00:00] Alice: " + "\uD840\uDC00\uD840\uDC01\uD840\uDC02".repeat(1000)
+        val safeAnchor = MeetingTitles.buildTitleAnchor(supplementary, maxChars = 200)
+        assertTrue(safeAnchor.length <= 200)
+        assertTrue(safeAnchor.isWellFormedUtf16())
+    }
+
+    @Test fun titleAnchorCostIsBoundedOnElevenHourTranscript() {
+        val opening = "[00:00] Alice: We kick off the Saturn Sync Engine cutover."
+        val closing = "[10:59:59] Bob: Final call: Saturn Sync Engine cutover ships in Wave 11."
+        val filler = "[01:00:00] Carol: " + "lorem ipsum dolor sit amet consectetur ".repeat(3)
+        val small = (listOf(opening) + List(200) { filler } + listOf(closing)).joinToString("\n")
+        val huge = (listOf(opening) + List(6000) { filler } + listOf(closing)).joinToString("\n")
+        assertTrue(TextRules.splitWords(huge).size > 100_000)
+        val hugeAnchor = MeetingTitles.buildTitleAnchor(huge)
+        assertEquals(MeetingTitles.buildTitleAnchor(small), hugeAnchor)
+        assertTrue(hugeAnchor.contains("Final call"))
+    }
+
+    @Test fun stageTwoAnchorAndSummaryStrictlyFitContextBudget() {
+        val longTranscript = buildLongTranscript()
+        val compiled = SummaryPrompt.compile(longTranscript, 32768)
+        val longSummary = summary + "\n- Extra key point about the Saturn Sync Engine.".repeat(200)
+        val reply = """{"candidates": ["Saturn Sync Engine Cutover", "Sync", "Notes"], """ +
+            """"best_title": "Saturn Sync Engine Cutover"}"""
+        for (ctxSize in listOf(1400, 1800, 2400, 4096, 24576)) {
+            val backend = FakeBackend(LlmCompletion(reply))
+            val result = MeetingTitles.refine(backend, compiled, longSummary, ctxSize)
+            assertEquals("Saturn Sync Engine Cutover", result.refined)
+            val request = backend.requests.single()
+            val system = request.messages[0].content
+            val user = request.messages[1].content
+            val promptTokens = TokenCounter.ESTIMATE.count(system) + TokenCounter.ESTIMATE.count(user)
+            assertTrue(
+                "ctxSize=$ctxSize",
+                promptTokens + request.maxTokens + SummaryPrompt.FRAMING_TOKENS <= ctxSize,
+            )
+            val prefixAndSummary = user.substringBefore(MeetingTitles.TITLE_ANCHOR_HEADER)
+            val anchor = user.substringAfter(MeetingTitles.TITLE_ANCHOR_HEADER)
+            assertTrue("ctxSize=$ctxSize", anchor.isNotEmpty())
+            val fixed = TokenCounter.ESTIMATE.count(system) +
+                TokenCounter.ESTIMATE.count("Speakers: Alice, Bob\n\nSummary:\n") +
+                TokenCounter.ESTIMATE.count(MeetingTitles.TITLE_ANCHOR_HEADER) +
+                SummaryPrompt.FRAMING_TOKENS
+            val available = ctxSize - request.maxTokens - fixed
+            assertTrue("ctxSize=$ctxSize", TokenCounter.ESTIMATE.count(anchor) <= available / 3)
+            assertTrue("ctxSize=$ctxSize", prefixAndSummary.contains("## Overview"))
+        }
+
+        // Custom backend token counter is respected for both anchor and summary budgeting.
+        val wordBackend = object : LlmBackend {
+            val requests = ArrayList<LlmRequest>()
+            override fun countTokens(text: String): Int = TextRules.splitWords(text).size
+            override fun complete(request: LlmRequest): LlmCompletion {
+                requests += request
+                return LlmCompletion(reply)
+            }
+        }
+        MeetingTitles.refine(wordBackend, compiled, summary, ctxSize = 900)
+        val wordRequest = wordBackend.requests.single()
+        val totalWords = wordRequest.messages.sumOf { TextRules.splitWords(it.content).size }
+        assertTrue(totalWords + wordRequest.maxTokens + SummaryPrompt.FRAMING_TOKENS <= 900)
+        val wordUser = wordRequest.messages[1].content
+        assertTrue(wordUser.contains("Alice: Today we decide the Saturn Sync Engine cutover plan."))
+
+        // Tiny ctxSize throws ContextBudgetException without calling the backend.
+        val tinyBackend = FakeBackend()
+        val error = runCatching {
+            MeetingTitles.refine(tinyBackend, compiled, summary, ctxSize = 600)
+        }.exceptionOrNull()
+        assertTrue(error is ContextBudgetException)
+        assertTrue(tinyBackend.requests.isEmpty())
+    }
+
+    private fun buildLongTranscript(): String = (
+        listOf("[00:00] Alice: Today we decide the Saturn Sync Engine cutover plan.") +
+            (1 until 150).map { i ->
+                val sec = (i % 60).toString().padStart(2, '0')
+                "[00:$sec] Bob: Filler discussion item $i about unrelated scheduling details."
+            } +
+            listOf("[59:59] Alice: Closing: the Saturn Sync Engine cutover moves to Wave 11.")
+        ).joinToString("\n")
 }
