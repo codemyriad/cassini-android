@@ -113,9 +113,10 @@ class XrecProtocolTest {
                 liveRecordingSupported = true,
                 listTimestampsSupported = true,
                 getzSupported = true,
+                renderingSupported = true,
             ),
             XrecReplies.parse(
-                "+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,rec=1,sync=1,live=1,lst=1,getz=1,future=x",
+                "+XREC:PONG,openfw_v5,v5,bound=1,auth=1,pair=0,rec=1,sync=1,live=1,lst=1,getz=1,cwr=1,future=x",
             ),
         )
     }

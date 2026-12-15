@@ -17,6 +17,7 @@ never committed.
 | `native-common.sh` | Shared shell helpers of the native scripts (sourced, not run). |
 | `build-whistle-runtime.py`, `package-whistle.py`, `whistle_payload.py` | Build, verify and package the private Whistle runtime ([`whistle/README.md`](../whistle/README.md)). |
 | `package-native-sources.py` | Collects the pinned native sources that accompany a release. |
+| `cohere-grouping-check.sh` | Prints the Cohere word grouping of the patched transcribe.cpp source on the host, given a model file ([`docs/native-runtime.md`](../docs/native-runtime.md)). |
 
 ## Checks that CI runs outside Gradle
 

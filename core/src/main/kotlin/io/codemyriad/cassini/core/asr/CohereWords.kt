@@ -34,8 +34,10 @@ object CohereWords {
      * Words from parallel arrays of one run, in the model's order. A word's whitespace is trimmed, and a word with
      * inner whitespace becomes one word per piece over the same span. A punctuation-only item has no audio of its own:
      * it is appended to the previous word's text (dropped when there is none), so it never becomes a zero-duration word
-     * (bug class 6). Starts never move backwards (bug class 4), and an end never precedes its start. A word's extension
-     * cap is its own end: the timestamps already include its punctuation.
+     * (bug class 6). Letters and digits are judged by code point, so a supplementary-plane character such as 𠮷 (two
+     * UTF-16 units, neither a letter on its own) is a word, not punctuation (D-1483). Starts never move backwards (bug
+     * class 4), and an end never precedes its start. A word's extension cap is its own end: the timestamps already
+     * include its punctuation.
      */
     fun fromRun(texts: Array<String>, startsMs: LongArray, endsMs: LongArray): List<TimedWord> {
         requireUser(texts.size == startsMs.size && texts.size == endsMs.size, Failure.TIMINGS)
@@ -44,7 +46,7 @@ object CohereWords {
         for (i in texts.indices) {
             requireUser(startsMs[i] >= 0 && endsMs[i] >= 0, Failure.TIMINGS)
             val pieces = texts[i].trim().split(WHITESPACE).filter { it.isNotEmpty() }
-            val marksOnly = pieces.none { piece -> piece.any { it.isLetterOrDigit() } }
+            val marksOnly = pieces.none { piece -> piece.codePoints().anyMatch { Character.isLetterOrDigit(it) } }
             when {
                 pieces.isEmpty() -> Unit
                 marksOnly -> appendToLast(words, pieces.joinToString(""))

@@ -204,6 +204,12 @@ object TitleRules {
         .maxByOrNull { it.second }
         ?.first
 
+    /** Honors the sanitized [bestTitle] when it passes script-aware validation; otherwise picks the best candidate. */
+    fun selectRefinedTitle(bestTitle: String?, candidates: List<String>, speakers: List<String>): String? {
+        val best = bestTitle?.let(::sanitize).orEmpty()
+        return if (best.isNotEmpty() && specificity(best, speakers) != null) best else pickBest(candidates, speakers)
+    }
+
     /**
      * fast_title `select_title`: `best_title` wins when it survives sanitizing and validation; otherwise the candidate
      * with the most specific words (ties: 3–7 words first, then the model's order).

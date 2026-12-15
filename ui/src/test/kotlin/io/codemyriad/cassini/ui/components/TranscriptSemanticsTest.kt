@@ -50,6 +50,7 @@ import io.codemyriad.cassini.ui.theme.CassiniTheme
 import io.codemyriad.cassini.ui.theme.SpeakerTone
 import io.codemyriad.cassini.ui.theme.speaker
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -135,6 +136,63 @@ class TranscriptSemanticsTest {
         paragraph.performTouchInput { click(Offset(space.left + 1f, space.center.y)) }
         paragraph.performTouchInput { click(Offset(space.right - 1f, space.center.y)) }
         rule.runOnIdle { assertEquals(listOf(3, 4), taps) }
+    }
+
+    /**
+     * D-1483: Mandarin words of a mixed-language transcript sit side by side without spaces, and a tap anywhere on a
+     * character (both halves, every line of a wrapped paragraph) reaches the word that holds it, not its neighbour.
+     */
+    @Test fun aTapOnAMandarinCharacterReachesItsOwnWordWithoutSpaces() {
+        val words = mixedScriptWords()
+        val taps = mutableListOf<Int>()
+        setThemed {
+            Column {
+                Box(Modifier.width(350.dp)) {
+                    TurnParagraph(words, null, { taps += it }, Modifier.testTag(PARAGRAPH))
+                }
+                Box(Modifier.width(90.dp)) {
+                    TurnParagraph(words, null, { taps += it }, Modifier.testTag(OTHER))
+                }
+            }
+        }
+        assertEquals("lunch. Um, 我今天吃了一碗面,很好吃。 That's enough.", turnText(words))
+        val starts = wordStarts(words)
+        val expected = mutableListOf<Int>()
+        for (tag in listOf(PARAGRAPH, OTHER)) {
+            val node = rule.onNodeWithTag(tag)
+            val layout = node.textLayout()
+            if (tag == OTHER) {
+                val han = (2..11).map { layout.getLineForOffset(starts[it]) }
+                assertTrue("the narrow paragraph wraps inside the Mandarin words", han.first() < han.last())
+            }
+            for (index in 2..11) {
+                for (offset in starts[index] until starts[index] + words[index].text.length) {
+                    val box = layout.getBoundingBox(offset)
+                    node.performTouchInput { click(Offset(box.left + box.width / 4f, box.center.y)) }
+                    node.performTouchInput { click(Offset(box.right - box.width / 4f, box.center.y)) }
+                    expected += listOf(index, index)
+                }
+            }
+        }
+        rule.runOnIdle { assertEquals(expected, taps) }
+    }
+
+    @Test fun onlyNeighbouringHanOrKanaWordsLoseTheirSpace() {
+        fun sep(a: String, b: String, suffix: String = "", prefix: String = "") =
+            wordSeparator(WordUi(a, 0, suffix = suffix), WordUi(b, 1, prefix = prefix))
+        assertEquals("", sep("刚刚,", "呃,"))
+        assertEquals("", sep("カメラ", "です"))
+        assertEquals("", sep("コーヒー", "を"))
+        assertEquals("", sep("𠮷", "野"))
+        assertEquals("", sep("家", "𠮷"))
+        assertEquals(" ", sep("lunch.", "我"))
+        assertEquals(" ", sep("面。", "Then"))
+        assertEquals(" ", sep("space", "旁"))
+        assertEquals(" ", sep("2024", "年"))
+        assertEquals(" ", sep("한국", "사람"))
+        assertEquals(" ", sep("我", "好", suffix = ")"))
+        assertEquals(" ", sep("我", "好", prefix = "(Ben: "))
+        assertEquals(" ", sep("Hello,", "world."))
     }
 
     @Test fun aPressShowsItsWordOnlyAfterTheTapTimeout() {
@@ -488,6 +546,11 @@ class TranscriptSemanticsTest {
         WordUi("good.", 1500, suffix = ")", interjectionTone = SpeakerTone.Two),
         WordUi("Next.", 2000),
     )
+
+    /** A synthetic mixed English and Mandarin turn, as the patched Cohere runtime times it (D-1483). */
+    private fun mixedScriptWords() = listOf(
+        "lunch.", "Um,", "我", "今天", "吃", "了", "一", "碗", "面,", "很", "好", "吃。", "That's", "enough.",
+    ).mapIndexed { index, text -> WordUi(text, 2_000L + index * 300L) }.toImmutableList()
 
     private fun wordAt(words: List<WordUi>, offset: Int): Int = wordStarts(words).indexOfLast { it <= offset }
 

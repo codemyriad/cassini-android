@@ -242,6 +242,7 @@ sealed interface XrecReply {
         val liveRecordingSupported: Boolean = false,
         val listTimestampsSupported: Boolean = false,
         val getzSupported: Boolean = false,
+        val renderingSupported: Boolean = false,
     ) : XrecReply
 
     /** `CHAL,<32 hex>`. */
@@ -359,6 +360,7 @@ object XrecReplies {
             liveRecordingSupported = flags["live"] == "1",
             listTimestampsSupported = flags["lst"] == "1",
             getzSupported = flags["getz"] == "1",
+            renderingSupported = flags["cwr"] == "1",
         )
     }
 

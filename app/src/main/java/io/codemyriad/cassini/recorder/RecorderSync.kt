@@ -386,7 +386,7 @@ class RecorderSync(private val parts: Parts) {
             !stored.absent && XrecNames.sidecarFor(stored.recording.name) != null
         }.map { it.recording }.filter { it.noteId != null }
         val transcripts = parts.library.transcripts(recordings.mapNotNull { it.noteId })
-        val versions = encode(transcripts).mapValues { it.value.version }
+        val versions = encode(transcripts, state.renderingSupported).mapValues { it.value.version }
         return recordings.filter { recording ->
             val version = versions[recording.noteId]
             version != null && version != recording.transcriptUploadedVersion &&
@@ -545,12 +545,15 @@ class RecorderSync(private val parts: Parts) {
         var (listing, status, steady) = steadyListing(session, pong.listTimestampsSupported)
         // The recorder does not set its clock while it records (open_fw answers OK,RTC,LATER): the next sync sets it.
         if (!status.recording) setClock(session)
+        if (deviceState(address).renderingSupported != pong.renderingSupported) {
+            store.updateDevice(address) { it.copy(renderingSupported = pong.renderingSupported) }
+        }
         markAbsent(address, listing)
         recordBaseline(address, listing)
         // A recording that kept changing during LS: its sizes can be stale, so no download runs while it records.
         val syncWhileRecording = store.read().syncWhileRecording && steady
         val noteIds = deviceState(address).recordings.mapNotNull { it.recording.noteId }
-        val transcripts = encode(parts.library.transcripts(noteIds))
+        val transcripts = encode(parts.library.transcripts(noteIds), deviceState(address).renderingSupported)
         val versions = transcripts.mapValues { it.value.version }
         val suspects = SyncPlanner.suspects(listing, deviceState(address).syncState(), versions)
         val unverified = verifySuspects(session, address, suspects)
@@ -869,7 +872,7 @@ class RecorderSync(private val parts: Parts) {
         checks: SuspectChecks,
     ): LatestUploads {
         val noteIds = deviceState(address).recordings.mapNotNull { it.recording.noteId }
-        val transcripts = encode(parts.library.transcripts(noteIds))
+        val transcripts = encode(parts.library.transcripts(noteIds), deviceState(address).renderingSupported)
         val versions = transcripts.mapValues { it.value.version }
         val suspects = SyncPlanner.suspects(listing, deviceState(address).syncState(), versions)
         val remaining = suspects.filterNot { fileKey(it.name) in checks.checked }
@@ -1374,11 +1377,14 @@ class RecorderSync(private val parts: Parts) {
         upload: PlannedUpload,
         transcript: EncodedTranscript,
     ): XrecFailure? {
-        val total = transcript.bytes.size.toLong()
+        val bytes = withContext(parts.io) {
+            transcript.prepared?.let { RecorderRendering().append(transcript.bytes, it.cwx) } ?: transcript.bytes
+        }
+        val total = bytes.size.toLong()
         progress(SyncStep.UPLOADING, upload.sidecarName, 0, total)
         return try {
             session.call {
-                uploadSidecar(upload.sidecarName, transcript.bytes) { done ->
+                uploadSidecar(upload.sidecarName, bytes) { done ->
                     session.touch()
                     progress(SyncStep.UPLOADING, upload.sidecarName, done.toLong(), total)
                 }
@@ -1666,14 +1672,28 @@ class RecorderSync(private val parts: Parts) {
         }
     }
 
-    private class EncodedTranscript(val bytes: ByteArray, val version: String)
+    private class EncodedTranscript(val bytes: ByteArray, val version: String, val prepared: RecorderTranscript?)
 
-    /** The sidecar bytes of each transcript; the version names the variant and the bytes, so any change sends again. */
-    private suspend fun encode(transcripts: Map<String, RecorderTranscript>): Map<String, EncodedTranscript> =
+    /** Version the rendering inputs too. CWX alone truncates long words and normalizes punctuation. */
+    private suspend fun encode(
+        transcripts: Map<String, RecorderTranscript>,
+        render: Boolean,
+    ): Map<String, EncodedTranscript> =
         withContext(parts.io) {
             transcripts.mapValues { (_, transcript) ->
                 val bytes = CwxEncoder.encode(transcript.cwx)
-                EncodedTranscript(bytes, "${transcript.variantId}:${sha256(bytes).take(VERSION_DIGEST_CHARS)}")
+                val prepared = transcript.takeIf { render && it.cwx.words.isNotEmpty() }
+                val digest = MessageDigest.getInstance("SHA-256")
+                digest.update(bytes)
+                if (prepared != null) {
+                    digest.update("CWR1".toByteArray())
+                    transcript.cwx.words.forEach {
+                        digest.update(it.text.toByteArray())
+                        digest.update(0)
+                    }
+                }
+                val version = XrecAuth.toHex(digest.digest()).take(VERSION_DIGEST_CHARS)
+                EncodedTranscript(bytes, "${transcript.variantId}:$version", prepared)
             }
         }
 

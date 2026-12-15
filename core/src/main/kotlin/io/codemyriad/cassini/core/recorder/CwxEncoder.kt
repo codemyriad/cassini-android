@@ -186,13 +186,16 @@ object CwxEncoder {
         val mapped = buildString(text.length) {
             for (c in text) append(typographic[c] ?: c)
         }
-        val spaced = controlRuns.replace(mapped, " ").trim(::isPythonSpace)
+        val spaced = cleanSpacing(mapped)
         val raw = spaced.toByteArray(Charsets.UTF_8)
         if (raw.size <= maxBytes) return raw
         var cut = maxBytes
         while (cut > 0 && (raw[cut].toInt() and 0xC0) == 0x80) cut--
         return raw.copyOf(cut)
     }
+
+    /** Both the plain and prepared encoders must omit exactly the same whitespace-only tokens. */
+    fun cleanSpacing(text: String): String = controlRuns.replace(text, " ").trim(::isPythonSpace)
 
     /** Python's `str.isspace` for the characters of the Basic Multilingual Plane. */
     private fun isPythonSpace(c: Char): Boolean = when (c) {
