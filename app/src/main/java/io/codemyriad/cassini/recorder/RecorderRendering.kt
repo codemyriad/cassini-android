@@ -10,6 +10,7 @@ import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import io.codemyriad.cassini.core.recorder.CwxEncoder
 import io.codemyriad.cassini.core.recorder.CwxTranscript
 import io.codemyriad.cassini.core.recorder.CwxWord
 import java.io.ByteArrayOutputStream
@@ -40,7 +41,6 @@ internal class RecorderRendering {
     private val index = Section()
     private var lastTime = 0L
     private var wordCount = 0
-    private val controls = Regex("[\\x00-\\x1F\\x7F]+")
 
     private class Token(val word: CwxWord, val start: Int, val end: Int)
 
@@ -64,7 +64,7 @@ internal class RecorderRendering {
         var previousSpeaker: Int? = null
         val pending = ArrayList<CwxWord>(12)
         for (word in transcript.words) {
-            val text = word.text.replace(controls, " ").trim()
+            val text = CwxEncoder.cleanSpacing(word.text)
             if (text.isEmpty()) continue
             if (text.length > 4096 || records.size() > 16 * 1024 * 1024) return false
             val turn = word.turnStart || word.speakerIndex != previousSpeaker

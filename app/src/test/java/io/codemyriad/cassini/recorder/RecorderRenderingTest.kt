@@ -46,8 +46,25 @@ class RecorderRenderingTest {
             assertEquals(listOf("Hello", "there"), CwxReader(prepared).wordsFrom(0).map { it.text })
             assertTrue(sync.pendingUploads().isEmpty())
             assertEquals(0, (sync.sync() as SyncOutcome.Done).uploaded)
+            radio.device.renderingSupported = false
+            assertEquals(1, (sync.sync() as SyncOutcome.Done).uploaded)
+            assertArrayEquals(original, radio.device.files.getValue("REC_0001.cwx"))
+            assertTrue(sync.pendingUploads().isEmpty())
         } finally {
             radio.device.close()
+        }
+    }
+
+    @Test fun whitespaceOnlyTokensAreSkippedByBothEncoders() {
+        val clean = CwxTranscript("Demo", 1000, listOf(CwxSpeaker("Ada")), listOf(CwxWord(500, 900, 0, "中文")))
+        val renderer = RecorderRendering()
+        val base = CwxEncoder.encode(clean)
+        val expected = renderer.append(base, clean)
+        assertTrue(expected.size > base.size)
+        for (space in listOf("\u00A0", "\u3000", "\u2002\u202F", "\u0085", "\u0001\t\n")) {
+            val padded = clean.copy(words = listOf(CwxWord(0, 400, 0, space)) + clean.words)
+            assertArrayEquals(base, CwxEncoder.encode(padded))
+            assertArrayEquals("U+${space.first().code.toString(16)}", expected, renderer.append(base, padded))
         }
     }
 

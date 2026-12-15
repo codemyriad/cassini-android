@@ -53,6 +53,7 @@ class RecorderStoreTest {
             transcriptsUnsupportedFirmware = "openfw_v5",
             transcriptsUnsupportedAt = 41,
             baselinePending = true,
+            renderingSupported = true,
         )
         val settings = RecorderSettings(
             binding = RecorderBinding(device, "wrapped-key"),
