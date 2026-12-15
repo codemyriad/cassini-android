@@ -440,7 +440,8 @@ class MeetingSummariesTest {
         assertEquals(SummaryStatus.LIMITED, models.state.value.problem())
     }
 
-    @Test fun disabledPreviewLeavesPendingWorkAndTitlesAlone() = runBlocking(Dispatchers.IO) {
+    @Test fun noInstallAndDisabledPreviewLeaveTitlesAlone() = runBlocking(Dispatchers.IO) {
+        session.installed = false
         val config = graph.config.copy(summaryPreview = false)
         graph.close()
         graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
@@ -448,12 +449,10 @@ class MeetingSummariesTest {
         val dao = graph.ready.await().database.summaries()
         summaries.enqueue("id")
         assertTrue(dao.pending().isEmpty())
-        dao.enqueue("id")
-        assertEquals(listOf("id"), dao.pending())
         visibility.visible.value = true
         summaries.resumePending()
         summaries.start("id")
-        assertEquals(listOf("id"), dao.pending())
+        assertTrue(dao.pending().isEmpty())
         assertNull(dao.saved("id")?.body)
         assertTrue(summaries.status.value.isEmpty())
         assertEquals(0, session.opens.get())
@@ -522,7 +521,8 @@ class MeetingSummariesTest {
         var available = true
         var supported = true
         override suspend fun hasSupportedModel() = supported
-        override fun installed() = true
+        var installed = true
+        override fun installed() = installed
         override fun session(model: String) = apply { opens.incrementAndGet() }
         val verifying = CompletableDeferred<Unit>()
         var verificationGate: CompletableDeferred<Unit>? = null

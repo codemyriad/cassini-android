@@ -77,12 +77,12 @@ internal fun ModelFiles.problem(): SummaryStatus? = when {
 }
 
 @Composable
-internal fun SummarySettings(models: SummaryModels) {
+internal fun SummarySettings(models: SummaryModels, preview: Boolean) {
     val files by models.state.collectAsStateWithLifecycle()
     LaunchedEffect(models) { models.refresh() }
     Column(Modifier.padding(20.dp)) {
-        Text(stringResource(R.string.ui_summary_heading))
-        Text(stringResource(R.string.ui_summary_automatic))
+        Text(stringResource(if (preview) R.string.ui_summary_heading else R.string.ui_title_label))
+        Text(stringResource(if (preview) R.string.ui_summary_automatic else R.string.ui_title_refinement))
         files.error?.let { Text(stringResource(it)) }
         phoneModels.forEach { model -> ModelRow(model, files, models) }
     }

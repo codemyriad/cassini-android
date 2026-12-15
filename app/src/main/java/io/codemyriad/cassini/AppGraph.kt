@@ -760,7 +760,7 @@ class AppGraph(context: Context, val config: Config) {
         val adopted = rebuild?.adopted.orEmpty() + reconcile?.adopted.orEmpty()
         bestEffort(STEP_SUMMARIES, failed) {
             // Startup already owns the catalogue. The visible coordinator resumes pending work after ready.
-            if (config.summaryPreview) summaries.recover(catalogue.database.summaries(), adopted)
+            summaries.recover(catalogue.database.summaries(), adopted)
         }
         val links = bestEffort(STEP_LINKS, failed) { catalogue.voices.syncLinks() }
         val purged = bestEffort(STEP_PURGE, failed) {

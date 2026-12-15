@@ -83,6 +83,17 @@ class SummaryPipelineTest {
         pipeline.run("id", input, tier, "weights", backend)
     }
 
+    @Test fun installedTitleOnlyUsesOneRequestAndLeavesSummaryEmpty() {
+        var requests = 0
+        val backend = object : LlmBackend {
+            override fun complete(request: LlmRequest) = LlmCompletion("Orion billing migration").also { requests++ }
+        }
+        pipeline.refineDraft("id", requireNotNull(pipeline.prepare("id")), tier, backend)
+        assertEquals(1, requests)
+        assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
+        assertNull(dao.saved("id")?.body)
+    }
+
     @Test fun automaticTitlesAndVerifiedSummaryRoundTrip() {
         dao.enqueue("id")
         dao.beginAttempt("id")

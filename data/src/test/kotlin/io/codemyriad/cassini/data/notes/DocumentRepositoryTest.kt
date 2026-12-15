@@ -263,6 +263,24 @@ class DocumentRepositoryTest {
 
     // Adopt.
 
+    @Test fun adoptDraftsWithoutModelsAndRenameWinsBeforeTheNextAdopt() = runTest {
+        h.plainNote("a")
+        val words = transcript("Cloud costs. cloud costs.", turn = 2)
+        seal("a", File(h.dir("a"), "capture.opus"), words, "Recording")
+        h.notes.adoptSealed("a")
+        assertEquals("Cloud costs", h.row("a").title)
+        assertEquals("Cloud costs", h.db.notes().text("a")?.title)
+        assertEquals("Cloud costs", h.readFile("a").title)
+        assertEquals("auto", h.titleSource("a"))
+        h.documents.deleteAdoptedWork("a")
+        seal("a", h.document("a"), first, "Cloud costs", existing = h.documents.read("a"))
+        h.notes.rename("a", "Personal")
+        h.notes.adoptSealed("a")
+        assertEquals("Personal", h.row("a").title)
+        assertEquals("Personal", h.readFile("a").title)
+        assertEquals("user", h.titleSource("a"))
+    }
+
     @Test fun adoptSealedReplacesTheCaptureAndDeletesIt() = runTest {
         h.plainNote("a", title = "Morning recording")
         val capture = File(h.dir("a"), "capture.opus")
@@ -284,7 +302,7 @@ class DocumentRepositoryTest {
         assertEquals("words", row.selectedVariant)
         assertFalse(row.titleDirty)
         assertEquals(first.words.size, h.notes.words("a", "words").size)
-        assertEquals(0, h.reader.reads.get()) // The seal's verified read is reused: the adopt reads nothing.
+        assertEquals(row.recordingTime()?.day(java.time.ZoneId.systemDefault()).toString(), row.title)
         assertEquals(RefreshOutcome.Fresh, h.notes.refreshIfStale("a"))
 
         h.documents.deleteAdoptedWork("a")
@@ -295,6 +313,7 @@ class DocumentRepositoryTest {
     @Test fun theFirstAdoptWritesTheNoteTitleIntoTheTitleTag() = runTest {
         // A plain Ogg Opus import keeps its own TITLE tag in source.opus; the note is named by the display name.
         h.plainNote("a", title = "registrazione", audioFile = "source.opus")
+        offMain { h.db.summaries().protectImportedTitle("a") }
         val source = File(h.dir("a"), "source.opus")
         val stream = OggOpus.read(source.readBytes())
         source.writeBytes(OggOpus.mux(stream, CassiniDocument.tagsPacket(listOf("TITLE=Altro titolo"))))

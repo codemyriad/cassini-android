@@ -7,20 +7,29 @@ in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.p
 `9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
 The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
 
-## Debug preview only
+## Automatic draft titles
 
-Summary UI, model import, generation and automatic titles are off by default. Release builds keep them off.
-For development on a scratch library, build with `./gradlew -PsummaryPreview=true :app:assembleDebug`.
-Do not enable this by default until the shared layouts and remaining copy are approved, the dist weights
-are pinned in MODELS.md, and portable title ownership survives a round trip.
-The shared D123 actions and resource warnings come from the pinned cassini-ux catalog.
-Other preview messages are provisional.
+Every build names newly transcribed meetings locally during adoption, including crash recovery.
+This step needs no model, summary, network or library history. Android counts adjacent pairs of audible
+words in the selected transcript, ignoring background voices. Speaker changes, punctuation and English
+and Italian conversational fillers break a pair. The two most frequent recurring pairs with no shared
+words win, with ties in transcript order and the original spelling preserved (D-1527 and D-1528).
+With no repeated pair, the app uses the room name when available and the ISO recording day.
+If both are unknown, the existing name stays. Packaging time never supplies a recording date.
 
-## Install a model
+## Optional local refinement
 
-Open Settings, then Transcription. The summary section lists the two phone files and their sizes.
-Installation opts in to automatic summaries and titles. Use the model menu to remove the weights.
-A saved summary stays readable after removal.
+In Settings under Transcription, an explicit import of an eligible phone model enables refinement
+for future transcriptions. Without the summary preview the app makes one bounded title request using
+the transcript sketch. A missing model, interruption or invalid answer leaves the draft in place.
+The D-1527 tiny candidates (target under 300 MB, ceiling 600 MB for a new title-only install)
+are experimental and have no approved Android pins. Android reuses the existing, larger D119.1
+phone tiers and D123 resource checks. It never installs a model automatically or calls a cloud service.
+
+Summary generation and its additional post-summary title pass remain debug-only.
+Build with `./gradlew -PsummaryPreview=true :app:assembleDebug` to try them on a scratch library.
+In that preview an installed model also enables automatic summaries. Use the model menu to remove
+the weights. A saved summary stays readable after removal.
 
 The Cassini dist manifest has no compressed pins for these models as of 15 December 2026.
 Until publication, use Import with the exact GGUF from the reference harness.
@@ -70,7 +79,7 @@ The input repeats the speaker label at sentence boundaries and every 40 words so
 does not protect a whole lecture from compression.
 Migration protects all existing titles because earlier
 versions did not track ownership. A purge deletes the summary with the note.
-In the preview, the portable document rewrite still projects a generated title as a user title.
+The portable document rewrite still projects a generated title as a user title.
 Other apps and catalogue rebuilds cannot recover its ownership. Summaries are local to the catalogue.
 Neither the complete portable Opus artifact nor the word-body JSON export carries the summary.
 
