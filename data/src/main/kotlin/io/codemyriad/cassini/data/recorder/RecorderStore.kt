@@ -71,6 +71,7 @@ data class RecorderDeviceState(
     val transcriptsUnsupportedFirmware: String? = null,
     val transcriptsUnsupportedAt: Long? = null,
     val baselinePending: Boolean = false,
+    val renderingSupported: Boolean = false,
 ) {
     /** The planner's view of this state. */
     fun syncState(): RecorderSyncState = RecorderSyncState(recordings.map { it.recording }, partial)
@@ -232,6 +233,7 @@ internal object RecorderJson {
             .putOpt("transcriptsUnsupportedFirmware", state.transcriptsUnsupportedFirmware)
             .putOpt("transcriptsUnsupportedAt", state.transcriptsUnsupportedAt)
             .putOpt("lastSuccessAt", state.lastSuccessAt)
+            .putOpt("renderingSupported", state.renderingSupported.takeIf { it })
             .putOpt("baselinePending", state.baselinePending.takeIf { it })
         state.partial?.let {
             json.put(
@@ -278,6 +280,7 @@ internal object RecorderJson {
             rebindNeeded = json.optBoolean("rebindNeeded", false),
             transcriptsUnsupportedFirmware = json.optStringOrNull("transcriptsUnsupportedFirmware"),
             transcriptsUnsupportedAt = json.optLongOrNull("transcriptsUnsupportedAt"),
+            renderingSupported = json.optBoolean("renderingSupported", false),
             baselinePending = json.optBoolean("baselinePending", false),
         )
     }

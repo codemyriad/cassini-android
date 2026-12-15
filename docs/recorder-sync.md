@@ -132,8 +132,14 @@ One sync runs at a time (a `Mutex`). A sync does these steps:
    CWX1 sidecar from the shown variant (the words, the note title, the audio duration, and the speaker labels and
    colours as the Note screen shows them, in the colours of the dark theme). It uploads the sidecar with
    `PUT ...,REC,<stem>.cwx:` and commits it with `PUTEND`. The first chunk is 64 bytes (the CWX header), the others
-   600 bytes. The version of a sidecar is the variant ID and a hash of the bytes. Thus a new variant or a renamed
-   speaker sends the sidecar again.
+   600 bytes. The version includes the variant ID and a hash of the CWX1 bytes.
+   - With `cwr=1` in PONG, the phone appends a CWR1 rendering to nonempty transcripts. Android lays out and
+     rasterizes the original words as antialiased 150 × 16 rows. The recorder applies its colours and word highlights.
+     Each row has timed visual spans, a compressed 2-bit mask and a seek index entry. The firmware repository
+     documents the wire format in `docs/CWR1.md`. Only actual uploads run the renderer. The version hash includes
+     the format marker and original text because CWX1 shortens long tokens and normalizes punctuation.
+     The last negotiated capability is saved for offline pending-upload checks. A firmware capability change
+     refreshes eligible linked transcripts on the next sync. Empty transcripts and older recorders keep plain CWX1.
    - After a lost reply or a refused header, the app sends `\r+XREC:PING\r` and drops all replies up to the `PONG`.
      Old firmware reads the payload of a refused header as command lines; the short first chunk keeps that payload
      small.
