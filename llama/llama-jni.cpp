@@ -5,12 +5,17 @@
 #include "llama-cpp.h"
 #include <jni.h>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <mutex>
 #include <stdexcept>
 
 namespace {
 struct Session {
     std::atomic<bool> stopped{false};
+    std::mutex gate;
+    std::condition_variable changed;
+    bool decoding = false;
     llama_model_ptr model;
     common_chat_templates_ptr templates;
     llama_context_ptr ctx;
@@ -144,6 +149,7 @@ JNI_EXPORT void METHOD(load)(JNIEnv *env, jobject, jlong handle, jbyteArray path
     s.templates = common_chat_templates_init(s.model.get(), "");
     auto cp = llama_context_default_params();
     cp.n_ctx = size;
+    cp.swa_full = false;
     cp.n_batch = cp.n_ubatch = 256;
     cp.n_threads = cp.n_threads_batch = 4;
     cp.type_k = cp.type_v = cache(bytes(env, kv));
@@ -167,8 +173,30 @@ JNI_EXPORT jbyteArray METHOD(complete)(JNIEnv *env, jobject, jlong handle, jbyte
     return data;
 } catch (...) { failure(env); return nullptr; }
 
+// Device test only. Install after load so neither model progress nor context setup can signal the gate.
+JNI_EXPORT void METHOD(pauseDecode)(JNIEnv *, jobject, jlong handle) {
+    auto &s = *reinterpret_cast<Session *>(handle);
+    llama_set_abort_callback(s.ctx.get(), [](void *data) {
+        auto &session = *static_cast<Session *>(data);
+        std::unique_lock lock(session.gate);
+        session.decoding = true;
+        session.changed.notify_all();
+        session.changed.wait(lock, [&] { return session.stopped.load(); });
+        return aborted(data);
+    }, &s);
+}
+
+JNI_EXPORT jboolean METHOD(awaitDecode)(JNIEnv *, jobject, jlong handle) {
+    auto &s = *reinterpret_cast<Session *>(handle);
+    std::unique_lock lock(s.gate);
+    return s.changed.wait_for(lock, std::chrono::seconds(30), [&] { return s.decoding; });
+}
+
 JNI_EXPORT void METHOD(stop)(JNIEnv *, jobject, jlong handle) {
-    reinterpret_cast<Session *>(handle)->stopped.store(true);
+    auto &s = *reinterpret_cast<Session *>(handle);
+    std::lock_guard lock(s.gate);
+    s.stopped.store(true);
+    s.changed.notify_all();
 }
 
 JNI_EXPORT void METHOD(release)(JNIEnv *, jobject, jlong handle) {

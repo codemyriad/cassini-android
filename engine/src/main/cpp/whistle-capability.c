@@ -1,5 +1,6 @@
 #include <jni.h>
 #if defined(__aarch64__)
+#include <asm/hwcap.h>
 #include <errno.h>
 #include <sys/auxv.h>
 #endif
@@ -18,4 +19,17 @@ Java_io_codemyriad_cassini_engine_asr_WhistleDeviceCapability_probe(JNIEnv *env,
 #else
     return -1;
 #endif
+}
+
+// Select the runtime before any optional instructions can execute, including in static initializers.
+JNIEXPORT jstring JNICALL
+Java_io_codemyriad_cassini_engine_llm_LlamaNative_library(JNIEnv *env, jobject instance) {
+    (void)instance;
+    const char *name = "cassini_llama";
+#if defined(__aarch64__)
+    if (getauxval(AT_HWCAP) & HWCAP_ASIMDDP) {
+        name = (getauxval(AT_HWCAP2) & HWCAP2_I8MM) ? "cassini_llama_i8mm" : "cassini_llama_dotprod";
+    }
+#endif
+    return (*env)->NewStringUTF(env, name);
 }

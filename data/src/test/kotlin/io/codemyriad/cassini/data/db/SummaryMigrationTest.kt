@@ -25,9 +25,10 @@ class SummaryMigrationTest {
             )
         }
         helper.runMigrationsAndValidate("summary", 8, true, CassiniDatabase.MIGRATION_7_8).use { db ->
-            db.query("SELECT titleSource FROM note_summaries WHERE note_id = 'doc'").use {
+            db.query("SELECT titleSource, attempts FROM note_summaries WHERE note_id = 'doc'").use {
                 assertTrue(it.moveToFirst())
                 assertEquals("user", it.getString(0))
+                assertEquals(0, it.getInt(1))
             }
             db.execSQL("PRAGMA foreign_keys = ON")
             db.execSQL("DELETE FROM notes WHERE id = 'doc'")

@@ -33,6 +33,7 @@ data class NoteSummary(
     val weights: String? = null,
     val prompt: String? = null,
     @ColumnInfo(defaultValue = "0") val pending: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
 )
 
 enum class SummaryMatch { CURRENT, CHANGED, GONE }
@@ -60,7 +61,20 @@ abstract class SummaryDao {
     @Query("SELECT note_id FROM note_summaries WHERE pending = 1 ORDER BY note_id")
     abstract fun pendingIds(): Flow<List<String>>
 
-    @Query("UPDATE note_summaries SET pending = 0 WHERE note_id = :id AND pending = 1")
+    // Commit before entering JNI. A process kill skips resetAttempts and leaves the count for startup.
+    @Query("UPDATE note_summaries SET attempts = attempts + 1 WHERE note_id = :id AND pending = 1 AND attempts < 2")
+    abstract fun beginAttempt(id: String): Int
+
+    @Query("UPDATE note_summaries SET attempts = 0 WHERE note_id = :id AND attempts > 0")
+    abstract fun resetAttempts(id: String)
+
+    @Query("SELECT note_id FROM note_summaries WHERE pending = 1 AND attempts >= 2")
+    protected abstract fun exhausted(): List<String>
+
+    @Transaction
+    open fun recoverFailures(): List<String> = exhausted().onEach { finish(it) }
+
+    @Query("UPDATE note_summaries SET pending = 0, attempts = 0 WHERE note_id = :id AND pending = 1")
     abstract fun finish(id: String)
 
     @Query("SELECT * FROM note_summaries WHERE note_id = :id")
@@ -110,7 +124,12 @@ abstract class SummaryDao {
         // A verified body keeps its original digest for the stale warning. Titles must match the live transcript.
         val matches = current.digest == result.digest
         val old = saved(id) ?: NoteSummary(id)
-        val next = if (result.body == null) old else result.copy(titleSource = old.titleSource, pending = old.pending)
+        // A crash during optional title refinement must not regenerate a verified body.
+        val next = if (result.body == null) {
+            old
+        } else {
+            result.copy(titleSource = old.titleSource, pending = false, attempts = 0)
+        }
         val clean = candidate?.let(NoteTitles::clean)?.takeIf { matches && !current.userTitle }
         if (clean != null) {
             title(id, clean, now)

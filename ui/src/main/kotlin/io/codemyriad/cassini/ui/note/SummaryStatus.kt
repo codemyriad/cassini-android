@@ -16,7 +16,7 @@ import io.codemyriad.cassini.ui.components.CassiniDialog
 import io.codemyriad.cassini.ui.components.TextButton
 import io.codemyriad.cassini.ui.theme.CassiniTheme
 
-enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, FAILED }
+enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, INTERRUPTED, FAILED }
 
 @Composable
 fun SummaryEntry(status: SummaryStatus?, open: () -> Unit, cancel: () -> Unit) {
@@ -52,6 +52,12 @@ fun SummaryDialog(
     )
 }
 
+private fun SummaryStatus.progressText() = if (this == SummaryStatus.PREPARING) {
+    R.string.ui_stage_preparing
+} else {
+    R.string.ui_summary_generating
+}
+
 @Composable
 private fun SummaryContent(
     body: String?,
@@ -64,13 +70,13 @@ private fun SummaryContent(
     Column {
         when (status) {
             SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
-                val text = if (status == SummaryStatus.PREPARING) R.string.ui_stage_preparing else R.string.ui_summary_generating
-                Text(stringResource(text))
+                Text(stringResource(status.progressText()))
                 LinearProgressIndicator()
             }
             SummaryStatus.DISK -> Text(stringResource(R.string.ui_summary_disk))
             SummaryStatus.LIMITED -> Text(stringResource(R.string.ui_summary_limited))
             SummaryStatus.MISSING -> Text(stringResource(R.string.ui_summary_missing))
+            SummaryStatus.INTERRUPTED -> Text(stringResource(R.string.ui_badge_interrupted))
             SummaryStatus.FAILED -> Text(stringResource(R.string.ui_summary_failed))
             null -> Unit
         }

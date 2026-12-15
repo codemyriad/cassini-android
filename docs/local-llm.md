@@ -41,8 +41,9 @@ The APK has no model weights for summaries.
 Open Summary above the transcript to start, cancel, regenerate or copy a summary.
 The phone uses one model at a time. Speech processing takes priority. A recording start, memory trim
 or severe thermal status cancels generation. Manual requests show Preparing with Cancel while waiting for
-resources or verifying the model. An interruption leaves a retry action. Room keeps automatic requests pending if the app is hidden
-after transcription or if generation is interrupted. The app checks pending work on foreground entry, when the queue
+resources or verifying the model. An interrupted manual request shows Interrupted. Room keeps both manual and automatic
+requests pending across interruptions and process restarts. A tap during automatic preparation joins
+the request and shows a memory warning if the model no longer fits. The app checks pending work on foreground entry, when the queue
 clears and when pending notes change. If memory is short, it checks again after delays of 5, 15 and
 60 seconds. After that it waits for another event. Memory trims during generation use the same increasing
 cooldowns across reloads. A fourth interruption suspends retries until the next foreground transition. Deferred requests leave passage indexing alone.
@@ -52,9 +53,14 @@ even if the change comes during generation. It skips any title update based on t
 Choose Regenerate to use the current text and names.
 The app does not run a server. Android uses the base KV setting of each phone tier (currently q8_0)
 even where the older bundled selector suggests f16. Both phone models have a zero thinking budget.
+Sliding-window layers use a bounded cache. On arm64, the kernel capability bits select the baseline,
+dot-product or dot-product plus i8mm library before loading llama.cpp. Only one variant loads.
 
 Room version 8 adds `note_summaries`. It keeps the verified Markdown, strict-v3 prompt identifier,
 model ID, weights SHA-256 and SHA-256 of the speaker-labelled text of the selected transcript.
+Before native load, Room increments the attempt count. A clean stop resets it. After two consecutive
+unclean exits, startup clears the request and shows failure. A manual retry starts a new count.
+Saving a verified body clears the request in the same transaction, before optional title refinement.
 Each publication checks the input again in a transaction. The note and its search title change together.
 A user rename protects the title at both stages. Imported names (including ZIP entries and external recorder
 filenames) and titles recovered from sealed documents receive the same protection. Fallback names remain
@@ -142,5 +148,6 @@ of the reference harness, saved in `core/src/test/resources/llm/harness-parity.j
 Run `scripts/device-smoke.sh --class io.codemyriad.cassini.LlamaSessionDeviceTest` on an x86_64 emulator
 or arm64 device. The CI smoke suite also runs this test. It builds a one-layer GGUF in temporary
 storage, loads the JNI library with a 16K context and q8_0 KV, tokenizes a prompt and checks the exact
-completion. It checks stop before another completion or load, then releases the session.
+completion. It waits for the native abort callback during decode, stops the session from another thread and checks
+that decode fails. It also checks stop before another completion or load, then releases the session.
 It does not validate Gemma quality, the phone memory budget or cancellation during a live Gemma decode.

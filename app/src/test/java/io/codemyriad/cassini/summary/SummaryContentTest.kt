@@ -49,6 +49,8 @@ class SummaryContentTest {
         rule.onNodeWithText("Previous").assertIsDisplayed()
         rule.onNodeWithText("Copy").performClick()
         assertTrue(copied)
+        status.value = SummaryStatus.INTERRUPTED
+        rule.onNodeWithText("Interrupted").assertIsDisplayed()
         status.value = SummaryStatus.LIMITED
         rule.onNodeWithText("Not enough free memory", substring = true).assertIsDisplayed()
     }

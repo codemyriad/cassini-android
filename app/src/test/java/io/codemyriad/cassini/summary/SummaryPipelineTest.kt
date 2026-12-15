@@ -84,7 +84,15 @@ class SummaryPipelineTest {
     }
 
     @Test fun automaticTitlesAndVerifiedSummaryRoundTrip() {
-        generate()
+        dao.enqueue("id")
+        dao.beginAttempt("id")
+        generate(
+            onRefine = {
+                assertTrue(dao.pending().isEmpty())
+                assertEquals(0, dao.saved("id")?.attempts)
+            },
+            onSummary = { assertEquals(1, dao.saved("id")?.attempts) },
+        )
         val saved = requireNotNull(dao.saved("id"))
         assertEquals(SUMMARY, saved.body)
         assertEquals("strict-v3", saved.prompt)

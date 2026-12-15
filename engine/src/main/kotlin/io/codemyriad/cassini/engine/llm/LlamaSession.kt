@@ -34,6 +34,11 @@ class LlamaSession(private val model: String) : SummarySession {
         )
     }
 
+    /** Instrumentation only. Arm after load, then wait on the stopping thread while the owner decodes. */
+    fun pauseDecodeForTest() = LlamaNative.pauseDecode(handle)
+
+    fun awaitDecodeForTest(): Boolean = LlamaNative.awaitDecode(handle)
+
     @Synchronized
     override fun stop() {
         if (handle != 0L) LlamaNative.stop(handle)
@@ -48,13 +53,17 @@ class LlamaSession(private val model: String) : SummarySession {
 
 private object LlamaNative {
     init {
-        System.loadLibrary("cassini_llama")
+        System.loadLibrary("cassini_capability")
+        System.loadLibrary(library())
     }
 
+    private external fun library(): String
     external fun create(): Long
     external fun load(handle: Long, path: ByteArray, size: Int, kv: ByteArray, flash: Boolean)
     external fun count(handle: Long, text: ByteArray): Int
     external fun complete(handle: Long, request: ByteArray): ByteArray
+    external fun pauseDecode(handle: Long)
+    external fun awaitDecode(handle: Long): Boolean
     external fun stop(handle: Long)
     external fun release(handle: Long)
 }

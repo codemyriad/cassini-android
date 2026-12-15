@@ -11,6 +11,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.FutureTask
+import kotlin.concurrent.thread
 
 @CiSmoke
 class LlamaSessionDeviceTest {
@@ -35,7 +37,20 @@ class LlamaSessionDeviceTest {
             assertTrue(result.promptTokens > 0)
             assertEquals(request.maxTokens, result.completionTokens)
             assertEquals("a".repeat(request.maxTokens), result.content)
-            session.stop()
+            session.pauseDecodeForTest()
+            val reached = FutureTask {
+                try {
+                    session.awaitDecodeForTest()
+                } finally {
+                    session.stop()
+                }
+            }
+            thread { reached.run() }
+            try {
+                assertThrows(IllegalStateException::class.java) { session.complete(request) }
+            } finally {
+                assertTrue(reached.get())
+            }
             assertThrows(IllegalStateException::class.java) { session.complete(request) }
         }
         LlamaSession("stories").use { session ->
