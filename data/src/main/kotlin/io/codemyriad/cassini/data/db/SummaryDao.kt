@@ -59,8 +59,8 @@ abstract class SummaryDao {
     @Query("SELECT note_id FROM note_summaries WHERE pending = 1")
     abstract fun pending(): List<String>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM note_summaries WHERE pending = 1)")
-    abstract fun hasPending(): Flow<Boolean>
+    @Query("SELECT note_id FROM note_summaries WHERE pending = 1 ORDER BY note_id")
+    abstract fun pendingIds(): Flow<List<String>>
 
     @Query("UPDATE note_summaries SET pending = 0 WHERE note_id = :id AND pending = 1")
     abstract fun finish(id: String)

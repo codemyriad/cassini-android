@@ -20,8 +20,9 @@ records source paths and SHA-256 values. `scripts/check-ux-pin.py` verifies ever
 input, requires the Phase 1 inputs and rejects per-file commit drift.
 
 `strings/strings.json` preserves the upstream directory layout for its vector
-verifier. The identical `strings.json` is the existing Android generator input;
-both copies are checked against the same source and digest.
+verifier. D-1495 pins this copy separately at `2ecd890454a1fdaa986607f90594e3a92ecc36af`
+for the D123 summary actions and warnings in `scripts/generate-cohere-strings.py`.
+The Phase 1 generator still reads `strings.json` at the bundle commit.
 
 Run `python3 -I scripts/generate-phase1-strings.py` for the badge and phone
 catalog resources, and `scripts/generate-d96-strings.py` for import/export copy.

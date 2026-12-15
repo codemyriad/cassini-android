@@ -3,9 +3,6 @@ package io.codemyriad.cassini.summary
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import io.codemyriad.cassini.AppGraph
-import io.codemyriad.cassini.core.llm.LlmHardware
-import io.codemyriad.cassini.core.llm.LocalLlmTiers
-import io.codemyriad.cassini.core.llm.PhoneTierPolicy
 import io.codemyriad.cassini.core.llm.TierSelection
 import io.codemyriad.cassini.engine.llm.LlamaSession
 import io.codemyriad.cassini.engine.llm.SummarySession
@@ -15,7 +12,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -58,12 +54,14 @@ internal class MeetingSummaries(private val graph: AppGraph) {
 
     // Persist before the processing service can stop. A cached process may be frozen or killed.
     suspend fun enqueue(id: String) = withContext(graph.dispatchers.io) {
-        if (runtime.installed() && graph.awaitCatalogue().database.summaries().enqueue(id)) {
-            if (graph.visibility.visible.value) start(id, automatic = true)
-        }
+        if (!graph.config.summaryPreview || !runtime.installed()) return@withContext
+        graph.awaitCatalogue().database.summaries().enqueue(id)
+        Unit
     }
 
     suspend fun resumePending() = withContext(graph.dispatchers.io) {
+        if (!graph.config.summaryPreview || !graph.maySummarize()) return@withContext
+        if (runtime.select() == null && runtime.hasSupportedModel()) return@withContext
         val dao = graph.awaitCatalogue().database.summaries()
         for (id in dao.pending()) {
             val previous = synchronized(this@MeetingSummaries) { jobs[id] }
@@ -93,7 +91,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
 
     @Synchronized
     fun start(id: String, automatic: Boolean = false) {
-        if (id in jobs) return
+        if (!graph.config.summaryPreview || id in jobs) return
         val job = graph.appScope.launch(graph.dispatchers.io, start = CoroutineStart.LAZY) {
             try {
                 if (automatic && !graph.visibility.visible.value) return@launch
@@ -102,7 +100,6 @@ internal class MeetingSummaries(private val graph: AppGraph) {
                     graph.awaitCatalogue().database.summaries().finish(id)
                     return@launch
                 }
-                status.update { it + (id to SummaryStatus.RUNNING) }
                 graph.processing.blocksSummaries.first { !it }
                 runWhenIdle(id, automatic)
             } catch (cancelled: UserCancel) {
@@ -166,9 +163,6 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         val pipeline = SummaryPipeline(catalogue.database.summaries(), graph::speakerLabel, graph.config.clock) {
             context.ensureActive()
         }
-        val input = pipeline.prepare(id, automatic) ?: return true
-        context.ensureActive()
-        graph.yieldEmbeddingSession()
         val tier = runtime.verifiedTier()
         return if (tier == null) {
             val installed = runtime.installed()
@@ -179,6 +173,10 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             }
             !defer
         } else {
+            val input = pipeline.prepare(id, automatic) ?: return true
+            context.ensureActive()
+            graph.yieldEmbeddingSession()
+            status.update { it + (id to SummaryStatus.RUNNING) }
             val model = phoneModels.single { it.id == tier.tier.model.id }
             val root = graph.paths.modelRoot
             context.ensureActive()
@@ -198,31 +196,38 @@ internal class MeetingSummaries(private val graph: AppGraph) {
     }
 }
 
-/** Memory and live precompute have no recovery event. Poll only while visible work is waiting. */
+/** Retry on foreground and queue recovery. Bound probes for memory changes that have no event. */
 internal suspend fun AppGraph.retryPendingSummaries() = withContext(dispatchers.io) {
-    val pending = awaitCatalogue().database.summaries().hasPending()
-    combine(pending, visibility.visible, summaries.status) { requested, visible, states ->
-        requested && visible && SummaryStatus.RUNNING !in states.values
+    val pending = awaitCatalogue().database.summaries().pendingIds()
+    combine(
+        pending,
+        visibility.visible,
+        processing.blocksSummaries,
+        summaries.status,
+    ) { requested, visible, blocked, states ->
+        requested.takeIf { visible && !blocked && SummaryStatus.RUNNING !in states.values }
     }.distinctUntilChanged().collectLatest { waiting ->
-        if (!waiting) return@collectLatest
-        while (true) {
-            delay(RETRY_INTERVAL_MS)
-            if (maySummarize()) summaries.resumePending()
+        if (waiting.isNullOrEmpty()) return@collectLatest
+        summaries.resumePending()
+        for (interval in RETRY_DELAYS_MS) {
+            config.summaryDelay(interval)
+            summaries.resumePending()
         }
     }
 }
 
-private const val RETRY_INTERVAL_MS = 5_000L
+@Suppress("MagicNumber") // Bounded retry schedule after the immediate probe.
+private val RETRY_DELAYS_MS = listOf(5_000L, 15_000L, 60_000L)
 
 internal interface SummaryRuntime {
     fun installed(): Boolean
     suspend fun hasSupportedModel(): Boolean
+    suspend fun select(): TierSelection.Local?
     suspend fun verifiedTier(): TierSelection.Local?
     fun session(model: String): SummarySession
 }
 
-private class PhoneRuntime(private val graph: AppGraph) : SummaryRuntime {
-    private val catalog by lazy { LocalLlmTiers.bundled() }
+internal class PhoneRuntime(private val graph: AppGraph) : SummaryRuntime {
 
     override fun installed() = phoneModels.any { it.ready(graph.paths.modelRoot) }
 
@@ -235,19 +240,7 @@ private class PhoneRuntime(private val graph: AppGraph) : SummaryRuntime {
         return tier.takeIf { graph.maySummarize() && select()?.tier == tier.tier }
     }
 
-    override suspend fun hasSupportedModel() = installedTiers(graph.localLlmTier.probe().totalRamGib).any()
+    override suspend fun hasSupportedModel() = graph.summaries.models.tiers().hasSupportedModel
 
-    private fun installedTiers(totalRamGib: Double) = catalog.tiers.asSequence()
-        .filter { it.rank <= PhoneTierPolicy.maxRank(catalog, totalRamGib) }
-        .filter { tier -> phoneModels.any { it.id == tier.model.id && it.ready(graph.paths.modelRoot) } }
-
-    private suspend fun select(): TierSelection.Local? {
-        val memory = graph.localLlmTier.probe()
-        val hardware = LlmHardware(memory.availRamGib, null, memory.freeDiskGib)
-        return installedTiers(memory.totalRamGib)
-            .mapNotNull { catalog.choose(it.id, hardware) }
-            .firstOrNull { !it.exceedsHardware }
-            // Phone KV follows the base catalog setting even on tablets (Wave 9).
-            ?.let { it.copy(modelId = it.tier.model.id, kvCache = it.tier.model.kvCache) }
-    }
+    override suspend fun select() = graph.summaries.models.tiers().select()
 }

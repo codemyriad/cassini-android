@@ -64,7 +64,8 @@
     },
     "strings/strings.json": {
       "source": "strings/strings.json",
-      "sha256": "05ea3d1974f72105c636789bf2982b3a635aa88dfcb57e9cc26f2921906478e7"
+      "sha256": "9ae6ec52033b9d6db98a53cf3f1e8d3b67d35284fbab58c7b495f3150f290fe4",
+      "commit": "2ecd890454a1fdaa986607f90594e3a92ecc36af"
     },
     "contract/import-types.json": {
       "source": "contract/import-types.json",

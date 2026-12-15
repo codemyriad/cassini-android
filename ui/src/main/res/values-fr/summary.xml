@@ -1,9 +1,5 @@
 <resources>
-    <string name="ui_summary_heading">Résumé</string>
-    <string name="ui_summary_generate">Résumer</string>
-    <string name="ui_summary_regenerate">Régénérer</string>
     <string name="ui_summary_copy">Copier</string>
-    <string name="ui_summary_limited">Mémoire ou stockage insuffisant. Libérez de l’espace ou fermez des applications et réessayez.</string>
     <string name="ui_summary_missing">Installez un modèle de résumé dans les paramètres de transcription.</string>
     <string name="ui_summary_failed">Impossible de créer un résumé vérifié. Réessayez.</string>
     <string name="ui_summary_timeout">Le téléchargement a expiré. Réessayez.</string>

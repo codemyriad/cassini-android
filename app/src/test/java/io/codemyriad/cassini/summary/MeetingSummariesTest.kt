@@ -15,6 +15,7 @@ import io.codemyriad.cassini.core.llm.LlmRequest
 import io.codemyriad.cassini.core.llm.LocalLlmTiers
 import io.codemyriad.cassini.core.llm.PhoneTierPolicy
 import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.models.ModelCheck
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.data.CassiniDispatchers
 import io.codemyriad.cassini.data.db.NoteCache
@@ -25,6 +26,7 @@ import io.codemyriad.cassini.data.db.SummaryMatch
 import io.codemyriad.cassini.data.db.VariantEntity
 import io.codemyriad.cassini.data.db.WordEntity
 import io.codemyriad.cassini.engine.llm.SummarySession
+import io.codemyriad.cassini.models.PhoneMemory
 import io.codemyriad.cassini.processing.AppVisibility
 import io.codemyriad.cassini.recording.FakeCaptureSource
 import io.codemyriad.cassini.recording.FakePlatform
@@ -33,6 +35,7 @@ import io.codemyriad.cassini.testing.NoUncaughtCoroutines
 import io.codemyriad.cassini.ui.note.SummaryStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -51,6 +54,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -66,12 +70,20 @@ class MeetingSummariesTest {
         override val visible = MutableStateFlow(false)
     }
     private val session = BlockingSession()
+    private val delays = Channel<Long>()
+    private val retry = Channel<Unit>()
 
     @Before fun setup() = runBlocking(Dispatchers.IO) {
         val platform = FakePlatform()
         val config = AppGraph.Config(
             paths = AppPaths(folder.newFolder(), folder.newFolder(), modelRoot = folder.newFolder()),
             dispatchers = CassiniDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.Unconfined),
+            summaryPreview = true,
+            summaryDelay = {
+                delays.send(it)
+                retry.receive()
+            },
+            modelCheck = ModelCheck { phoneModels.first().sourceSha256 },
             processing = AppGraph.ProcessingHooks(visibility = visibility),
             recording = AppGraph.RecordingHooks(platform = platform, capture = FakeCaptureSource()),
         )
@@ -198,7 +210,7 @@ class MeetingSummariesTest {
         visibility.visible.value = true
         withTimeout(TIMEOUT) {
             session.entered.await()
-            summaries.status.first { it.size == 2 }
+            assertEquals(1, summaries.status.value.size)
             graph.withSpeechModels {
                 summaries.status.first { it.isEmpty() }
                 assertTrue(session.closed)
@@ -222,8 +234,14 @@ class MeetingSummariesTest {
     @Test fun temporaryTierShortageRetriesWhileStillVisible() = runBlocking(Dispatchers.IO) {
         session.available = false
         assertDeferred()
-        session.available = true
-        withTimeout(TIMEOUT) { session.entered.await() }
+        withTimeout(TIMEOUT) {
+            retry.send(Unit)
+            assertEquals(15_000L, delays.receive())
+            assertEquals(0, session.verifications.get())
+            session.available = true
+            retry.send(Unit)
+            session.entered.await()
+        }
         summaries.cancel("id")
         awaitCleanup()
         assertTrue(graph.ready.await().database.summaries().pending().isEmpty())
@@ -232,16 +250,52 @@ class MeetingSummariesTest {
     private suspend fun assertDeferred() {
         summaries.enqueue("id")
         withTimeout(TIMEOUT) {
-            // Hold the lock to observe the foreground retry before it checks resources.
-            summaries.models.lock.withLock {
-                visibility.visible.value = true
-                summaries.status.first { it["id"] == SummaryStatus.RUNNING }
-            }
-            summaries.status.first { it["id"] != SummaryStatus.RUNNING }
+            visibility.visible.value = true
+            assertEquals(5_000L, delays.receive())
         }
         assertNull(summaries.status.value["id"])
         assertEquals(0, session.opens.get())
         assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+    }
+
+    @Test fun installedTierNeedsRamButNoSecondDownload() = runBlocking(Dispatchers.IO) {
+        val runtime = PhoneRuntime(graph)
+        val model = phoneModels.first()
+        val home = model.directory(graph.paths.modelRoot)
+        assertTrue(home.mkdirs())
+        val artifact = model.artifacts.single()
+        RandomAccessFile(File(home, artifact.name), "rw").use { it.setLength(artifact.size) }
+        File(home, model.markerFile).writeText(model.markerValue)
+        val models = summaries.models
+        models.probe = { PhoneMemory(16.0, 10.0, 0.1) }
+        graph.processing.blocksSummaries.first { !it }
+        assertEquals(model.id, runtime.verifiedTier()?.modelId)
+        models.refresh()
+        assertEquals(setOf(model.id), models.state.value.eligible)
+        assertEquals(setOf(phoneModels.last().id), models.state.value.diskLimited)
+        assertNull(models.state.value.problem())
+        models.probe = { PhoneMemory(16.0, 0.5, 10.0) }
+        assertNull(runtime.verifiedTier())
+        models.refresh()
+        assertEquals(SummaryStatus.LIMITED, models.state.value.problem())
+    }
+
+    @Test fun disabledPreviewLeavesPendingWorkAndTitlesAlone() = runBlocking(Dispatchers.IO) {
+        val config = graph.config.copy(summaryPreview = false)
+        graph.close()
+        graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
+        summaries.runtime = session
+        val dao = graph.ready.await().database.summaries()
+        summaries.enqueue("id")
+        assertTrue(dao.pending().isEmpty())
+        assertTrue(dao.enqueue("id"))
+        visibility.visible.value = true
+        summaries.resumePending()
+        summaries.start("id")
+        assertEquals(listOf("id"), dao.pending())
+        assertNull(dao.saved("id")?.body)
+        assertTrue(summaries.status.value.isEmpty())
+        assertEquals(0, session.opens.get())
     }
 
     @Test fun unsupportedInstalledModelIsTerminal() = runBlocking(Dispatchers.IO) {
@@ -308,7 +362,13 @@ class MeetingSummariesTest {
         override suspend fun hasSupportedModel() = supported
         override fun installed() = true
         override fun session(model: String) = apply { opens.incrementAndGet() }
-        override suspend fun verifiedTier() = if (available) {
+        val verifications = AtomicInteger()
+        override suspend fun verifiedTier(): TierSelection.Local? {
+            verifications.incrementAndGet()
+            return select()
+        }
+
+        override suspend fun select() = if (available) {
             PhoneTierPolicy.select(LocalLlmTiers.bundled(), 8.0, 5.0, 12.0) as TierSelection.Local
         } else {
             null

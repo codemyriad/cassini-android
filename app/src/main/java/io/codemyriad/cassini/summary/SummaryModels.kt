@@ -3,10 +3,13 @@ package io.codemyriad.cassini.summary
 import io.codemyriad.cassini.AppGraph
 import io.codemyriad.cassini.core.Failure
 import io.codemyriad.cassini.core.UserFacingException
+import io.codemyriad.cassini.core.llm.LocalLlmTiers
+import io.codemyriad.cassini.core.llm.PhoneTierPolicy
 import io.codemyriad.cassini.core.llm.TierSelection
 import io.codemyriad.cassini.core.models.Artifact
 import io.codemyriad.cassini.core.models.ArtifactFetcher
 import io.codemyriad.cassini.core.models.ModelDescriptor
+import io.codemyriad.cassini.models.PhoneMemory
 import io.codemyriad.cassini.ui.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -50,10 +53,31 @@ internal data class ModelFiles(
     val percent: Int = 0,
     val error: Int? = null,
     val eligible: Set<String>? = null,
+    val diskLimited: Set<String> = emptySet(),
 )
+
+internal class PhoneTiers(catalog: LocalLlmTiers, memory: PhoneMemory, val installed: Set<String>) {
+    private val cap = PhoneTierPolicy.maxRank(catalog, memory.totalRamGib)
+    private val supported = catalog.tiers.filter { tier -> tier.rank <= cap && phoneModels.any { it.id == tier.model.id } }
+    val hasSupportedModel = supported.any { it.model.id in installed }
+
+    // The disk floor reserves space for installation only. Available RAM matters on every run.
+    private val fitsRam = supported.filter { memory.availRamGib != null && memory.availRamGib >= it.minFreeRamGib }
+    val diskLimited = fitsRam.filter {
+        it.model.id !in installed && memory.freeDiskGib < it.minDiskGib
+    }.map { it.model.id }.toSet()
+    val eligible = fitsRam.map { it.model.id }.toSet() - diskLimited
+
+    // The catalog is in descending rank order. Phones use the base KV setting even on tablets.
+    fun select() = fitsRam.firstOrNull { it.model.id in installed }?.let {
+        TierSelection.Local(it, it.model.id, it.model.kvCache, gpuBacked = false)
+    }
+}
 
 internal class SummaryModels(private val graph: AppGraph) {
     private val root = graph.paths.modelRoot
+    private val catalog by lazy { LocalLlmTiers.bundled() }
+    internal var probe: suspend () -> PhoneMemory = graph.localLlmTier::probe
     val lock = Mutex()
     private val inspection = Mutex()
     private val files = MutableStateFlow(ModelFiles())
@@ -66,12 +90,18 @@ internal class SummaryModels(private val graph: AppGraph) {
         }
     }
 
+    suspend fun tiers(): PhoneTiers {
+        val installed = phoneModels.filter { it.ready(root) }.map { it.id }.toSet()
+        return PhoneTiers(catalog, probe(), installed)
+    }
+
     private suspend fun inspect(error: Int? = null) {
-        val selected = graph.localLlmTier.select() as? TierSelection.Local
+        val tiers = tiers()
         files.value = ModelFiles(
-            installed = phoneModels.filter { it.ready(root) }.map { it.id }.toSet(),
+            installed = tiers.installed,
             partial = phoneModels.filter { it.directory(root).exists() }.map { it.id }.toSet(),
-            eligible = phoneModels.take(selected?.tier?.rank ?: 0).map { it.id }.toSet(),
+            eligible = tiers.eligible,
+            diskLimited = tiers.diskLimited,
             error = error,
         )
     }

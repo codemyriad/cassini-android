@@ -7,6 +7,15 @@ in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.p
 `9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
 The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
 
+## Debug preview only
+
+Summary UI, model import, generation and automatic titles are off by default. Release builds keep them off.
+For development on a scratch library, build with `./gradlew -PsummaryPreview=true :app:assembleDebug`.
+Do not enable this by default until the shared layouts and remaining copy are approved, the dist weights
+are pinned in MODELS.md, and portable title ownership survives a round trip.
+The shared D123 actions and resource warnings come from the pinned cassini-ux catalog.
+Other preview messages are provisional.
+
 ## Install a model
 
 Open Settings, then Transcription. The summary section lists the two phone files and their sizes.
@@ -32,7 +41,9 @@ The APK has no model weights for summaries.
 Open Summary above the transcript to start, cancel, regenerate or copy a summary.
 The phone uses one model at a time. Speech processing takes priority. A recording start, memory trim
 or severe thermal status cancels generation. Room keeps automatic requests pending if the app is hidden
-after transcription or if generation is interrupted. While the app is visible, it retries pending work when resources recover.
+after transcription or if generation is interrupted. The app checks pending work on foreground entry, when the queue
+clears and when pending notes change. If memory is short, it checks again after delays of 5, 15 and
+60 seconds. After that it waits for another event. Deferred requests leave passage indexing alone.
 Choosing Cancel clears the request. A held transcription queue does not block summaries.
 If the transcript or its speaker labels change, the app keeps the verified summary with a warning,
 even if the change comes during generation. It skips any title update based on the old transcript.
@@ -45,7 +56,8 @@ model ID, weights SHA-256 and SHA-256 of the speaker-labelled text of the select
 Each publication checks the input again in a transaction. The note and its search title change together.
 A user rename protects the title at both stages. Migration protects all existing titles because earlier
 versions did not track ownership. A purge deletes the summary with the note.
-The title follows the existing portable document rewrite path. Summaries are local to the catalogue.
+In the preview, the portable document rewrite still projects a generated title as a user title.
+Other apps and catalogue rebuilds cannot recover its ownership. Summaries are local to the catalogue.
 Neither the complete portable Opus artifact nor the word-body JSON export carries the summary.
 
 ## Tier selection
@@ -69,7 +81,8 @@ free space of the model directory on the IO dispatcher. `PhoneTierPolicy` then d
 - Tier 3 (`near-luna`) is a desktop tier. It is never selected automatically on a phone.
 - Within that cap the contract's walk applies to `availMem` and free storage. A busy phone moves down a tier, or gets
   no local model below the Tier 1 floor (3.5 GiB free RAM, 3.5 GiB free storage). Free memory changes all the time,
-  so probe again before each summary.
+  so probe again before each summary. The disk minimum applies only to models that still need installation.
+  Settings and the runtime check installed files against the phone cap and available RAM.
 
 `TierSelection.Local.launch()` gives the llama.cpp settings: `-c <ctx>`, `-ctk q8_0 -ctv q8_0` (left out for `f16`),
 `-fa on`, and explicit reasoning control. Thinking budget 0 means `--reasoning off --reasoning-budget 0` and
@@ -116,3 +129,11 @@ name. It never uses an English placeholder.
 files or sleeps. They compare the prompts, verifier, sanitizer, sketch, compressor and tier choices with outputs
 of the reference harness, saved in `core/src/test/resources/llm/harness-parity.json`. `LocalLlmTierProbeTest`
 (`:app`, Robolectric) covers the phone probe.
+
+### Native smoke test
+
+Run `scripts/device-smoke.sh --class io.codemyriad.cassini.LlamaSessionDeviceTest` on an x86_64 emulator
+or arm64 device. The CI smoke suite also runs this test. It builds a one-layer GGUF in temporary
+storage, loads the JNI library with a 16K context and q8_0 KV, tokenizes a prompt and checks the exact
+completion. It checks stop before another completion or load, then releases the session.
+It does not validate Gemma quality, the phone memory budget or cancellation during a live Gemma decode.

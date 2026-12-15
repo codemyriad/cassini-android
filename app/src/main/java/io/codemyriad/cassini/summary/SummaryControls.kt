@@ -37,7 +37,9 @@ import java.io.IOException
 @Composable
 internal fun SummarySection(id: String, settings: () -> Unit) {
     val context = LocalContext.current
-    val summaries = (context.applicationContext as CassiniApplication).graph.summaries
+    val graph = (context.applicationContext as CassiniApplication).graph
+    if (!graph.config.summaryPreview) return
+    val summaries = graph.summaries
     val statuses by summaries.status.collectAsStateWithLifecycle()
     var open by rememberSaveable(id) { mutableStateOf(false) }
     val title = stringResource(R.string.ui_summary_heading)
@@ -65,11 +67,13 @@ internal fun SummarySection(id: String, settings: () -> Unit) {
     }
 }
 
-private fun ModelFiles.problem(): SummaryStatus? = when {
+internal fun ModelFiles.problem(): SummaryStatus? = when {
     eligible == null -> null
-    eligible.isEmpty() -> SummaryStatus.LIMITED
-    installed.none { it in eligible } -> SummaryStatus.MISSING
-    else -> null
+    installed.any { it in eligible } -> null
+    installed.isNotEmpty() -> SummaryStatus.LIMITED
+    eligible.isNotEmpty() -> SummaryStatus.MISSING
+    diskLimited.isNotEmpty() -> SummaryStatus.DISK
+    else -> SummaryStatus.LIMITED
 }
 
 @Composable
@@ -109,7 +113,10 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
         TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
     } else if (files.operation == null && files.eligible != null) {
         val eligible = model.id in files.eligible
-        if (!eligible) Text(stringResource(R.string.ui_summary_limited))
+        if (!eligible) {
+            val reason = if (model.id in files.diskLimited) R.string.ui_summary_disk else R.string.ui_summary_limited
+            Text(stringResource(reason))
+        }
         if (model.id !in files.installed && eligible) {
             if (artifact.download != null) {
                 TextButton(stringResource(R.string.ui_action_download), { models.install(model) })

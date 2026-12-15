@@ -205,7 +205,9 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
 
     init {
         scope.launch { watchVoices() }
-        scope.launch { guarded("retry summaries") { graph.retryPendingSummaries() } }
+        if (graph.config.summaryPreview) {
+            scope.launch { guarded("retry summaries") { graph.retryPendingSummaries() } }
+        }
         scope.launch { parts.visibility.visible.collect { visible -> if (visible) onAppStarted() } }
         scope.launch { announceInterrupted() }
     }
@@ -488,7 +490,6 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
                 val idle = active == null && synchronized(workLock) { drainJob == null }
                 val allowed = queued != null && graph.transcriptionConsented(queued.job.noteId) && settings.queueHold.first() == null
                 if (queued != null && idle && allowed) parts.starter.start()
-                graph.summaries.resumePending()
             }
         }
     }

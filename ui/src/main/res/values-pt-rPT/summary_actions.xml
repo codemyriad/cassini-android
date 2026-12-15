@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from cassini-ux 2ecd890454a1fdaa986607f90594e3a92ecc36af; do not edit. -->
+<resources>
+    <string name="ui_summary_heading">Resumo</string>
+    <string name="ui_summary_generate">Resumir</string>
+    <string name="ui_summary_regenerate">Voltar a gerar</string>
+    <string name="ui_summary_generating">A resumir…</string>
+    <string name="ui_summary_limited">Não há memória disponível suficiente para resumir esta reunião.</string>
+    <string name="ui_summary_disk">Não há espaço de armazenamento suficiente para transferir o modelo de resumos.</string>
+</resources>

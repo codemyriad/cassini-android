@@ -201,6 +201,8 @@ class AppGraph(context: Context, val config: Config) {
         val cohereStore: ((AppGraph) -> CohereNanoStore)? = null,
         val modelCheck: ModelCheck = ModelCheck(),
         val embeddingRuntime: () -> EmbeddingRuntime = { EmbeddingNative },
+        val summaryPreview: Boolean = BuildConfig.SUMMARY_PREVIEW,
+        val summaryDelay: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
         val passageIndexing: Boolean = false,
         val passageEmbedders: PassageEmbedders? = null,
     )
@@ -756,7 +758,7 @@ class AppGraph(context: Context, val config: Config) {
         val adopted = rebuild?.adopted.orEmpty() + reconcile?.adopted.orEmpty()
         bestEffort(STEP_SUMMARIES, failed) {
             // Startup already owns the catalogue. The visible coordinator resumes pending work after ready.
-            if (adopted.isNotEmpty() && summaries.runtime.installed()) {
+            if (config.summaryPreview && adopted.isNotEmpty() && summaries.runtime.installed()) {
                 adopted.forEach { catalogue.database.summaries().enqueue(it) }
             }
         }

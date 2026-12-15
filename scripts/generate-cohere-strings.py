@@ -19,6 +19,14 @@ LABELS = {
     'model_cohere_nano_short': ('models.cohereNano.description.short', ()),
     'model_cohere_nano_tradeoff': ('models.cohereNano.tradeoffNote', ()),
 }
+SUMMARY_LABELS = {
+    'summary_heading': ('summary.title', ()),
+    'summary_generate': ('summary.summarize', ()),
+    'summary_regenerate': ('summary.regenerate', ()),
+    'summary_generating': ('summary.generating', ()),
+    'summary_limited': ('summary.insufficientRam', ()),
+    'summary_disk': ('summary.insufficientDisk', ()),
+}
 SEMANTIC_LABELS = {
     'semantic_name': ('models.semanticSearch.name', ()),
     'semantic_description': ('models.semanticSearch.description.short', ()),
@@ -86,7 +94,8 @@ def main():
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     semantic = generated(ROOT, 'semantic/strings.json', SEMANTIC_LABELS, 'semantic_search.xml')
-    for path, source in (*generated(ROOT), *semantic):
+    summary = generated(ROOT, 'strings/strings.json', SUMMARY_LABELS, 'summary_actions.xml')
+    for path, source in (*generated(ROOT), *semantic, *summary):
         if args.check:
             if not path.exists() or path.read_text() != source:
                 raise SystemExit(f'Stale shared resources: {path.relative_to(ROOT)}')

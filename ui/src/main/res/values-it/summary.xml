@@ -1,9 +1,5 @@
 <resources>
-    <string name="ui_summary_heading">Riepilogo</string>
-    <string name="ui_summary_generate">Riassumi</string>
-    <string name="ui_summary_regenerate">Rigenera</string>
     <string name="ui_summary_copy">Copia</string>
-    <string name="ui_summary_limited">Memoria o spazio insufficiente. Libera spazio o chiudi altre app e riprova.</string>
     <string name="ui_summary_missing">Installa un modello per i riepiloghi in Impostazioni, nella sezione Trascrizione.</string>
     <string name="ui_summary_failed">Impossibile creare un riepilogo verificato. Riprova.</string>
     <string name="ui_summary_timeout">Tempo scaduto per il download. Riprova.</string>

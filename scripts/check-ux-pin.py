@@ -16,6 +16,7 @@ VENDOR = Path('third_party/cassini-ux')
 # d112/strings.json (D-1168) carries the D112 Background voices and speaker row copy (cassini-ux D-1171).
 # cohere/strings.json (D-1341) carries the draft Cohere Transcribe 2 Nano model row copy (cassini-ux D-1287, D-1338).
 OWN_COMMIT = {
+    'strings/strings.json',  # D123 local summaries (D-1491)
     'd112/strings.json',
     'cohere/strings.json',
     'semantic/strings.json',

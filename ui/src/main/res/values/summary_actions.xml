@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from cassini-ux 2ecd890454a1fdaa986607f90594e3a92ecc36af; do not edit. -->
+<resources>
+    <string name="ui_summary_heading">Summary</string>
+    <string name="ui_summary_generate">Summarize</string>
+    <string name="ui_summary_regenerate">Regenerate</string>
+    <string name="ui_summary_generating">Summarizing…</string>
+    <string name="ui_summary_limited">Not enough free memory to summarize this meeting.</string>
+    <string name="ui_summary_disk">Not enough storage space to download the summary model.</string>
+</resources>
