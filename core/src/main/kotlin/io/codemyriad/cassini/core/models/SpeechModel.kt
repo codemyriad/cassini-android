@@ -1,6 +1,12 @@
 package io.codemyriad.cassini.core.models
 
 /**
+ * The word grouping of the patched transcribe.cpp (`scripts/transcribe-mixed-script.patch`, D-1483): Han and kana
+ * pieces of an automatic-language run are timed one by one. A new grouping needs a new value.
+ */
+private const val COHERE_ALIGNMENT = "align=mixed-script-1"
+
+/**
  * Saved user choice and immutable job identity. Unknown job identities must never select another engine.
  * [COHERE_NANO] (D-1341) is optional: only an explicit choice selects it, and only while it is installed.
  */
@@ -15,7 +21,7 @@ enum class SpeechModel(val setting: String, val identity: String) {
     COHERE_NANO(
         "cohere-nano",
         "cohere-nano:transcribe=${ModelCatalog.TRANSCRIBE_CPP_REVISION};weights=${ModelCatalog.COHERE_NANO_REVISION};" +
-            "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;decoder=1",
+            "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;decoder=1;$COHERE_ALIGNMENT",
     ),
     ;
 
@@ -53,14 +59,27 @@ enum class SpeechModel(val setting: String, val identity: String) {
                 "vad=1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3;decoder=1;gate=1",
         )
 
+        /**
+         * Cohere identities of earlier builds: the same weights on the unpatched transcribe.cpp, which timed a Mandarin
+         * passage of an automatic-language run as one word (D-1483). A job queued under one still runs on
+         * [COHERE_NANO]; its saved progress and cached raw results name the old runtime, so they no longer match.
+         */
+        val RETIRED_COHERE_NANO: Set<String> = setOf(
+            "cohere-nano:transcribe=${ModelCatalog.TRANSCRIBE_CPP_REVISION};weights=${ModelCatalog.COHERE_NANO_REVISION};" +
+                "vad=f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31;decoder=1",
+        )
+
         fun identity(value: String): SpeechModel = requireNotNull(identityOrNull(value)) {
             "Unsupported persisted recognizer identity"
         }
 
-        fun identityOrNull(value: String): SpeechModel? =
-            entries.firstOrNull { it.identity == value } ?: INCLUDED.takeIf { value in RETIRED_INCLUDED }
+        fun identityOrNull(value: String): SpeechModel? = entries.firstOrNull { it.identity == value } ?: when (value) {
+            in RETIRED_INCLUDED -> INCLUDED
+            in RETIRED_COHERE_NANO -> COHERE_NANO
+            else -> null
+        }
 
-        /** This build's identity for a persisted [value]: a retired Included pin becomes [INCLUDED]'s. */
-        fun current(value: String): String = if (value in RETIRED_INCLUDED) INCLUDED.identity else value
+        /** This build's identity for a persisted [value]: a retired pin becomes its model's current identity. */
+        fun current(value: String): String = identityOrNull(value)?.identity ?: value
     }
 }

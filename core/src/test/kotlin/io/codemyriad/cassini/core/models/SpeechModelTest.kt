@@ -58,4 +58,15 @@ class SpeechModelTest {
         assertEquals("unknown-model", SpeechModel.current("unknown-model"))
         assertNull(SpeechModel.identityOrNull("unknown-model"))
     }
+
+    @Test fun aCohereJobQueuedUnderTheUnpatchedRuntimeRunsOnCohereWithThisBuildsIdentity() {
+        // D-1483: the patched word grouping changes raw results, so neither saved progress nor cached raw runs of the
+        // unpatched runtime may match the current identity, while the queued job itself keeps its engine.
+        val retired = SpeechModel.RETIRED_COHERE_NANO.single()
+        assertTrue("align=mixed-script-1" in SpeechModel.COHERE_NANO.identity)
+        assertTrue(retired != SpeechModel.COHERE_NANO.identity && "align=" !in retired)
+        assertEquals(SpeechModel.COHERE_NANO, SpeechModel.identity(retired))
+        assertEquals(SpeechModel.COHERE_NANO.identity, SpeechModel.current(retired))
+        assertEquals(SpeechModel.COHERE_NANO.identity, SpeechModel.current(SpeechModel.COHERE_NANO.identity))
+    }
 }

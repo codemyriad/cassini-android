@@ -38,21 +38,72 @@ data class TurnMatches(val ranges: ImmutableList<IntRange>, val current: Int? = 
 }
 
 /**
- * The text of a paragraph: the words joined by single spaces. [TurnMatches] ranges index into this string, so
- * transcript search must match against it.
+ * The text of a paragraph: the words joined by [wordSeparator], a single space except inside Chinese or Japanese
+ * text. [TurnMatches] ranges index into this string, so transcript search must match against it.
  */
-fun turnText(words: List<WordUi>): String = words.joinToString(" ") { it.prefix + it.text + it.suffix }
+fun turnText(words: List<WordUi>): String = buildString {
+    words.forEachIndexed { index, word ->
+        if (index > 0) append(wordSeparator(words[index - 1], word))
+        append(word.prefix).append(word.text).append(word.suffix)
+    }
+}
 
 /** The start offset of each word in [turnText]. */
 internal fun wordStarts(words: List<WordUi>): IntArray {
     val starts = IntArray(words.size)
     var offset = 0
     words.forEachIndexed { index, word ->
+        if (index > 0) offset += wordSeparator(words[index - 1], word).length
         starts[index] = offset + word.prefix.length
-        offset += word.prefix.length + word.text.length + word.suffix.length + 1
+        offset += word.prefix.length + word.text.length + word.suffix.length
     }
     return starts
 }
+
+/**
+ * What [turnText] puts between [previous] and [next]: nothing when the last letter of [previous] and the first letter
+ * of [next] are both Han, Hiragana or Katakana, else one space (D-1483). Chinese and Japanese are written without
+ * spaces, and a mixed-language transcript times each of their characters or short pieces as its own word, so a space
+ * there would split the sentence. Punctuation between the letters is kept as stored ("刚刚,呃"); a Latin word, a
+ * number and an interjection's parentheses keep their spaces.
+ */
+internal fun wordSeparator(previous: WordUi, next: WordUi): String {
+    if (previous.suffix.isNotEmpty() || next.prefix.isNotEmpty()) return " "
+    val last = previous.text.lastLetter()?.takeIf { it.unspaced() }
+    val first = next.text.firstLetter()?.takeIf { it.unspaced() }
+    return if (last != null && first != null) "" else " "
+}
+
+private fun String.lastLetter(): Int? {
+    var index = length
+    while (index > 0) {
+        val point = codePointBefore(index)
+        if (Character.isLetterOrDigit(point)) return point
+        index -= Character.charCount(point)
+    }
+    return null
+}
+
+private fun String.firstLetter(): Int? {
+    var index = 0
+    while (index < length) {
+        val point = codePointAt(index)
+        if (Character.isLetterOrDigit(point)) return point
+        index += Character.charCount(point)
+    }
+    return null
+}
+
+/**
+ * Whether [this] code point belongs to a script written without spaces between words: Han, Hiragana, Katakana, and
+ * the Katakana-Hiragana prolonged sound mark, whose script is Common.
+ */
+private fun Int.unspaced(): Boolean = this == PROLONGED_SOUND_MARK || when (Character.UnicodeScript.of(this)) {
+    Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA -> true
+    else -> false
+}
+
+private const val PROLONGED_SOUND_MARK = 0x30FC
 
 /**
  * A speaker's label as the transcript shows it (ui.md section 7). The file is the truth (D47): a stored label is shown
