@@ -78,7 +78,7 @@ class LicenseTexts(private val read: (String) -> String, private val list: (Stri
      * with its URL on the model host, part by part.
      */
     private fun downloads(): List<String> = listOf(ModelCatalog.DIST_MANIFEST_URL) +
-        (ModelPart.entries.flatMap { part -> part.models } + listOf(ModelCatalog.COHERE_NANO, ModelCatalog.SEMANTIC_SEARCH)).map { model ->
+        (ModelPart.entries.flatMap { part -> part.models } + OPTIONAL_MODELS).map { model ->
             val files = model.artifacts.mapNotNull { it.download }.map { "${it.name}\n${it.url}" }
             (listOf("${model.id} ${model.sourceSha256}") + files).joinToString("\n")
         }
@@ -95,6 +95,10 @@ class LicenseTexts(private val read: (String) -> String, private val list: (Stri
 
         /** The model host's notices first, then the licence the diarizer asks to keep with it. */
         private val MODEL_DIRECTORIES = listOf("dist.gocassini.com", "nemotron-3-diarization")
+
+        /** Each has its own Download button in Settings. */
+        private val OPTIONAL_MODELS =
+            listOf(ModelCatalog.COHERE_NANO, ModelCatalog.SEMANTIC_SEARCH, ModelCatalog.TITLE_REFINEMENT)
         private const val FONTS = "fonts"
         private const val MODELS_HEADING = "## Downloaded models"
         private const val NETWORK_HEADING = "## Network"

@@ -77,19 +77,60 @@ internal fun ModelFiles.problem(): SummaryStatus? = when {
 }
 
 @Composable
-internal fun SummarySettings(models: SummaryModels) {
+internal fun SummarySettings(models: SummaryModels, preview: Boolean) {
     val files by models.state.collectAsStateWithLifecycle()
     LaunchedEffect(models) { models.refresh() }
     Column(Modifier.padding(20.dp)) {
-        Text(stringResource(R.string.ui_summary_heading))
-        Text(stringResource(R.string.ui_summary_automatic))
+        Text(stringResource(if (preview) R.string.ui_summary_heading else R.string.ui_title_label))
+        Text(stringResource(if (preview) R.string.ui_summary_automatic else R.string.ui_title_model_description))
         files.error?.let { Text(stringResource(it)) }
-        phoneModels.forEach { model -> ModelRow(model, files, models) }
+        models.offered(files).forEach { model -> ModelRow(model, files, models) }
     }
 }
 
 @Composable
 private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels) {
+    val context = LocalContext.current
+    val artifact = model.artifacts.single()
+    val name = if (model == titleModel) TITLE_MODEL_NAME else artifact.name
+    val installedSize = Formatter.formatFileSize(context, artifact.size)
+    val size = artifact.download?.let {
+        stringResource(R.string.ui_title_model_size, Formatter.formatFileSize(context, it.size), installedSize)
+    } ?: installedSize
+    Row(Modifier.padding(top = 16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(name)
+            Text(size)
+            if (model.id in files.installed) Text(stringResource(R.string.ui_settings_model_ready))
+        }
+        if (files.operation == null && model.id in files.partial) {
+            SummaryModelOptions(name, installedSize) { models.remove(model) }
+        }
+    }
+    if (files.operation == model.id) {
+        LinearProgressIndicator(progress = { files.percent / 100f })
+        TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
+    } else if (files.operation == null && files.eligible != null) {
+        if (model.id !in files.eligible) {
+            Text(stringResource(limit(model, files)))
+        } else if (model.id !in files.installed) {
+            InstallAction(model, models)
+        }
+    }
+}
+
+private fun limit(model: ModelDescriptor, files: ModelFiles): Int {
+    val disk = model.id in files.diskLimited
+    return if (model == titleModel) {
+        if (disk) R.string.ui_title_model_disk else R.string.ui_title_model_limited
+    } else {
+        if (disk) R.string.ui_summary_disk else R.string.ui_summary_limited
+    }
+}
+
+/** Download a published model, or import the exact file of one that has no published download. */
+@Composable
+private fun InstallAction(model: ModelDescriptor, models: SummaryModels) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -97,33 +138,13 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
             models.install(model) { resolver.openInputStream(uri) ?: throw IOException("open") }
         }
     }
-    val artifact = model.artifacts.single()
-    Row(Modifier.padding(top = 16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(artifact.name)
-            Text(Formatter.formatFileSize(context, artifact.size))
-            if (model.id in files.installed) Text(stringResource(R.string.ui_settings_model_ready))
-        }
-        if (files.operation == null && model.id in files.partial) {
-            SummaryModelOptions(artifact.name, artifact.size) { models.remove(model) }
-        }
-    }
-    if (files.operation == model.id) {
-        LinearProgressIndicator(progress = { files.percent / 100f })
-        TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
-    } else if (files.operation == null && files.eligible != null) {
-        val eligible = model.id in files.eligible
-        if (!eligible) {
-            val reason = if (model.id in files.diskLimited) R.string.ui_summary_disk else R.string.ui_summary_limited
-            Text(stringResource(reason))
-        }
-        if (model.id !in files.installed && eligible) {
-            if (artifact.download != null) {
-                TextButton(stringResource(R.string.ui_action_download), { models.install(model) })
-            } else {
-                Text(stringResource(R.string.ui_summary_import))
-            }
-            TextButton(stringResource(R.string.ui_action_import), { picker.launch(arrayOf("*/*")) })
-        }
+    if (model.artifacts.single().download != null) {
+        TextButton(stringResource(R.string.ui_action_download), { models.install(model) })
+    } else {
+        Text(stringResource(R.string.ui_summary_import))
+        TextButton(stringResource(R.string.ui_action_import), { picker.launch(arrayOf("*/*")) })
     }
 }
+
+/** A product name, the same in every language. */
+private const val TITLE_MODEL_NAME = "Qwen3.5 0.8B"

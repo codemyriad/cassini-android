@@ -204,6 +204,24 @@ object ModelCatalog {
         ),
     )
 
+    /**
+     * Qwen3.5 0.8B Q4_K_M (D-1530, D-1535): text only, no vision projector, for local title refinement alone. Optional:
+     * it is in no [ModelPart] and not in [consented], so only its own Download button in Settings fetches it.
+     */
+    val TITLE_REFINEMENT = ModelDescriptor(
+        "qwen3.5-0.8b-q4_k_m",
+        "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+        listOf(
+            dist(
+                "qwen3.5-0.8b-q4_k_m.gguf",
+                532517120,
+                "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+                519806807,
+                "9f4064917fca2efcf8741db875a9c0ff0920264200dbd8dbd27e3ff63df79a28",
+            ),
+        ),
+    )
+
     val cohereNanoModel = dist(
         COHERE_NANO_FILE,
         334728224,

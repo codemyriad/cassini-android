@@ -7,6 +7,7 @@ import io.codemyriad.cassini.core.llm.MeetingTitles
 import io.codemyriad.cassini.core.llm.SummaryHarness
 import io.codemyriad.cassini.core.llm.SummaryPrompt
 import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.llm.TitleRefinement
 import io.codemyriad.cassini.core.llm.TokenCounter
 import io.codemyriad.cassini.data.db.NoteSummary
 import io.codemyriad.cassini.data.db.SummaryDao
@@ -21,7 +22,15 @@ internal class SummaryPipeline(
     private val clock: () -> Long,
     private val checkpoint: () -> Unit,
 ) {
-    fun prepare(id: String): SummaryInput? = dao.input(id, label)
+    fun prepare(id: String, titleOnly: Boolean = false): SummaryInput? =
+        dao.input(id, label)?.takeUnless { titleOnly && it.userTitle }
+
+    fun refineDraft(id: String, input: SummaryInput, tier: TierSelection.Local, backend: LlmBackend) {
+        if (input.userTitle) return
+        val title = TitleRefinement.refine(backend, input.text, tier.ctxSize) ?: return
+        checkpoint()
+        dao.publish(NoteSummary(id, digest = input.digest), title, label, clock())
+    }
 
     fun run(id: String, input: SummaryInput, tier: TierSelection.Local, weights: String, backend: LlmBackend) {
         val record = NoteSummary(

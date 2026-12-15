@@ -6,8 +6,10 @@ import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.llm.LocalLlmTiers
 import io.codemyriad.cassini.core.llm.PhoneTierPolicy
 import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.llm.TitleRefinement
 import io.codemyriad.cassini.core.models.Artifact
 import io.codemyriad.cassini.core.models.ArtifactFetcher
+import io.codemyriad.cassini.core.models.ModelCatalog
 import io.codemyriad.cassini.core.models.ModelDescriptor
 import io.codemyriad.cassini.models.PhoneMemory
 import io.codemyriad.cassini.ui.R
@@ -43,6 +45,13 @@ internal val phoneModels = listOf(
     ),
 )
 
+/** D-1535: names meetings in normal builds. Never summarizes. */
+internal val titleModel = ModelCatalog.TITLE_REFINEMENT
+
+internal val localModels = phoneModels + titleModel
+
+private val summaryIds = phoneModels.map { it.id }.toSet()
+
 private fun gguf(id: String, name: String, bytes: Long, hash: String) =
     ModelDescriptor(id, hash, listOf(Artifact(name, bytes, hash)))
 
@@ -56,9 +65,17 @@ internal data class ModelFiles(
     val diskLimited: Set<String> = emptySet(),
 )
 
-internal class PhoneTiers(catalog: LocalLlmTiers, memory: PhoneMemory, val installed: Set<String>) {
+internal class PhoneTiers(
+    catalog: LocalLlmTiers,
+    memory: PhoneMemory,
+    val installed: Set<String>,
+    titlesOnly: Boolean = false,
+) {
     private val cap = PhoneTierPolicy.maxRank(catalog, memory.totalRamGib)
-    private val supported = catalog.tiers.filter { tier -> tier.rank <= cap && phoneModels.any { it.id == tier.model.id } }
+    private val summaryTiers = catalog.tiers.filter { it.rank <= cap && it.model.id in summaryIds }
+
+    // Titles prefer the small model, but reuse an installed summary model rather than ask for a second download.
+    private val supported = if (titlesOnly) listOf(TitleRefinement.TIER) + summaryTiers else summaryTiers
     val hasSupportedModel = supported.any { it.model.id in installed }
 
     // The disk floor reserves space for installation only. Available RAM matters on every run.
@@ -68,7 +85,7 @@ internal class PhoneTiers(catalog: LocalLlmTiers, memory: PhoneMemory, val insta
     }.map { it.model.id }.toSet()
     val eligible = fitsRam.map { it.model.id }.toSet() - diskLimited
 
-    // The catalog is in descending rank order. Phones use the base KV setting even on tablets.
+    // The title model first, then the catalog in descending rank order. Phones use the base KV setting even on tablets.
     fun select() = fitsRam.firstOrNull { it.model.id in installed }?.let {
         TierSelection.Local(it, it.model.id, it.model.kvCache, gpuBacked = false)
     }
@@ -78,6 +95,15 @@ internal class SummaryModels(private val graph: AppGraph) {
     private val root = graph.paths.modelRoot
     private val catalog by lazy { LocalLlmTiers.bundled() }
     internal var probe: suspend () -> PhoneMemory = graph.localLlmTier::probe
+    private val titlesOnly = !graph.config.summaryPreview
+
+    /** What this build can run: a summary never uses the title model. */
+    val usable = if (titlesOnly) localModels else phoneModels
+
+    /** The rows of Settings. A normal build offers the title model, and lists a summary model only to remove its files. */
+    fun offered(files: ModelFiles) =
+        if (titlesOnly) listOf(titleModel) + phoneModels.filter { it.id in files.partial } else phoneModels
+
     val lock = Mutex()
     private val inspection = Mutex()
     private val files = MutableStateFlow(ModelFiles())
@@ -91,15 +117,15 @@ internal class SummaryModels(private val graph: AppGraph) {
     }
 
     suspend fun tiers(): PhoneTiers {
-        val installed = phoneModels.filter { it.ready(root) }.map { it.id }.toSet()
-        return PhoneTiers(catalog, probe(), installed)
+        val installed = localModels.filter { it.ready(root) }.map { it.id }.toSet()
+        return PhoneTiers(catalog, probe(), installed, titlesOnly)
     }
 
     private suspend fun inspect(error: Int? = null) {
         val tiers = tiers()
         files.value = ModelFiles(
             installed = tiers.installed,
-            partial = phoneModels.filter { it.directory(root).exists() }.map { it.id }.toSet(),
+            partial = localModels.filter { it.directory(root).exists() }.map { it.id }.toSet(),
             eligible = tiers.eligible,
             diskLimited = tiers.diskLimited,
             error = error,

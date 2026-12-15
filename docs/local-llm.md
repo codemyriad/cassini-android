@@ -7,9 +7,28 @@ in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.p
 `9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
 The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
 
-## Debug preview only
+## Title model in normal builds
 
-Summary UI, model import, generation and automatic titles are off by default. Release builds keep them off.
+Every build offers one optional download in Settings › Transcription: `qwen3.5-0.8b-q4_k_m` (D-1535), pinned as
+`ModelCatalog.TITLE_REFINEMENT`. It is in no `ModelPart`, so no consent, plan or transcription ever fetches it. Only
+its own Download button does, through the verified and resumable `ModelRepository` install that Semantic search uses
+(D119.1). The row shows the download size (520 MB) and the installed size (533 MB), and Remove deletes the files.
+
+After a transcription, `TitleRefinement` (`:core`) sends one `title-v2-hybrid` request with the opening and closing of
+the transcript. There is no summary, no projector (`mmproj`) and no thinking. A candidate passes only if it meets the
+title rules and each of its specific words and numbers occurs in the transcript (an inflection of a word also counts).
+If no candidate passes, the note keeps its title. Titles that a user set, imported or restored never reach the model.
+
+`TitleRefinement.TIER` holds the floors: 1.5 GiB of available RAM before the download and again before each run, and
+free space for the installed file, the compressed file and the download slack before the download. The real weights
+peaked at about 0.9 GiB of resident memory (4096-token context, q8_0 KV) through `libcassini_llama` on x86_64. The
+shared catalog does not list the model, so it is never selected for a summary. A Gemma model that is already installed
+is reused for titles if the title model is not installed. The scheduling, cancellation and crash rules of "Meeting and
+storage" below apply to titles too.
+
+## Summaries: debug preview only
+
+Summary UI, summary model import and summary generation are off by default. Release builds keep them off.
 For development on a scratch library, build with `./gradlew -PsummaryPreview=true :app:assembleDebug`.
 Do not enable this by default until the shared layouts and remaining copy are approved, the dist weights
 are pinned in MODELS.md, and portable title ownership survives a round trip.

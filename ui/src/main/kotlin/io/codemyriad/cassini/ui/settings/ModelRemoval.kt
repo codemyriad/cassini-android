@@ -82,21 +82,24 @@ internal fun RemoveModelDialog(row: ModelRowUi, onEvent: (SettingsEvent) -> Unit
 fun removeModelSpec(row: ModelRowUi): ConfirmSpec = removeModelSpec(modelName(row.part), row.bytes)
 
 @Composable
-internal fun removeModelSpec(name: String, bytes: Long): ConfirmSpec = ConfirmSpec(
+internal fun removeModelSpec(name: String, bytes: Long): ConfirmSpec = removeModelSpec(name, Sizes.megabytes(bytes))
+
+@Composable
+private fun removeModelSpec(name: String, size: String): ConfirmSpec = ConfirmSpec(
     title = stringResource(R.string.ui_models_remove_title, name),
-    body = stringResource(R.string.ui_models_remove_body, Sizes.megabytes(bytes)),
+    body = stringResource(R.string.ui_models_remove_body, size),
     confirm = stringResource(R.string.ui_models_remove_primary),
     destructive = true,
 )
 
-/** Same two-step removal for locally imported and downloaded summary weights. */
+/** Same two-step removal for locally imported and downloaded summary or title weights. [size] is the row's own text. */
 @Composable
-fun SummaryModelOptions(name: String, bytes: Long, remove: () -> Unit) {
+fun SummaryModelOptions(name: String, size: String, remove: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     ModelOptions(name, { confirming = true })
     if (confirming) {
         ConfirmDialog(
-            spec = removeModelSpec(name, bytes),
+            spec = removeModelSpec(name, size),
             onConfirm = {
                 confirming = false
                 remove()
