@@ -32,6 +32,7 @@ data class NoteSummary(
     val model: String? = null,
     val weights: String? = null,
     val prompt: String? = null,
+    @ColumnInfo(defaultValue = "0") val pending: Boolean = false,
 )
 
 data class SummaryInput(val text: String, val digest: String, val userTitle: Boolean)
@@ -42,8 +43,23 @@ data class SummaryVersion(val signature: String?, val variant: String?, val dige
 
 private const val LIVE = " FROM notes n WHERE n.id = :id AND n.trashed_at IS NULL AND n.document_state = 'OK'"
 
+@Suppress("TooManyFunctions") // Room queries and their transactional wrappers.
 @Dao
 abstract class SummaryDao {
+    @Transaction
+    open fun enqueue(id: String): Boolean {
+        val old = saved(id) ?: NoteSummary(id)
+        if (old.titleSource == "user") return false
+        save(old.copy(pending = true))
+        return true
+    }
+
+    @Query("SELECT note_id FROM note_summaries WHERE pending = 1")
+    abstract fun pending(): List<String>
+
+    @Query("UPDATE note_summaries SET pending = 0 WHERE note_id = :id AND pending = 1")
+    abstract fun finish(id: String)
+
     @Query("SELECT * FROM note_summaries WHERE note_id = :id")
     abstract fun saved(id: String): NoteSummary?
 
@@ -89,7 +105,7 @@ abstract class SummaryDao {
         val id = result.noteId
         val current = input(id, speaker)?.takeIf { it.digest == result.digest } ?: return false
         val old = saved(id) ?: NoteSummary(id)
-        val next = if (result.body == null) old else result.copy(titleSource = old.titleSource)
+        val next = if (result.body == null) old else result.copy(titleSource = old.titleSource, pending = old.pending)
         val clean = candidate?.let(NoteTitles::clean)?.takeUnless { current.userTitle }
         if (clean != null) {
             title(id, clean, now)

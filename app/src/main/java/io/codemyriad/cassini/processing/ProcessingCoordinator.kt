@@ -126,7 +126,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         val placeholderLabel: (Int) -> String,
         val sdkInt: Int = Build.VERSION.SDK_INT,
         val onPreemptPrecompute: () -> Unit = {},
-        val onTranscribed: (String) -> Unit = {},
+        val onTranscribed: suspend (String) -> Unit = {},
     )
 
     /**
@@ -195,7 +195,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
 
     /** True while any saved-audio transcription or model download owns foreground processing budget. */
     val hasForegroundWork: StateFlow<Boolean> = state
-        .map { it.running != null || it.queue.isNotEmpty() || it.downloading }
+        .map { it.running != null || it.downloading || (it.hold == null && it.queue.isNotEmpty()) }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
@@ -482,6 +482,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
                 val idle = active == null && synchronized(workLock) { drainJob == null }
                 val allowed = queued != null && graph.transcriptionConsented(queued.job.noteId) && settings.queueHold.first() == null
                 if (queued != null && idle && allowed) parts.starter.start()
+                graph.summaries.resumePending()
             }
         }
     }

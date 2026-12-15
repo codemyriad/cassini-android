@@ -34,6 +34,7 @@ class SummaryContentTest {
                     { copied = true },
                     { status.value = null },
                     { status.value = null },
+                    stale = body.value != null,
                 )
             }
         }
@@ -42,6 +43,7 @@ class SummaryContentTest {
         rule.onNodeWithText("Cancel").performClick()
         body.value = "Previous"
         rule.onNodeWithText("Regenerate").performClick()
+        rule.onNodeWithText("speaker labels have changed", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Previous").assertIsDisplayed()
         rule.onNodeWithText("Copy").performClick()
         assertTrue(copied)

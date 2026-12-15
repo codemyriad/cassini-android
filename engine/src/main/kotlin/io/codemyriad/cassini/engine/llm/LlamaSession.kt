@@ -6,11 +6,16 @@ import io.codemyriad.cassini.core.llm.LlmCompletion
 import io.codemyriad.cassini.core.llm.LlmRequest
 import org.json.JSONObject
 
+interface SummarySession : LlmBackend, AutoCloseable {
+    fun load(path: String, launch: LlamaLaunch)
+    fun stop()
+}
+
 /** Single owner, from load through both titles and summary. Only stop may race the owner. */
-class LlamaSession(private val model: String) : LlmBackend, AutoCloseable {
+class LlamaSession(private val model: String) : SummarySession {
     private var handle = LlamaNative.create()
 
-    fun load(path: String, launch: LlamaLaunch) {
+    override fun load(path: String, launch: LlamaLaunch) {
         // Both phone tiers disable thinking. Never silently run an unbounded thinking model.
         require(launch.thinkingBudget == 0)
         LlamaNative.load(handle, path.toByteArray(), launch.ctxSize, launch.kvCache.toByteArray(), launch.flashAttn)
@@ -30,7 +35,7 @@ class LlamaSession(private val model: String) : LlmBackend, AutoCloseable {
     }
 
     @Synchronized
-    fun stop() {
+    override fun stop() {
         if (handle != 0L) LlamaNative.stop(handle)
     }
 

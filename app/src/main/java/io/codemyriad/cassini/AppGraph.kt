@@ -219,7 +219,7 @@ class AppGraph(context: Context, val config: Config) {
         val thermal: ThermalMonitor? = null,
         val environment: ((JobEnvironment) -> JobEnvironment)? = null,
         val engines: ((SpeechModel, JobEngines, Boolean) -> JobEngines)? = null,
-        val onTranscribed: ((String) -> Unit)? = null,
+        val onTranscribed: (suspend (String) -> Unit)? = null,
         val onWhistleFinish: ((android.os.Bundle) -> Unit)? = null,
         val onWhistleSegment: ((android.os.Bundle, Boolean) -> Unit)? = null,
         val onPrecomputeCheckpointed: ((String, Long) -> Unit)? = null,
@@ -624,9 +624,11 @@ class AppGraph(context: Context, val config: Config) {
      * D119: keeps the passage index in step with the library while the process lives. Inference waits for
      * transcription, diarization, model downloads and recordings, memory pressure and serious heat.
      */
-    internal fun mayEmbed(): Boolean = !summaries.busy && maySummarize()
+    internal fun mayEmbed(): Boolean = !summaries.busy && !foregroundBusy.value && resourcesAvailable()
 
-    internal fun maySummarize(): Boolean = !models.inUse.value && !foregroundBusy.value && !thermalHolder.value.throttled.value &&
+    internal fun maySummarize(): Boolean = !processing.hasForegroundWork.value && resourcesAvailable()
+
+    private fun resourcesAvailable(): Boolean = !models.inUse.value && !thermalHolder.value.throttled.value &&
         !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
 
     internal suspend fun yieldEmbeddingSession() = withContext(dispatchers.io) { installedPassages.releaseSession() }
@@ -808,7 +810,7 @@ class AppGraph(context: Context, val config: Config) {
             battery = hooks.battery ?: BatterySource { elapsedMs -> BatteryReader.read(app, elapsedMs) },
             placeholderLabel = { number -> InstalledEngines.speakerLabel(app, number) },
             sdkInt = hooks.sdkInt,
-            onTranscribed = hooks.onTranscribed ?: { summaries.start(it, automatic = true) },
+            onTranscribed = hooks.onTranscribed ?: summaries::enqueue,
             onPreemptPrecompute = ::preemptRecordingPrecompute,
         )
         val coordinator = ProcessingCoordinator(this, parts)

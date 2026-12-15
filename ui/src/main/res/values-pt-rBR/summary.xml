@@ -9,4 +9,5 @@
     <string name="ui_summary_timeout">O tempo de download acabou. Tente novamente.</string>
     <string name="ui_summary_automatic">Instale um modelo para gerar resumos e títulos neste dispositivo após a transcrição. Seus títulos serão mantidos.</string>
     <string name="ui_summary_import">Download indisponível. Importe o arquivo GGUF exato indicado acima.</string>
+    <string name="ui_summary_stale">A transcrição ou os nomes dos falantes mudaram desde a criação deste resumo.</string>
 </resources>

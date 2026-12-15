@@ -200,6 +200,7 @@ class ProcessingCoordinatorTest {
         assertEquals("the held queue starts nothing", 1, created.size)
         val held = coordinator.state.first { it.hold == QueueHold.USER && it.running == null }
         assertEquals(listOf(b), held.queue.map { it.noteId })
+        withTimeout(TIMEOUT_MS) { coordinator.hasForegroundWork.first { !it } }
 
         coordinator.continueQueue()
         assertEquals(b, job(1).noteId)

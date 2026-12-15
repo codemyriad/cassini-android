@@ -43,6 +43,7 @@ abstract class CassiniDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE TABLE note_summaries (note_id TEXT NOT NULL PRIMARY KEY, titleSource TEXT NOT NULL, " +
                         "body TEXT, digest TEXT, model TEXT, weights TEXT, prompt TEXT, " +
+                        "pending INTEGER NOT NULL DEFAULT 0, " +
                         "FOREIGN KEY(note_id) REFERENCES notes(id) ON DELETE CASCADE)",
                 )
                 // Older builds never tracked who named a recording. Preserve all existing titles.

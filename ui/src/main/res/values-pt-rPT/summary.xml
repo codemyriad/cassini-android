@@ -9,4 +9,5 @@
     <string name="ui_summary_timeout">O tempo da transferência expirou. Tente novamente.</string>
     <string name="ui_summary_automatic">Instale um modelo para gerar resumos e títulos neste dispositivo após a transcrição. Os seus títulos serão mantidos.</string>
     <string name="ui_summary_import">Transferência indisponível. Importe o ficheiro GGUF exato indicado acima.</string>
+    <string name="ui_summary_stale">A transcrição ou os nomes dos oradores mudaram desde a criação deste resumo.</string>
 </resources>

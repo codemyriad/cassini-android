@@ -9,4 +9,5 @@
     <string name="ui_summary_timeout">Download timed out. Try again.</string>
     <string name="ui_summary_automatic">Install a model to generate summaries and titles on this device after transcription. Titles you set are kept.</string>
     <string name="ui_summary_import">Download unavailable. Import the exact GGUF file shown above.</string>
+    <string name="ui_summary_stale">The transcript or speaker labels have changed since this summary was generated.</string>
 </resources>

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "1ba1f60e827486816414e0377e5b2acc",
+    "identityHash": "a98b6ea14f49164b26c4e5e94908a751",
     "entities": [
       {
         "tableName": "notes",
@@ -914,7 +914,7 @@
       },
       {
         "tableName": "note_summaries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`note_id` TEXT NOT NULL, `titleSource` TEXT NOT NULL, `body` TEXT, `digest` TEXT, `model` TEXT, `weights` TEXT, `prompt` TEXT, PRIMARY KEY(`note_id`), FOREIGN KEY(`note_id`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`note_id` TEXT NOT NULL, `titleSource` TEXT NOT NULL, `body` TEXT, `digest` TEXT, `model` TEXT, `weights` TEXT, `prompt` TEXT, `pending` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`note_id`), FOREIGN KEY(`note_id`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "noteId",
@@ -952,6 +952,13 @@
             "fieldPath": "prompt",
             "columnName": "prompt",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pending",
+            "columnName": "pending",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -977,7 +984,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1ba1f60e827486816414e0377e5b2acc')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a98b6ea14f49164b26c4e5e94908a751')"
     ]
   }
 }

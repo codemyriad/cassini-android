@@ -9,4 +9,5 @@
     <string name="ui_summary_timeout">Se agotó el tiempo de descarga. Inténtalo de nuevo.</string>
     <string name="ui_summary_automatic">Instala un modelo para generar resúmenes y títulos en este dispositivo tras la transcripción. Se conservan tus títulos.</string>
     <string name="ui_summary_import">Descarga no disponible. Importa el archivo GGUF exacto indicado arriba.</string>
+    <string name="ui_summary_stale">La transcripción o los nombres de los hablantes han cambiado desde que se generó este resumen.</string>
 </resources>

@@ -37,12 +37,14 @@ fun SummaryDialog(
     copy: () -> Unit,
     settings: () -> Unit,
     close: () -> Unit,
+    stale: Boolean = false,
 ) {
     CassiniDialog(
         onDismissRequest = close,
         title = stringResource(R.string.ui_summary_heading),
         content = {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (stale) Text(stringResource(R.string.ui_summary_stale))
                 SummaryContent(body, status, generate, cancel, copy, settings)
             }
         },

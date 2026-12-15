@@ -43,16 +43,16 @@ internal fun SummarySection(id: String, settings: () -> Unit) {
     val title = stringResource(R.string.ui_summary_heading)
     SummaryEntry(statuses[id], { open = true }, { summaries.cancel(id) })
     if (open) {
-        val body by remember(id) { summaries.saved(id) }.collectAsStateWithLifecycle(null)
+        val saved by remember(id) { summaries.saved(id) }.collectAsStateWithLifecycle(null)
         val files by summaries.models.state.collectAsStateWithLifecycle()
         LaunchedEffect(id) { summaries.models.refresh() }
         SummaryDialog(
-            body,
+            saved?.body,
             statuses[id]?.takeUnless { it == SummaryStatus.MISSING } ?: files.problem(),
             { summaries.start(id) },
             { summaries.cancel(id) },
             {
-                val clip = ClipData.newPlainText(title, body)
+                val clip = ClipData.newPlainText(title, saved?.body)
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
             },
             {
@@ -60,6 +60,7 @@ internal fun SummarySection(id: String, settings: () -> Unit) {
                 settings()
             },
             { open = false },
+            stale = saved?.stale == true,
         )
     }
 }
