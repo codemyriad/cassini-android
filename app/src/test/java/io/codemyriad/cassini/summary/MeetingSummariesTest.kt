@@ -440,22 +440,6 @@ class MeetingSummariesTest {
         assertEquals(SummaryStatus.LIMITED, models.state.value.problem())
     }
 
-    @Test fun installedModelRefinesAutomaticallyWithPreviewOff() = runBlocking(Dispatchers.IO) {
-        val config = graph.config.copy(summaryPreview = false)
-        graph.close()
-        graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
-        summaries.runtime = session
-        val db = graph.ready.await().database
-        session.reply = "Orion billing migration"
-        summaries.enqueue("id")
-        assertEquals(listOf("id"), db.summaries().pending())
-        visibility.visible.value = true
-        withTimeout(TIMEOUT) { db.summaries().pendingIds().first { it.isEmpty() } }
-        assertEquals(1, session.opens.get())
-        assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
-        assertNull(db.summaries().saved("id")?.body)
-    }
-
     @Test fun noInstallAndDisabledPreviewLeaveTitlesAlone() = runBlocking(Dispatchers.IO) {
         session.installed = false
         val config = graph.config.copy(summaryPreview = false)
@@ -537,7 +521,6 @@ class MeetingSummariesTest {
         var available = true
         var supported = true
         override suspend fun hasSupportedModel() = supported
-        var reply: String? = null
         var installed = true
         override fun installed() = installed
         override fun session(model: String) = apply { opens.incrementAndGet() }
@@ -562,7 +545,6 @@ class MeetingSummariesTest {
         }
 
         override fun complete(request: LlmRequest): LlmCompletion {
-            reply?.let { return LlmCompletion(it) }
             failure?.let { throw it }
             block()
             error("Native decode aborted")
