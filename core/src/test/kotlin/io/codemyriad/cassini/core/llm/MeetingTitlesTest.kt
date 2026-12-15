@@ -348,10 +348,10 @@ class MeetingTitlesTest {
             "Weekly Sync",
             "",
             "   ",
-            "Anna Bob O'Neil",
+            "Anna Chiara",
             "Tier ".repeat(12).trim(),
             "2026-12-14",
-            "会議",
+            "会议纪要",
         )) {
             val backend = FakeBackend(
                 LlmCompletion("""{"candidates": $candidates, "best_title": "$badBest"}"""),
@@ -527,11 +527,14 @@ class MeetingTitlesTest {
         val wordRequest = wordBackend.requests.single()
         val totalWords = wordRequest.messages.sumOf { TextRules.splitWords(it.content).size }
         assertTrue(totalWords + wordRequest.maxTokens + SummaryPrompt.FRAMING_TOKENS <= 900)
-        assertTrue(wordRequest.messages[1].content.contains("Alice: Today we decide the Saturn Sync Engine cutover plan."))
+        val wordUser = wordRequest.messages[1].content
+        assertTrue(wordUser.contains("Alice: Today we decide the Saturn Sync Engine cutover plan."))
 
         // Tiny ctxSize throws ContextBudgetException without calling the backend.
         val tinyBackend = FakeBackend()
-        val error = runCatching { MeetingTitles.refine(tinyBackend, compiled, summary, ctxSize = 600) }.exceptionOrNull()
+        val error = runCatching {
+            MeetingTitles.refine(tinyBackend, compiled, summary, ctxSize = 600)
+        }.exceptionOrNull()
         assertTrue(error is ContextBudgetException)
         assertTrue(tinyBackend.requests.isEmpty())
     }
