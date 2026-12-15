@@ -75,6 +75,7 @@ class FakeRecorder(
     @Volatile var defaultFileTime: LocalDateTime? = null,
     /** Advertises `getz=1` in PONG and serves `+XREC:GETZ` / `+XREC:GETZ,STOP`. */
     @Volatile var getzSupported: Boolean = false,
+    @Volatile var renderingSupported: Boolean = false,
 ) : Closeable {
     val files: MutableMap<String, ByteArray> = Collections.synchronizedMap(LinkedHashMap())
     val fileTimes: MutableMap<String, LocalDateTime?> = Collections.synchronizedMap(LinkedHashMap())
@@ -189,6 +190,7 @@ class FakeRecorder(
             listTimestampsSupported,
             defaultFileTime,
             getzSupported,
+            renderingSupported,
         )
         next.lastSyncPending = lastSyncPending
         next.lastSyncEtaSeconds = lastSyncEtaSeconds
@@ -372,6 +374,7 @@ class FakeRecorder(
             if (liveRecordingSupported) append(",live=1")
             if (listTimestampsSupported) append(",lst=1")
             if (getzSupported) append(",getz=1")
+            if (renderingSupported) append(",cwr=1")
         }
         reply("+XREC:PONG,$firmware,v5,$flags")
     }
