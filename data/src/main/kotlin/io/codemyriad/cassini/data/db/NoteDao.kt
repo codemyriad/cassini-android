@@ -97,9 +97,12 @@ abstract class NoteDao {
      * of the same file cannot both be added. Returns the id of that live note, or null when [note] was inserted.
      */
     @Transaction
-    open suspend fun insertUnlessDuplicate(note: NoteEntity, body: String = ""): String? {
+    open suspend fun insertUnlessDuplicate(note: NoteEntity, protectTitle: Boolean): String? {
         val existing = note.sourceSha256?.let { liveWithSource(it) }
-        if (existing == null) insert(note, body)
+        if (existing == null) {
+            insert(note)
+            if (protectTitle) protectNewTitle(note.id)
+        }
         return existing
     }
 

@@ -617,7 +617,7 @@ class AppGraph(context: Context, val config: Config) {
             followRecorderSwitch()
         }
         appScope.launch {
-            thermalHolder.value.throttled.collect { hot -> if (hot) summaries.pressure() }
+            thermalHolder.value.throttled.collect { hot -> if (hot) summaries.interrupt() }
         }
         if (config.passageIndexing) appScope.launch { indexPassages() }
     }
@@ -630,8 +630,10 @@ class AppGraph(context: Context, val config: Config) {
 
     internal fun maySummarize(): Boolean = !processing.blocksSummaries.value && resourcesAvailable()
 
-    private fun resourcesAvailable(): Boolean = !models.inUse.value && !thermalHolder.value.throttled.value &&
-        !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
+    private fun resourcesAvailable(): Boolean = summaryIdle() && !lowMemory()
+
+    internal fun summaryIdle(): Boolean = !models.inUse.value && !thermalHolder.value.throttled.value &&
+        !isPhoneRecording() && recorderLivePrecompute.get() == null
 
     internal suspend fun yieldEmbeddingSession() = withContext(dispatchers.io) { installedPassages.releaseSession() }
 
@@ -842,7 +844,7 @@ class AppGraph(context: Context, val config: Config) {
             dispatcher = recorderThread.asCoroutineDispatcher(),
             ready = {
                 ready.await()
-                summaries.pressure()
+                summaries.interrupt()
                 summaries.yieldToSpeech()
             },
             notes = {

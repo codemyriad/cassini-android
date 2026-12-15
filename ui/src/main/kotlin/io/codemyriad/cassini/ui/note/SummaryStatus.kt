@@ -16,13 +16,13 @@ import io.codemyriad.cassini.ui.components.CassiniDialog
 import io.codemyriad.cassini.ui.components.TextButton
 import io.codemyriad.cassini.ui.theme.CassiniTheme
 
-enum class SummaryStatus { RUNNING, LIMITED, DISK, MISSING, FAILED }
+enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, FAILED }
 
 @Composable
 fun SummaryEntry(status: SummaryStatus?, open: () -> Unit, cancel: () -> Unit) {
     FlowRow {
         TextButton(stringResource(R.string.ui_summary_heading), open)
-        if (status == SummaryStatus.RUNNING) {
+        if (status == SummaryStatus.PREPARING || status == SummaryStatus.RUNNING) {
             TextButton(stringResource(R.string.ui_action_cancel), cancel)
         }
     }
@@ -63,8 +63,9 @@ private fun SummaryContent(
 ) {
     Column {
         when (status) {
-            SummaryStatus.RUNNING -> {
-                Text(stringResource(R.string.ui_summary_generating))
+            SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
+                val text = if (status == SummaryStatus.PREPARING) R.string.ui_stage_preparing else R.string.ui_summary_generating
+                Text(stringResource(text))
                 LinearProgressIndicator()
             }
             SummaryStatus.DISK -> Text(stringResource(R.string.ui_summary_disk))
@@ -75,7 +76,9 @@ private fun SummaryContent(
         }
         FlowRow {
             when (status) {
-                SummaryStatus.RUNNING -> TextButton(stringResource(R.string.ui_action_cancel), cancel)
+                SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
+                    TextButton(stringResource(R.string.ui_action_cancel), cancel)
+                }
                 SummaryStatus.MISSING -> TextButton(stringResource(R.string.ui_settings_title), settings)
                 else -> {
                     val action = if (body == null) R.string.ui_summary_generate else R.string.ui_summary_regenerate

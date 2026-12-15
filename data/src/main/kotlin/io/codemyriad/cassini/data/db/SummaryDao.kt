@@ -49,11 +49,9 @@ private const val LIVE = " FROM notes n WHERE n.id = :id AND n.trashed_at IS NUL
 @Dao
 abstract class SummaryDao {
     @Transaction
-    open fun enqueue(id: String): Boolean {
+    open fun enqueue(id: String) {
         val old = saved(id) ?: NoteSummary(id)
-        if (old.titleSource == "user") return false
         save(old.copy(pending = true))
-        return true
     }
 
     @Query("SELECT note_id FROM note_summaries WHERE pending = 1")
@@ -125,12 +123,17 @@ abstract class SummaryDao {
     }
 
     companion object {
+        // The compressor keeps whole turns containing questions or dates. Bound even unpunctuated speech.
+        private const val MAX_TURN_WORDS = 40
+
         internal fun render(words: List<SummaryWord>, speaker: (Int) -> String): String = buildString {
             var last: String? = null
+            var count = 0
             val labels = mutableMapOf<String, String>()
             for (word in words) {
                 if (word.text.isBlank()) continue
-                if (last != word.speaker) {
+                if (last != word.speaker || count >= MAX_TURN_WORDS) {
+                    count = 0
                     if (isNotEmpty()) appendLine()
                     val name = labels.getOrPut(word.speaker) {
                         word.number?.let(speaker) ?: word.label.ifBlank { speaker(labels.size + 1) }
@@ -139,7 +142,10 @@ abstract class SummaryDao {
                     append(':')
                     last = word.speaker
                 }
-                append(' ').append(word.text.trim())
+                val text = word.text.trim()
+                append(' ').append(text)
+                count++
+                if (text.last() in ".?!。？！") last = null
             }
         }
     }

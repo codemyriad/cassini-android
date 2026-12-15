@@ -151,9 +151,10 @@ class CatalogueRepository(
         } else {
             val plain = locks.withNoteLock(id, dispatchers.io) { plainRow(dir, clock()) } ?: return Added.NOTHING
             // A sealed output awaiting adopt carries the title the note had when the job sealed it.
-            val row = documents.sealedTitle(id)?.let { plain.copy(title = it) } ?: plain
+            val recovered = documents.sealedTitle(id)
             database.withTransaction {
-                notes.insert(row)
+                notes.insert(recovered?.let { plain.copy(title = it) } ?: plain)
+                if (recovered != null) database.summaries().protectImportedTitle(id)
                 job?.let { jobs.insert(it.copy(seq = (jobs.maxSeq() ?: 0) + 1)) }
             }
         }

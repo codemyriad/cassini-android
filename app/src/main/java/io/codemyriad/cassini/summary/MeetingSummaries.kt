@@ -9,6 +9,7 @@ import io.codemyriad.cassini.engine.llm.SummarySession
 import io.codemyriad.cassini.ui.note.SummaryStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,9 +34,13 @@ import kotlin.coroutines.resume
 
 internal data class SavedSummary(val body: String, val stale: Boolean)
 
+@Suppress("TooManyFunctions") // Lifecycle, scheduling and cancellation share the same job registry.
 internal class MeetingSummaries(private val graph: AppGraph) {
     val models = SummaryModels(graph)
     val status = MutableStateFlow<Map<String, SummaryStatus>>(emptyMap())
+    val cooling = MutableStateFlow(false)
+    private var cooldown: Job? = null
+    private var interruptions = 0
     private val jobs = mutableMapOf<String, Job>()
     internal var runtime: SummaryRuntime = PhoneRuntime(graph)
 
@@ -56,11 +61,10 @@ internal class MeetingSummaries(private val graph: AppGraph) {
     suspend fun enqueue(id: String) = withContext(graph.dispatchers.io) {
         if (!graph.config.summaryPreview || !runtime.installed()) return@withContext
         graph.awaitCatalogue().database.summaries().enqueue(id)
-        Unit
     }
 
     suspend fun resumePending() = withContext(graph.dispatchers.io) {
-        if (!graph.config.summaryPreview || !graph.maySummarize()) return@withContext
+        if (!graph.config.summaryPreview || cooling.value || !graph.maySummarize()) return@withContext
         if (runtime.select() == null && runtime.hasSupportedModel()) return@withContext
         val dao = graph.awaitCatalogue().database.summaries()
         for (id in dao.pending()) {
@@ -79,6 +83,31 @@ internal class MeetingSummaries(private val graph: AppGraph) {
 
     @Synchronized
     fun pressure() {
+        if (jobs.isEmpty() && !cooling.value) return
+        // Keep the pressure budget independent of RUNNING, queue and Room emissions.
+        cooling.value = true
+        cooldown?.cancel()
+        val interval = RETRY_DELAYS_MS.getOrNull(interruptions++)
+        cooldown = graph.appScope.launch(graph.dispatchers.io) {
+            if (interval != null) {
+                graph.config.summaryDelay(interval)
+            } else {
+                graph.visibility.visible.first { !it }
+                graph.visibility.visible.first { it }
+            }
+            val timer = currentCoroutineContext().job
+            synchronized(this@MeetingSummaries) {
+                if (cooldown == timer) {
+                    if (interval == null) interruptions = 0
+                    cooling.value = false
+                }
+            }
+        }
+        interrupt()
+    }
+
+    @Synchronized
+    fun interrupt() {
         jobs.values.toList().forEach { it.cancel() }
     }
 
@@ -89,19 +118,18 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         }
     }
 
+    @OptIn(DelicateCoroutinesApi::class) // Even an immediate Cancel must run the UserCancel cleanup.
     @Synchronized
     fun start(id: String, automatic: Boolean = false) {
-        if (!graph.config.summaryPreview || id in jobs) return
-        val job = graph.appScope.launch(graph.dispatchers.io, start = CoroutineStart.LAZY) {
+        if (!graph.config.summaryPreview || (automatic && cooling.value)) return
+        // A tap can also join an automatic job still waiting for the model lock or checksum.
+        if (!automatic) {
+            status.update { if (it[id] == SummaryStatus.RUNNING) it else it + (id to SummaryStatus.PREPARING) }
+        }
+        if (id in jobs) return
+        val job = graph.appScope.launch(graph.dispatchers.io, start = CoroutineStart.ATOMIC) {
             try {
-                if (automatic && !graph.visibility.visible.value) return@launch
-                if (automatic && graph.awaitCatalogue().database.summaries().saved(id)?.pending != true) return@launch
-                if (automatic && !runtime.installed()) {
-                    graph.awaitCatalogue().database.summaries().finish(id)
-                    return@launch
-                }
-                graph.processing.blocksSummaries.first { !it }
-                runWhenIdle(id, automatic)
+                awaitTurn(id, automatic)
             } catch (cancelled: UserCancel) {
                 withContext(NonCancellable) { graph.awaitCatalogue().database.summaries().finish(id) }
                 throw cancelled
@@ -114,13 +142,36 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             }
         }
         jobs[id] = job
-        job.invokeOnCompletion {
-            synchronized(this) {
-                jobs.remove(id)
-                status.update { if (it[id] == SummaryStatus.RUNNING) it - id else it }
+        job.invokeOnCompletion { cause -> completed(id, automatic, cause) }
+    }
+
+    @Synchronized
+    private fun completed(id: String, automatic: Boolean, cause: Throwable?) {
+        jobs.remove(id)
+        status.update { states ->
+            when {
+                !automatic && cause is CancellationException && cause !is UserCancel ->
+                    states + (id to SummaryStatus.FAILED)
+                states[id] == SummaryStatus.RUNNING || states[id] == SummaryStatus.PREPARING -> states - id
+                else -> states
             }
         }
-        job.start()
+    }
+
+    private suspend fun awaitTurn(id: String, automatic: Boolean) {
+        currentCoroutineContext().ensureActive()
+        if (automatic) {
+            val dao = graph.awaitCatalogue().database.summaries()
+            if (!graph.visibility.visible.value || dao.saved(id)?.pending != true) return
+            if (!runtime.installed()) return dao.finish(id)
+        }
+        while (true) {
+            graph.processing.blocksSummaries.first { !it }
+            cooling.first { !it }
+            if (automatic || graph.summaryIdle()) break
+            graph.config.summaryDelay(RETRY_DELAYS_MS.first())
+        }
+        runWhenIdle(id, automatic)
     }
 
     private suspend fun runWhenIdle(id: String, automatic: Boolean) {
@@ -131,9 +182,11 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             try {
                 context.ensureActive()
                 if (automatic && (!graph.visibility.visible.value || !graph.maySummarize())) return@withLock
-                if (generate(id, automatic)) {
-                    context.ensureActive()
-                    dao.finish(id)
+                val result = generate(id, automatic)
+                context.ensureActive()
+                if (result == Result.COMPLETE || (automatic && result == Result.UNAVAILABLE)) dao.finish(id)
+                if (result == Result.COMPLETE) {
+                    synchronized(this@MeetingSummaries) { if (!cooling.value) interruptions = 0 }
                 }
             } finally {
                 active = null
@@ -156,8 +209,9 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         status.update { it + (id to SummaryStatus.FAILED) }
     }
 
-    /** False keeps automatic work pending for the next idle retry. */
-    private suspend fun generate(id: String, automatic: Boolean): Boolean {
+    private enum class Result { COMPLETE, DEFERRED, UNAVAILABLE }
+
+    private suspend fun generate(id: String, automatic: Boolean): Result {
         val catalogue = graph.awaitCatalogue()
         val context = currentCoroutineContext()
         val pipeline = SummaryPipeline(catalogue.database.summaries(), graph::speakerLabel, graph.config.clock) {
@@ -166,14 +220,18 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         val tier = runtime.verifiedTier()
         return if (tier == null) {
             val installed = runtime.installed()
-            val defer = automatic && installed && runtime.hasSupportedModel()
-            if (!defer) {
-                val reason = if (installed) SummaryStatus.LIMITED else SummaryStatus.MISSING
+            val defer = installed && runtime.hasSupportedModel()
+            if (!automatic || !defer) {
+                val reason = when {
+                    !installed -> SummaryStatus.MISSING
+                    !graph.summaryIdle() || graph.processing.blocksSummaries.value -> SummaryStatus.FAILED
+                    else -> SummaryStatus.LIMITED
+                }
                 status.update { it + (id to reason) }
             }
-            !defer
+            if (defer) Result.DEFERRED else Result.UNAVAILABLE
         } else {
-            val input = pipeline.prepare(id, automatic) ?: return true
+            val input = pipeline.prepare(id) ?: return Result.COMPLETE
             context.ensureActive()
             graph.yieldEmbeddingSession()
             status.update { it + (id to SummaryStatus.RUNNING) }
@@ -191,7 +249,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             }
             context.ensureActive()
             catalogue.documents.retitle(id)
-            true
+            Result.COMPLETE
         }
     }
 }
@@ -204,8 +262,9 @@ internal suspend fun AppGraph.retryPendingSummaries() = withContext(dispatchers.
         visibility.visible,
         processing.blocksSummaries,
         summaries.status,
-    ) { requested, visible, blocked, states ->
-        requested.takeIf { visible && !blocked && SummaryStatus.RUNNING !in states.values }
+        summaries.cooling,
+    ) { requested, visible, blocked, states, cooling ->
+        requested.takeIf { visible && !blocked && !cooling && SummaryStatus.RUNNING !in states.values }
     }.distinctUntilChanged().collectLatest { waiting ->
         if (waiting.isNullOrEmpty()) return@collectLatest
         summaries.resumePending()

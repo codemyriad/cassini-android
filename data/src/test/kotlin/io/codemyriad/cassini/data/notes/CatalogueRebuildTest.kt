@@ -207,6 +207,7 @@ class CatalogueRebuildTest {
         val sealed = h.row(sealedId)
         assertEquals(AudioKind.DOCUMENT, sealed.audioKind)
         assertEquals("Minutes", sealed.title)
+        assertEquals("user", h.titleSource(sealedId))
         assertFalse(sealed.titleDirty)
         assertEquals(DocumentState.OK, sealed.documentState)
         assertEquals(listOf("document.opus"), h.dir(sealedId).list()!!.toList())

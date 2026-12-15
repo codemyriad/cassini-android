@@ -286,9 +286,11 @@ class ImportRepository(
         sha256: String,
     ): ImportOutcome {
         val now = clock()
+        // Keep supplied names, including ZIP entries and external recorder filenames.
+        val supplied = suppliedTitle(description.displayName)
         val row = NoteEntity(
             id = id,
-            title = titleOf(description.displayName, fallbackTitle()),
+            title = supplied ?: fallbackTitle(),
             createdAt = now,
             addedAt = now,
             origin = staged.origin,
@@ -300,9 +302,11 @@ class ImportRepository(
             sourceModifiedAt = description.lastModified,
         )
         val duplicate = if (staged.kind == AudioKind.DOCUMENT) {
-            documents.catalogueDocument(row) { notes.liveWithSourceBlocking(sha256) }
+            documents.catalogueDocument(row, named = supplied != null) {
+                notes.liveWithSourceBlocking(sha256)
+            }
         } else {
-            notes.insertUnlessDuplicate(row)
+            notes.insertUnlessDuplicate(row, protectTitle = supplied != null)
         }
         return duplicate?.let { ImportOutcome.Existing(it) } ?: ImportOutcome.Created(id)
     }
@@ -466,11 +470,14 @@ class ImportRepository(
          * The note title from a display name: the name without its extension ([ImportTypes.extensionOf]: a title
          * such as "Voice 08.15" keeps its dot), trimmed and cut to 200 characters; [fallback] when nothing is left.
          */
-        fun titleOf(displayName: String?, fallback: String = FALLBACK_TITLE): String {
+        fun titleOf(displayName: String?, fallback: String = FALLBACK_TITLE): String =
+            suppliedTitle(displayName) ?: fallback
+
+        private fun suppliedTitle(displayName: String?): String? {
             val name = displayName?.trim().orEmpty()
             val extension = ImportTypes.extensionOf(name)
             val stem = if (extension == null) name else name.dropLast(extension.length).ifBlank { name }
-            return NoteTitles.fit(stem) ?: fallback
+            return NoteTitles.fit(stem)
         }
 
         /**

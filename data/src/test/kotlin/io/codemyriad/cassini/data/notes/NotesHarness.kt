@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -157,6 +158,8 @@ class NotesHarness(folder: TemporaryFolder, seed: (io.codemyriad.cassini.data.Ap
         db.notes().insert(row)
         return row
     }
+
+    suspend fun titleSource(id: String) = withContext(dispatchers.io) { db.summaries().saved(id)?.titleSource }
 
     suspend fun row(id: String): NoteEntity = requireNotNull(db.notes().note(id)) { "no row $id" }
 

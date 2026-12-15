@@ -29,7 +29,7 @@ class SummaryContentTest {
                 SummaryDialog(
                     body.value,
                     status.value,
-                    { status.value = SummaryStatus.RUNNING },
+                    { status.value = SummaryStatus.PREPARING },
                     { status.value = null },
                     { copied = true },
                     { status.value = null },
@@ -40,10 +40,12 @@ class SummaryContentTest {
         }
         rule.onNodeWithText("Settings").performClick()
         rule.onNodeWithText("Summarize").performClick()
+        rule.onNodeWithText("Preparing").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         body.value = "Previous"
         rule.onNodeWithText("Regenerate").performClick()
         rule.onNodeWithText("speaker labels have changed", substring = true).assertIsDisplayed()
+        status.value = SummaryStatus.RUNNING
         rule.onNodeWithText("Previous").assertIsDisplayed()
         rule.onNodeWithText("Copy").performClick()
         assertTrue(copied)

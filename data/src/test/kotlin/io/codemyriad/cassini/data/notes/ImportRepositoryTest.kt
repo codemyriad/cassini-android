@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -359,6 +360,7 @@ class ImportRepositoryTest {
         }
         val id = created(importer(untyped).import(Uri.parse("content://x/share/rec_01.opus"), checkType = true))
         assertEquals("Voice 08.15", h.row(id).title)
+        assertEquals("user", h.titleSource(id))
     }
 
     @Test fun theIntentTypeStandsInWhenTheProviderReportsNone() = runTest {
@@ -554,6 +556,7 @@ class ImportRepositoryTest {
         val id = created(importer(unnamed).import(uri))
 
         assertEquals(ImportRepository.FALLBACK_TITLE, h.row(id).title)
+        assertNull(h.titleSource(id))
     }
 
     @Test fun aCancelledImportLeavesNothingBehind() = runTest {

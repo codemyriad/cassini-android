@@ -40,10 +40,12 @@ The APK has no model weights for summaries.
 
 Open Summary above the transcript to start, cancel, regenerate or copy a summary.
 The phone uses one model at a time. Speech processing takes priority. A recording start, memory trim
-or severe thermal status cancels generation. Room keeps automatic requests pending if the app is hidden
+or severe thermal status cancels generation. Manual requests show Preparing with Cancel while waiting for
+resources or verifying the model. An interruption leaves a retry action. Room keeps automatic requests pending if the app is hidden
 after transcription or if generation is interrupted. The app checks pending work on foreground entry, when the queue
 clears and when pending notes change. If memory is short, it checks again after delays of 5, 15 and
-60 seconds. After that it waits for another event. Deferred requests leave passage indexing alone.
+60 seconds. After that it waits for another event. Memory trims during generation use the same increasing
+cooldowns across reloads. A fourth interruption suspends retries until the next foreground transition. Deferred requests leave passage indexing alone.
 Choosing Cancel clears the request. A held transcription queue does not block summaries.
 If the transcript or its speaker labels change, the app keeps the verified summary with a warning,
 even if the change comes during generation. It skips any title update based on the old transcript.
@@ -54,7 +56,12 @@ even where the older bundled selector suggests f16. Both phone models have a zer
 Room version 8 adds `note_summaries`. It keeps the verified Markdown, strict-v3 prompt identifier,
 model ID, weights SHA-256 and SHA-256 of the speaker-labelled text of the selected transcript.
 Each publication checks the input again in a transaction. The note and its search title change together.
-A user rename protects the title at both stages. Migration protects all existing titles because earlier
+A user rename protects the title at both stages. Imported names (including ZIP entries and external recorder
+filenames) and titles recovered from sealed documents receive the same protection. Fallback names remain
+eligible for generated titles. Protected titles still allow automatic summaries.
+The input repeats the speaker label at sentence boundaries and every 40 words so a single question or date
+does not protect a whole lecture from compression.
+Migration protects all existing titles because earlier
 versions did not track ownership. A purge deletes the summary with the note.
 In the preview, the portable document rewrite still projects a generated title as a user title.
 Other apps and catalogue rebuilds cannot recover its ownership. Summaries are local to the catalogue.

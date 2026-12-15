@@ -64,7 +64,7 @@ class SummaryPipelineTest {
     @After fun close() = db.close()
 
     private fun generate(onInstant: () -> Unit = {}, onRefine: () -> Unit = {}, onSummary: () -> Unit = {}) {
-        val input = requireNotNull(pipeline.prepare("id", automatic = true))
+        val input = requireNotNull(pipeline.prepare("id"))
         val backend = object : LlmBackend {
             var step = 0
             override fun complete(request: LlmRequest): LlmCompletion = when (step++) {
@@ -90,22 +90,32 @@ class SummaryPipelineTest {
         assertEquals("strict-v3", saved.prompt)
         assertEquals("weights", saved.weights)
         assertEquals(tier.modelId, saved.model)
-        assertEquals(pipeline.prepare("id", false)?.digest, saved.digest)
+        assertEquals(pipeline.prepare("id")?.digest, saved.digest)
         assertEquals("Orion Stripe billing cutover", db.notes().noteBlocking("id")?.title)
         assertEquals("Orion Stripe billing cutover", runBlocking { db.notes().text("id")?.title })
     }
 
-    @Test fun editDuringGenerationSurvivesRefinementAndPreventsNextAutomaticRun() {
+    @Test fun editDuringGenerationSurvivesRefinementAndSkipsOnlyTitleStages() {
         generate { runBlocking { db.notes().rename("id", "Personal", true, 5) } }
         assertEquals("Personal", db.notes().noteBlocking("id")?.title)
         assertEquals("user", dao.saved("id")?.titleSource)
         assertEquals(SUMMARY, dao.saved("id")?.body)
-        assertNull(pipeline.prepare("id", automatic = true))
-        assertTrue(requireNotNull(pipeline.prepare("id", automatic = false)).userTitle)
+        dao.enqueue("id")
+        assertEquals(listOf("id"), dao.pending())
+        val input = requireNotNull(pipeline.prepare("id"))
+        assertTrue(input.userTitle)
+        var calls = 0
+        val backend = object : LlmBackend {
+            override fun complete(request: LlmRequest) = LlmCompletion(SUMMARY).also { calls++ }
+        }
+        pipeline.run("id", input, tier, "new weights", backend)
+        assertEquals(1, calls)
+        assertEquals("new weights", dao.saved("id")?.weights)
+        assertEquals("Personal", db.notes().noteBlocking("id")?.title)
     }
 
     @Test fun speakerRenameAfterInstantTitleKeepsVerifiedBodyWithOriginalDigest() {
-        val original = requireNotNull(pipeline.prepare("id", true))
+        val original = requireNotNull(pipeline.prepare("id"))
         generate(onRefine = { throw AssertionError("Unexpected refinement") }) {
             assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
             db.openHelper.writableDatabase.execSQL("UPDATE speakers SET label = 'Morgan'")
@@ -113,12 +123,12 @@ class SummaryPipelineTest {
         val saved = requireNotNull(dao.saved("id"))
         assertEquals(SUMMARY, saved.body)
         assertEquals(original.digest, saved.digest)
-        assertTrue(saved.digest != requireNotNull(pipeline.prepare("id", false)).digest)
+        assertTrue(saved.digest != requireNotNull(pipeline.prepare("id")).digest)
         assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
     }
 
     @Test fun transcriptEditBeforeInstantTitleSuppressesBothTitlesButKeepsBody() {
-        val original = requireNotNull(pipeline.prepare("id", true))
+        val original = requireNotNull(pipeline.prepare("id"))
         generate(onInstant = { db.openHelper.writableDatabase.execSQL("UPDATE words SET text = 'Changed'") })
         assertEquals("Original", db.notes().noteBlocking("id")?.title)
         assertEquals(SUMMARY, dao.saved("id")?.body)

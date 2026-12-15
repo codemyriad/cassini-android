@@ -171,7 +171,7 @@ class MeetingSummariesTest {
         start()
         assertTrue(graph.recording.start(""))
         withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Active } }
-        assertStopped()
+        assertInterrupted()
         graph.recording.finish()
         withTimeout(TIMEOUT) { graph.recording.state.first { it is RecordingState.Ended } }
         Unit
@@ -179,13 +179,91 @@ class MeetingSummariesTest {
 
     @Test fun speechWaitsForDecodeToStop() = runBlocking(Dispatchers.IO) {
         start()
-        graph.withSpeechModels { assertStopped() }
+        graph.withSpeechModels { assertInterrupted() }
     }
 
-    @Test fun pressureStopsDecodeAndClearsStatus() = runBlocking(Dispatchers.IO) {
+    @Test fun pressureStopsDecodeAndOffersRetry() = runBlocking(Dispatchers.IO) {
         start()
         summaries.pressure()
-        assertStopped()
+        assertInterrupted()
+    }
+
+    private suspend fun assertInterrupted() {
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.FAILED } }
+        assertFalse(summaries.busy)
+        assertTrue(session.closed)
+        assertEquals(0L, session.stopped.count)
+    }
+
+    @Test fun manualRequestCanBeCancelledBehindTheQueue() = runBlocking(Dispatchers.IO) {
+        val catalogue = graph.ready.await()
+        val queued = catalogue.notes.createRecording("Meeting", 1_000, "opus")
+        assertTrue(catalogue.notes.finishRecording(queued, 4_000))
+        catalogue.jobs.enqueue(queued, JobKind.TRANSCRIBE)
+        withTimeout(TIMEOUT) {
+            graph.processing.state.first { it.queue.any { note -> note.noteId == queued } }
+            graph.processing.blocksSummaries.first { it }
+            summaries.enqueue("id")
+            summaries.start("id")
+            assertEquals(SummaryStatus.PREPARING, summaries.status.value["id"])
+            summaries.cancel("id")
+            summaries.status.first { "id" !in it }
+        }
+        assertTrue(catalogue.database.summaries().pending().isEmpty())
+        assertEquals(0, session.verifications.get())
+    }
+
+    @Test fun manualTapDuringRecordingWaitsWithoutReportingLowMemory() = runBlocking(Dispatchers.IO) {
+        assertTrue(graph.recording.start(""))
+        withTimeout(TIMEOUT) {
+            graph.recording.state.first { it is RecordingState.Active }
+            summaries.start("id")
+            assertEquals(5_000L, delays.receive())
+            assertEquals(SummaryStatus.PREPARING, summaries.status.value["id"])
+            assertEquals(0, session.verifications.get())
+            graph.recording.finish()
+            graph.recording.state.first { it is RecordingState.Ended }
+            retry.send(Unit)
+            session.entered.await()
+            summaries.cancel("id")
+            awaitCleanup()
+        }
+    }
+
+    @Test fun manualShortagePreservesAutomaticWork() = runBlocking(Dispatchers.IO) {
+        session.available = false
+        summaries.enqueue("id")
+        summaries.start("id")
+        withTimeout(TIMEOUT) { summaries.status.first { it["id"] == SummaryStatus.LIMITED } }
+        summaries.models.lock.withLock {
+            assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+        }
+    }
+
+    @Test fun automaticPressureBacksOffAcrossReloads() = runBlocking(Dispatchers.IO) {
+        summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) {
+            var current = session
+            for (interval in listOf(5_000L, 15_000L, 60_000L)) {
+                current.entered.await()
+                summaries.pressure()
+                summaries.status.first { it.isEmpty() }
+                assertTrue(current.closed)
+                assertEquals(interval, delays.receive())
+                current = BlockingSession()
+                summaries.runtime = current
+                summaries.resumePending()
+                assertFalse(summaries.busy)
+                assertTrue(summaries.cooling.value)
+                retry.send(Unit)
+            }
+            current.entered.await()
+            summaries.pressure()
+            summaries.status.first { it.isEmpty() }
+            assertTrue(summaries.cooling.value)
+            assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
+        }
     }
 
     @Test fun backgroundWorkSurvivesPressureUntilVisibleAndCancelClearsPending() = runBlocking(Dispatchers.IO) {
@@ -288,7 +366,8 @@ class MeetingSummariesTest {
         val dao = graph.ready.await().database.summaries()
         summaries.enqueue("id")
         assertTrue(dao.pending().isEmpty())
-        assertTrue(dao.enqueue("id"))
+        dao.enqueue("id")
+        assertEquals(listOf("id"), dao.pending())
         visibility.visible.value = true
         summaries.resumePending()
         summaries.start("id")

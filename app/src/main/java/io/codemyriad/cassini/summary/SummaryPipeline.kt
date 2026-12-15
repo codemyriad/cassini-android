@@ -21,8 +21,7 @@ internal class SummaryPipeline(
     private val clock: () -> Long,
     private val checkpoint: () -> Unit,
 ) {
-    fun prepare(id: String, automatic: Boolean): SummaryInput? =
-        dao.input(id, label)?.takeUnless { automatic && it.userTitle }
+    fun prepare(id: String): SummaryInput? = dao.input(id, label)
 
     fun run(id: String, input: SummaryInput, tier: TierSelection.Local, weights: String, backend: LlmBackend) {
         val record = NoteSummary(
