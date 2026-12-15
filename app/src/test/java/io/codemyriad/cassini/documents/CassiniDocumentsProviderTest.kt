@@ -750,7 +750,7 @@ class CassiniDocumentsProviderTest {
 
     private suspend fun createPlainOpusNote(title: String, seed: Int): String {
         val catalogue = currentGraph.awaitCatalogue()
-        val id = catalogue.notes.createRecording(title, nowMs.get(), "opus")
+        val id = catalogue.notes.createRecording(title, nowMs.get(), "opus", userTitle = true)
         val target = File(paths.note(id), "capture.opus")
         writeSyntheticOpus(target, packetCount = 6, seed = seed)
         assertTrue(catalogue.notes.finishRecording(id, durationMs = 120L))
