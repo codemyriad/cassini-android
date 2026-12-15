@@ -32,9 +32,10 @@ The APK has no model weights for summaries.
 Open Summary above the transcript to start, cancel, regenerate or copy a summary.
 The phone uses one model at a time. Speech processing takes priority. A recording start, memory trim
 or severe thermal status cancels generation. Room keeps automatic requests pending if the app is hidden
-after transcription or if generation is interrupted. They resume when the app is visible again.
+after transcription or if generation is interrupted. While the app is visible, it retries pending work when resources recover.
 Choosing Cancel clears the request. A held transcription queue does not block summaries.
-If the transcript or its speaker labels change, the previous summary remains available with a warning.
+If the transcript or its speaker labels change, the app keeps the verified summary with a warning,
+even if the change comes during generation. It skips any title update based on the old transcript.
 Choose Regenerate to use the current text and names.
 The app does not run a server. Android uses the base KV setting of each phone tier (currently q8_0)
 even where the older bundled selector suggests f16. Both phone models have a zero thinking budget.

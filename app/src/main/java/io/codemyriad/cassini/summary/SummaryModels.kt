@@ -55,12 +55,15 @@ internal data class ModelFiles(
 internal class SummaryModels(private val graph: AppGraph) {
     private val root = graph.paths.modelRoot
     val lock = Mutex()
+    private val inspection = Mutex()
     private val files = MutableStateFlow(ModelFiles())
     val state = files.asStateFlow()
     private var task: Job? = null
 
     suspend fun refresh() = kotlinx.coroutines.withContext(graph.dispatchers.io) {
-        lock.withLock { inspect() }
+        inspection.withLock {
+            if (files.value.operation == null) inspect()
+        }
     }
 
     private suspend fun inspect(error: Int? = null) {
@@ -107,17 +110,20 @@ internal class SummaryModels(private val graph: AppGraph) {
     private fun change(model: ModelDescriptor, action: () -> Unit) {
         if (task?.isCompleted == false) return
         task = graph.appScope.launch(graph.dispatchers.io) {
-            lock.withLock {
+            inspection.withLock {
                 files.value = files.value.copy(operation = model.id, percent = 0, error = null)
-                var error: Int? = null
-                try {
-                    runInterruptible { action() }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                    error = message(failure)
-                } finally {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { inspect(error) }
+            }
+            var error: Int? = null
+            try {
+                // Show the operation and Cancel while inference still owns the model.
+                lock.withLock { runInterruptible { action() } }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                error = message(failure)
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    inspection.withLock { inspect(error) }
                 }
             }
         }

@@ -34,7 +34,7 @@ class StartupGateTest {
     @Test fun everyRecoveryStepKeepsTheCataloguePrivate() = runBlocking {
         val steps = listOf(
             AppGraph.STEP_REBUILD, AppGraph.STEP_METADATA, AppGraph.STEP_MODELS,
-            AppGraph.STEP_RECOVER, AppGraph.STEP_RECONCILE, AppGraph.STEP_LINKS,
+            AppGraph.STEP_RECOVER, AppGraph.STEP_RECONCILE, AppGraph.STEP_SUMMARIES, AppGraph.STEP_LINKS,
             AppGraph.STEP_PURGE, AppGraph.STEP_SWEEP, AppGraph.STEP_RETITLE,
         )
         for (step in steps) {

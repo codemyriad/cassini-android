@@ -626,7 +626,7 @@ class AppGraph(context: Context, val config: Config) {
      */
     internal fun mayEmbed(): Boolean = !summaries.busy && !foregroundBusy.value && resourcesAvailable()
 
-    internal fun maySummarize(): Boolean = !processing.hasForegroundWork.value && resourcesAvailable()
+    internal fun maySummarize(): Boolean = !processing.blocksSummaries.value && resourcesAvailable()
 
     private fun resourcesAvailable(): Boolean = !models.inUse.value && !thermalHolder.value.throttled.value &&
         !isPhoneRecording() && recorderLivePrecompute.get() == null && !lowMemory()
@@ -753,6 +753,13 @@ class AppGraph(context: Context, val config: Config) {
         }
         val recovered = bestEffort(STEP_RECOVER, failed) { catalogue.recovery.recover(active()) }
         val reconcile = bestEffort(STEP_RECONCILE, failed) { catalogue.jobs.reconcileOnStart(active()) }
+        val adopted = rebuild?.adopted.orEmpty() + reconcile?.adopted.orEmpty()
+        bestEffort(STEP_SUMMARIES, failed) {
+            // Startup already owns the catalogue. The visible coordinator resumes pending work after ready.
+            if (adopted.isNotEmpty() && summaries.runtime.installed()) {
+                adopted.forEach { catalogue.database.summaries().enqueue(it) }
+            }
+        }
         val links = bestEffort(STEP_LINKS, failed) { catalogue.voices.syncLinks() }
         val purged = bestEffort(STEP_PURGE, failed) {
             val now = config.clock()
@@ -1199,6 +1206,7 @@ class AppGraph(context: Context, val config: Config) {
         const val STEP_MODELS = "models"
         const val STEP_RECOVER = "recover"
         const val STEP_RECONCILE = "reconcile"
+        const val STEP_SUMMARIES = "summaries"
         const val STEP_LINKS = "links"
         const val STEP_PURGE = "purge"
         const val STEP_SWEEP = "sweep"

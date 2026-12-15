@@ -17,6 +17,7 @@ import io.codemyriad.cassini.core.models.ModelDescriptor
 import io.codemyriad.cassini.data.db.CassiniDatabase
 import io.codemyriad.cassini.data.db.NoteCache
 import io.codemyriad.cassini.data.db.NoteEntity
+import io.codemyriad.cassini.data.db.SpeakerEntity
 import io.codemyriad.cassini.data.db.VariantEntity
 import io.codemyriad.cassini.data.db.WordEntity
 import kotlinx.coroutines.CancellationException
@@ -56,27 +57,27 @@ class SummaryPipelineTest {
         val variant = VariantEntity("id", "v", 0, true, wordCount = 1)
         val text = "We decided to start the Orion billing migration on Friday."
         val word = WordEntity("id", "v", 0, 0, 100, "a", text)
-        db.cache().replaceCacheBlocking(NoteCache(note, listOf(variant), emptyList(), listOf(word), text))
+        val speaker = SpeakerEntity("id", "v", "a", 0, "Alex", false)
+        db.cache().replaceCacheBlocking(NoteCache(note, listOf(variant), listOf(speaker), listOf(word), text))
     }
 
     @After fun close() = db.close()
 
-    private fun generate(onSummary: () -> Unit = {}) {
+    private fun generate(onInstant: () -> Unit = {}, onRefine: () -> Unit = {}, onSummary: () -> Unit = {}) {
         val input = requireNotNull(pipeline.prepare("id", automatic = true))
         val backend = object : LlmBackend {
             var step = 0
             override fun complete(request: LlmRequest): LlmCompletion = when (step++) {
                 0 -> LlmCompletion(
                     """{"best_title":"Orion billing migration","title_candidates":["Orion billing migration"]}""",
-                )
+                ).also { onInstant() }
                 1 -> {
-                    assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
                     onSummary()
                     LlmCompletion(SUMMARY)
                 }
                 else -> LlmCompletion(
                     """{"candidates":["Orion Stripe billing cutover","Weekly Sync","Daily Standup"]}""",
-                )
+                ).also { onRefine() }
             }
         }
         pipeline.run("id", input, tier, "weights", backend)
@@ -101,6 +102,38 @@ class SummaryPipelineTest {
         assertEquals(SUMMARY, dao.saved("id")?.body)
         assertNull(pipeline.prepare("id", automatic = true))
         assertTrue(requireNotNull(pipeline.prepare("id", automatic = false)).userTitle)
+    }
+
+    @Test fun speakerRenameAfterInstantTitleKeepsVerifiedBodyWithOriginalDigest() {
+        val original = requireNotNull(pipeline.prepare("id", true))
+        generate(onRefine = { throw AssertionError("Unexpected refinement") }) {
+            assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
+            db.openHelper.writableDatabase.execSQL("UPDATE speakers SET label = 'Morgan'")
+        }
+        val saved = requireNotNull(dao.saved("id"))
+        assertEquals(SUMMARY, saved.body)
+        assertEquals(original.digest, saved.digest)
+        assertTrue(saved.digest != requireNotNull(pipeline.prepare("id", false)).digest)
+        assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
+    }
+
+    @Test fun transcriptEditBeforeInstantTitleSuppressesBothTitlesButKeepsBody() {
+        val original = requireNotNull(pipeline.prepare("id", true))
+        generate(onInstant = { db.openHelper.writableDatabase.execSQL("UPDATE words SET text = 'Changed'") })
+        assertEquals("Original", db.notes().noteBlocking("id")?.title)
+        assertEquals(SUMMARY, dao.saved("id")?.body)
+        assertEquals(original.digest, dao.saved("id")?.digest)
+    }
+
+    @Test fun trashDuringGenerationRejectsVerifiedBody() {
+        generate { runBlocking { db.notes().trash("id", 5) } }
+        assertNull(dao.saved("id")?.body)
+    }
+
+    @Test fun refinementFailureKeepsVerifiedSummaryAndInstantTitle() {
+        generate(onRefine = { error("Native decode failed") })
+        assertEquals(SUMMARY, dao.saved("id")?.body)
+        assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
     }
 
     @Test fun cancelledRequestNeverPublishesItsAnswer() {

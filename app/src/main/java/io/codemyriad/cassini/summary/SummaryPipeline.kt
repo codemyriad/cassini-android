@@ -11,6 +11,8 @@ import io.codemyriad.cassini.core.llm.TokenCounter
 import io.codemyriad.cassini.data.db.NoteSummary
 import io.codemyriad.cassini.data.db.SummaryDao
 import io.codemyriad.cassini.data.db.SummaryInput
+import io.codemyriad.cassini.data.db.SummaryMatch
+import kotlinx.coroutines.CancellationException
 
 /** The blocking worker owns no Room transaction while it is in the model. */
 internal class SummaryPipeline(
@@ -40,13 +42,23 @@ internal class SummaryPipeline(
             null
         }
         checkpoint()
-        if (instant != null && !dao.publish(record, instant, label, clock())) return
+        if (instant != null && dao.publish(record, instant, label, clock()) == SummaryMatch.GONE) return
         val summary = SummaryHarness.summarize(backend, compiled, tier.ctxSize, thinkingBudget = tier.thinkingBudget)
         checkpoint()
         check(summary.verification.ok)
         val verified = record.copy(body = summary.summary)
-        if (!dao.publish(verified, null, label, clock()) || input.userTitle || dao.saved(id)?.titleSource == "user") return
-        val title = MeetingTitles.refine(backend, compiled, summary.summary, tier.ctxSize, instant).refined
+        val match = dao.publish(verified, null, label, clock())
+        if (match != SummaryMatch.CURRENT || input.userTitle || dao.saved(id)?.titleSource == "user") return
+        // Refinement is optional once the verified body is durable.
+        val title = try {
+            MeetingTitles.refine(backend, compiled, summary.summary, tier.ctxSize, instant).refined
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
         checkpoint()
         if (title != null && title != instant) dao.publish(record, title, label, clock())
     }

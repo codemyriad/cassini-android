@@ -89,7 +89,7 @@ fun NoteScreen(
             .screenContentWidth(),
     ) {
         NoteHeader(state, scrolled, draftMode && draftScrolled, onEvent)
-        if (state.mode == NoteMode.Reading && search == null) summary()
+        if (state.showSummary()) summary()
         Box(
             Modifier
                 .weight(1f)
@@ -210,6 +210,8 @@ private fun NoteTopBar(state: NoteUiState, onEvent: (NoteEvent) -> Unit, compact
         )
     }
 }
+
+private fun NoteUiState.showSummary() = mode == NoteMode.Reading && search == null && turns.isNotEmpty()
 
 /** Read & listen (board 03): the chips row, the banners (margin 16 horizontal, 10 below) and the transcript pane. */
 @Composable

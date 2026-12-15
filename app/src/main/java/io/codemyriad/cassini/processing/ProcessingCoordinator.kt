@@ -24,6 +24,7 @@ import io.codemyriad.cassini.engine.job.JobFailure
 import io.codemyriad.cassini.engine.job.JobOutcome
 import io.codemyriad.cassini.engine.job.JobPhase
 import io.codemyriad.cassini.engine.job.ProgressTracker
+import io.codemyriad.cassini.summary.retryPendingSummaries
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -193,13 +194,18 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         .map { ProcessingState.foregroundNeed(it, parts.sdkInt) }
         .stateIn(scope, SharingStarted.Eagerly, ForegroundNeed.NONE)
 
-    /** True until the queue loads and while any saved-audio transcription or model download owns foreground processing budget. */
     val hasForegroundWork: StateFlow<Boolean> = state
+        .map { it.running != null || it.queue.isNotEmpty() || it.downloading }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** True until the queue loads and while any saved-audio transcription or model download owns foreground processing budget. */
+    val blocksSummaries: StateFlow<Boolean> = state
         .map { it.loading || it.running != null || it.downloading || (it.hold == null && it.queue.isNotEmpty()) }
         .stateIn(scope, SharingStarted.Eagerly, true)
 
     init {
         scope.launch { watchVoices() }
+        scope.launch { guarded("retry summaries") { graph.retryPendingSummaries() } }
         scope.launch { parts.visibility.visible.collect { visible -> if (visible) onAppStarted() } }
         scope.launch { announceInterrupted() }
     }

@@ -35,6 +35,8 @@ data class NoteSummary(
     @ColumnInfo(defaultValue = "0") val pending: Boolean = false,
 )
 
+enum class SummaryMatch { CURRENT, CHANGED, GONE }
+
 data class SummaryInput(val text: String, val digest: String, val userTitle: Boolean)
 
 data class SummaryWord(val speaker: String, val label: String, val number: Int?, val text: String)
@@ -56,6 +58,9 @@ abstract class SummaryDao {
 
     @Query("SELECT note_id FROM note_summaries WHERE pending = 1")
     abstract fun pending(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM note_summaries WHERE pending = 1)")
+    abstract fun hasPending(): Flow<Boolean>
 
     @Query("UPDATE note_summaries SET pending = 0 WHERE note_id = :id AND pending = 1")
     abstract fun finish(id: String)
@@ -99,14 +104,16 @@ abstract class SummaryDao {
     @Query("UPDATE note_text SET title = :title WHERE note_id = :id")
     protected abstract fun searchTitle(id: String, title: String)
 
-    /** Compare and publish in one transaction. A rename, merge, edit or deletion may race either stage. */
+    /** Compare and publish in one transaction. A rename, merge, edit or deletion may race any stage. */
     @Transaction
-    open fun publish(result: NoteSummary, candidate: String?, speaker: (Int) -> String, now: Long): Boolean {
+    open fun publish(result: NoteSummary, candidate: String?, speaker: (Int) -> String, now: Long): SummaryMatch {
         val id = result.noteId
-        val current = input(id, speaker)?.takeIf { it.digest == result.digest } ?: return false
+        val current = input(id, speaker) ?: return SummaryMatch.GONE
+        // A verified body keeps its original digest for the stale warning. Titles must match the live transcript.
+        val matches = current.digest == result.digest
         val old = saved(id) ?: NoteSummary(id)
         val next = if (result.body == null) old else result.copy(titleSource = old.titleSource, pending = old.pending)
-        val clean = candidate?.let(NoteTitles::clean)?.takeUnless { current.userTitle }
+        val clean = candidate?.let(NoteTitles::clean)?.takeIf { matches && !current.userTitle }
         if (clean != null) {
             title(id, clean, now)
             searchTitle(id, clean)
@@ -114,7 +121,7 @@ abstract class SummaryDao {
         } else if (result.body != null) {
             save(next)
         }
-        return true
+        return if (matches) SummaryMatch.CURRENT else SummaryMatch.CHANGED
     }
 
     companion object {

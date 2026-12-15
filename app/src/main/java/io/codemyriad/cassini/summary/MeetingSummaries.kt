@@ -15,8 +15,11 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -65,7 +68,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         for (id in dao.pending()) {
             val previous = synchronized(this@MeetingSummaries) { jobs[id] }
             if (previous?.isCancelled == true) previous.join()
-            if (dao.saved(id)?.pending == true) start(id, automatic = true)
+            start(id, automatic = true)
         }
     }
 
@@ -94,12 +97,13 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         val job = graph.appScope.launch(graph.dispatchers.io, start = CoroutineStart.LAZY) {
             try {
                 if (automatic && !graph.visibility.visible.value) return@launch
+                if (automatic && graph.awaitCatalogue().database.summaries().saved(id)?.pending != true) return@launch
                 if (automatic && !runtime.installed()) {
                     graph.awaitCatalogue().database.summaries().finish(id)
                     return@launch
                 }
                 status.update { it + (id to SummaryStatus.RUNNING) }
-                graph.processing.hasForegroundWork.first { !it }
+                graph.processing.blocksSummaries.first { !it }
                 runWhenIdle(id, automatic)
             } catch (cancelled: UserCancel) {
                 withContext(NonCancellable) { graph.awaitCatalogue().database.summaries().finish(id) }
@@ -155,7 +159,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         status.update { it + (id to SummaryStatus.FAILED) }
     }
 
-    /** False keeps automatic work pending for the next foreground retry. */
+    /** False keeps automatic work pending for the next idle retry. */
     private suspend fun generate(id: String, automatic: Boolean): Boolean {
         val catalogue = graph.awaitCatalogue()
         val context = currentCoroutineContext()
@@ -193,6 +197,22 @@ internal class MeetingSummaries(private val graph: AppGraph) {
         }
     }
 }
+
+/** Memory and live precompute have no recovery event. Poll only while visible work is waiting. */
+internal suspend fun AppGraph.retryPendingSummaries() = withContext(dispatchers.io) {
+    val pending = awaitCatalogue().database.summaries().hasPending()
+    combine(pending, visibility.visible, summaries.status) { requested, visible, states ->
+        requested && visible && SummaryStatus.RUNNING !in states.values
+    }.distinctUntilChanged().collectLatest { waiting ->
+        if (!waiting) return@collectLatest
+        while (true) {
+            delay(RETRY_INTERVAL_MS)
+            if (maySummarize()) summaries.resumePending()
+        }
+    }
+}
+
+private const val RETRY_INTERVAL_MS = 5_000L
 
 internal interface SummaryRuntime {
     fun installed(): Boolean

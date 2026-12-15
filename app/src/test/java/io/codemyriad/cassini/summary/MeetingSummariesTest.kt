@@ -2,8 +2,12 @@ package io.codemyriad.cassini.summary
 
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.format.CassiniDocument
 import io.codemyriad.cassini.core.format.DocumentState
+import io.codemyriad.cassini.core.format.Transcript
+import io.codemyriad.cassini.core.format.Word
 import io.codemyriad.cassini.core.library.AudioKind
+import io.codemyriad.cassini.core.library.JobKind
 import io.codemyriad.cassini.core.library.Origin
 import io.codemyriad.cassini.core.llm.LlamaLaunch
 import io.codemyriad.cassini.core.llm.LlmCompletion
@@ -17,6 +21,7 @@ import io.codemyriad.cassini.data.db.NoteCache
 import io.codemyriad.cassini.data.db.NoteEntity
 import io.codemyriad.cassini.data.db.NoteSummary
 import io.codemyriad.cassini.data.db.SpeakerEntity
+import io.codemyriad.cassini.data.db.SummaryMatch
 import io.codemyriad.cassini.data.db.VariantEntity
 import io.codemyriad.cassini.data.db.WordEntity
 import io.codemyriad.cassini.engine.llm.SummarySession
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +50,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -89,13 +96,62 @@ class MeetingSummariesTest {
 
     @After fun close() = graph.close()
 
+    @Test fun startupAdoptsSealedTranscriptAndQueuesSummaryBeforeReady() = runBlocking(Dispatchers.IO) {
+        val catalogue = graph.ready.await()
+        val id = catalogue.notes.createRecording("Meeting", 1_000, "opus")
+        val audio = File(graph.paths.note(id), "capture.opus")
+        File(checkNotNull(System.getProperty("cassini.fixtures")), "audio/fleurs-it-short.opus").copyTo(audio)
+        assertTrue(catalogue.notes.finishRecording(id, 4_000))
+        catalogue.jobs.enqueue(id, JobKind.TRANSCRIBE)
+        catalogue.jobs.claimNext()
+        val storage = catalogue.jobStorage
+        storage.workFiles(id)
+        val document = CassiniDocument.create(
+            audio,
+            Transcript(listOf(Word("S1", 0, 400, "hello"))),
+            "Meeting",
+            JSONObject().put("engine", "test"),
+            null,
+            emptyMap(),
+            storage.sealTarget(id),
+        )
+        storage.markSealedBlocking(id, document)
+        val installed = CountDownLatch(1)
+        val config = graph.config.copy(onStartupStep = { if (it == AppGraph.STEP_DATABASE) installed.await() })
+        graph.close()
+        graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
+        summaries.runtime = session
+        installed.countDown()
+        val reopened = withTimeout(TIMEOUT) { graph.ready.await() }
+        assertEquals(listOf(id), graph.startupReport.value?.reconcile?.adopted)
+        assertEquals(listOf(id), reopened.database.summaries().pending())
+    }
+
     @Test fun speakerRenameKeepsThePreviousSummaryWithAWarning() = runBlocking(Dispatchers.IO) {
         val dao = graph.ready.await().database.summaries()
         val digest = requireNotNull(dao.input("id", graph::speakerLabel)).digest
-        assertTrue(dao.publish(NoteSummary("id", digest = digest, body = "Saved"), null, graph::speakerLabel, 1))
+        val result = NoteSummary("id", digest = digest, body = "Saved")
+        assertEquals(SummaryMatch.CURRENT, dao.publish(result, null, graph::speakerLabel, 1))
         assertEquals(SavedSummary("Saved", false), summaries.saved("id").first())
         seed("Morgan")
         assertEquals(SavedSummary("Saved", true), summaries.saved("id").first())
+    }
+
+    @Test fun settingsCanInspectFilesAndCancelRemovalDuringDecode() = runBlocking(Dispatchers.IO) {
+        start()
+        val models = summaries.models
+        withTimeout(TIMEOUT) {
+            models.refresh()
+            assertTrue(models.state.value.eligible != null)
+            val model = phoneModels.first()
+            models.remove(model)
+            models.state.first { it.operation == model.id }
+            models.cancel()
+            models.state.first { it.operation == null }
+        }
+        assertTrue(summaries.busy)
+        summaries.cancel("id")
+        assertStopped()
     }
 
     @Test fun recordingWaitsForLoadToStop() = runBlocking(Dispatchers.IO) {
@@ -163,11 +219,10 @@ class MeetingSummariesTest {
         }
     }
 
-    @Test fun temporaryTierShortageKeepsPendingUntilRetry() = runBlocking(Dispatchers.IO) {
+    @Test fun temporaryTierShortageRetriesWhileStillVisible() = runBlocking(Dispatchers.IO) {
         session.available = false
         assertDeferred()
         session.available = true
-        summaries.resumePending()
         withTimeout(TIMEOUT) { session.entered.await() }
         summaries.cancel("id")
         awaitCleanup()
@@ -247,6 +302,7 @@ class MeetingSummariesTest {
         var blockLoad = false
         var closed = false
 
+        @Volatile
         var available = true
         var supported = true
         override suspend fun hasSupportedModel() = supported
