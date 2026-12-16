@@ -1,4 +1,4 @@
-"""Android's filtered Saturn SVG exports (nav, mid, launcher foreground) stay byte-pinned with no renderer in CI."""
+"""Android's SVG exports (nav, mid, launcher foreground) stay byte-pinned with no renderer in CI."""
 import importlib.util
 import json
 import tempfile
@@ -23,6 +23,7 @@ class NavMarkTest(unittest.TestCase):
         self.paths = [*self.receipts,
                       'third_party/zirmeto-ux/brand/mark/saturn-nav.svg',
                       'third_party/zirmeto-ux/brand/mark/saturn-mid.svg',
+                      'scripts/launcher-mark.svg',
                       *[row['path'] for row in self.receipt['images']],
                       *[row['path'] for row in mid['images']],
                       *[row['path'] for row in launcher['images']]]

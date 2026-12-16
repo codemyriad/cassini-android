@@ -74,8 +74,8 @@ def generated_files(root):
     for mode, qualifier in [('light', 'values'), ('dark', 'values-night')]:
         values = {'ui_window_bg': roles['ground'][mode], 'ui_logo_ink': roles['ink'][mode]}
         if mode == 'light':
-            # D-1175: one app icon for every Zirmeto app, the Saturn on the dark ground.
-            values['ui_launcher_background'] = roles['ground']['dark']
+            # D-1556: the Pinecone's warm dark, the same in every Zirmeto app icon.
+            values['ui_launcher_background'] = '#110C08'
         if mode == 'light':
             values['ui_brand_on_record'] = roles['on-record']['light']
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
