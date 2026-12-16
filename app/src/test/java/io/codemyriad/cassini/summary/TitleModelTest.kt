@@ -1,5 +1,6 @@
 package io.codemyriad.cassini.summary
 
+import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -10,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.format.DocumentState
 import io.codemyriad.cassini.core.library.AudioKind
 import io.codemyriad.cassini.core.library.Origin
@@ -31,6 +34,8 @@ import io.codemyriad.cassini.engine.llm.SummarySession
 import io.codemyriad.cassini.models.PhoneMemory
 import io.codemyriad.cassini.processing.AppVisibility
 import io.codemyriad.cassini.testing.NoUncaughtCoroutines
+import io.codemyriad.cassini.ui.R
+import io.codemyriad.cassini.ui.note.SummaryStatus
 import io.codemyriad.cassini.ui.theme.CassiniTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +76,12 @@ class TitleModelTest {
     private val root get() = graph.paths.modelRoot
     private val fetched = CopyOnWriteArrayList<String>()
     private val session = RecordingSession()
+
+    @Volatile
+    private var failure: Failure? = null
+
+    @Volatile
+    private var digest = titleModel.sourceSha256
     private val visibility = object : AppVisibility {
         override val visible = MutableStateFlow(false)
     }
@@ -81,11 +92,12 @@ class TitleModelTest {
             dispatchers = CassiniDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.Unconfined),
             fetcher = ModelFetcher { model, directory, progress ->
                 fetched += model.id
+                failure?.let { throw UserFacingException(it) }
                 writeArtifact(model, directory)
                 progress(model.downloadBytes, true)
             },
             network = { true },
-            modelCheck = ModelCheck { titleModel.sourceSha256 },
+            modelCheck = ModelCheck { digest },
             processing = AppGraph.ProcessingHooks(visibility = visibility),
         )
         // No -PsummaryPreview: this is what every normal build runs.
@@ -187,6 +199,42 @@ class TitleModelTest {
         assertNull(tiers(12.0, 40.0, installed = true, titlesOnly = false).select())
     }
 
+    @Test fun anInterruptedDownloadNeedsOnlyTheRestOfItsSpace() = runBlocking(Dispatchers.IO) {
+        models.probe = { PhoneMemory(5.5, 2.0, 0.9) }
+        models.refresh()
+        assertEquals(setOf(titleModel.id), models.state.value.diskLimited)
+        val download = checkNotNull(titleModel.artifacts.single().download)
+        val home = titleModel.directory(root).apply { mkdirs() }
+        RandomAccessFile(File(home, "${download.name}.part"), "rw").use { it.setLength(download.size / 2) }
+        models.refresh()
+        assertEquals(setOf(titleModel.id), models.state.value.eligible)
+        assertTrue(models.state.value.diskLimited.isEmpty())
+        // The decompressed file still needs all of its own space.
+        models.probe = { PhoneMemory(5.5, 2.0, 0.5) }
+        models.refresh()
+        assertEquals(setOf(titleModel.id), models.state.value.diskLimited)
+    }
+
+    @Test fun aWithdrawnModelAsksForAnUpdate() = runBlocking(Dispatchers.IO) {
+        failure = Failure.MODEL_UNAVAILABLE
+        models.install(titleModel)
+        val error = withTimeout(TIMEOUT) { models.state.first { it.operation == null && it.error != null }.error }
+        assertEquals(R.string.ui_banner_dl_model_unavailable_body, error)
+    }
+
+    @Test fun damagedWeightsAreOfferedForDownloadAgain() = runBlocking(Dispatchers.IO) {
+        install()
+        digest = "damaged"
+        graph.summaries.enqueue("id")
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) {
+            graph.summaries.status.first { it["id"] == SummaryStatus.FAILED }
+            models.state.first { titleModel.id !in it.installed }
+        }
+        assertEquals(setOf(titleModel.id), models.state.value.eligible)
+        assertNull(session.model)
+    }
+
     @Test fun anInstalledSummaryModelIsReusedButTheTitleModelWins() {
         val gemma = phoneModels.first().id
         val memory = PhoneMemory(16.0, 10.0, 40.0)
@@ -225,6 +273,33 @@ class TitleModelTest {
         runBlocking { models.refresh() }
         waitForText("Not enough free memory to create titles right now.")
         rule.onAllNodesWithText("Download").assertCountEquals(0)
+    }
+
+    @Test fun leftoverSummaryFilesOfferOnlyRemoval() {
+        val gemma = phoneModels.first()
+        File(gemma.directory(root).apply { mkdirs() }, "import.part").writeText("partial")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val hidden = listOf(
+            R.string.ui_summary_import,
+            R.string.ui_action_import,
+            R.string.ui_summary_limited,
+            R.string.ui_summary_disk,
+        ).map(context::getString)
+        val name = gemma.artifacts.single().name
+        rule.setContent { CassiniTheme(darkTheme = false) { SummarySettings(models, preview = false) } }
+        waitForText(name)
+        // Too little memory, too little storage, then enough of both to import.
+        for ((ram, disk) in listOf(2.0 to 40.0, 10.0 to 2.0, 10.0 to 40.0)) {
+            models.probe = { PhoneMemory(16.0, ram, disk) }
+            runBlocking { models.refresh() }
+            waitForText("Download")
+            hidden.forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        }
+        rule.onNodeWithContentDescription("Options for $name").performClick()
+        rule.onNodeWithText("Remove…").performClick()
+        rule.onNodeWithText("Remove").performClick()
+        rule.waitUntil(TIMEOUT) { rule.onAllNodesWithText(name).fetchSemanticsNodes().isEmpty() }
+        assertFalse(gemma.directory(root).exists())
     }
 
     private fun waitForText(text: String) =

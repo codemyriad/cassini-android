@@ -83,6 +83,9 @@ object TitleRefinement {
             .flatMap { it.value.split(APOSTROPHES) }
             .mapTo(HashSet(), TitleRules::fold)
 
+        /** Folded like the title's words, so a decomposed or half-width transcript still matches. */
+        private val folded by lazy { TitleRules.fold(transcript) }
+
         fun supports(title: String, speakers: List<String>): Boolean {
             val numbers = TextRules.WORD.findAll(title).map { it.value }.filter { it.all(Char::isDigit) }
             return (numbers + TitleRules.specificWords(title, speakers)).all(::said)
@@ -99,7 +102,7 @@ object TitleRefinement {
         /** No word boundaries in CJK: most neighbouring character pairs must occur in the transcript. */
         private fun saidInCjk(word: String): Boolean {
             val pairs = word.windowed(2)
-            return pairs.isNotEmpty() && pairs.count { it in transcript } * 2 >= pairs.size
+            return pairs.isNotEmpty() && pairs.count { it in folded } * 2 >= pairs.size
         }
     }
 }

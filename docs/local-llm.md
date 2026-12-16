@@ -20,11 +20,11 @@ title rules and each of its specific words and numbers occurs in the transcript 
 If no candidate passes, the note keeps its title. Titles that a user set, imported or restored never reach the model.
 
 `TitleRefinement.TIER` holds the floors: 1.5 GiB of available RAM before the download and again before each run, and
-free space for the installed file, the compressed file and the download slack before the download. The real weights
-peaked at about 0.9 GiB of resident memory (4096-token context, q8_0 KV) through `libcassini_llama` on x86_64. The
-shared catalog does not list the model, so it is never selected for a summary. A Gemma model that is already installed
-is reused for titles if the title model is not installed. The scheduling, cancellation and crash rules of "Meeting and
-storage" below apply to titles too.
+free space for the installed file, the compressed file and the download slack before the download, less the bytes that
+an interrupted download kept. The real weights peaked at about 0.9 GiB of resident memory (4096-token context, q8_0 KV)
+through `libcassini_llama` on x86_64. The shared catalog does not list the model, so it is never selected for a summary.
+A Gemma model that is already installed is reused for titles if the title model is not installed. The scheduling,
+cancellation and crash rules of "Meeting and storage" below apply to titles too.
 
 ## Summaries: debug preview only
 

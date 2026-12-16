@@ -3,6 +3,8 @@ package io.codemyriad.cassini.summary
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.llm.TierSelection
 import io.codemyriad.cassini.data.db.SummaryDao
 import io.codemyriad.cassini.engine.llm.LlamaSession
@@ -348,7 +350,13 @@ internal class PhoneRuntime(private val graph: AppGraph) : SummaryRuntime {
     override suspend fun verifiedTier(): TierSelection.Local? {
         val tier = select()?.takeIf { graph.maySummarize() } ?: return null
         val model = localModels.single { it.id == tier.tier.model.id }
-        runInterruptible { graph.modelCheck.require(model, graph.paths.modelRoot) }
+        try {
+            runInterruptible { graph.modelCheck.require(model, graph.paths.modelRoot) }
+        } catch (error: UserFacingException) {
+            // The check deleted the damaged weights: Settings must offer the download again.
+            if (error.failure == Failure.VERIFY) graph.summaries.models.refresh()
+            throw error
+        }
         return tier.takeIf { graph.maySummarize() && select()?.tier == tier.tier }
     }
 

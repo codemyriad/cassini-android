@@ -7,6 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.management.ManagementFactory
+import java.text.Normalizer
+import java.text.Normalizer.Form.NFD
 
 /** D-1535: the standalone title request of the small optional model, and what it may publish. */
 class TitleRefinementTest {
@@ -69,6 +71,34 @@ class TitleRefinementTest {
         val text = "Speaker 1: 今日は新しい予約システムの導入について話します。"
         assertEquals("新しい予約システムの導入", refine("新しい予約システムの導入", text = text))
         assertNull(refine("採用面接の進め方と評価", text = text))
+    }
+
+    @Test fun japaneseVoicedKanaStayIntact() {
+        val text = "Speaker 1: 今日はバグ修正とデザインレビューの予定、プロジェクトの進捗を話します。"
+        val titles = listOf("バグ修正", "デザインレビュー", "プロジェクトの進捗")
+        for (title in titles) {
+            assertEquals(title, refine(title, text = text))
+            assertEquals("decomposed transcript", title, refine(title, text = Normalizer.normalize(text, NFD)))
+            assertEquals("decomposed title", title, refine(Normalizer.normalize(title, NFD), text = text))
+        }
+        assertEquals("half-width transcript", "バグ修正", refine("バグ修正", text = "Speaker 1: ﾊﾞｸﾞ修正を始めます。"))
+        // Voicing tells words apart: "ハク" is not "バグ".
+        assertNull(refine("ハククラス", text = "Speaker 1: バググラス"))
+    }
+
+    @Test fun koreanHangulStaysIntact() {
+        val text = "Speaker 1: 오늘은 결제 시스템 이전과 버그 수정 일정을 이야기합니다."
+        for (title in listOf("결제 시스템 이전", "버그 수정 일정")) {
+            assertEquals(title, refine(title, text = text))
+            assertEquals("decomposed transcript", title, refine(title, text = Normalizer.normalize(text, NFD)))
+        }
+        assertNull(refine("채용 면접 평가", text = text))
+    }
+
+    @Test fun foldingStripsAccentsButNotKanaVoicingOrHangul() {
+        assertEquals("perche resume", TitleRules.fold("Perché Résumé"))
+        assertEquals("バグ ぱ", TitleRules.fold("ﾊﾞｸﾞ は\u309a"))
+        assertEquals("회의", TitleRules.fold(Normalizer.normalize("회의", NFD)))
     }
 
     @Test fun longTranscriptStaysNearLinear() {

@@ -55,6 +55,10 @@ private val summaryIds = phoneModels.map { it.id }.toSet()
 private fun gguf(id: String, name: String, bytes: Long, hash: String) =
     ModelDescriptor(id, hash, listOf(Artifact(name, bytes, hash)))
 
+/** The downloaded bytes of an interrupted installation, which a resume does not fetch again. */
+private fun keptBytes(model: ModelDescriptor, root: File): Long = model.artifacts.mapNotNull { it.download }
+    .sumOf { it.size - ArtifactFetcher.bytesToFetch(it, model.directory(root)) }
+
 internal data class ModelFiles(
     val installed: Set<String> = emptySet(),
     val partial: Set<String> = emptySet(),
@@ -70,6 +74,7 @@ internal class PhoneTiers(
     memory: PhoneMemory,
     val installed: Set<String>,
     titlesOnly: Boolean = false,
+    kept: Map<String, Long> = emptyMap(),
 ) {
     private val cap = PhoneTierPolicy.maxRank(catalog, memory.totalRamGib)
     private val summaryTiers = catalog.tiers.filter { it.rank <= cap && it.model.id in summaryIds }
@@ -78,16 +83,21 @@ internal class PhoneTiers(
     private val supported = if (titlesOnly) listOf(TitleRefinement.TIER) + summaryTiers else summaryTiers
     val hasSupportedModel = supported.any { it.model.id in installed }
 
-    // The disk floor reserves space for installation only. Available RAM matters on every run.
+    // The disk floor reserves space for installation only, less the bytes [kept] of an interrupted download.
+    // Available RAM matters on every run.
     private val fitsRam = supported.filter { memory.availRamGib != null && memory.availRamGib >= it.minFreeRamGib }
     val diskLimited = fitsRam.filter {
-        it.model.id !in installed && memory.freeDiskGib < it.minDiskGib
+        it.model.id !in installed && memory.freeDiskGib < it.minDiskGib - (kept[it.model.id] ?: 0L) / BYTES_PER_GIB
     }.map { it.model.id }.toSet()
     val eligible = fitsRam.map { it.model.id }.toSet() - diskLimited
 
     // The title model first, then the catalog in descending rank order. Phones use the base KV setting even on tablets.
     fun select() = fitsRam.firstOrNull { it.model.id in installed }?.let {
         TierSelection.Local(it, it.model.id, it.model.kvCache, gpuBacked = false)
+    }
+
+    private companion object {
+        const val BYTES_PER_GIB = 1024.0 * 1024.0 * 1024.0
     }
 }
 
@@ -100,9 +110,12 @@ internal class SummaryModels(private val graph: AppGraph) {
     /** What this build can run: a summary never uses the title model. */
     val usable = if (titlesOnly) localModels else phoneModels
 
+    /** What this build installs. The row of any other model only removes its files. */
+    val installable = if (titlesOnly) listOf(titleModel) else phoneModels
+
     /** The rows of Settings. A normal build offers the title model, and lists a summary model only to remove its files. */
     fun offered(files: ModelFiles) =
-        if (titlesOnly) listOf(titleModel) + phoneModels.filter { it.id in files.partial } else phoneModels
+        if (titlesOnly) installable + phoneModels.filter { it.id in files.partial } else installable
 
     val lock = Mutex()
     private val inspection = Mutex()
@@ -118,7 +131,8 @@ internal class SummaryModels(private val graph: AppGraph) {
 
     suspend fun tiers(): PhoneTiers {
         val installed = localModels.filter { it.ready(root) }.map { it.id }.toSet()
-        return PhoneTiers(catalog, probe(), installed, titlesOnly)
+        val kept = localModels.associate { it.id to keptBytes(it, root) }
+        return PhoneTiers(catalog, probe(), installed, titlesOnly, kept)
     }
 
     private suspend fun inspect(error: Int? = null) {
@@ -191,6 +205,7 @@ internal class SummaryModels(private val graph: AppGraph) {
             cause == Failure.CANCELLED -> null
             cause == Failure.SPACE -> R.string.ui_banner_dl_no_space_title
             cause == Failure.VERIFY -> R.string.ui_banner_dl_file_check_title
+            cause == Failure.MODEL_UNAVAILABLE -> R.string.ui_banner_dl_model_unavailable_body
             generateSequence<Throwable>(error) { it.cause }.any { it is SocketTimeoutException } ->
                 R.string.ui_summary_timeout
             cause == Failure.DOWNLOAD && !graph.network.validated() -> R.string.ui_banner_dl_no_connection_title

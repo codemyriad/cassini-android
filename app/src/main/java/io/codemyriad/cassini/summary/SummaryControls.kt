@@ -110,7 +110,7 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
     if (files.operation == model.id) {
         LinearProgressIndicator(progress = { files.percent / 100f })
         TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
-    } else if (files.operation == null && files.eligible != null) {
+    } else if (files.operation == null && files.eligible != null && model in models.installable) {
         if (model.id !in files.eligible) {
             Text(stringResource(limit(model, files)))
         } else if (model.id !in files.installed) {
