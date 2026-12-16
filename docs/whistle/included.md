@@ -86,7 +86,7 @@ models and long recordings; its 4 GiB emulator size is not a recommendation floo
 The suggestion now requires 6 GB total RAM; existing low-memory and disk checks
 still apply. Devices below that floor are not prompted to download Parakeet.
 
-The decoder policy is explicit: 48 kHz uses `cassini-fir-48k-16k-v1`, 16 kHz is
+The decoder policy is explicit: 48 kHz uses `zirmeto-fir-48k-16k-v1`, 16 kHz is
 unchanged, and other supported rates use the established Hann-windowed sinc
 conversion. Those other-rate decodes do not claim desktop FIR bit parity.
 Whistle decodes from the origin on resume and drops samples only after

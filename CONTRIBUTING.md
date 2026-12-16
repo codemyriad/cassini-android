@@ -1,6 +1,6 @@
-# Contributing to Cassini for Android
+# Contributing to Zirmeto for Android
 
-This file tells you how to get the code, build the app, run the tests and send a change. Cassini for Android is free software under the [GPLv3](LICENSE). When you send a change, you agree that we publish it under this license.
+This file tells you how to get the code, build the app, run the tests and send a change. Zirmeto for Android is free software under the [GPLv3](LICENSE). When you send a change, you agree that we publish it under this license.
 
 More detail is in these documents:
 
@@ -19,12 +19,12 @@ All people in this project obey the [Code of Conduct](CODE_OF_CONDUCT.md). To re
 
    ```sh
    git clone --recurse-submodules https://github.com/codemyriad/cassini-android
-   cd cassini-android
+   cd zirmeto-android
    ```
 
 2. If you have a clone without the submodules, run `git submodule update --init` one time.
 
-The `third_party/cassini-format` submodule holds the conformance vectors of the portable format. The `:core` tests read these vectors. If the submodule is not there, the tests fail. They do not skip.
+The `third_party/zirmeto-format` submodule holds the conformance vectors of the portable format. The `:core` tests read these vectors. If the submodule is not there, the tests fail. They do not skip.
 
 ## Install the tools
 
@@ -69,7 +69,7 @@ This command needs no Android SDK, no NDK, no `scripts/setup.sh` and no device. 
 
 `scripts/setup.sh` gets two inputs. Each input has a SHA-256 pin:
 
-- The libopus source, in `.tools/opus/source`. Gradle compiles `libcassini_opus.so` from it.
+- The libopus source, in `.tools/opus/source`. Gradle compiles `libzirmeto_opus.so` from it.
 - The sherpa-onnx AAR, in `native/m2`. The script downloads the prebuilt AAR from the GitHub release. If the download is not possible, the script builds the AAR from source.
 
 `scripts/setup.sh --prebuilt-only` stops with an error if it cannot get the prebuilt AAR. `scripts/setup.sh --from-source` always builds the AAR from source. This build takes about 10 minutes on a GitHub runner (9.2 in the native workflow on main).
@@ -78,7 +78,7 @@ This command needs no Android SDK, no NDK, no `scripts/setup.sh` and no device. 
 
 You need NDK 28.2.13676358 in these cases:
 
-- Gradle configures `:engine` or `:app`. The `:engine` module compiles `libcassini_opus.so` with CMake and the NDK. If the SDK does not have this NDK, the Android Gradle plugin downloads it (more than 1 GB) before the first task starts.
+- Gradle configures `:engine` or `:app`. The `:engine` module compiles `libzirmeto_opus.so` with CMake and the NDK. If the SDK does not have this NDK, the Android Gradle plugin downloads it (more than 1 GB) before the first task starts.
 - You run `scripts/setup.sh --from-source`.
 - `scripts/setup.sh` cannot download the prebuilt AAR, and it builds the AAR from source. To stop with an error instead, run `scripts/setup.sh --prebuilt-only`.
 
@@ -103,7 +103,7 @@ scripts/check-verbatim.sh
 python3 -m unittest discover -s tests/ci -p 'test_*.py'
 ```
 
-If you change the vendored cassini-ux inputs in `third_party/cassini-ux/` or a generated resource, also run the checks of the CI step "Pinned brand colours match their generator" (`.github/workflows/android.yml`): `python3 -I scripts/check-ux-pin.py`, each `scripts/generate-*-strings.py --check`, `python3 -I scripts/generate-brand-colors.py --check` and `python3 third_party/cassini-ux/vectors/states/verify.py`.
+If you change the vendored zirmeto-ux inputs in `third_party/zirmeto-ux/` or a generated resource, also run the checks of the CI step "Pinned brand colours match their generator" (`.github/workflows/android.yml`): `python3 -I scripts/check-ux-pin.py`, each `scripts/generate-*-strings.py --check`, `python3 -I scripts/generate-brand-colors.py --check` and `python3 third_party/zirmeto-ux/vectors/states/verify.py`.
 
 CI also runs actionlint on the workflows in `.github/workflows/`. [Code style](#code-style) and [Verbatim engine code](#verbatim-engine-code) tell more about these checks.
 
@@ -156,7 +156,7 @@ Then examine each changed PNG and commit the goldens with the change, as in step
 
 CAUTION: Do not run the Gradle `connected*` tasks or the managed-device tasks. These tasks can uninstall the app. The uninstall erases the app data and the downloaded models (about 770 MB).
 
-CAUTION: Do not run `adb uninstall io.codemyriad.cassini.talk` or `adb shell pm clear io.codemyriad.cassini.talk`. These commands erase the app data and the downloaded models.
+CAUTION: Do not run `adb uninstall io.codemyriad.zirmeto` or `adb shell pm clear io.codemyriad.zirmeto`. These commands erase the app data and the downloaded models.
 
 Use `scripts/device-smoke.sh` for the device tests. The script installs the app and the test APK with `adb install -r`. Then it runs the instrumentation with `adb shell am instrument`. This keeps the app data and the models.
 
@@ -178,7 +178,7 @@ If you install an APK by hand, use `adb install -r`.
 
 ## Verbatim engine code
 
-The engine code came from Cassini 0.1.0 into `:core` and `:engine`. We changed the package names and a short list of other lines. We tested this code, and the portable format depends on it. Thus each change to this code gets a review.
+The engine code came from Zirmeto 0.1.0 into `:core` and `:engine`. We changed the package names and a short list of other lines. We tested this code, and the portable format depends on it. Thus each change to this code gets a review.
 
 `scripts/check-verbatim.sh` compares the code with the base commit `0ebea43` (0.1.0 and two later fixes). CI runs it. The script fails in these conditions:
 
@@ -206,7 +206,7 @@ The test inputs that we commit are in [`fixtures/`](fixtures/README.md). The FLE
 
 ## The portable format
 
-The `.opus` document format is an external contract. It must stay compatible with [cassini-format](https://github.com/codemyriad/cassini-format) and the desktop app [gocassini](https://github.com/codemyriad/gocassini). If Android does a thing in a different way from the desktop app, write the difference in the documentation. A word-body JSON export (words and speaker labels only) is not the same as a complete portable `.opus` document (audio, timed words, provenance and integrity data). Keep the two names separate in code and documentation.
+The `.opus` document format is an external contract. It must stay compatible with [zirmeto-format](https://github.com/codemyriad/cassini-format) and the desktop app [gocassini](https://github.com/codemyriad/gocassini). If Android does a thing in a different way from the desktop app, write the difference in the documentation. A word-body JSON export (words and speaker labels only) is not the same as a complete portable `.opus` document (audio, timed words, provenance and integrity data). Keep the two names separate in code and documentation.
 
 ## Sign off your commits
 

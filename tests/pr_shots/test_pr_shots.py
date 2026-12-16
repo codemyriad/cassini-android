@@ -62,7 +62,7 @@ def validate_manifest(rows, expected_files=None):
 class ScreenshotContract(unittest.TestCase):
     def test_vendor_is_exact_pinned_source_apart_from_header(self):
         lines = SCRIPT.read_bytes().splitlines(keepends=True)
-        self.assertIn(b"cassini-ux@62c43f579941606948ac4175d5d1013af37d6163:", lines[1])
+        self.assertIn(b"zirmeto-ux@62c43f579941606948ac4175d5d1013af37d6163:", lines[1])
         canonical = lines[0] + b"".join(lines[2:])
         self.assertEqual(
             "d4898061024ba464e88c66dc12563d1a61aaa5d6675ccc22e3af62aa2314c994", hashlib.sha256(canonical).hexdigest()

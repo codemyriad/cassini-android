@@ -1,7 +1,7 @@
 # L-34/L-35 on Android: starring and the unified filters (D-1043)
 
-Decisions L-34 and L-35 (cassini-ux `D99`; `PARITY.md`, "Phase 2 parity contract" §3) as the Android slice of
-`D-999`. The catalog strings come from the cassini-ux bundle already pinned at `5e4f0bf` (milestone
+Decisions L-34 and L-35 (zirmeto-ux `D99`; `PARITY.md`, "Phase 2 parity contract" §3) as the Android slice of
+`D-999`. The catalog strings come from the zirmeto-ux bundle already pinned at `5e4f0bf` (milestone
 `Phase 2 filters (L-34/L-35)`), generated into `phase1.xml` by `scripts/generate-phase1-strings.py`.
 
 ## Stars
@@ -10,7 +10,7 @@ Decisions L-34 and L-35 (cassini-ux `D99`; `PARITY.md`, "Phase 2 parity contract
   and the Note screen's More menu offer them, and a TalkBack custom action on every Library row.
 - A starred row leads its meta line with a filled star (accent, 14 dp); its spoken description adds
   `library.row.starred.a11y` ("starred").
-- Stars are per-device Library state, never written into the Cassini file, an export or a ZIP archive (`D53.1`).
+- Stars are per-device Library state, never written into the Zirmeto file, an export or a ZIP archive (`D53.1`).
   They live in the Room table `note_stars` (schema 4, `MIGRATION_3_4`), not in a `notes` column: the document
   derivation and other writers replace whole `notes` rows from a snapshot (`CacheDao.replaceCache`,
   `NoteDao.update`), and a column there could silently undo a star set in between. The row cascades from its

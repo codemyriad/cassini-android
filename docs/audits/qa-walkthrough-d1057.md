@@ -6,7 +6,7 @@ findings next to the code. It is a record of what was observed and changes no be
 
 ## Setup
 
-- APK: the CI artifact `cassini-android-0.4.2-beta.3-x86_64.apk` (debug) from Android run 43647405270,
+- APK: the CI artifact `zirmeto-android-0.4.2-beta.3-x86_64.apk` (debug) from Android run 43647405270,
   whose head SHA is 561f498a.
 - Emulator: API 35 `google_apis` x86_64, run headless in Docker with `/dev/kvm`. The phone (Pixel 7
   profile) was tested in portrait and landscape, in light and dark theme. The tablet (Pixel Tablet
@@ -25,10 +25,10 @@ findings next to the code. It is a record of what was observed and changes no be
 | --- | --- |
 | First launch and Settings | OK. The empty hero and the backup notice show. `Export All as ZIP…` is disabled on an empty Library. Model downloads work. Whistle shows `Unavailable` on x86_64. |
 | Recording | OK. Live timer, level meter, the active card and the `Recording` row badge, Pause and Resume, Stop. **Back to the Library shows the post-recording badge at once** (`Transcribing…`, then `No speech`); no stale `Recording` badge appeared. A second recording works. With the model consent declined, the row is `Audio only` and the Library shows the "Record now, transcribe later" card. |
-| Imports | OK. A batch of `.m4a`, `.mp3`, `.wav`, `.flac` and `.opus` gives "Imported 5". After transcription a row shows the outline `Imported` badge and the speaker pill, and the subtitle ends in `· Imported`. Corrupt or truncated files give "3 files could not be imported" and `Needs attention` cards. A Cassini file re-imports. |
+| Imports | OK. A batch of `.m4a`, `.mp3`, `.wav`, `.flac` and `.opus` gives "Imported 5". After transcription a row shows the outline `Imported` badge and the speaker pill, and the subtitle ends in `· Imported`. Corrupt or truncated files give "3 files could not be imported" and `Needs attention` cards. A Zirmeto file re-imports. |
 | Transcription, playback, speakers | OK. Word highlighting, ±10 s, speed and word-tap seek work. `Transcribe again` adds version 2. Name a speaker plus Remember this voice gives `auto` naming in the next meeting, and the voice is listed in Saved voices. |
 | Star, filters, search | OK. Star and Unstar from the row menu and the meeting menu, the `Starred` filter and its empty state. Search highlights transcript excerpts. `Recorded by me` leaves out Imported meetings. Closing search restores the day sections. |
-| Export | OK. The order is Cassini file, Markdown, More formats (TXT, SRT, VTT). A saved `.opus` carries a valid portable-meeting manifest and words payload. An audio-only import offers only `Original audio` and the note (PARITY §2). The ZIP dialog works. |
+| Export | OK. The order is Zirmeto file, Markdown, More formats (TXT, SRT, VTT). A saved `.opus` carries a valid portable-meeting manifest and words payload. An audio-only import offers only `Original audio` and the note (PARITY §2). The ZIP dialog works. |
 | Trash | OK apart from bug 1. Move to trash, Undo, the Trash list, Restore, Delete now and Empty all work, and both deletes ask for confirmation. |
 
 ## Bugs
@@ -38,7 +38,7 @@ and still need their own issues.
 
 1. **Stale Undo after a permanent delete (medium).** Move a meeting to trash, open Trash while the
    snackbar shows, choose Delete now, then go back. The Library shows ““X” moved to trash · Undo” again
-   with a new timer, and Undo does nothing, without any message. `CassiniSnackbarHost` runs its timeout
+   with a new timer, and Undo does nothing, without any message. `ZirmetoSnackbarHost` runs its timeout
    in a `LaunchedEffect`, so leaving the Library cancels the timer and returning starts it again. The
    `MOVED_TO_TRASH` `SnackbarSpec` in `LibraryViewModel` is not cleared when the meeting is purged.
 2. **Translucent Import audio pill (low).** The secondary button in `LibraryBottomBar` sits over the top

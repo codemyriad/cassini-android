@@ -2,7 +2,7 @@
 
 > Historical note: this file records work on the 0.1.0 prototype, written from 2026-10-01 to 2026-10-09. Nobody updates it. Its statements about the app can be out of date. For the current app, read [the architecture](../architecture.md) and [the development notes](../development.md). Until 0.2, this file was `docs/pixel8-results.md`.
 
-A KDoc comment in `core/src/main/kotlin/org/cassini/core/asr/SpeechWindows.kt` still gives the old path `docs/pixel8-results.md`, and `config/detekt/baseline.xml` repeats that comment. `scripts/check-verbatim.sh` has this file in a "package only" group, so the comment keeps the old path. A change of the comment needs a reviewed verbatim edit of the three files.
+A KDoc comment in `core/src/main/kotlin/org/zirmeto/core/asr/SpeechWindows.kt` still gives the old path `docs/pixel8-results.md`, and `config/detekt/baseline.xml` repeats that comment. `scripts/check-verbatim.sh` has this file in a "package only" group, so the comment keeps the old path. A change of the comment needs a reviewed verbatim edit of the three files.
 
 The measurements in this file are for earlier versions, with FP32 and with the Automatic model selection. The current app uses only INT8 and transcribes after the recording. The historical FP32 results and the saved documents stay valid.
 
@@ -25,11 +25,11 @@ The first validation of the prototype had these results:
 
 - Seven JVM tests: the reconstruction of Italian SentencePiece tokens, accented text and apostrophes, late punctuation, empty speech, the speaker-turn order, and the refusal of invalid times.
 - Three Android device tests passed with each precision: the decoding of a real WAV, a real native recognition, and a comparison of the duration and onset of AAC/MP3/Opus with WAV. The tolerance for the duration and the onset of compressed audio is 100 ms. This is not a precise alignment certification.
-- The two transcript bodies that the phone made passed the schema `../cassini-format/spec/cassini-words-v1.schema.json`.
+- The two transcript bodies that the phone made passed the schema `../zirmeto-format/spec/cassini-words-v1.schema.json`.
 - A check of the UI by hand on the unlocked Pixel: we selected the supplied WAV in the file picker of Android and transcribed it in the activity (5.674 seconds in this later run). We tapped a word to seek and start the playback, and we paused the playback. We examined the highlights of the active word and of the search matches.
 - The debug APK build and Android lint completed with no errors. Lint gave warnings for the prototype about localization, the icon and backup configuration, and the selection of the storage-space API.
 
-The generated bodies and the metrics stay in the private app storage of the phone and in local `.tools/` files that git ignores. To do the checks again, use the commands in the README of that time (`git show v0.1.0:README.md`). The two model bundles stay installed. The supplied WAV is in the Downloads directory of the phone as `cassini-italian-28-58.wav`.
+The generated bodies and the metrics stay in the private app storage of the phone and in local `.tools/` files that git ignores. To do the checks again, use the commands in the README of that time (`git show v0.1.0:README.md`). The two model bundles stay installed. The supplied WAV is in the Downloads directory of the phone as `zirmeto-italian-28-58.wav`.
 
 The storage cleanup removed the two Gemma/Qwen downloads that the owner approved, and it asked Android to trim the caches. This gave back about 5.5 GB. With the two Parakeet bundles, the phone has approximately **4.5 GB free**. The photos, the recordings, the Maps data and the Linux Terminal environment stayed.
 
@@ -48,21 +48,21 @@ The updated APK is installed on the Pixel, and the two model bundles stay.
 
 ## Three-minute excerpt and seeking during a pause
 
-The **00:28–03:28** excerpt of the same video has exactly 2,880,000 mono PCM16 samples at 16 kHz (180.000 seconds). It is in the Downloads directory of the phone as `cassini-italian-28-208.wav`. The import limit is three minutes, with the existing size limit of 64 MB for a file. The recognition still operates on the full clip with the stock frontend. There is no segmentation and no reconciliation of overlaps.
+The **00:28–03:28** excerpt of the same video has exactly 2,880,000 mono PCM16 samples at 16 kHz (180.000 seconds). It is in the Downloads directory of the phone as `zirmeto-italian-28-208.wav`. The import limit is three minutes, with the existing size limit of 64 MB for a file. The recognition still operates on the full clip with the stock frontend. There is no segmentation and no reconciliation of overlaps.
 
 | Precision | Model creation + recognition | Process peak RSS | Words | Last word onset |
 | --- | ---: | ---: | ---: | ---: |
 | INT8 | 40.569 s | 2,556,964 KiB / 2.44 GiB | 492 | 179.520 s |
 
-The body that the phone made passes the published Cassini schema. The definitions of time and memory, and the conditions without control, are the same as in the first section. The recognition got to the last seconds and gave valid word times. This shows the execution and the coverage. Nobody did a human reference or an accuracy evaluation. Until this time, we measured FP32 only on the 30-second sample.
+The body that the phone made passes the published Zirmeto schema. The definitions of time and memory, and the conditions without control, are the same as in the first section. The recognition got to the last seconds and gave valid word times. This shows the execution and the coverage. Nobody did a human reference or an accuracy evaluation. Until this time, we measured FP32 only on the 30-second sample.
 
 An explicit seek brings the highlighted word into view, also during a pause. The slider and the ±10-second buttons follow the completed seek of the player, also for a seek inside the highlighted word. The restoration of a paused session and the usual reading by hand do not cause a scroll. The regression check on the device does these cases on a transcript that is longer than the viewport.
 
 Six device tests and ten JVM tests pass, with a debug build and no lint errors. The app imported the three-minute file through the picker of Android and transcribed it in 37.679 seconds (one more run without controlled conditions). Jumps by hand between early and late passages during a pause show the highlighted word in view, and the Play button stays paused. This recording and its transcript of 492 words stay on the Pixel with INT8 selected. The two model bundles stay installed.
 
-## Complete Cassini documents (0.3)
+## Complete Zirmeto documents (0.3)
 
-The Cassini document is the persisted record. The recognition makes a sealed `.opus` file automatically. The native viewer opens it without a model or a new ASR run. Save copies the full artifact. The restoration of the activity and of the session reads the selected body from that artifact, not from a cached word JSON.
+The Zirmeto document is the persisted record. The recognition makes a sealed `.opus` file automatically. The native viewer opens it without a model or a new ASR run. Save copies the full artifact. The restoration of the activity and of the session reads the selected body from that artifact, not from a cached word JSON.
 
 Validation on this Pixel:
 
@@ -70,13 +70,13 @@ Validation on this Pixel:
 - Ten different device checks pass in focused runs: the three existing audio/ASR tests, two interface tests, settings, and four portable-document tests. The portable-document tests cover these items: a real Parakeet → document creation, native open/save/reopen, more than one variant and speaker labels, and the exact preservation of the saved bytes. They also cover the speech onset and tail of the native encode, and the Opus EOS trim of three minutes at the ASR limit.
 - The new 30-second INT8 document from the activity has 87 words and exactly 1,440,000 playable 48 kHz samples. The independent extractor and the public manifest schema pass. The independent audio digest and the shape agree with the embedded integrity record.
 - The existing three-minute FP32 session of the phone (495 words) moved to the new format without a new recognition run. Its saved document has 8,640,000 playable samples / 180,000 ms and is 1,355,601 bytes. The manifest and word schemas, the payload checksums, the exact audio digest and shape, and the real portable reader and word adapter of the sibling web viewer all pass.
-- The three-minute sample is in Downloads as `cassini-italian-28-208.opus`, and its original WAV stays. The two model downloads stay installed. The encode uses the platform Opus codec of Android. This Pixel needs no native codec library and no external conversion service.
+- The three-minute sample is in Downloads as `zirmeto-italian-28-208.opus`, and its original WAV stays. The two model downloads stay installed. The encode uses the platform Opus codec of Android. This Pixel needs no native codec library and no external conversion service.
 
 The supplied audio and the generated artifacts stay local, in files that git ignores. The updated APK opens the Italian three-minute document again with FP32 selected. Display transcripts, annotations and other metadata that the app does not support stay unchanged after a save, but the app does not show them yet. Microphone capture, new diarization, background jobs and a browser for the document history are future work.
 
 ## Resource preference and realtime speed (2026-10-01)
 
-New installations select Automatic. Automatic selects FP32 when there is sufficient memory and storage, and it obeys an explicit INT8 or FP32 selection. Existing selections become manual selections. This is a heuristic for resources. No labeled Italian evaluation shows that FP32 is more accurate than INT8 on this recording. The stock frontend is still different from the desktop Cassini fork.
+New installations select Automatic. Automatic selects FP32 when there is sufficient memory and storage, and it obeys an explicit INT8 or FP32 selection. Existing selections become manual selections. This is a heuristic for resources. No labeled Italian evaluation shows that FP32 is more accurate than INT8 on this recording. The stock frontend is still different from the desktop Zirmeto fork.
 
 ## Notes library and microphone recording
 
@@ -96,11 +96,11 @@ All **13 focused Android checks** passed on the Pixel. They include these checks
 
 The capture uses mono 48 kHz AAC. It stops automatically at 2:59, so that there is space for the encoder padding inside the three-minute limit of the decoder. It finalizes the audio before the recognition, and it keeps the audio when the recognition or the packaging fails. When the app leaves the foreground, it saves the audio and does not start an inference in the background.
 
-This is still the Android pipeline on the CPU, with the full utterance and the stock frontend. It does not use the desktop fork. It does not give segmentation of long recordings, background recording or transcription, flags or typed annotations. A Cassini save still makes a complete portable Opus document, not a standalone word-body JSON export.
+This is still the Android pipeline on the CPU, with the full utterance and the stock frontend. It does not use the desktop fork. It does not give segmentation of long recordings, background recording or transcription, flags or typed annotations. A Zirmeto save still makes a complete portable Opus document, not a standalone word-body JSON export.
 
 The three-minute FP32 document shows its earlier recognition time of 90.159 seconds again and shows `2.00× realtime` in Italian. A new recognition records `x-inferenceMs` in the speech-to-text provenance of the variant. The completion figure measures the full decode, recognition and packaging separately. A higher multiplier is faster.
 
-Verification: 17 JVM tests, assemble and lint pass. The device settings tests select Automatic, then FP32, change the language and come back with the manual selection. The two interface and playback tests pass. A separate real 30-second INT8 recognition test passes. It makes a verified Cassini document with the processing time in its provenance, and it examines the completion multiplier. The existing three-minute document and the two model downloads did not change.
+Verification: 17 JVM tests, assemble and lint pass. The device settings tests select Automatic, then FP32, change the language and come back with the manual selection. The two interface and playback tests pass. A separate real 30-second INT8 recognition test passes. It makes a verified Zirmeto document with the processing time in its provenance, and it examines the completion multiplier. The existing three-minute document and the two model downloads did not change.
 
 ## Progress during transcription, and cuts at speech pauses (2026-10-02)
 

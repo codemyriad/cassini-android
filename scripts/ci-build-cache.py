@@ -31,7 +31,7 @@ def default_dir() -> Path:
 
 
 def default_marker() -> Path:
-    return Path(os.environ.get('RUNNER_TEMP') or '/tmp') / 'cassini-build-cache.marker'
+    return Path(os.environ.get('RUNNER_TEMP') or '/tmp') / 'zirmeto-build-cache.marker'
 
 
 def entries(cache: Path) -> list[Path]:

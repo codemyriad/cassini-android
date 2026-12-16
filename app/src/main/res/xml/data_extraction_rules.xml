@@ -4,13 +4,13 @@
      "Include saved voices in backups"). -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
-        <include domain="file" path="cassini.db" />
+        <include domain="file" path="zirmeto.db" />
         <include domain="file" path="notes/" />
         <include domain="file" path="voices/" />
         <include domain="file" path="backup/manifest.json" />
     </cloud-backup>
     <device-transfer>
-        <include domain="file" path="cassini.db" />
+        <include domain="file" path="zirmeto.db" />
         <include domain="file" path="notes/" />
         <include domain="file" path="voices/" />
         <include domain="file" path="backup/manifest.json" />

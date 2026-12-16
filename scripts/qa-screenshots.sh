@@ -20,7 +20,7 @@ Options:
   --help             Shows this text.
 
 Environment:
-  CASSINI_APK, CASSINI_TEST_APK   Use prebuilt debug APKs instead of invoking Gradle.
+  ZIRMETO_APK, ZIRMETO_TEST_APK   Use prebuilt debug APKs instead of invoking Gradle.
 EOF
 }
 
@@ -45,8 +45,8 @@ case "$size" in
 esac
 
 export ANDROID_SERIAL=$serial
-package=io.codemyriad.cassini.talk.debug
-test_class=io.codemyriad.cassini.acceptance.QaScreenshotsTest
+package=io.codemyriad.zirmeto.debug
+test_class=io.codemyriad.zirmeto.acceptance.QaScreenshotsTest
 out=${out:-build/qa-screenshots/$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$out"
 
@@ -63,12 +63,12 @@ restore() {
 }
 trap restore EXIT
 
-if [ -z "${CASSINI_APK:-}" ] || [ -z "${CASSINI_TEST_APK:-}" ]; then
+if [ -z "${ZIRMETO_APK:-}" ] || [ -z "${ZIRMETO_TEST_APK:-}" ]; then
     nice -n 10 ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
-    export CASSINI_APK=app/build/outputs/apk/debug/app-debug.apk
-    export CASSINI_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+    export ZIRMETO_APK=app/build/outputs/apk/debug/app-debug.apk
+    export ZIRMETO_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 fi
-export CASSINI_TEST_BUILD_TYPE=debug
+export ZIRMETO_TEST_BUILD_TYPE=debug
 
 run_pass() {
     local theme=$1

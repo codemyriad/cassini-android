@@ -1,14 +1,14 @@
-# Feasibility: native Android Cassini
+# Feasibility: native Android Zirmeto
 
 > Historical note: this file records work on the 0.1.0 prototype, written from 2026-10-01 to 2026-10-09. Nobody updates it. Its statements about the app can be out of date. For the current app, read [the architecture](../architecture.md) and [the development notes](../development.md).
 
-**A native Android Cassini is possible on a recent ARM64 phone.** The native viewer is usual app work. The main unknown items are the ASR quality on the device, the memory, the temperature behavior and the limits of long recordings. This prototype shows the path import → native Parakeet → complete Cassini document → native viewer. It makes and opens portable Ogg Opus meetings.
+**A native Android Zirmeto is possible on a recent ARM64 phone.** The native viewer is usual app work. The main unknown items are the ASR quality on the device, the memory, the temperature behavior and the limits of long recordings. This prototype shows the path import → native Parakeet → complete Zirmeto document → native viewer. It makes and opens portable Ogg Opus meetings.
 
 ## What the sibling projects show
 
-`../cassini-format/SPEC.md` and its word schema define the public portable format. A complete artifact is ordinary Ogg Opus at 48 kHz, with gzipped/base64url JSON chunks in OpusTags. The manifest identifies the speakers, the transcript variants, the timing and provenance, and an `exact-opus-audio-v1` digest. `cassini.words.v1` is the transcript body: a flat list of words with `speaker`, integer `startMs`/`endMs`, and `text`. The Android app reads and writes the portable document and shows a selected body in its native viewer.
+`../zirmeto-format/SPEC.md` and its word schema define the public portable format. A complete artifact is ordinary Ogg Opus at 48 kHz, with gzipped/base64url JSON chunks in OpusTags. The manifest identifies the speakers, the transcript variants, the timing and provenance, and an `exact-opus-audio-v1` digest. `cassini.words.v1` is the transcript body: a flat list of words with `speaker`, integer `startMs`/`endMs`, and `text`. The Android app reads and writes the portable document and shows a selected body in its native viewer.
 
-The body is in **speaker-turn order**. A reader must not sort it by timestamps. Speakers that overlap can move the clock back between turns. Unknown speaker IDs stay visible. The tests of the Android reader use all 26 format conformance vectors in `spec/conformance` of the pinned `third_party/cassini-format` submodule. These vectors include duplicate and missing chunks, checksums, unsupported versions, more than one transcript and headers that are too large.
+The body is in **speaker-turn order**. A reader must not sort it by timestamps. Speakers that overlap can move the clock back between turns. Unknown speaker IDs stay visible. The tests of the Android reader use all 26 format conformance vectors in `spec/conformance` of the pinned `third_party/zirmeto-format` submodule. These vectors include duplicate and missing chunks, checksums, unsupported versions, more than one transcript and headers that are too large.
 
 The decompressed data has a limit. The app reports the document states verified, unverified, stale, damaged and unsupported. The payload checks and the exact audio checks operate independently.
 
@@ -30,7 +30,7 @@ The size of the weights is not the peak memory of the process. ONNX sessions, op
 
 **The parity of the runtime is important, also without a change of precision.** `../gocassini/deployment/sherpa/README.md` documents a fork that corrects the Parakeet v3 feature extraction. Its boundary investigation documents missing words that come from the frontend, the segmentation and the decoder policy. It includes results where larger windows or padding make the result worse.
 
-The Android AAR of this prototype is stock upstream 1.13.7, without the reference frontend marker and the corrections of Cassini. It uses INT8 greedy decoding without vocabulary hints. The historical [device results](pixel8-results.md) keep the earlier FP32 comparisons. The app does not support FP32 at this time. A change of precision does not give feature parity with the desktop pipeline. Android cuts recordings as the desktop does, but with its own boundary policy, which we measured on the phone (see "Prototype constraints").
+The Android AAR of this prototype is stock upstream 1.13.7, without the reference frontend marker and the corrections of Zirmeto. It uses INT8 greedy decoding without vocabulary hints. The historical [device results](pixel8-results.md) keep the earlier FP32 comparisons. The app does not support FP32 at this time. A change of precision does not give feature parity with the desktop pipeline. Android cuts recordings as the desktop does, but with its own boundary policy, which we measured on the phone (see "Prototype constraints").
 
 The app changes SentencePiece tokens into words with their timestamps and TDT durations. The punctuation stays in the text, but it cannot extend a word to the next acoustic onset. After the decode, the energy gate of the desktop pipeline (ported from `gocassini` `transcribe/stt.go`) removes a word whose own audio is silence or a click. It extends the end of a word over continuing audio, up to the end with the punctuation. The app does no other alignment refinement, and the documents do not claim the `endsBoundedByAudio` guarantee of the desktop.
 
@@ -53,7 +53,7 @@ The app changes SentencePiece tokens into words with their timestamps and TDT du
 
 ## Path to a complete app
 
-1. Evaluate INT8 on Italian clips of human speech: missing words, recognition errors, seek accuracy, the time to load the model and to decode, and the memory. Build the Cassini sherpa fork for Android, and compare it with stock with the same audio and weights.
+1. Evaluate INT8 on Italian clips of human speech: missing words, recognition errors, seek accuracy, the time to load the model and to decode, and the memory. Build the Zirmeto sherpa fork for Android, and compare it with stock with the same audio and weights.
 2. Add durable transcription and diarization jobs that can resume, with partial results. Cuts with the VAD cover recordings up to 2 hours. Test continuous speech and silence, and validate the span boundaries against audio that a person listened to. A later evaluation is for a future live transcription with Nemotron.
 3. Extend the completed portable reader and writer to display transcripts, annotations and a cleanup of the library storage. The reader passes the 26 published conformance cases. New outputs pass the independent extractor, the audio digest, the public schemas and the reader of the web viewer. A save keeps unknown metadata and transcript variants.
 4. Test native Opus encoding and timed playback on more devices. Android has [Opus encoder support from Android 10](https://developer.android.com/media/platform/supported-formats). The conversion on Android 8–9 needs a native encoder or a higher minimum version. Without an encoder, the user can still view existing documents.

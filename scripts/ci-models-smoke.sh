@@ -6,12 +6,12 @@
 # writes the instrumentation report and logcat to .tools/models-results.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export CASSINI_APK=app/build/outputs/apk/debug/app-debug.apk
-export CASSINI_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-test -f "$CASSINI_APK"
-test -f "$CASSINI_TEST_APK"
+export ZIRMETO_APK=app/build/outputs/apk/debug/app-debug.apk
+export ZIRMETO_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+test -f "$ZIRMETO_APK"
+test -f "$ZIRMETO_TEST_APK"
 mkdir -p .tools/models-results
 trap 'adb logcat -d > .tools/models-results/logcat.txt 2>&1 || true' EXIT
-adb install -r "$CASSINI_APK"
+adb install -r "$ZIRMETO_APK"
 ./scripts/push-models.sh .tools/ci-models | tee .tools/models-results/push.txt
 ./scripts/device-smoke.sh --sample fleurs --annotation NeedsModels | tee .tools/models-results/instrumentation.txt

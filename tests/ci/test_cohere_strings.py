@@ -1,4 +1,4 @@
-"""Cohere Transcribe 2 Nano model row resources (D-1341) come from their own pinned cassini-ux catalog."""
+"""Cohere Transcribe 2 Nano model row resources (D-1341) come from their own pinned zirmeto-ux catalog."""
 import importlib.util
 import json
 import shutil
@@ -51,7 +51,7 @@ class CohereStringsTest(unittest.TestCase):
 
     def test_catalog_names_its_own_commit(self):
         entry = self.pin['files'][COHERE.SOURCE]
-        self.assertEqual('692d5b63d3d0b105f27ead6674ea200f6835f216', entry['commit'])
+        self.assertEqual('aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7', entry['commit'])
         del entry['commit']
         self.pin_path.write_text(json.dumps(self.pin))
         with self.assertRaisesRegex(ValueError, 'own commit'):

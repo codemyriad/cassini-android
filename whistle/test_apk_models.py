@@ -36,7 +36,7 @@ class ApkModelsTests(unittest.TestCase):
     def test_x86_has_no_weights(self):
         self.check([('lib/x86_64/libtest.so', b'fake code')])
         with self.assertRaises(ValueError):
-            self.check([('lib/x86_64/libcassini_whistle_weights.so', b'fake weights')])
+            self.check([('lib/x86_64/libzirmeto_whistle_weights.so', b'fake weights')])
 
     def test_other_weights_and_keystores_are_still_refused(self):
         for name in ['assets/parakeet.onnx', 'assets/extra.cact', 'assets/extra.tflite', 'assets/release.keystore']:
@@ -44,7 +44,7 @@ class ApkModelsTests(unittest.TestCase):
                 self.check(list(self.data.items()) + [(name, b'unexpected')])
 
     def test_x86_cannot_carry_private_arm64_runtimes(self):
-        for name in ['libcassini_needle.so', 'libcassini_whistle_ort.so']:
+        for name in ['libzirmeto_needle.so', 'libzirmeto_whistle_ort.so']:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.check([(f'lib/x86_64/{name}', b'unexpected')])
 

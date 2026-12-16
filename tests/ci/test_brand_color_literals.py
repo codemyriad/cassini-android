@@ -44,7 +44,7 @@ class BrandColorLiteralTest(unittest.TestCase):
     def test_authored_theme_files_are_not_exempt(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / 'ui/src/main/kotlin/io/codemyriad/cassini/ui/theme/Color.kt'
+            source = root / 'ui/src/main/kotlin/io/codemyriad/zirmeto/ui/theme/Color.kt'
             source.parent.mkdir(parents=True)
             source.write_text('// A comment\nval ink = Color.White')
             failures = GUARD.violations(root)

@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.ZIRMETO_PLAY_PACKAGE == 'io.codemyriad.zirmeto'
     runs-on: ubuntu-24.04
     # Bounded 45 min wait for an in-progress main CI run plus 10 min checkout/planning headroom.
     timeout-minutes: 55
@@ -59,10 +59,10 @@ jobs:
       daily_test: true
       daily_plan: ${{ needs.plan.outputs.plan }}
     secrets:
-      CASSINI_RELEASE_KEYSTORE: ${{ secrets.CASSINI_RELEASE_KEYSTORE }}
-      CASSINI_RELEASE_STORE_PASSWORD: ${{ secrets.CASSINI_RELEASE_STORE_PASSWORD }}
-      CASSINI_RELEASE_KEY_PASSWORD: ${{ secrets.CASSINI_RELEASE_KEY_PASSWORD }}
-      CASSINI_RELEASE_KEY_ALIAS: ${{ secrets.CASSINI_RELEASE_KEY_ALIAS }}
+      ZIRMETO_RELEASE_KEYSTORE: ${{ secrets.ZIRMETO_RELEASE_KEYSTORE }}
+      ZIRMETO_RELEASE_STORE_PASSWORD: ${{ secrets.ZIRMETO_RELEASE_STORE_PASSWORD }}
+      ZIRMETO_RELEASE_KEY_PASSWORD: ${{ secrets.ZIRMETO_RELEASE_KEY_PASSWORD }}
+      ZIRMETO_RELEASE_KEY_ALIAS: ${{ secrets.ZIRMETO_RELEASE_KEY_ALIAS }}
       PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
   github-notes:
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.notes.outputs.publish == 'true'
         with:
-          name: cassini-android
+          name: zirmeto-android
           path: dist
       - name: Publish user notes with a folded developer changelog
         if: steps.notes.outputs.publish == 'true'

@@ -25,7 +25,7 @@ def main():
     parser.add_argument("--coefficients", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    source = args.mac / "Sources/CassiniVAD/fir.c"
+    source = args.mac / "Sources/ZirmetoVAD/fir.c"
     if sha(source.read_bytes()) != FIR_SHA or sha(args.coefficients.read_bytes()) != COEFFICIENT_SHA:
         raise ValueError("Desktop source/coefficient pin mismatch")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -39,7 +39,7 @@ def main():
             "-ffp-contract=off",
             "-fno-fast-math",
             "-I",
-            str(args.mac / "Sources/CassiniVAD/include"),
+            str(args.mac / "Sources/ZirmetoVAD/include"),
             str(source),
             "-o",
             str(library),
@@ -47,7 +47,7 @@ def main():
         check=True,
     )
     module = ctypes.CDLL(str(library))
-    fir = module.cassini_fir_48k_16k
+    fir = module.zirmeto_fir_48k_16k
     fir.argtypes = [
         ctypes.POINTER(ctypes.c_float),
         ctypes.POINTER(ctypes.c_float),

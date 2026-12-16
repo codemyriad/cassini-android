@@ -8,7 +8,7 @@
     <string name="recorder_back">Back</string>
     <string name="recorder_not_bound">Not bound</string>
     <string name="recorder_bound_device">%1$s (%2$s)</string>
-    <string name="recorder_privacy">Cassini copies the recordings from your own recorder over Bluetooth, and sends their transcripts back to it. Nothing goes to other devices or to the internet.</string>
+    <string name="recorder_privacy">Zirmeto copies the recordings from your own recorder over Bluetooth, and sends their transcripts back to it. Nothing goes to other devices or to the internet.</string>
     <string name="recorder_rebind_needed">Bind again: the recorder does not accept the key of this phone.</string>
     <string name="recorder_bind">Bind recorder</string>
     <string name="recorder_forget">Forget recorder</string>
@@ -90,7 +90,7 @@
     <string name="recorder_bind_failed_closed">The pairing window of the recorder is closed. Press ENTER on the recorder, then try again.</string>
     <string name="recorder_bind_failed_chooser">Android could not show the recorders (%1$s).</string>
     <string name="recorder_bind_failed_other">Binding failed (%1$s).</string>
-    <string name="recorder_permission">Cassini needs the Nearby devices permission to connect to the recorder.</string>
+    <string name="recorder_permission">Zirmeto needs the Nearby devices permission to connect to the recorder.</string>
     <string name="recorder_permission_allow">Allow</string>
     <string name="recorder_app_settings">App settings</string>
     <string name="recorder_bluetooth_off">Bluetooth is off.</string>

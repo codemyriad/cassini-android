@@ -1,7 +1,7 @@
 # Packaged arm64 JNI experiment (D75.2)
 
 This is a standalone lab APK, not a production app integration. Its package is
-`io.codemyriad.cassini.whistlespike`. It requests no permissions, opens no audio
+`io.codemyriad.zirmeto.whistlespike`. It requests no permissions, opens no audio
 input/output and uses no network. Its debug signing key is generated locally.
 Model weights, generated raw PCM, keys, APKs and reports stay outside Git.
 
@@ -23,21 +23,21 @@ directory on the external disk, including `TMPDIR`. On the shared Mac use the
 command, and execute these commands in order:
 
 ```sh
-export TMPDIR=/Volumes/DrMeyers2/cassini-android-d75/tmp
+export TMPDIR=/Volumes/DrMeyers2/zirmeto-android-d75/tmp
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$TMPDIR"
 scripts/heavy-lock.sh python3 whistle/spike/prepare.py \
-  --coord ../cassini-coordination --mac ../cassini-mac \
+  --coord ../zirmeto-coordination --mac ../zirmeto-mac \
   --assets /path/to/verified/desktop/Whistle \
-  --output /Volumes/DrMeyers2/cassini-android-d75/reference
+  --output /Volumes/DrMeyers2/zirmeto-android-d75/reference
 scripts/heavy-lock.sh python3 whistle/spike/build.py \
   --sdk "$ANDROID_HOME" --java-home "$JAVA_HOME" \
-  --fixtures /Volumes/DrMeyers2/cassini-android-d75/reference \
-  --output /Volumes/DrMeyers2/cassini-android-d75/apk
+  --fixtures /Volumes/DrMeyers2/zirmeto-android-d75/reference \
+  --output /Volumes/DrMeyers2/zirmeto-android-d75/apk
 scripts/heavy-lock.sh python3 whistle/spike/run.py \
   --sdk "$ANDROID_HOME" \
-  --apk /Volumes/DrMeyers2/cassini-android-d75/apk/whistle-spike.apk \
-  --output /Volumes/DrMeyers2/cassini-android-d75/device-api35
+  --apk /Volumes/DrMeyers2/zirmeto-android-d75/apk/whistle-spike.apk \
+  --output /Volumes/DrMeyers2/zirmeto-android-d75/device-api35
 ```
 
 `prepare.py` verifies the exact D5 model and Mac arm64 engine slice, compiles

@@ -6,7 +6,7 @@ D112 (L-87) puts two starts before the D95 order below: a start the person set (
 `meeting.startedAt`, DATE and `recordedAtLocal` are ignored. [`data-formats.md`](data-formats.md), "A start the
 person set", gives the writer.
 
-Format conformance is pinned to cassini-format 32f37a6200c88bdd4d23c1f44497f1761f3401da,
+Format conformance is pinned to zirmeto-format 32f37a6200c88bdd4d23c1f44497f1761f3401da,
 including vectors 027–029. Recording time is `recordedAtUtc`, then an offset-bearing
 DATE that differs from the packaging instant, then the literal `recordedAtLocal` label.
 `createdAtUtc` is used only for ordering when no recording instant is known.
@@ -35,6 +35,6 @@ The cache retains the recording-time source, so even an offset-bearing local lab
 a label. Library and search order known times by their displayed calendar fields, without
 assigning a zone to floating local labels; packaging time orders unknown starts only.
 
-The Date unknown translations are copied verbatim from cassini-ux
+The Date unknown translations are copied verbatim from zirmeto-ux
 3216b2db9abd215dc7e283a02dffb9e40f336fe5 (strings/strings.json, library.group.unknownDate).
 Source SHA-256: 109a72f01e223dcfa92e69186b04d233fa479f49150b4704c9853fd0b87077bb

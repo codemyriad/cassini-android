@@ -1,6 +1,6 @@
 # Android bulk transfer (D96)
 
-The shared contract and complete strings catalog are pinned to cassini-ux `4d577376f6360ed352fa75307f4dc47890ed9858`. `third_party/cassini-ux/UPSTREAM.json` records the catalog SHA-256. `scripts/generate-d96-strings.py` generates resources in all six app locales; CI checks them against the pinned source. The old app-specific bulk copy is removed. Summaries show only nonzero shared plural parts, cancellation has the shared import-cancelled message, and import/export use their distinct progress strings. Android's picker uses MIME types; its supplied title uses the shared filter label where the picker displays one.
+The shared contract and complete strings catalog are pinned to zirmeto-ux `4d577376f6360ed352fa75307f4dc47890ed9858`. `third_party/zirmeto-ux/UPSTREAM.json` records the catalog SHA-256. `scripts/generate-d96-strings.py` generates resources in all six app locales; CI checks them against the pinned source. The old app-specific bulk copy is removed. Summaries show only nonzero shared plural parts, cancellation has the shared import-cancelled message, and import/export use their distinct progress strings. Android's picker uses MIME types; its supplied title uses the shared filter label where the picker displays one.
 
 The picker uses OpenMultipleDocuments. Direct audio and archive entries use the same ImportRepository copy/hash, content classification, digest deduplication and catalogue insertion path. Original entry names are passed separately from private random staging paths. A batch runs on IO and outlives its screen. Cancellation closes blocked provider streams; it is also acknowledged when IO was still queued. Already imported files remain, with their available summary.
 
@@ -16,9 +16,9 @@ Only stored and deflated entry data is decoded. A supported audio entry with ano
 
 ## Export and cleanup
 
-The explicit selector initially includes all eligible notes; unchecking notes exports only the remaining selection. A recording in progress is excluded. Cassini documents retain their complete .opus contents; per Silvio's clarification, plain audio retains its original format. Names use ExportNames.file, with numeric suffixes for case-insensitive collisions. No manifest, model, catalogue or voiceprint file is added.
+The explicit selector initially includes all eligible notes; unchecking notes exports only the remaining selection. A recording in progress is excluded. Zirmeto documents retain their complete .opus contents; per Silvio's clarification, plain audio retains its original format. Names use ExportNames.file, with numeric suffixes for case-insensitive collisions. No manifest, model, catalogue or voiceprint file is added.
 
-Title synchronization uses the same guard as single-note export: only a title-dirty, OK Cassini document is retitled. Exporting an unedited imported document preserves both its stored bytes and its import digest, including documents with an absent or mismatching TITLE tag. A non-OK document is not retitled.
+Title synchronization uses the same guard as single-note export: only a title-dirty, OK Zirmeto document is retitled. Exporting an unedited imported document preserves both its stored bytes and its import digest, including documents with an absent or mismatching TITLE tag. A non-OK document is not retitled.
 
 The destination opens first. One note is copied under its writer lock to a private immutable snapshot, within the remaining archive and single-file budget; CRC32 is computed during that same copy. The snapshot becomes one STORED ZIP entry streamed directly to the buffered destination, then is deleted before the next note is copied. No complete ZIP or batch of snapshots is staged. Temporary storage is bounded by one note, in addition to the destination itself. Export uses the same 2,000-entry and 20 GB limits, so its output remains importable. Failed or cancelled destination writes attempt to delete the incomplete document; a provider may refuse deletion.
 
@@ -28,7 +28,7 @@ The Library route owns transfer-state and nullable catalogue collection, the exp
 
 Private staging is removed before completion is published, including cancellation and malformed input. The next process clears interrupted staging before a new transfer. Transfers do not promise resumption after process death. Completed normal imports remain valid if a later file fails or the person cancels.
 
-Task A ownership is preserved: DocumentRepository.kt, CassiniDocument.kt, the format pin and meeting-time semantics are unchanged. AppGraph adds only the transfer binding. Files-provider access remains a separate PR.
+Task A ownership is preserved: DocumentRepository.kt, ZirmetoDocument.kt, the format pin and meeting-time semantics are unchanged. AppGraph adds only the transfer binding. Files-provider access remains a separate PR.
 
 ZIP record reference: [PKWARE APPNOTE](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT).
 

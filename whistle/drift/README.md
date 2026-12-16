@@ -37,7 +37,7 @@ several failed parity comparisons. That is never called product acceptance.
 ## Run on the shared Mac
 
 Use a fresh feature worktree and external output directories. Put the entire
-build or emulator batch under **one** `lockf -k -t 3600 ~/.cassini-heavy.lock`
+build or emulator batch under **one** `lockf -k -t 3600 ~/.zirmeto-heavy.lock`
 command. These Python helpers do not acquire that lock themselves. Do not wrap
 scripts that already acquire it. Check the holder with `lsof`, and run `host.py`
 inside the lock before each stage: it records `memory_pressure`, `vm_stat`, swap

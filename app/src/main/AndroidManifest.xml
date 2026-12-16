@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- The recorder sync (docs/recorder-sync.md): a Bluetooth SPP link to the user's own Cassini recorder. Android 12+
+    <!-- The recorder sync (docs/recorder-sync.md): a Bluetooth SPP link to the user's own Zirmeto recorder. Android 12+
          asks for "Nearby devices" (BLUETOOTH_CONNECT) at run time. The app does not scan: the companion device chooser
          of Android finds the recorder, so no BLUETOOTH_SCAN and no location permission. Android 11 and earlier grant
          BLUETOOTH and BLUETOOTH_ADMIN (createBond) at install. -->
@@ -32,12 +32,12 @@
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <!-- tools:targetApi: localeConfig and enableOnBackInvokedCallback are API 33, dataExtractionRules API 31; older
          releases ignore them. -->
-    <application android:name=".CassiniApplication" android:label="@string/app_name"
+    <application android:name=".ZirmetoApplication" android:label="@string/app_name"
         android:icon="@mipmap/ui_ic_launcher" android:roundIcon="@mipmap/ui_ic_launcher_round"
-        android:theme="@style/Theme.Cassini"
+        android:theme="@style/Theme.Zirmeto"
         android:localeConfig="@xml/locales_config" android:dataExtractionRules="@xml/data_extraction_rules"
         android:largeHeap="true" android:allowBackup="true" android:fullBackupOnly="true"
-        android:backupAgent=".backup.CassiniBackupAgent" android:backupInForeground="false" android:killAfterRestore="true"
+        android:backupAgent=".backup.ZirmetoBackupAgent" android:backupInForeground="false" android:killAfterRestore="true"
         android:restoreAnyVersion="false"
         android:fullBackupContent="@xml/full_backup_content" android:supportsRtl="true"
         android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true" tools:targetApi="33">
@@ -52,9 +52,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <!-- content:// only: Cassini reads the file with its own permissions, so it never takes a path. -->
+                <!-- content:// only: Zirmeto reads the file with its own permissions, so it never takes a path. -->
                 <data android:scheme="content" />
-                <!-- The decided androidMimeTypes of cassini-ux contract/import-types.json (ImportTypes; checked by
+                <!-- The decided androidMimeTypes of zirmeto-ux contract/import-types.json (ImportTypes; checked by
                      scripts/check-import-types.py): Opus/Ogg, MP3, M4A, WAV and native FLAC. -->
                 <data android:mimeType="audio/opus" />
                 <data android:mimeType="audio/ogg" />
@@ -66,6 +66,12 @@
                 <data android:mimeType="audio/x-wav" />
                 <data android:mimeType="audio/flac" />
                 <data android:mimeType="audio/x-flac" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="zirmeto" android:host="recording" />
             </intent-filter>
             <!-- An audio file shared from another app (a voice message, a recorder): imported as Open with does. -->
             <intent-filter>
@@ -87,7 +93,7 @@
         <service android:name=".whistle.WhistleService" android:exported="false" android:isolatedProcess="true" android:process=":whistle" />
         <service android:name=".recording.RecordingService" android:exported="false"
             android:foregroundServiceType="microphone" />
-        <!-- Holds the read grant of a file another app opened with Cassini or shared until its import ends. -->
+        <!-- Holds the read grant of a file another app opened with Zirmeto or shared until its import ends. -->
         <service android:name=".nav.ImportGrantService" android:exported="false" />
         <service android:name=".processing.ProcessingService" android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
@@ -141,7 +147,7 @@
         <!-- Read-only Files app and picker access (D97): MANAGE_DOCUMENTS is a signature permission held only by the
              platform document picker, which hands temporary read grants to apps the user chooses. -->
         <provider
-            android:name=".documents.CassiniDocumentsProvider"
+            android:name=".documents.ZirmetoDocumentsProvider"
             android:authorities="${applicationId}.documents"
             android:exported="true"
             android:grantUriPermissions="true"

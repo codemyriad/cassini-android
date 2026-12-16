@@ -62,7 +62,7 @@ def diagnostics(results: Path) -> list[str]:
     out.extend(tail(server, SYSTEM_SERVER_TAIL) or ['(none)'])
     text = '\n'.join(crash)
     system = 'FATAL EXCEPTION IN SYSTEM PROCESS' in text
-    app = re.search(r'Process: io\.codemyriad\.cassini\b', text) is not None
+    app = re.search(r'Process: io\.codemyriad\.zirmeto\b', text) is not None
     out.append(f'System process fatal exception in the crash buffer: {"yes" if system else "no"}; '
                f'app process crash in the crash buffer: {"yes" if app else "no"}')
     return out

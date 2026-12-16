@@ -1,6 +1,6 @@
 # Release
 
-This file tells how the owner makes a release of Cassini for Android. Only the owner of the repository makes a release. A contributor does not push tags, does not edit GitHub releases and does not change the secrets of the repository.
+This file tells how the owner makes a release of Zirmeto for Android. Only the owner of the repository makes a release. A contributor does not push tags, does not edit GitHub releases and does not change the secrets of the repository.
 
 ## Version and tag
 
@@ -24,13 +24,13 @@ The owner does these steps:
 
 1. Do the pre-release gate in [`development.md`](development.md#pre-release-gate).
 2. In `CHANGELOG.md`, rename "Unreleased" to the new version and the date. Add a new empty "Unreleased" section and update the compare links.
-3. At the start of the section of the new version, add a short paragraph about the installation. Give the name of the APK file (`cassini-android-VERSION.apk`) and the requirements (Android 8.0 or later, 64-bit Android). Tell the users to install the APK over the earlier version, so that the notes and the downloaded models stay. Tell them that the release has the native sources and the notices, and that the models download separately.
+3. At the start of the section of the new version, add a short paragraph about the installation. Give the name of the APK file (`zirmeto-android-VERSION.apk`) and the requirements (Android 8.0 or later, 64-bit Android). Tell the users to install the APK over the earlier version, so that the notes and the downloaded models stay. Tell them that the release has the native sources and the notices, and that the models download separately.
 4. Write the curated user notes. Check both texts with `python3 -I scripts/release_notes.py vVERSION --check` and `python3 -I scripts/release_notes.py vVERSION`.
 5. Set `versionName` and increase `versionCode` in `app/build.gradle.kts`. Check all reservations in the `android-play-internal-test` deployment ledger, including failed builds, and use a code above them. Check again before tagging if a scheduled build has run since preparation.
 6. Make the Settings screenshot again, because it shows the version number. Use the steps in [`development.md`](development.md#acceptance-walksh) to make the store screenshot `metadata/en-US/images/phoneScreenshots/5.png` (and `5.png` of the other listings in `metadata/`). The README shows the `:ui` goldens, which do not change with the version.
 7. Commit the changes on `main` and push them.
 8. Wait until CI passes on that commit.
-9. Make an annotated tag on that commit with `git tag -a v0.2.0 -m "Cassini 0.2.0"`.
+9. Make an annotated tag on that commit with `git tag -a v0.2.0 -m "Zirmeto 0.2.0"`.
 10. Push the tag with `git push origin v0.2.0`.
 11. Wait for the release job. It publishes the GitHub release after the checks, the build and the emulator tests pass.
 12. Download the APK and its checksum from the release. Examine them with the steps in [`SECURITY.md`](../SECURITY.md).
@@ -40,7 +40,7 @@ The release job attaches these files from `dist/`:
 - The signed APK and the R8 mapping.
 - A SHA-256 checksum file for each of the two.
 - The notices.
-- `cassini-native-sources.tar` and its SHA-256 checksum file.
+- `zirmeto-native-sources.tar` and its SHA-256 checksum file.
 
 Before that, `scripts/package-apk.py` makes sure that the APK is not debuggable, contains only the two size/hash-verified uncompressed Included Whistle models (no other model weights or keystores), and has the certificate digest in `scripts/release-signing-cert.sha256`. The bundle for Google Play must have the same certificate. It also makes sure that no `assets/licenses/*.md` file in the APK contains the text `TODO(`, because the Licenses screen shows these files.
 
@@ -50,14 +50,14 @@ CAUTION: Do not move or delete a published tag. Do not replace a file of a publi
 
 One release key signs the APK of the GitHub release and the bundle (`.aab`) for Google Play. Play App Signing holds the same key, so Google Play signs its installs with it too. Thus an APK from GitHub installs over an installation from Google Play, and the reverse.
 
-The build makes the release signing configuration only when the environment has `CASSINI_RELEASE_KEYSTORE_FILE`. Gradle then reads the other values from these environment variables:
+The build makes the release signing configuration only when the environment has `ZIRMETO_RELEASE_KEYSTORE_FILE`. Gradle then reads the other values from these environment variables:
 
 | Variable | Content |
 |---|---|
-| `CASSINI_RELEASE_KEYSTORE_FILE` | The path of the keystore |
-| `CASSINI_RELEASE_STORE_PASSWORD` | The password of the keystore |
-| `CASSINI_RELEASE_KEY_ALIAS` | The alias of the key |
-| `CASSINI_RELEASE_KEY_PASSWORD` | The password of the key |
+| `ZIRMETO_RELEASE_KEYSTORE_FILE` | The path of the keystore |
+| `ZIRMETO_RELEASE_STORE_PASSWORD` | The password of the keystore |
+| `ZIRMETO_RELEASE_KEY_ALIAS` | The alias of the key |
+| `ZIRMETO_RELEASE_KEY_PASSWORD` | The password of the key |
 
 If the keystore variable is set and one of the other variables is not set, Gradle stops with an error. The Gradle files contain no passwords.
 
@@ -68,8 +68,8 @@ To make a signed release build on your computer, do these steps:
 
 CI uses these repository secrets on tags. If one of them is not set, the tag build fails.
 
-- `CASSINI_RELEASE_KEYSTORE`: the keystore, encoded as base64.
-- `CASSINI_RELEASE_STORE_PASSWORD`, `CASSINI_RELEASE_KEY_ALIAS` and `CASSINI_RELEASE_KEY_PASSWORD`.
+- `ZIRMETO_RELEASE_KEYSTORE`: the keystore, encoded as base64.
+- `ZIRMETO_RELEASE_STORE_PASSWORD`, `ZIRMETO_RELEASE_KEY_ALIAS` and `ZIRMETO_RELEASE_KEY_PASSWORD`.
 
 `scripts/release-signing-cert.sha256` holds the SHA-256 digest of the certificate of the release key.
 
@@ -78,42 +78,42 @@ CI uses these repository secrets on tags. If one of them is not set, the tag bui
 The owner makes the key one time. The key cannot change later without an uninstall on each phone, so keep two copies of the keystore and its passwords, for example in a password manager that the founders share.
 
 1. Make the keystore. Use a long random password:
-   `keytool -genkeypair -v -keystore cassini-release.jks -alias cassini -keyalg RSA -keysize 4096 -validity 10000`
+   `keytool -genkeypair -v -keystore zirmeto-release.jks -alias zirmeto -keyalg RSA -keysize 4096 -validity 10000`
 2. Write the digest into `scripts/release-signing-cert.sha256`:
-   `keytool -list -v -keystore cassini-release.jks -alias cassini | sed -n 's/^\s*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f'`
-3. Set the four repository secrets. For the keystore, use `base64 -w0 cassini-release.jks`.
+   `keytool -list -v -keystore zirmeto-release.jks -alias zirmeto | sed -n 's/^\s*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f'`
+3. Set the four repository secrets. For the keystore, use `base64 -w0 zirmeto-release.jks`.
 4. In Play Console, when you make the app, select Play App Signing with "Use a key from Java keystore". Play Console gives the PEPK tool and its command. The tool encrypts the key for Google.
 
 ### The old beta key
 
-Versions 0.0.1-beta to 0.1.0 have the beta key: the Android debug keystore of the owner, with the certificate digest `06b2a95b3a6e6e7cdef618999d37631a18216307def007102980db71cf2387ec`. Google Play does not accept a key with the name "Android Debug". Thus the first release with the release key does not install over these versions. Users must save their notes as Cassini documents (`.opus`), uninstall the old version and then install the new version. The uninstall erases the notes and the downloaded models. The release notes must tell this to the users.
+Versions 0.0.1-beta to 0.1.0 have the beta key: the Android debug keystore of the owner, with the certificate digest `06b2a95b3a6e6e7cdef618999d37631a18216307def007102980db71cf2387ec`. Google Play does not accept a key with the name "Android Debug". Thus the first release with the release key does not install over these versions. Users must save their notes as Zirmeto documents (`.opus`), uninstall the old version and then install the new version. The uninstall erases the notes and the downloaded models. The release notes must tell this to the users.
 
-`scripts/device-smoke.sh` still signs a local `releaseTest` build with the debug keystore when `CASSINI_RELEASE_KEYSTORE_FILE` is not set, so that it installs over a debug build.
+`scripts/device-smoke.sh` still signs a local `releaseTest` build with the debug keystore when `ZIRMETO_RELEASE_KEYSTORE_FILE` is not set, so that it installs over a debug build.
 
 Never commit a keystore or a password.
 
 ## Google Play
 
-The package name on Google Play is `io.codemyriad.cassini.talk`. Versions 0.4.0 to 0.4.2-beta.1 used `io.codemyriad.cassini` (coordination D62), and 0.3.0 and earlier used `org.cassini.android`. Each is a different app for Google Play and for Android: the new app does not update the old one, and nothing moves from one to the other (D51). The code namespace stays `io.codemyriad.cassini`, so an `adb shell am start -n` component is `io.codemyriad.cassini.talk/io.codemyriad.cassini.MainActivity`.
+The package name on Google Play is `io.codemyriad.zirmeto`. Versions 0.4.0 to 0.4.2-beta.1 used `io.codemyriad.zirmeto` (coordination D62), and 0.3.0 and earlier used `org.zirmeto.android`. Each is a different app for Google Play and for Android: the new app does not update the old one, and nothing moves from one to the other (D51). The code namespace stays `io.codemyriad.zirmeto`, so an `adb shell am start -n` component is `io.codemyriad.zirmeto/io.codemyriad.zirmeto.MainActivity`.
 
-The privacy policy of the Play listing is https://cassini.talk/privacy/android/ (overview of all the Cassini apps: https://cassini.talk/privacy/). It is the public version of [`PRIVACY.md`](../PRIVACY.md). Use the same URL in "App content › Privacy policy" and in the store description (`metadata/en-US/full_description.txt`).
+The privacy policy of the Play listing is https://zirmeto.talk/privacy/android/ (overview of all the Zirmeto apps: https://zirmeto.talk/privacy/). It is the public version of [`PRIVACY.md`](../PRIVACY.md). Use the same URL in "App content › Privacy policy" and in the store description (`metadata/en-US/full_description.txt`).
 
-The testers get Cassini from the internal testing track of Google Play. Each tag build makes a bundle in the CI artifact `cassini-android-play`, with the R8 mapping and the release notes. Play takes the release notes from `metadata/en-US/changelogs/VERSIONCODE.txt`. The tag build fails if this file is not there or has more than 500 characters.
+The testers get Zirmeto from the internal testing track of Google Play. Each tag build makes a bundle in the CI artifact `zirmeto-android-play`, with the R8 mapping and the release notes. Play takes the release notes from `metadata/en-US/changelogs/VERSIONCODE.txt`. The tag build fails if this file is not there or has more than 500 characters.
 
 The `play` job uploads the bundle to the internal track when the repository secret `PLAY_SERVICE_ACCOUNT_JSON` is set. This secret is the JSON key of a Google Cloud service account that has the permission "Release to testing tracks" in Play Console ([Google Play Developer API](https://developers.google.com/android-publisher/getting_started)). Without the secret, the job only shows a notice.
 
-The first bundle of a new app must be uploaded by hand: download `cassini-android-play` from the run of the tag and upload the `.aab` in Play Console (Testing, Internal testing, Create new release). Until the app has a release that is rolled out, Play accepts only draft releases from the API. In this time, set the repository variable `PLAY_RELEASE_STATUS` to `draft`. Then remove it.
+The first bundle of a new app must be uploaded by hand: download `zirmeto-android-play` from the run of the tag and upload the `.aab` in Play Console (Testing, Internal testing, Create new release). Until the app has a release that is rolled out, Play accepts only draft releases from the API. In this time, set the repository variable `PLAY_RELEASE_STATUS` to `draft`. Then remove it.
 
-### Making the Play app for `io.codemyriad.cassini.talk`
+### Making the Play app for `io.codemyriad.zirmeto`
 
 The owner does these steps in Play Console once, before the first tag that the `play` job should upload. CI never creates a Play app.
 
-1. Create the app: name "Cassini talk", default language English (United States), app, free. Play Console asks for the package name when you make the app, and it cannot change later: enter `io.codemyriad.cassini.talk`. Fill in the store listing from `metadata/en-US/`, the privacy policy URL above, content rating, data safety, target audience and ads ("no ads"), and add the testers to the internal testing track.
-2. Set up Play App Signing with the existing release key: choose "Use a key from Java keystore", download PEPK and run the command that Play Console shows on `cassini-release.jks` (alias `cassini`), then upload the encrypted key (section Signing, step 4). Do not make a new key and do not let Google generate one: the GitHub APK and the Play installs must keep the certificate in `scripts/release-signing-cert.sha256`.
-3. In Users and permissions, give the CI service account of `PLAY_SERVICE_ACCOUNT_JSON` the permission "Release to testing tracks" on the new app. A permission on the old `org.cassini.android` app does not carry over.
-4. Set the repository variable `PLAY_RELEASE_STATUS` to `draft`, push the tag, and upload the `.aab` of `cassini-android-play` by hand (Testing, Internal testing, Create new release), as above. After the first rollout, remove the variable.
+1. Create the app: name "Zirmeto", default language English (United States), app, free. Play Console asks for the package name when you make the app, and it cannot change later: enter `io.codemyriad.zirmeto`. Fill in the store listing from `metadata/en-US/`, the privacy policy URL above, content rating, data safety, target audience and ads ("no ads"), and add the testers to the internal testing track.
+2. Set up Play App Signing with the existing release key: choose "Use a key from Java keystore", download PEPK and run the command that Play Console shows on `zirmeto-release.jks` (alias `zirmeto`), then upload the encrypted key (section Signing, step 4). Do not make a new key and do not let Google generate one: the GitHub APK and the Play installs must keep the certificate in `scripts/release-signing-cert.sha256`.
+3. In Users and permissions, give the CI service account of `PLAY_SERVICE_ACCOUNT_JSON` the permission "Release to testing tracks" on the new app. A permission on the old `org.zirmeto.android` app does not carry over.
+4. Set the repository variable `PLAY_RELEASE_STATUS` to `draft`, push the tag, and upload the `.aab` of `zirmeto-android-play` by hand (Testing, Internal testing, Create new release), as above. After the first rollout, remove the variable.
 
-The old `org.cassini.android` app stays in Play Console. Tell its testers to save their notes as Cassini documents, uninstall it and install the new app.
+The old `org.zirmeto.android` app stays in Play Console. Tell its testers to save their notes as Zirmeto documents, uninstall it and install the new app.
 
 Each upload needs a `versionCode` that is more than the `versionCode` of each earlier upload. A tag that failed before the upload does not use a `versionCode`.
 
@@ -165,7 +165,7 @@ To do step 3 by hand, run `scripts/launch-check.sh APK`. To run the device tests
 
 ## F-Droid (draft)
 
-Cassini has no F-Droid listing at this time. The fastlane texts are in [`metadata/en-US/`](../metadata/en-US/). The app has no proprietary SDKs, no Google Play services, no analytics and no advertising. The open problems that follow stop an F-Droid build at this time.
+Zirmeto has no F-Droid listing at this time. The fastlane texts are in [`metadata/en-US/`](../metadata/en-US/). The app has no proprietary SDKs, no Google Play services, no analytics and no advertising. The open problems that follow stop an F-Droid build at this time.
 
 ### Open problems
 
@@ -173,14 +173,14 @@ Cassini has no F-Droid listing at this time. The fastlane texts are in [`metadat
 - The `zstd-jni` AAR (1.5.7-26) contains prebuilt `.so` files. F-Droid must build them from source, or its scanner refuses the build.
 - A build of the AAR from source is not byte-for-byte equal to the pinned release build ([`native-runtime.md`](native-runtime.md)). Thus the F-Droid build is not reproducible against the GitHub APK at this time.
 - F-Droid signs with its own key if the build is not reproducible. An F-Droid APK then cannot update a GitHub APK, and a GitHub APK cannot update an F-Droid APK.
-- After consent, the app downloads the models from dist.gocassini.com, the model host of Cassini, which publishes their notices in `NOTICE.txt`. The licenses are CC-BY-4.0 (Parakeet Ultra), MIT (Silero VAD), OpenMDW-1.1 (Nemotron-3-Diarization) and Apache-2.0 (CAM++). The F-Droid reviewers decide if the listing needs an anti-feature label for these downloads.
+- After consent, the app downloads the models from dist.gocassini.com, the model host of Zirmeto, which publishes their notices in `NOTICE.txt`. The licenses are CC-BY-4.0 (Parakeet Ultra), MIT (Silero VAD), OpenMDW-1.1 (Nemotron-3-Diarization) and Apache-2.0 (CAM++). The F-Droid reviewers decide if the listing needs an anti-feature label for these downloads.
 
 ### Draft recipe
 
 Nobody tested this recipe. It shows the build from source with `scripts/setup.sh --from-source`. It does not solve the open problems.
 
 ```yaml
-# fdroiddata: metadata/io.codemyriad.cassini.yml (draft, not tested)
+# fdroiddata: metadata/io.codemyriad.zirmeto.yml (draft, not tested)
 Categories:
   - Multimedia
 License: GPL-3.0-only  # TODO(owner): GPL-3.0-only or GPL-3.0-or-later
@@ -217,7 +217,17 @@ splitting. The bundle's ZIP size does not measure a Play-delivered download.
 
 Build ABI APKs and the AAB in separate Gradle invocations. Use
 `./gradlew :app:assembleRelease` for APKs, then
-`./gradlew -PcassiniBundle=true :app:bundleRelease` for the bundle.
+`./gradlew -PzirmetoBundle=true :app:bundleRelease` for the bundle.
 AGP's R8 resource shrinker rejects multi-APK outputs in a bundle configuration
 (Google issue 402800800). Bundle mode disables APK splits and keeps the same
 two native ABIs; bundle ABI splitting remains enabled. CI uses these two modes.
+
+## Zirmeto registration gate (D-1317)
+
+Register a fresh Play application for `io.codemyriad.zirmeto`. The debug variant uses
+`io.codemyriad.zirmeto.debug`. Export development recordings before removing an older install.
+The Play job targets the release ID literally. Both that job and scheduled reservations
+stay disabled until Chris completes registration, configures the new upload credentials
+and signing secrets, checks the certificate pin and sets the repository variable
+`ZIRMETO_PLAY_PACKAGE` to `io.codemyriad.zirmeto`. Never reuse a previous listing.
+Verify the first bundle manually before enabling scheduled uploads.

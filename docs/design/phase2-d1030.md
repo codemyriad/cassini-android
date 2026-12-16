@@ -1,11 +1,11 @@
 # L-25 on Android: shared import types and import cards (D-1030)
 
-Decision L-25 (cassini-ux `COMPONENTS.md` section 7; `ALIGNMENT-PLAN.md` W0.7, W4.5 and W4.6) as Phase 2 work
+Decision L-25 (zirmeto-ux `COMPONENTS.md` section 7; `ALIGNMENT-PLAN.md` W0.7, W4.5 and W4.6) as Phase 2 work
 `D-1009`.
 
 ## One accepted-types source
 
-`third_party/cassini-ux/contract/import-types.json` (`cassini-ux/import-types@1`) is vendored unchanged from cassini-ux
+`third_party/zirmeto-ux/contract/import-types.json` (`zirmeto-ux/import-types@1`) is vendored unchanged from zirmeto-ux
 `d591497797749830aca33c14e4279c39d89162cb`. The contract landed after the Phase 1 bundle, so its `UPSTREAM.json`
 entry carries its own `commit`; `scripts/check-ux-pin.py` allows that only for this file and checks its bytes like
 the others. To update it, copy the new upstream file, record its commit and SHA-256 and update `ImportTypes`.
@@ -13,10 +13,10 @@ the others. To update it, copy the new upstream file, record its commit and SHA-
 `ImportTypes` (`:core`) holds the decided entries: Opus/Ogg (`.opus`, `.ogg`), MP3, M4A, WAV and native FLAC (D102 / D-938 / D-1049).
 `ImportTypesTest` fails when they differ from the vendored file.
 `scripts/check-import-types.py` checks that the manifest's Open with (`ACTION_VIEW`) and Share (`ACTION_SEND`) filters
-list exactly the decided `androidMimeTypes`. The system picker uses the same list plus Cassini's ZIP archives (D96).
+list exactly the decided `androidMimeTypes`. The system picker uses the same list plus Zirmeto's ZIP archives (D96).
 Android has no subclass-matching picker, so `compatibilityMimeTypes` are never declared.
 
-A file the person picks, opens with or shares to Cassini is checked in `ImportRepository` (`checkType`):
+A file the person picks, opens with or shares to Zirmeto is checked in `ImportRepository` (`checkType`):
 
 1. Before the copy, `ImportTypes.verdict` rejects video MIME types, Ogg-FLAC MIME types, the contract's rejected Ogg
    extensions (`.ogv`, `.oga`, `.ogx`, `.spx`) and every other extension. Opus/Ogg requires `.opus` or
@@ -42,7 +42,7 @@ A file the person picks, opens with or shares to Cassini is checked in `ImportRe
    A valid FLAC is stored as plain imported audio and goes through the same `MediaExtractor` / `MediaCodec`
    decode and streaming Opus portable-meeting pipeline as MP3 and M4A; it is never treated as a portable document.
 
-A rejection is `Failure.OPEN` ("Can't open this file"). Entries of Cassini's own ZIP archives skip the contract, so a
+A rejection is `Failure.OPEN` ("Can't open this file"). Entries of Zirmeto's own ZIP archives skip the contract, so a
 backup that holds an older note in another format still restores.
 
 ## Import cards

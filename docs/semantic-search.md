@@ -1,11 +1,11 @@
 # Semantic passage search (D119)
 
-This document describes how Android implements cassini-ux [`contract/SEMANTIC-SEARCH.md`](../third_party/cassini-ux/contract/SEMANTIC-SEARCH.md) (D119, D-1382). The D119.1 contract, model pins and offline vectors are vendored in `third_party/cassini-ux/`. `third_party/cassini-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI.
+This document describes how Android implements zirmeto-ux [`contract/SEMANTIC-SEARCH.md`](../third_party/zirmeto-ux/contract/SEMANTIC-SEARCH.md) (D119, D-1382). The D119.1 contract, model pins and offline vectors are vendored in `third_party/zirmeto-ux/`. `third_party/zirmeto-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI.
 
 ## Where the code is
 
-- `:core` `io.codemyriad.cassini.core.search`: the platform-free recipe. `PassageChunker` is the `turn-1` chunker, `EmbeddingRecipe` holds the r2 prompts, the 256d int8 codes and the exact cosine, `EmbedKey` is the cache key, and `HybridSearch` does filtering and k = 60 reciprocal rank fusion with exact rational scores. `SpeakerMergeReplay` replays D24 `speakerMerges`. `SemanticSearchVectorTest` runs every case of `vectors/semantic-search/cases.json`, and CI also runs the vendored `verify.py`.
-- `:data` `io.codemyriad.cassini.data.search`: `PassageIndex` is the derived cache, and `PassageSearch` provides `refresh` and `searchPassages(query, speaker?, dateFrom?, dateTo?, recordingId?)`.
+- `:core` `io.codemyriad.zirmeto.core.search`: the platform-free recipe. `PassageChunker` is the `turn-1` chunker, `EmbeddingRecipe` holds the r2 prompts, the 256d int8 codes and the exact cosine, `EmbedKey` is the cache key, and `HybridSearch` does filtering and k = 60 reciprocal rank fusion with exact rational scores. `SpeakerMergeReplay` replays D24 `speakerMerges`. `SemanticSearchVectorTest` runs every case of `vectors/semantic-search/cases.json`, and CI also runs the vendored `verify.py`.
+- `:data` `io.codemyriad.zirmeto.data.search`: `PassageIndex` is the derived cache, and `PassageSearch` provides `refresh` and `searchPassages(query, speaker?, dateFrom?, dateTo?, recordingId?)`.
 - `:app` `PassageIndexing`: the background indexing loop that `AppGraph` starts in the app process.
 
 ## Android-specific choices
@@ -18,7 +18,7 @@ This document describes how Android implements cassini-ux [`contract/SEMANTIC-SE
 
 ## Download and inference
 
-Settings › Speakers › On-device models offers the shared `embeddinggemma-2-text-int8` bundle. Downloading it is optional. Cassini verifies all three compressed and decoded files before publishing the installation marker. The row shows progress, supports cancel and asks for confirmation before removal.
+Settings › Speakers › On-device models offers the shared `embeddinggemma-2-text-int8` bundle. Downloading it is optional. Zirmeto verifies all three compressed and decoded files before publishing the installation marker. The row shows progress, supports cancel and asks for confirmation before removal.
 
 The app uses SentencePiece BPE and the bundled CPU ONNX Runtime. One call encodes one sequence with an all-ones attention mask and empty image, video and audio feature matrices. The graph opens by filename beside its external weights. The r2 recipe quantizes its `sentence_embedding` output. Speech jobs acquire their model lease and drain the embedding session before running.
 

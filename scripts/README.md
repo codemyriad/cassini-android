@@ -25,7 +25,7 @@ never committed.
 |---|---|
 | `check-links.sh` | Relative links of the Markdown files. |
 | `check-verbatim.sh`, `check-verbatim.baseline` | Differences of the verbatim engine code from 0.1.0 ([`CONTRIBUTING.md`](../CONTRIBUTING.md#verbatim-engine-code)). |
-| `check-ux-pin.py` | The vendored cassini-ux contracts against their byte pins in `third_party/cassini-ux/`. |
+| `check-ux-pin.py` | The vendored zirmeto-ux contracts against their byte pins in `third_party/zirmeto-ux/`. |
 | `check-import-types.py` | Manifest Open with and Share filters against the vendored import-types contract. |
 | `check-brand-color-literals.py` | No authored colour values in production sources. |
 | `check-nav-mark.py` | The Saturn mark sources and their density exports (`nav-mark.json`, `mid-mark.json`, `launcher-mark.json`). |
@@ -35,7 +35,7 @@ never committed.
 
 ## Generated resources
 
-These scripts write Android resources from the checksum-pinned cassini-ux inputs. CI checks that the committed output matches: `--check` (directly or through `tests/ci/`) for the resources, `check-nav-mark.py` for the mark.
+These scripts write Android resources from the checksum-pinned zirmeto-ux inputs. CI checks that the committed output matches: `--check` (directly or through `tests/ci/`) for the resources, `check-nav-mark.py` for the mark.
 
 | Script | Purpose |
 |---|---|
@@ -65,7 +65,7 @@ These scripts write Android resources from the checksum-pinned cassini-ux inputs
 | `ci-build-cache.py` | Keeps the CI Gradle build cache fresh and small. |
 | `ci-emulator-smoke.sh`, `ci-emulator-heap.py`, `stage-emulator-inputs.py`, `ci-models-smoke.sh` | The CI emulator jobs. |
 | `ci-memory-evidence.py`, `profile-ci-reports.py` | CI memory and timing diagnostics. |
-| `pr-shots.py` | Screenshot comparison boards, vendored from cassini-ux `tools/pr-shots/`. |
+| `pr-shots.py` | Screenshot comparison boards, vendored from zirmeto-ux `tools/pr-shots/`. |
 | `heavy-lock.sh` | One heavy run per shared machine. |
 
 ## Releases

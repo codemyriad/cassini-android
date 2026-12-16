@@ -46,9 +46,9 @@ jobs:
         run: python3 scripts/build-whistle-runtime.py --ndk "$ANDROID_HOME/ndk/28.2.13676358"
       - name: Rebuild offline and refuse an unavailable ABI
         run: |
-          before=$(sha256sum .tools/whistle/libcassini_needle.so)
+          before=$(sha256sum .tools/whistle/libzirmeto_needle.so)
           python3 scripts/build-whistle-runtime.py --ndk "$ANDROID_HOME/ndk/28.2.13676358" --offline
-          test "$before" = "$(sha256sum .tools/whistle/libcassini_needle.so)"
+          test "$before" = "$(sha256sum .tools/whistle/libzirmeto_needle.so)"
           if python3 scripts/build-whistle-runtime.py --abi x86_64 --offline > .tools/whistle/x86_64.txt 2>&1; then
             echo 'Unexpected x86_64 Whistle runtime' >&2
             exit 1

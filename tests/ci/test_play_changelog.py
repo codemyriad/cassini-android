@@ -57,7 +57,7 @@ class PlayChangelogTests(unittest.TestCase):
                 apk_dir = root / 'app/build/outputs/apk/release'
                 apk_dir.mkdir(parents=True)
                 with zipfile.ZipFile(apk_dir / 'app.apk', 'w') as apk:
-                    apk.writestr('assets/licenses/Cassini-GPL-3.0.txt', 'License')
+                    apk.writestr('assets/licenses/Zirmeto-GPL-3.0.txt', 'License')
                     apk.writestr('assets/licenses/THIRD_PARTY_NOTICES.md', 'Notices')
                 (apk_dir / 'output-metadata.json').write_text(json.dumps({'elements': [
                     {'filters': [], 'versionName': '0.4.2-beta.4', 'versionCode': 19, 'outputFile': 'app.apk'},

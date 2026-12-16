@@ -21,7 +21,7 @@ happened to the fix.
 | `67390dd2` | F3 a dropped word cache sends a 0-word sidecar over a good one | Accept | `1809328b` |
 | `836eadf1` | F7 `awaitIdle()` wakes before `lock.unlock()`; unbounded queued full syncs | Accept | `80c23f4b` |
 | `ab8583de` | F4 no `startForeground` on a repeat start; 10 s notification; service start on `Busy` | Accept | `a5c2fc85` (\*) |
-| `fc5de494` | F8 no `Cassini_XX` name on API 33+; `createBond()` after the device bonded | Accept | `e6f0d22f` |
+| `fc5de494` | F8 no `Zirmeto_XX` name on API 33+; `createBond()` after the device bonded | Accept | `e6f0d22f` |
 | `0e78281d` | F9 an invalidated Keystore key breaks binding for good; forget keeps `.part` audio | Accept | `e7b2aaaf` |
 | `7104e182` | detekt fixes across the fixes, and the report | Port | `876e739b`, `b2ebcd1c` |
 

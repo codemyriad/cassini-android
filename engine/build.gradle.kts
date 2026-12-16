@@ -1,17 +1,17 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The native half of the engine: sherpa-onnx wrappers, libcassini_opus, the MediaCodec decoder and microphone
+// The native half of the engine: sherpa-onnx wrappers, libzirmeto_opus, the MediaCodec decoder and microphone
 // capture. The pure algorithms they feed live in :core.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
 }
 
-// libcassini_opus is compiled from the pinned libopus source that scripts/setup.sh unpacks here.
+// libzirmeto_opus is compiled from the pinned libopus source that scripts/setup.sh unpacks here.
 val opusSource: File = rootDir.resolve(".tools/opus/source")
 
 android {
-    namespace = "io.codemyriad.cassini.engine"
+    namespace = "io.codemyriad.zirmeto.engine"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
     ndkVersion = libs.versions.ndk.get()
@@ -82,8 +82,8 @@ val checkOpusSource = tasks.register("checkOpusSource") {
         if (!marker.isFile) {
             throw GradleException("Missing libopus source in ${marker.parentFile}. Run scripts/setup.sh.")
         }
-        if (legacyLibraries.walk().any { it.name == "libcassini_opus.so" }) {
-            throw GradleException("Delete $legacyLibraries: Gradle now builds libcassini_opus.so from source.")
+        if (legacyLibraries.walk().any { it.name == "libzirmeto_opus.so" }) {
+            throw GradleException("Delete $legacyLibraries: Gradle now builds libzirmeto_opus.so from source.")
         }
     }
 }

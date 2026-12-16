@@ -27,13 +27,13 @@ cumulative JUnit case time.
 The temporary JUnit class below uses the existing core test helper. Place it in the core test
 source set for the measurement, then remove that temporary file so normal CI does not acquire
 a benchmark workload. Run just this class with `:core:test --tests
-io.codemyriad.cassini.core.speakers.SpeakerStatsBenchmarkTest` using the shared-lock and
+io.codemyriad.zirmeto.core.speakers.SpeakerStatsBenchmarkTest` using the shared-lock and
 external-output setup described in [development.md](../development.md). Check memory admission before the run.
 
 ```kotlin
-package io.codemyriad.cassini.core.speakers
+package io.codemyriad.zirmeto.core.speakers
 
-import io.codemyriad.cassini.core.checkpoint.LongRun
+import io.codemyriad.zirmeto.core.checkpoint.LongRun
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

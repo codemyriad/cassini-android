@@ -3,7 +3,7 @@
 Two automatic channels can copy the library off the phone: encrypted Android cloud backup (Auto Backup through
 Google or Seedvault) and direct device-to-device transfer during a new phone's setup. D98 (D-980) turns cloud backup
 on by default; transfer was already on (D97). `BuildConfig.CLOUD_BACKUP_ENABLED` is `true` in every build type and
-remains the kill switch for the cloud channel. The Settings section and its copy follow cassini-ux `PARITY.md`,
+remains the kill switch for the cloud channel. The Settings section and its copy follow zirmeto-ux `PARITY.md`,
 Wave 6 contract §3 (Android table); the design note is `docs/design/phase2-d980.md`.
 
 ## Choices and capability
@@ -25,7 +25,7 @@ someone who had already chosen; they can turn cloud backup on in Settings, and t
 off. A missing file means the D98 defaults, so the card shows once. A damaged or unreadable file turns every channel
 off until the user saves a choice.
 
-The agent (`CassiniBackupAgent`) decides per run with `BackupChoices.permits`:
+The agent (`ZirmetoBackupAgent`) decides per run with `BackupChoices.permits`:
 
 - Before API 28 Android exposes no transport flags, so cloud and transfer cannot be told apart: both are refused and
   `full_backup_content.xml` excludes every domain. Settings explains the limitation on each switch.
@@ -36,7 +36,7 @@ The agent (`CassiniBackupAgent`) decides per run with `BackupChoices.permits`:
 - With `voices` off, `LibraryBackup.prepare(includeVoices = false)` lists nothing under `voices/` (saved people,
   generation and every note's voiceprints), so the dataset is complete without them and restore accepts it.
 
-The XML rules on API 28+ are the same library ceiling for both channels (`cassini.db`, `notes/`, `voices/`, the
+The XML rules on API 28+ are the same library ceiling for both channels (`zirmeto.db`, `notes/`, `voices/`, the
 inventory); `requireFlags` would AND its flags, so the per-channel decision is the agent's. Seedvault can present
 itself as a device-to-device transport; such a backup then follows the transfer choice, and the phone-only state
 (both off) still emits nothing.
@@ -49,9 +49,9 @@ From Android 9, the agent identifies direct device transfer through Android's tr
 authorized by Android; it can restore an earlier valid dataset after the source choice was turned off. It does not
 restore the source device's choices or card state.
 
-The six app languages use the coordinator's canonical catalog entries: the D97 transfer copy from cassini-ux commit
+The six app languages use the coordinator's canonical catalog entries: the D97 transfer copy from zirmeto-ux commit
 febfcc0 (see `ui/src/test/resources/transfer/UPSTREAM.json`) and the D98 Moving and backup copy from 31973ff
-(`third_party/cassini-ux/wave5/strings.json`, generated into `ui/src/main/res/values*/wave6.xml`).
+(`third_party/zirmeto-ux/wave5/strings.json`, generated into `ui/src/main/res/values*/wave6.xml`).
 
 ## Quota and complete datasets
 
@@ -78,11 +78,11 @@ API26–27 exclude all backup domains; API28–30 include library files only wit
 Modern device-transfer rules include the library ceiling separately from cloud exclusions. These
 privacy restrictions do not depend on exceptions from the one-way agent Binder being propagated.
 The full-backup agent also emits only its positive file allowlist:
-the closed, checkpointed `cassini.db`, canonical note audio/documents and committed saved-voice state.
+the closed, checkpointed `zirmeto.db`, canonical note audio/documents and committed saved-voice state.
 Models, receipts, download consent, app settings, cache directories, unfinished work files and temporary
 voiceprint updates do not travel. The catalogue can contain derived cache rows and transient jobs;
 restore re-derives the former and removes the latter before publishing the library. Existing models
-on the target are retained. Exported Cassini documents never contain saved voiceprints.
+on the target are retained. Exported Zirmeto documents never contain saved voiceprints.
 
 The agent refuses to run once graph construction starts. It never creates the graph or starts a
 service or recognizer. Full backup is not allowed in the foreground. A denied transport emits no library data. Android's one-way agent Binder may still acknowledge an empty
@@ -126,8 +126,8 @@ so an incomplete or older library cannot become the next successful snapshot.
 ## Package and app-version binding
 
 Android restores a package dataset to the same installed package identity and checks signing
-compatibility. This is not migration between package names: `io.codemyriad.cassini.talk` does not
-receive the old `io.codemyriad.cassini` dataset, and the debug `.talk.debug` package is separate.
+compatibility. This is not migration between package names: `io.codemyriad.zirmeto` does not
+receive the old `io.codemyriad.zirmeto` dataset, and the debug `.talk.debug` package is separate.
 This conclusion comes from Android's package-keyed restore implementation, rather than a physical
 cross-package phone-transfer test. Use exported files to move notes across those app identities.
 
@@ -174,7 +174,7 @@ It refuses personal devices. Local transport checks do not prove an OEM's cable-
 `PRIVACY.md` describes both channels as shipped by D98. Proposed Play explanation for review: on-device
 transcription; optional, default-on encrypted Android cloud backup (Google or Seedvault, only with client-side
 encryption) and direct phone-setup transfer of note audio, transcripts, library metadata, speaker names and, unless
-"Include saved voices in backups" is off, saved voiceprints; no downloaded models. Cassini itself sends none of it
+"Include saved voices in backups" is off, saved voiceprints; no downloaded models. Zirmeto itself sends none of it
 to its servers; Android's backup service does. The purpose is backup and migration to the user's new phone, not
 analytics or advertising. Review the current Play categories and OS-backup treatment before submission; do not
 infer an exemption or retain an absolute claim that data cannot leave the phone. No store form has been

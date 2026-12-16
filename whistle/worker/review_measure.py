@@ -61,7 +61,7 @@ def main():
         for name in bundle.namelist():
             if name.endswith(('.onnx', '.cact', '.tflite', '.keystore')):
                 raise ValueError(f'Unexpected bundle model/key: {name}')
-            if 'libcassini_whistle_weights.so' in name and name != weights:
+            if 'libzirmeto_whistle_weights.so' in name and name != weights:
                 raise ValueError('Bundle weights outside arm64')
     rows['bundle'] = describe(args.bundle)
     args.output.parent.mkdir(parents=True, exist_ok=True)

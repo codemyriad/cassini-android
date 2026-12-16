@@ -61,7 +61,7 @@ else:
             environment = dict(os.environ)
             environment.update(
                 PATH=str(root) + os.pathsep + os.environ["PATH"],
-                CASSINI_HEAVY_LOCK_HELD="1",
+                ZIRMETO_HEAVY_LOCK_HELD="1",
                 PROBE_TRACE=str(trace),
                 PROBE_FINISHED=str(finished),
                 PROBE_CLIP=str(clip),

@@ -8,11 +8,11 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = Path('third_party/cassini-ux')
+VENDOR = Path('third_party/zirmeto-ux')
 SOURCE = 'd112/strings.json'
 LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-es',
            'pt-BR': 'values-pt-rBR', 'pt-PT': 'values-pt-rPT'}
-# Android resource name -> (catalog id, placeholders in argument order). cassini-ux D112 (L-86), D-1171.
+# Android resource name -> (catalog id, placeholders in argument order). zirmeto-ux D112 (L-86), D-1171.
 LABELS = {
     # "Save name" became "Save" (D112): the footer button applies the changes of every speaker.
     'sp_save': ('speakers.saveName', ()),
@@ -50,7 +50,7 @@ def generated(root):
     entries = {entry['id']: entry for entry in json.loads(raw)['entries']}
     for locale, qualifier in LOCALES.items():
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
-                 f"<!-- Generated from cassini-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
+                 f"<!-- Generated from zirmeto-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
         for name, (identifier, arguments) in LABELS.items():
             entry = entries[identifier]
             if 'android' not in entry.get('platforms', []):

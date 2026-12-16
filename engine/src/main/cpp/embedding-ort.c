@@ -43,7 +43,7 @@ static void free_handle(EmbeddingSession *h) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_codemyriad_cassini_engine_search_EmbeddingNative_openSession(
+Java_io_codemyriad_zirmeto_engine_search_EmbeddingNative_openSession(
         JNIEnv *env, jclass clazz, jstring model_path) {
     (void)clazz;
     if (model_path == NULL) {
@@ -67,7 +67,7 @@ Java_io_codemyriad_cassini_engine_search_EmbeddingNative_openSession(
         free_handle(h);
         return 0;
     }
-    if (!check_ort(env, h->api, h->api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "cassini-embeddings", &h->env))) {
+    if (!check_ort(env, h->api, h->api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "zirmeto-embeddings", &h->env))) {
         free_handle(h);
         return 0;
     }
@@ -101,14 +101,14 @@ Java_io_codemyriad_cassini_engine_search_EmbeddingNative_openSession(
 }
 
 JNIEXPORT void JNICALL
-Java_io_codemyriad_cassini_engine_search_EmbeddingNative_closeSession(JNIEnv *env, jobject self, jlong session) {
+Java_io_codemyriad_zirmeto_engine_search_EmbeddingNative_closeSession(JNIEnv *env, jobject self, jlong session) {
     (void)env;
     (void)self;
     free_handle((EmbeddingSession *)(intptr_t)session);
 }
 
 JNIEXPORT jfloatArray JNICALL
-Java_io_codemyriad_cassini_engine_search_EmbeddingNative_embed(JNIEnv *env, jobject self, jlong session, jlongArray ids) {
+Java_io_codemyriad_zirmeto_engine_search_EmbeddingNative_embed(JNIEnv *env, jobject self, jlong session, jlongArray ids) {
     (void)self;
     EmbeddingSession *h = (EmbeddingSession *)(intptr_t)session;
     jsize count = (*env)->GetArrayLength(env, ids);

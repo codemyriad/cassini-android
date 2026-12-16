@@ -1,4 +1,4 @@
-Cassini 0.3 is a new app with a new design.
+Zirmeto 0.3 is a new app with a new design.
 
 * Speech recognition with Parakeet Ultra, with fewer errors.
 * A recording has no time limit.

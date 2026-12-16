@@ -23,7 +23,7 @@ CACHE_SCHEMA = 'v2'
 ATTEMPTS = 3
 RETRY_DELAYS = (10, 20)
 SDKMANAGER_TIMEOUT_SECONDS = 300
-IGNORED_TREE_FILES = frozenset({'package.xml', '.cassini-ndk-manifest.json'})
+IGNORED_TREE_FILES = frozenset({'package.xml', '.zirmeto-ndk-manifest.json'})
 REQUIRED_LLVM_EXECUTABLES = (
     'clang',
     'clang++',

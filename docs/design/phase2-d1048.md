@@ -3,8 +3,8 @@
 Silvio accepted L-67 on 14 November 2026 (D-1044): Phase 2 phone screens call Library items meetings.
 The glossary uses feminine meeting nouns in Italian, French, Spanish and both Portuguese locales.
 
-The contract-first catalog change is [cassini-ux PR 40](https://github.com/codemyriad/cassini-ux/pull/40).
-`third_party/cassini-ux/phase2/strings.json` preserves the complete catalog at the independent commit and SHA-256
+The contract-first catalog change is [zirmeto-ux PR 40](https://github.com/codemyriad/cassini-ux/pull/40).
+`third_party/zirmeto-ux/phase2/strings.json` preserves the complete catalog at the independent commit and SHA-256
 recorded in `UPSTREAM.json`. `scripts/generate-phase2-strings.py` generates `values*/phase2.xml` for all six
 languages. Existing resource ids, types, files and storage names stay unchanged.
 

@@ -1,4 +1,4 @@
-Cassini talk 0.4 is a new app: it installs beside Cassini 0.3 and does not update it. Save the notes you want to keep as .opus documents in the old app and open them here.
+Zirmeto 0.4 is a new app: it installs beside Zirmeto 0.3 and does not update it. Save the notes you want to keep as .opus documents in the old app and open them here.
 
 * In English, Italian, French, Spanish and Portuguese.
 * Import any audio file, or share one from another app.

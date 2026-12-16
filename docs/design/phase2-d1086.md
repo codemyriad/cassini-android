@@ -1,12 +1,12 @@
 # Voices question, model download sheet and Saved voices footnote on Android (D-1086 / D103: L-60, L-61, L-63)
 
-Silvio approved the Phase 2 second pass on 16 November 2026 (D-1044), recorded as D103 in cassini-ux. This is the
+Silvio approved the Phase 2 second pass on 16 November 2026 (D-1044), recorded as D103 in zirmeto-ux. This is the
 Android part of L-60 (first run and the one voices question), L-61 (model download sheet) and L-63 (Saved voices),
 with the Trash intro of L-64 and the L-67 leftovers on the first-run Library.
 
 ## Catalog pin
 
-`third_party/cassini-ux/phase2/strings.json` is re-pinned to cassini-ux `c28b72461c7317ea0a4684183cb9103626aabf17`
+`third_party/zirmeto-ux/phase2/strings.json` is re-pinned to zirmeto-ux `c28b72461c7317ea0a4684183cb9103626aabf17`
 (D-1074 reviewed translations and the D-1087 French colon fix; it descends from `1ffebfa`, the commit in the
 ticket). `scripts/generate-phase2-strings.py` generates the new ids in all six languages into `values*/phase2.xml`;
 the hand-written copies they replace are deleted from `strings.xml`.

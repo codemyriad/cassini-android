@@ -124,7 +124,7 @@ std::string generate(Session &s, const nlohmann::json &request) {
 } // namespace
 
 #define JNI_EXPORT extern "C" JNIEXPORT
-#define METHOD(name) JNICALL Java_io_codemyriad_cassini_engine_llm_LlamaNative_##name
+#define METHOD(name) JNICALL Java_io_codemyriad_zirmeto_engine_llm_LlamaNative_##name
 
 JNI_EXPORT jlong METHOD(create)(JNIEnv *env, jobject) try {
     static std::once_flag init;

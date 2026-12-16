@@ -2,15 +2,15 @@
 
 Empirical physical-handset qualification of `transcribeWhileRecording` vs. `afterStop` / `recordOnly` on real Android handsets via AWS Device Farm (`us-west-2`, D89) for **Parakeet TDT (+ streaming Sortformer + CAM++ saved voices)**, **Whistle (`INCLUDED` + Sortformer + CAM++)**, and **API 26–28 `AacCapture` fallback**, prior to enabling recording-time precomputation by default on any Android device profile.
 
-- **Code baseline:** `093efc96` (`main`) + [HandsetQualificationDeviceTest.kt](../../app/src/androidTest/java/io/codemyriad/cassini/qualification/HandsetQualificationDeviceTest.kt), [HandsetQualificationContractTest.kt](../../app/src/test/java/io/codemyriad/cassini/qualification/HandsetQualificationContractTest.kt), [WhistlePrefixAudit.kt](../../engine/src/main/kotlin/io/codemyriad/cassini/engine/whistle/WhistlePrefixAudit.kt), and [devicefarm-qualify.py](../../scripts/devicefarm-qualify.py).
-- **Shared contracts:** `cassini-ux/contract/HEAD-START-TRANSCRIPTION.md` (`D109`), `cassini-ux/decisions/DECISIONS-UX.md` (`D89`).
+- **Code baseline:** `093efc96` (`main`) + [HandsetQualificationDeviceTest.kt](../../app/src/androidTest/java/io/codemyriad/zirmeto/qualification/HandsetQualificationDeviceTest.kt), [HandsetQualificationContractTest.kt](../../app/src/test/java/io/codemyriad/zirmeto/qualification/HandsetQualificationContractTest.kt), [WhistlePrefixAudit.kt](../../engine/src/main/kotlin/io/codemyriad/zirmeto/engine/whistle/WhistlePrefixAudit.kt), and [devicefarm-qualify.py](../../scripts/devicefarm-qualify.py).
+- **Shared contracts:** `zirmeto-ux/contract/HEAD-START-TRANSCRIPTION.md` (`D109`), `zirmeto-ux/decisions/DECISIONS-UX.md` (`D89`).
 - **Shipped default:** remains `afterStop` (no UI or default-mode change in this PR).
 
 ---
 
 ## 1. Qualified Physical Handsets & Device Farm Runs
 
-Three distinct physical Android handsets spanning `minSdk` (**API 26**) through **API 35**, three SoC vendors (Google Tensor G3, MediaTek Dimensity 6100+ `mt6835`, and Qualcomm Snapdragon 845), and both above (`7.42 GiB`) and below (`3.50 GiB`) Cassini's `ParakeetSuggestion` 6 GB RAM boundary were qualified in AWS Device Farm (`us-west-2`):
+Three distinct physical Android handsets spanning `minSdk` (**API 26**) through **API 35**, three SoC vendors (Google Tensor G3, MediaTek Dimensity 6100+ `mt6835`, and Qualcomm Snapdragon 845), and both above (`7.42 GiB`) and below (`3.50 GiB`) Zirmeto's `ParakeetSuggestion` 6 GB RAM boundary were qualified in AWS Device Farm (`us-west-2`):
 
 | Handset | Model / Device | SoC / Total RAM | OS / SDK | Hardware Codecs | Run Name | Result | Scope |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Total AWS Device Farm (`us-west-2`, `$0.17`/min) usage for this qualification sl
 
 Stimulus: `300 s` 48 kHz mono PCM16LE 3-speaker real speech (`fixtures/audio/fleurs-it-short.wav` + DC-corrected `fixtures/audio/dc-quiet-jfk-v1.wav` + 1.28× formant/rate-shifted speaker profile, streamed from a compact `~3.8 MiB` cycle buffer through real hardware `MediaCodec("audio/opus")` + `OggOpus.LiveMuxer`). Isolated test library populated with **3 real CAM++-enrolled voices** using synthetic labels (`Voice_A`, `Voice_B`, `Voice_C`; max off-diagonal cosine `0.1215`).
 
-Stop-to-published latency is measured end-to-end starting immediately before `RecordingController.finish()` (`SystemClock.elapsedRealtimeNanos()`) through `RecordingService` EOS sealing, `ProcessingHandoff`, `ProcessingCoordinator`, `TranscriptionJob` tail execution, `CassiniDocument` `.opus` sealing, and Room library publication (`jobState == null`).
+Stop-to-published latency is measured end-to-end starting immediately before `RecordingController.finish()` (`SystemClock.elapsedRealtimeNanos()`) through `RecordingService` EOS sealing, `ProcessingHandoff`, `ProcessingCoordinator`, `TranscriptionJob` tail execution, `ZirmetoDocument` `.opus` sealing, and Room library publication (`jobState == null`).
 
 | Handset (OS, RAM) | Engine | Mode | Stop-to-Published (s) | Speedup | Post-Stop Units | Precompute Checkpoints (`x-resumedFromMs`) | Words / Turns / Speakers / Matched Voices | Peak App RSS (MiB)§ | Peak Native Heap (MiB) | Min Avail RAM (MiB) | Low-Mem / Trim | Peak Thermal | App + Worker CPU (s) | Equivalence |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | --- | --- | ---: | --- |
@@ -68,7 +68,7 @@ Thermal throttling + inference stall and preflight low-memory pressure were exec
 
 ### 2.3 30-minute (`1,800 s`) Continuous 1.0× Real-Time Production `OpusCapture` Qualification
 
-Production `OpusCapture` (`CaptureFactory.create` → `OpusCapture`, `AudioRecord(MIC, 48_000 Hz, PCM_16BIT)` with its exact **1-second (`1,000 ms`)** minimum buffer, `cassini-recording` `MAX_PRIORITY` thread, D26.1 AC meter, `c2.android.opus.encoder`, `OggOpus.LiveMuxer`, 1 s flush, and 5 s `output.fd.sync()`) running continuously for `1,800 s` (`86,400,000` samples) while `RecordingPrecomputeController` executes live head-start precomputation on disk, followed by `RecordingController.finish()` and `TranscriptionJob` publication:
+Production `OpusCapture` (`CaptureFactory.create` → `OpusCapture`, `AudioRecord(MIC, 48_000 Hz, PCM_16BIT)` with its exact **1-second (`1,000 ms`)** minimum buffer, `zirmeto-recording` `MAX_PRIORITY` thread, D26.1 AC meter, `c2.android.opus.encoder`, `OggOpus.LiveMuxer`, 1 s flush, and 5 s `output.fd.sync()`) running continuously for `1,800 s` (`86,400,000` samples) while `RecordingPrecomputeController` executes live head-start precomputation on disk, followed by `RecordingController.finish()` and `TranscriptionJob` publication:
 
 | Handset (OS, RAM) | Engine | Recorder (`ringBufferMs`) & Dropped Buffers | Max `OpusCapture` Frame Interval vs. Ring | Checkpoints Saved (`x-resumedFromMs`) | Precompute / Post-Stop Units | Stop-to-Published (s) | Words / Turns / Matched Voices | Peak App RSS (rec / post, MiB)§ | Min Avail RAM (rec / post, MiB) | Low-Mem / Trim (rec / post) | Thermal Trace | Battery (`BatteryManager`, USB rack) |
 | --- | --- | --- | --- | --- | --- | ---: | --- | --- | --- | --- | --- | --- |
@@ -120,25 +120,25 @@ Production `OpusCapture` (`CaptureFactory.create` → `OpusCapture`, `AudioRecor
 ```bash
 # 1. Fast deterministic JVM contract + negative Whistle prefix-cache regression tests (run in ./gradlew ciTest):
 ./scripts/heavy-lock.sh ./gradlew --no-daemon :app:testDebugUnitTest \
-  --tests io.codemyriad.cassini.qualification.HandsetQualificationContractTest
+  --tests io.codemyriad.zirmeto.qualification.HandsetQualificationContractTest
 
 # 2. Check monthly AWS Device Farm spend against the paginated $160.00 D-1126 scheduling denial threshold ($200.00 D89 monthly budget):
-AWS_PROFILE=cassini-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \
+AWS_PROFILE=zirmeto-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \
   --check-budget-only
 
 # 3. 5-min paired Parakeet & Whistle equivalence + separate thermal & low-memory lanes + lifecycle + AAC control:
-AWS_PROFILE=cassini-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \
+AWS_PROFILE=zirmeto-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \
   --device-arn arn:aws:devicefarm:us-west-2::device:DE5BD47FF3BD42C3A14BF7A6EFB1BFE7 \
   --pool-name d1126-pixel8-api35 \
   --name d1126-pixel8-api35-5min \
-  --test-class "io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest#qualificationHarnessTelemetryAndPrefixContractSmoke,io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest#test01HardwareCaptureLifecycleInterruptionsAndAacControl,io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest#test02PairedFiveMinuteEquivalenceAndPressure" \
+  --test-class "io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest#qualificationHarnessTelemetryAndPrefixContractSmoke,io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest#test01HardwareCaptureLifecycleInterruptionsAndAacControl,io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest#test02PairedFiveMinuteEquivalenceAndPressure" \
   --short-seconds 300 --timeout-minutes 105
 
 # 4. 30-min continuous real-time production OpusCapture qualification (parakeet or whistle):
-AWS_PROFILE=cassini-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \
+AWS_PROFILE=zirmeto-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \
   --device-arn arn:aws:devicefarm:us-west-2::device:9B74AD95597D4BF39827A4EAD83B9F6D \
   --pool-name d1126-galaxya15-api34 \
   --name d1126-galaxya15-api34-30min-parakeet \
-  --test-class "io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest#test03ThirtyMinuteContinuousQualification" \
+  --test-class "io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest#test03ThirtyMinuteContinuousQualification" \
   --long-seconds 1800 --long-engine parakeet --timeout-minutes 85
 ```

@@ -19,7 +19,7 @@ if [ "${#published[@]}" -ne 1 ] || [ "${#apks[@]}" -ne 1 ] || [ "${#test_apks[@]
     echo 'Expected exactly one x86_64 published APK, x86_64 APK under test and instrumentation APK' >&2
     exit 1
 fi
-export CASSINI_APK="${apks[0]}" CASSINI_TEST_APK="${test_apks[0]}"
+export ZIRMETO_APK="${apks[0]}" ZIRMETO_TEST_APK="${test_apks[0]}"
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${TEST_API:?Set TEST_API to the emulator API level}"
 
 # Rules for each API level of the matrix (google_apis x86_64 images):
@@ -75,7 +75,7 @@ wait_for() (
     shift 3
     since=$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')
     work=$(mktemp -d)
-    remote=/data/local/tmp/cassini-window-events-$$-$RANDOM.apk
+    remote=/data/local/tmp/zirmeto-window-events-$$-$RANDOM.apk
     mkfifo "$work/events" "$work/control"
     exec 3<>"$work/events"
     exec 4<>"$work/control"
@@ -104,8 +104,8 @@ wait_for() (
         rm -rf "$work"
     }
     trap 'cleanup_window_observer' EXIT
-    adb push "$CASSINI_TEST_APK" "$remote" > "$work/push.txt"
-    adb shell "CLASSPATH=$remote app_process / io.codemyriad.cassini.preflight.WindowEvents" \
+    adb push "$ZIRMETO_TEST_APK" "$remote" > "$work/push.txt"
+    adb shell "CLASSPATH=$remote app_process / io.codemyriad.zirmeto.preflight.WindowEvents" \
         < "$work/control" > "$work/events" 2> "$work/error.txt" &
     watcher=$!
     adb logcat -b events -T "$since" -v raw -s am_anr:I am_proc_died:I am_kill:I \
@@ -194,17 +194,17 @@ if [ -n "$platform_opus" ]; then expectation=(--arg "expectPlatformOpus=$platfor
     | tee .tools/emulator-results/instrumentation.txt
 
 if [ "$TEST_API" = 35 ]; then
-    ./scripts/device-smoke.sh --class io.codemyriad.cassini.EmbeddingProbeTest \
+    ./scripts/device-smoke.sh --class io.codemyriad.zirmeto.EmbeddingProbeTest \
         | tee .tools/emulator-results/embedding-probe.txt
 fi
 
 if $data_tests; then
     data_apks=(.tools/ci-data-tests/**/*.apk)
     test "${#data_apks[@]}" -eq 1
-    # A library test APK instruments itself (io.codemyriad.cassini.data.test) and never touches io.codemyriad.cassini.
+    # A library test APK instruments itself (io.codemyriad.zirmeto.data.test) and never touches io.codemyriad.zirmeto.
     adb install -r "${data_apks[0]}"
-    adb shell am instrument -w -r -e class io.codemyriad.cassini.data.NoteFtsDeviceTest \
-        io.codemyriad.cassini.data.test/androidx.test.runner.AndroidJUnitRunner | tee .tools/emulator-results/data-instrumentation.txt
+    adb shell am instrument -w -r -e class io.codemyriad.zirmeto.data.NoteFtsDeviceTest \
+        io.codemyriad.zirmeto.data.test/androidx.test.runner.AndroidJUnitRunner | tee .tools/emulator-results/data-instrumentation.txt
     python3 -I - .tools/emulator-results/data-instrumentation.txt <<'PY'
 import pathlib, re, sys
 report = pathlib.Path(sys.argv[1]).read_text()

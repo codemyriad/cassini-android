@@ -1,6 +1,6 @@
 # Pre-release gate for 0.2.0 (2026-10-12)
 
-This file records the [pre-release gate](../development.md#pre-release-gate) for Cassini for Android 0.2.0. We did the gate on the release candidate (RC) on 2026-10-12.
+This file records the [pre-release gate](../development.md#pre-release-gate) for Zirmeto for Android 0.2.0. We did the gate on the release candidate (RC) on 2026-10-12.
 
 ## Result
 
@@ -10,12 +10,12 @@ The RC passed all the gate steps that we did. We found no release blocker. One s
 
 | Item | Value |
 | --- | --- |
-| File | `cassini-android-0.2.0-rc.apk` |
+| File | `zirmeto-android-0.2.0-rc.apk` |
 | SHA-256 | `e8ec0c5373b2ecc28ea2beab03e5fe4f5fad2a4df4389401bcf425ee0a268854` |
 | Version | `versionName` 0.2.0, `versionCode` 12 |
 | Build | R8 minified. The package flags do not include `DEBUGGABLE`. |
 | Signature | Certificate SHA-256 `06b2a95b3a6e6e7cdef618999d37631a18216307def007102980db71cf2387ec` (the beta key, the same as `~/.android/debug.keystore`) |
-| Native libraries | `libsherpa-onnx-jni.so`, `libonnxruntime.so`, `libcassini_opus.so` and `libzstd-jni-1.5.7-22.so`, for arm64-v8a and x86_64 |
+| Native libraries | `libsherpa-onnx-jni.so`, `libonnxruntime.so`, `libzirmeto_opus.so` and `libzstd-jni-1.5.7-22.so`, for arm64-v8a and x86_64 |
 
 The RC is not debuggable. Thus instrumentation and `run-as` do not operate on it. We used `adb` to operate the UI: `uiautomator dump`, `input tap`, `input text` and `screencap`. We used logcat and `dumpsys` to get the evidence.
 
@@ -47,13 +47,13 @@ We installed the RC on the two devices with `adb install -r`. The app data staye
 
 The recording and the transcription of the recording operated. But the recording held no speech, so we also imported a speech clip.
 
-1. We started a speech clip (52 s, two speakers) in VLC. Then we recorded a note of 56 s in Cassini. Android sent the VLC audio to a Bluetooth headset, so the microphone got only the sound of the room. Cassini transcribed the note: "Verificata", "Nessun parlato". This result is correct for a recording without speech.
-2. We imported the same clip as `gate-speech-conversation.opus` with **Importa audio** and the system picker. Cassini transcribed it: "Verificata", "2 voci", 73 words. Cassini gave the name "Silvio" automatically to the first speaker, from a saved voice.
+1. We started a speech clip (52 s, two speakers) in VLC. Then we recorded a note of 56 s in Zirmeto. Android sent the VLC audio to a Bluetooth headset, so the microphone got only the sound of the room. Zirmeto transcribed the note: "Verificata", "Nessun parlato". This result is correct for a recording without speech.
+2. We imported the same clip as `gate-speech-conversation.opus` with **Importa audio** and the system picker. Zirmeto transcribed it: "Verificata", "2 voci", 73 words. Zirmeto gave the name "Silvio" automatically to the first speaker, from a saved voice.
 3. We gave the name "Ospite" to "Voce 2" and pushed **Salva il nome**. The transcript showed "Ospite" at each turn of this speaker.
-4. With **Salva una copia** and the system picker, we saved three files in Download: the Cassini document `gate-rc-export.opus` (277,609 bytes), `gate-speech-conversation.txt` and `gate-speech-conversation.srt`. The TXT and the SRT files have the names "Silvio" and "Ospite".
-5. We pushed **Trascrivi di nuovo**. Cassini made "Versione 2 di 2 · trascritta di nuovo", with "Verificata" and "2 voci".
+4. With **Salva una copia** and the system picker, we saved three files in Download: the Zirmeto document `gate-rc-export.opus` (277,609 bytes), `gate-speech-conversation.txt` and `gate-speech-conversation.srt`. The TXT and the SRT files have the names "Silvio" and "Ospite".
+5. We pushed **Trascrivi di nuovo**. Zirmeto made "Versione 2 di 2 · trascritta di nuovo", with "Verificata" and "2 voci".
 
-Logcat of the Cassini process (PID 9763, from the install to the end of the gate) shows no crash. It shows no `UnsatisfiedLinkError`, no `ClassNotFoundException`, no `NoSuchMethodError` and no `NoSuchFieldError`. The process stayed alive for all the steps on the Pixel. Logcat shows that the RC loaded these sherpa-onnx parts through JNI: `Vad`, `OfflineSpeakerDiarization` and `SpeakerEmbeddingExtractor`. The sealed document shows that Parakeet recognized the words and that `libcassini_opus` encoded the audio (step 9).
+Logcat of the Zirmeto process (PID 9763, from the install to the end of the gate) shows no crash. It shows no `UnsatisfiedLinkError`, no `ClassNotFoundException`, no `NoSuchMethodError` and no `NoSuchFieldError`. The process stayed alive for all the steps on the Pixel. Logcat shows that the RC loaded these sherpa-onnx parts through JNI: `Vad`, `OfflineSpeakerDiarization` and `SpeakerEmbeddingExtractor`. The sealed document shows that Parakeet recognized the words and that `libzirmeto_opus` encoded the audio (step 9).
 
 On the emulator, the RC also transcribed the FLEURS clip `fleurs-it-short.mp3` correctly ("1 speaker", the full Italian sentence). Thus the native code of x86_64 also operates in the minified build.
 
@@ -61,11 +61,11 @@ Observation, not a blocker: version 2 shows "Voce 2", not "Ospite". The name "Si
 
 ### Step 2: music while you record
 
-We started `gate-music-4min.mp3` in VLC with `ACTION_VIEW` and a content URI. `dumpsys media_session` showed `state=PLAYING(3)` for VLC. Then we started a recording in Cassini and recorded for 54 s.
+We started `gate-music-4min.mp3` in VLC with `ACTION_VIEW` and a content URI. `dumpsys media_session` showed `state=PLAYING(3)` for VLC. Then we started a recording in Zirmeto and recorded for 54 s.
 
 - The music continued. VLC stayed at `state=PLAYING(3)` for all the recording. `dumpsys audio` showed the VLC `AudioTrack` with `state:started`.
-- Cassini held no audio focus. The focus stack had only VLC, with `loss: none`. The focus log has no request from Cassini after the RC install.
-- `dumpsys audio` showed the capture `src:MIC not silenced pack:org.cassini.android` and `silenced:false`. The counter increased from 3 s to 36 s in 33 s.
+- Zirmeto held no audio focus. The focus stack had only VLC, with `loss: none`. The focus log has no request from Zirmeto after the RC install.
+- `dumpsys audio` showed the capture `src:MIC not silenced pack:org.zirmeto.android` and `silenced:false`. The counter increased from 3 s to 36 s in 33 s.
 
 The recording of step 1 gave the same evidence with the speech clip.
 
@@ -79,10 +79,10 @@ We started a recording on the emulator. Then we sent `emu gsm call 5551234` and 
 
 ### Steps 5 to 8: the time limit of Android
 
-1. During the transcription of step 1, `dumpsys activity services org.cassini.android` showed `ProcessingService` with `isForeground=true` and `types=0x00002000` (`mediaProcessing`).
+1. During the transcription of step 1, `dumpsys activity services org.zirmeto.android` showed `ProcessingService` with `isForeground=true` and `types=0x00002000` (`mediaProcessing`).
 2. We set the limit with `device_config put activity_manager media_processing_fgs_timeout_duration 60000`. The value before the change was `null`.
 3. We imported `gate-long-15min.opus` (15 min of Italian speech) and started the transcription at 15:57:23. The service showed `types=0x00002000` again. Then we went to the home screen.
-4. At 15:58:42, logcat showed `FGS (mediaProcessing) timed out: ServiceRecord{... org.cassini.android/.processing.ProcessingService ...}`. Cassini posted the notification "Trascrizione sospesa da Android", "In pausa a 03:04 di 15:00. Android limita il lavoro in background a circa 6 ore al giorno. Apri Cassini per riprendere." The notification has `org.cassini.android.pausedByAndroid=true`. After the timeout, the service was not in the list.
+4. At 15:58:42, logcat showed `FGS (mediaProcessing) timed out: ServiceRecord{... org.zirmeto.android/.processing.ProcessingService ...}`. Zirmeto posted the notification "Trascrizione sospesa da Android", "In pausa a 03:04 di 15:00. Android limita il lavoro in background a circa 6 ore al giorno. Apri Zirmeto per riprendere." The notification has `org.zirmeto.android.pausedByAndroid=true`. After the timeout, the service was not in the list.
 5. The Note screen showed the banner "In pausa a 03:04 di 15:00" with **Riprendi** and **Ricomincia**, and the draft transcript. It showed no error.
 6. We reset the limit with `device_config delete activity_manager media_processing_fgs_timeout_duration`. The value is `null` again.
 7. We pushed **Riprendi** on the Note screen. The transcription continued from 20 %, as `mediaProcessing` again. It finished with "Verificata". The document information shows "Trascritta su questo telefono in 2 min 42 s · 5,5× il tempo reale" and "Ripresa da 03:04".
@@ -93,9 +93,9 @@ We copied `gate-rc-export.opus` from Download on the Pixel 8 to the host. Its SH
 
 | Tool | Result |
 | --- | --- |
-| `cassini-extract.py --check` | Exit 0. `manifest ok kind=cassini-portable-meeting version=1 profile=ogg-opus` and `words ok 73 items`. |
-| `cassini-opus-digest.py` | Exit 0. The audio SHA-256 `fec43451…080dfc` is equal to `opusAudioSha256` in the manifest. 48 kHz, 1 channel, 52,522 ms. |
-| `cassini-read-pure.py` | Exit 0. 73 words. |
+| `zirmeto-extract.py --check` | Exit 0. `manifest ok kind=cassini-portable-meeting version=1 profile=ogg-opus` and `words ok 73 items`. |
+| `zirmeto-opus-digest.py` | Exit 0. The audio SHA-256 `fec43451…080dfc` is equal to `opusAudioSha256` in the manifest. 48 kHz, 1 channel, 52,522 ms. |
+| `zirmeto-read-pure.py` | Exit 0. 73 words. |
 | `node scripts/check-portable-document.mjs` (Node 24.16.0, `../gocassini`) | Exit 0. Title "gate-speech-conversation", 73 words, 52,522 ms. |
 
 The manifest gives Parakeet TDT, sherpa-onnx 1.13.7, Sortformer with 2 speakers, CAM++ with 1 automatic name, and the labels "Silvio" and "Ospite".
@@ -103,7 +103,7 @@ The manifest gives Parakeet TDT, sherpa-onnx 1.13.7, Sortformer with 2 speakers,
 ## Not done or changed
 
 - Step 1 changed. The microphone of the Pixel 8 did not get speech, because a Bluetooth headset got the audio. We did not disconnect the headset of the owner, and we did not use the loudspeaker of the host. Thus the speaker names and the export come from an imported clip, not from a recording. The import and the recording use the same transcription engine.
-- The gate did not operate zstd-jni. Cassini uses zstd only when it downloads a model. The two devices already had the models, and the gate must not delete them. `libzstd-jni-1.5.7-22.so` is in the APK, and the keep rules come from `engine/proguard-consumer-rules.pro`. A model download on a clean install of the RC will close this gap.
+- The gate did not operate zstd-jni. Zirmeto uses zstd only when it downloads a model. The two devices already had the models, and the gate must not delete them. `libzstd-jni-1.5.7-22.so` is in the APK, and the keep rules come from `engine/proguard-consumer-rules.pro`. A model download on a clean install of the RC will close this gap.
 - We did not do steps 5 to 8 on an API 35 or 36 AVD, because none exists. The Pixel 8 (API 37) has the same time limit.
 
 ## Device state after the gate
@@ -112,7 +112,7 @@ The manifest gives Parakeet TDT, sherpa-onnx 1.13.7, Sortformer with 2 speakers,
 - `media_processing_fgs_timeout_duration` is `null` again.
 - We did `svc power stayon false`. Before the gate, `stay_on_while_plugged_in` was 2 (USB). It is 0 after the gate.
 - VLC is paused. The gate files stay in Download on the Pixel 8: `gate-music-4min.mp3`, `gate-speech-conversation.mp3`, `gate-speech-conversation.opus`, `gate-long-15min.opus`, `gate-rc-export.opus`, `gate-speech-conversation.txt` and `gate-speech-conversation.srt`.
-- Cassini has four new notes on the Pixel 8 and two new notes on the emulator.
+- Zirmeto has four new notes on the Pixel 8 and two new notes on the emulator.
 - We stopped the emulator.
 
-The logcat files, the `dumpsys` files, the screenshots and the exports are in `cassini-release-candidate/gate/` on the host. They are not in the repository.
+The logcat files, the `dumpsys` files, the screenshots and the exports are in `zirmeto-release-candidate/gate/` on the host. They are not in the repository.

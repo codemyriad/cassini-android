@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = Path('third_party/cassini-ux')
+VENDOR = Path('third_party/zirmeto-ux')
 LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-es',
            'pt-BR': 'values-pt-rBR', 'pt-PT': 'values-pt-rPT'}
 LABELS = {
@@ -82,7 +82,7 @@ LABELS = {
     'tx_suggestion_yes': ('transcribing.speakerSuggestion.yes', None),
     'tx_suggestion_no': ('transcribing.speakerSuggestion.no', None),
     # L-11 (D99; D106 descriptions and subtitle labels moved to phase2.xml).
-    'export_cassini_file': ('export.cassiniFile.label', None),
+    'export_zirmeto_file': ('export.cassiniFile.label', None),
     'export_more_formats': ('export.moreFormats', None),
     'export_plain_text': ('export.plainText.label', None),
     'export_original_audio': ('export.originalAudio.label', None),
@@ -159,7 +159,7 @@ def generated(root):
     entries = {entry['id']: entry for entry in json.loads(raw)['entries']}
     for locale, qualifier in LOCALES.items():
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
-                 f"<!-- Generated from cassini-ux {pin['commit']}; do not edit. -->", '<resources>']
+                 f"<!-- Generated from zirmeto-ux {pin['commit']}; do not edit. -->", '<resources>']
         for name, (identifier, argument) in LABELS.items():
             entry = entries[identifier]
             arguments = (argument,) if isinstance(argument, str) else (argument or ())

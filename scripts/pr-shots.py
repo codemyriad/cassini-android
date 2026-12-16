@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 from PIL import Image, ImageChops, ImageOps
 
-START, END = "<!-- cassini-shots:start -->", "<!-- cassini-shots:end -->"
+START, END = "<!-- zirmeto-shots:start -->", "<!-- zirmeto-shots:end -->"
 KEY = re.compile(r"[a-z0-9][a-z0-9.-]{0,159}")
 SHA = re.compile(r"[0-9a-f]{40}")
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]+")

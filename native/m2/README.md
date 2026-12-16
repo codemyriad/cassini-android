@@ -2,9 +2,9 @@
 
 The app uses the patched sherpa-onnx runtime as an ordinary Maven coordinate:
 
-    org.cassini.native:sherpa-onnx-nemotron:1.13.7-dbbeef9c
+    org.zirmeto.native:sherpa-onnx-nemotron:1.13.7-dbbeef9c
 
-`settings.gradle.kts` reads this coordinate from this directory. It reads only the group `org.cassini.native`
+`settings.gradle.kts` reads this coordinate from this directory. It reads only the group `org.zirmeto.native`
 from here. Git ignores all files in this directory except this README.
 
 `scripts/setup.sh` fills the directory. It uses the first of these sources that operates:
@@ -24,6 +24,6 @@ file with the pin.
 
 The scripts write this layout:
 
-    org/cassini/native/sherpa-onnx-nemotron/1.13.7-dbbeef9c/
+    org/zirmeto/native/sherpa-onnx-nemotron/1.13.7-dbbeef9c/
         sherpa-onnx-nemotron-1.13.7-dbbeef9c.aar
         sherpa-onnx-nemotron-1.13.7-dbbeef9c.pom

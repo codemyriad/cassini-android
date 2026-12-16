@@ -19,7 +19,7 @@ class RepoRootArgument(
     @get:Internal val root: File,
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) val webFonts: FileCollection,
 ) : CommandLineArgumentProvider {
-    override fun asArguments(): Iterable<String> = listOf("-Dcassini.repoRoot=${root.absolutePath}")
+    override fun asArguments(): Iterable<String> = listOf("-Dzirmeto.repoRoot=${root.absolutePath}")
 }
 
 val webFontPatterns = PatternSet().apply {
@@ -34,7 +34,7 @@ val webFonts: FileCollection = rootProject.fileTree(rootDir).matching(webFontPat
 val designMarkupDir = rootProject.layout.projectDirectory.dir("design/reference/markup")
 
 android {
-    namespace = "io.codemyriad.cassini.ui"
+    namespace = "io.codemyriad.zirmeto.ui"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
     // Every :ui resource name starts with ui_, so :app resources can never silently override them.
@@ -122,4 +122,4 @@ dependencies {
 }
 
 // Tests read the exact vendor bytes, not a separately copied resource.
-android.sourceSets.getByName("test").resources.srcDir(rootProject.file("third_party/cassini-ux"))
+android.sourceSets.getByName("test").resources.srcDir(rootProject.file("third_party/zirmeto-ux"))

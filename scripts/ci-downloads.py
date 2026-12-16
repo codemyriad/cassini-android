@@ -99,7 +99,7 @@ def sha(path):
 
 
 def github_token():
-    return os.environ.get('CASSINI_GITHUB_TOKEN') or os.environ.get('GITHUB_TOKEN')
+    return os.environ.get('ZIRMETO_GITHUB_TOKEN') or os.environ.get('GITHUB_TOKEN')
 
 
 def github_request(url, accept=None):
@@ -203,9 +203,9 @@ def gradle_info(kind='project'):
     if not re.fullmatch('[0-9a-f]{64}', checksum):
         raise ValueError('A committed Gradle distribution SHA-256 pin is required')
     # One exact key; no restore-prefix fallback to a different distribution or checksum.
-    cache = Path(os.environ.get('CASSINI_CI_DOWNLOAD_CACHE', ROOT / '.tools/ci-download-cache'))
+    cache = Path(os.environ.get('ZIRMETO_CI_DOWNLOAD_CACHE', ROOT / '.tools/ci-download-cache'))
     return dict(name=name, version=version, checksum=checksum, url=url, tag=tag,
-                cache_key=f'cassini-gradle-zip-v1-{version}-{checksum}', archive=cache / (name + '.zip'))
+                cache_key=f'zirmeto-gradle-zip-v1-{version}-{checksum}', archive=cache / (name + '.zip'))
 
 
 def gradle_output(kind='project'):

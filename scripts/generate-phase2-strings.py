@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'phase2/strings.json'
-VENDOR = Path('third_party/cassini-ux')
+VENDOR = Path('third_party/zirmeto-ux')
 spec = importlib.util.spec_from_file_location('phase1_strings', ROOT / 'scripts/generate-phase1-strings.py')
 phase1 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(phase1)
@@ -147,7 +147,7 @@ LABELS = {
     'transcription_right_away_subtitle': ('settings.phone.transcription.rightAway.subtitle', None),
     # D106 Export (L-62) and Saved voices redesign (L-63).
     'export_heading': ('export.heading', None),
-    'export_cassini_file_short': ('export.cassiniFile.description.short', None),
+    'export_zirmeto_file_short': ('export.cassiniFile.description.short', None),
     'export_markdown_short': ('export.markdown.description.short', None),
     'export_plain_text_short': ('export.plainText.description.short', None),
     'export_subtitles': ('export.subtitles.label', None),
@@ -181,7 +181,7 @@ def generated(root):
     entries = {e['id']: e for e in json.loads(raw)['entries']}
     for locale, directory in phase1.LOCALES.items():
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
-                 f"<!-- Generated from cassini-ux {pin['commit']}; do not edit. -->", '<resources>']
+                 f"<!-- Generated from zirmeto-ux {pin['commit']}; do not edit. -->", '<resources>']
         for name, (identifier, argument) in LABELS.items():
             entry = entries[identifier]
             expected = {argument} if isinstance(argument, str) else set(argument or ())

@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The verbatim engine as plain Kotlin/JVM: no android.*, no sherpa-onnx, no coroutines.
-// `./gradlew --configure-on-demand :core:test` needs only a JDK and the third_party/cassini-format submodule: no
+// `./gradlew --configure-on-demand :core:test` needs only a JDK and the third_party/zirmeto-format submodule: no
 // Android SDK, NDK, native AAR, libopus source or device. Without --configure-on-demand Gradle also configures :app
 // and :engine, which needs the Android SDK and its NDK (docs/development.md).
 plugins {
@@ -36,18 +36,18 @@ dependencies {
     testImplementation(libs.zstd.jni)
 }
 
-// The published conformance vectors come from the third_party/cassini-format submodule and are required:
-// a missing checkout fails the tests instead of skipping them. -PcassiniConformanceDir overrides the location.
-val conformanceDirectory: String = providers.gradleProperty("cassiniConformanceDir")
-    .getOrElse(rootDir.resolve("third_party/cassini-format/spec/conformance").absolutePath)
+// The published conformance vectors come from the third_party/zirmeto-format submodule and are required:
+// a missing checkout fails the tests instead of skipping them. -PzirmetoConformanceDir overrides the location.
+val conformanceDirectory: String = providers.gradleProperty("zirmetoConformanceDir")
+    .getOrElse(rootDir.resolve("third_party/zirmeto-format/spec/conformance").absolutePath)
 // DefaultLabelsTest compares the placeholder prefixes with the :ui string resources (ui_speaker_label).
 val appResources: File = rootDir.resolve("ui/src/main/res")
 // SpeakerBudgetTest compares the diarizer state cap with the bound the pinned JNI patch enforces.
 val diarizationPatch: File = rootDir.resolve("scripts/streaming-diarization.patch")
 // ModelCatalogTest compares the model list of the CI models workflow with the catalog.
 val ciModels: File = rootDir.resolve("scripts/ci-models.json")
-// ImportTypesTest compares ImportTypes with the vendored cassini-ux import-types contract and its pin.
-val uxVendor: File = rootDir.resolve("third_party/cassini-ux")
+// ImportTypesTest compares ImportTypes with the vendored zirmeto-ux import-types contract and its pin.
+val uxVendor: File = rootDir.resolve("third_party/zirmeto-ux")
 val importTypes: File = uxVendor.resolve("contract/import-types.json")
 val headStartModeVectors: File = uxVendor.resolve("vectors/head-start/transcription-mode-vectors.json")
 val headStartPrefixVectors: File = uxVendor.resolve("vectors/head-start/mobile-prefix-checkpoint-vectors.json")
@@ -57,14 +57,16 @@ val transcriptionParityVectors: File = uxVendor.resolve("vectors/transcription-p
 // SemanticSearchVectorTest reads the D119 semantic passage search vectors (D-1382).
 val semanticSearchVectors: File = uxVendor.resolve("vectors/semantic-search/cases.json")
 // LocalLlmTiersTest checks the D-1461 local LLM tier catalog and contract against their pins; the catalog itself is
-// bundled verbatim as a resource for LocalLlmTiers.bundled() (never edited here: update cassini-ux and re-pin).
+// bundled verbatim as a resource for LocalLlmTiers.bundled() (never edited here: update zirmeto-ux and re-pin).
 val localLlmTiers: File = uxVendor.resolve("contract/local-llm-tiers.json")
 val localLlmContract: File = uxVendor.resolve("contract/LOCAL-LLM-TIERS.md")
 tasks.processResources {
-    from(localLlmTiers) { into("io/codemyriad/cassini/core/llm") }
+    from(localLlmTiers) { into("io/codemyriad/zirmeto/core/llm") }
 }
 // StartedAtVectorsTest reads the D112 Set date and time round-trip vectors (D-1171).
-val roundTripVectors: List<File> = listOf("user-started-at", "legacy-import-time-date").flatMap { name ->
+val roundTripVectors: List<File> = listOf("identity-legacy", "identity-zirmeto", "identity-edited").map { name ->
+    uxVendor.resolve("vectors/library-vectors/round-trip/$name.opus")
+} + listOf("user-started-at", "legacy-import-time-date").flatMap { name ->
     listOf("opus", "expected.json").map { uxVendor.resolve("vectors/library-vectors/round-trip/$name.$it") }
 }
 
@@ -87,11 +89,11 @@ tasks.test {
                 localLlmContract,
             ),
             properties = mapOf(
-                "cassini.conformance" to conformanceDirectory,
-                "cassini.appResources" to appResources.absolutePath,
-                "cassini.diarizationPatch" to diarizationPatch.absolutePath,
-                "cassini.ciModels" to ciModels.absolutePath,
-                "cassini.uxVendor" to uxVendor.absolutePath,
+                "zirmeto.conformance" to conformanceDirectory,
+                "zirmeto.appResources" to appResources.absolutePath,
+                "zirmeto.diarizationPatch" to diarizationPatch.absolutePath,
+                "zirmeto.ciModels" to ciModels.absolutePath,
+                "zirmeto.uxVendor" to uxVendor.absolutePath,
             ),
         ),
     )
@@ -119,7 +121,7 @@ tasks.register<Test>("whistleFirConformance") {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     include("**/WhistleFirConformanceTest.class")
-    val directory = providers.gradleProperty("cassiniWhistleVectorsDir").getOrElse("")
+    val directory = providers.gradleProperty("zirmetoWhistleVectorsDir").getOrElse("")
     val vectors = if (directory.isEmpty()) {
         files()
     } else {
@@ -136,5 +138,5 @@ class WhistleFirData(
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) val vectors: FileCollection,
     @get:Input val directory: String,
 ) : CommandLineArgumentProvider {
-    override fun asArguments() = listOf("-Dcassini.whistleVectors=$directory")
+    override fun asArguments() = listOf("-Dzirmeto.whistleVectors=$directory")
 }

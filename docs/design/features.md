@@ -1,4 +1,4 @@
-# Cassini Android 0.2: features and behavior
+# Zirmeto Android 0.2: features and behavior
 
 Phase 1 Library presentation follows [WP2: Android Library and search](phase1-wp2.md). The descriptions below retain the existing workflow and action contracts.
 
@@ -25,7 +25,7 @@ Each section ends with the **Acceptance** criteria. In these criteria, "JVM" is 
 - Placeholder speaker labels ("Speaker N" / "Voce N"): `DefaultLabels.isDefault` finds them. The UI shows them localized, from `placeholder_number`. The stored label does not change.
 - Speaker tint: colourIndex is fixed at first speech, stored in the meeting file and never reassigned on naming, merging or re-diarization. Unnamed speakers show stone; naming reveals blue, magenta, cyan, orange, violet or slate via `(colourIndex mod 6) + 1`. The seventh speaker repeats the first pair. The label text always shows.
 - Saved-voice avatars: the same six pairs, fixed in save order and stored in people.json. Sorting or renaming does not change a person's colour. The initial uses speaker ink.
-- Each string is a resource in English (the source), Italian, French, Spanish, Brazilian Portuguese and European Portuguese (D50, D50.1). The terms follow the coordination glossary (`ux-draft/i18n/GLOSSARY.md`); "Cassini talk" and "Cassini" are never translated. A bare `pt` phone language gets Brazilian Portuguese, the other Portuguese regions get European Portuguese, a regional variant gets its base language (es-MX → es) and any other language gets English. `TranslationsTest` (:app) checks that every string is in every language with the English format arguments and the CLDR plural categories. Composite lines are format resources.
+- Each string is a resource in English (the source), Italian, French, Spanish, Brazilian Portuguese and European Portuguese (D50, D50.1). The terms follow the coordination glossary (`ux-draft/i18n/GLOSSARY.md`); "Zirmeto" and "Zirmeto" are never translated. A bare `pt` phone language gets Brazilian Portuguese, the other Portuguese regions get European Portuguese, a regional variant gets its base language (es-MX → es) and any other language gets English. `TranslationsTest` (:app) checks that every string is in every language with the English format arguments and the CLDR plural categories. Composite lines are format resources.
 
 ## 1. Library (board 00) [CHANGED]
 
@@ -38,9 +38,9 @@ The Library has these parts, from the top to the bottom:
 3. Privacy line [NEW]: a shield and "Transcribed on this phone. Audio never leaves it." The app always shows it.
 4. Activity area: the recording card, the transcription banner and the notices. "Activity area" gives the details.
 5. List of notes. "List of notes" gives the details.
-6. Bottom bar: "Import audio" and the Record button. "Import audio" opens the system picker (`ACTION_OPEN_DOCUMENT`) with the decided `androidMimeTypes` of the shared import-types contract (Opus/Ogg, MP3, M4A, WAV, native FLAC; [phase2-d1030.md](phase2-d1030.md)) and Cassini's ZIP archives. While the app records, the Record button shows "Recording · 24:07" with the live dot, and it opens Recording again. Only one capture can exist at a time.
+6. Bottom bar: "Import audio" and the Record button. "Import audio" opens the system picker (`ACTION_OPEN_DOCUMENT`) with the decided `androidMimeTypes` of the shared import-types contract (Opus/Ogg, MP3, M4A, WAV, native FLAC; [phase2-d1030.md](phase2-d1030.md)) and Zirmeto's ZIP archives. While the app records, the Record button shows "Recording · 24:07" with the live dot, and it opens Recording again. Only one capture can exist at a time.
 7. Snackbar: "“<title>” moved to trash" with Undo (section 8). The Library shows it after Move to trash on the Note screen or in the actions sheet.
-8. A note not recorded on this device (imported audio, an opened or shared Cassini file, a ZIP entry) shows the outline "Imported" badge before its speaker-count pill once it is finished, and its Note screen subtitle ends with "· Imported" (L-10; [phase2-d1035.md](phase2-d1035.md)).
+8. A note not recorded on this device (imported audio, an opened or shared Zirmeto file, a ZIP entry) shows the outline "Imported" badge before its speaker-count pill once it is finished, and its Note screen subtitle ends with "· Imported" (L-10; [phase2-d1035.md](phase2-d1035.md)).
 9. Stars and filters (L-34/L-35; [phase2-d1043.md](phase2-d1043.md)): Star / Unstar in the actions sheet and the row's TalkBack actions, a star on starred rows, an `All` / `Starred` chip row above the list (remembered on this device), and the search row `Starred` · `Speaker` · `Any date` (with `This year`) · `Recorded by me`.
 
 ### Activity area
@@ -111,7 +111,7 @@ The dark surface is the same in the two app themes.
 - Timer: `mm:ss` / `h:mm:ss`. It is not a live region. The content description is "24 minutes 7 seconds".
 - Waveform [CHANGED]: 56 bars for the last 7 s (125 ms each). The 7 newest bars have the fresh color. The waveform stops while the recording is paused. It is one image node, "Microphone level, last 7 seconds". With reduced motion, it has no animation.
 - Hint [NEW]: "Keeps recording with the screen off or in another app." and then the space left (`RecordingSpace`): "Space for about 31 h more.". A recording has no time limit [CHANGED: 0.1.0 and the first 0.2 builds stopped at 2 h]. Thus the hint has no upper limit ("Space for about 2962 h more." with 64 GB free). The time comes from the free space above the 200 MB floor, at the rate that the file grows. For an AAC capture, it is the room left in the file when that is smaller (architecture.md section 3.7). Rounding: whole hours from 2 h, else minutes rounded down to 5, with a minimum of 5. Board 01 shows this form, and the fixture uses it.
-- Length [CHANGED]: the recording continues until the user pushes Finish. Only two conditions stop it without the user. If the free space falls below 200 MB, the app stops and saves the recording (REC_STOPPED_STORAGE). Cassini ends an AAC file (API 26-28, or a phone without an Opus encoder) at 1 GB, about 74 h. 15 minutes before, REC_STORAGE_LOW shows with the copy of the file limit. At 1 GB, the app stops and saves the file (REC_STOPPED_FILE_LIMIT). A recording longer than 36 h does not go into the queue after Finish: the Note screen shows it as "Audio only" and tells why (section 3.1, Length).
+- Length [CHANGED]: the recording continues until the user pushes Finish. Only two conditions stop it without the user. If the free space falls below 200 MB, the app stops and saves the recording (REC_STOPPED_STORAGE). Zirmeto ends an AAC file (API 26-28, or a phone without an Opus encoder) at 1 GB, about 74 h. 15 minutes before, REC_STORAGE_LOW shows with the copy of the file limit. At 1 GB, the app stops and saves the file (REC_STOPPED_FILE_LIMIT). A recording longer than 36 h does not go into the queue after Finish: the Note screen shows it as "Audio only" and tells why (section 3.1, Length).
 - Controls: "Library" (the recording continues), Pause/Resume (a11y "Pause recording" / "Resume recording") and "Finish" (stop and save).
 - Banners (section 13.2): paused by another app [Resume], storage almost full, stopped because the storage is almost full [Open note], stopped because the recording file is full [Open note], microphone access off [Open settings], microphone stopped working [Open note], and couldn't start the microphone [Try again].
 - Finish flow: `finish(title)` makes the row PLAIN. With consent, the app adds the note to the queue and opens the Note screen (Transcribing or Queued). Without consent and without `models.declinedAt`, it opens the Note screen and then Model download on top. Else it opens the Note screen (Audio only).
@@ -132,7 +132,7 @@ The Note screen is one destination with modes. The mode follows the job and the 
 | Paused | Job PAUSED | The warn banner (3.2), the read-only draft and the player |
 | Failed | Job FAILED | The error banner (section 13.3) [Try again], and Start over when a checkpoint stays. For a document, the Read & listen content follows. The player. |
 | Read & listen | A document and no job | The chips, the trust banners, the transcript and the player (3.3) |
-| Unplayable | `UNPLAYABLE` | The red banner "This recording can't be played" — "Cassini closed before the recording was saved. You can still save the file." No player. |
+| Unplayable | `UNPLAYABLE` | The red banner "This recording can't be played" — "Zirmeto closed before the recording was saved. You can still save the file." No player. |
 
 Header: back (a11y "Back to library") and the title (one line). In Read & listen, there is no subtitle, because Note actions and Document info give the date and the duration. Then come Search (a11y "Search in transcript") and More (a11y "Share and more"), as on board 03. In all other modes, the header has the subtitle "Today, 10:02 · 48:13" and More (a11y "More actions"), as on board 02. More opens the Note actions sheet.
 
@@ -225,38 +225,38 @@ The sheet has two modes: SEALED (document OK, no job row) and DRAFT (job RUNNING
 
 ## 5. Model download (board 05) [CHANGED: full screen, and the size of each model NEW]
 
-- Close (a11y "Close"). The logo. "Transcribe on this phone". "Cassini needs a one-time download of about **730 MB**. After that, recognising words and telling voices apart happen on this phone, even offline. Your audio stays here." The total is the sum of the rounded sizes of the missing parts.
+- Close (a11y "Close"). The logo. "Transcribe on this phone". "Zirmeto needs a one-time download of about **730 MB**. After that, recognising words and telling voices apart happen on this phone, even offline. Your audio stays here." The total is the sum of the rounded sizes of the missing parts.
 - The list of the missing parts with their sizes: Speech recognition 640 MB, Telling speakers apart 62 MB, Recognising saved voices 28 MB.
 - The footnote, exactly as on the board: "Needs about 860 MB free while installing. Each file is checked before it is used." (`ModelPlan.requiredFreeBytes`). Under the footnote, one text-button row "Where the models come from · Privacy" opens Licenses. This row is an addition to the board, and ui.md section 11 lists it.
 - Primary button: with a note, "Download and transcribe" (it records the consent, adds the note to the queue and goes back to the note). Without a note, "Download" (it records the consent, starts a standalone download through `ModelInstallOwner` and goes back). Before the start, the screen examines the free space. If the space is not sufficient, it shows "Not enough storage — Free about 860 MB and try again." [Retry] and does not record the consent.
 - "Not now — keep the audio" calls `recordDeclined()` and goes back.
 - The screen asks for POST_NOTIFICATIONS one time, before the first download (API 33+).
 - No missing model: the entry points (Transcribe, Settings rows, banners) do not open this screen. An old entry removes itself. With a note, it first adds the note to the queue.
-- The screen does not use the "Keep Cassini open." of board 10 (in the download banner). Downloads run in the foreground service, and they continue when the user leaves the app.
+- The screen does not use the "Keep Zirmeto open." of board 10 (in the download banner). Downloads run in the foreground service, and they continue when the user leaves the app.
 
 **Acceptance**: JVM `ModelPlan` (with the pins of the model host, a new installation needs about 1232 MiB (shown as 1230 MB), and the screen shows 528 MB; partial installations). The sizes in this section are the 0.1.0 figures of the boards and the screenshot fixtures. Coordinator test: no `ArtifactFetcher` call before consent. Shot: `05-model-download` and the no-space variant. Device (P12): the walk opens it on an empty scratch model root.
 
 ## 6. Note actions and export (board 06)
 
 - Header: the title and "Yesterday, 15:10 · 23:50 · 3 speakers". Plain notes do not show the speaker part.
-- "Save a copy": the export set of L-11 (cassini-ux `D99`, [phase2-d1039.md](phase2-d1039.md)). The list "The "Save a copy" rows" after this list gives them.
+- "Save a copy": the export set of L-11 (zirmeto-ux `D99`, [phase2-d1039.md](phase2-d1039.md)). The list "The "Save a copy" rows" after this list gives them.
 - The text formats need a completed, readable transcript. Without one (a plain note, a first transcription queued, running or failed) they are hidden, not disabled, and the line "No transcript yet, so only the audio can be exported." shows instead. An UNREADABLE, INVALID_METADATA or UNKNOWN_FORMAT document shows "Not available for this transcript".
 - The exports use the selected variant and the display labels. The writes run on IO, with the progress in the row. The snackbar is "Saved “<file>”" or "Couldn't save the file".
 - **Rename** [NEW]: a dialog (at most 200 characters, not blank) that calls `NoteRepository.rename`. The Library and all screens show the new title immediately. The app writes the title of a document again when the document is `OK` and no transcription waits. Else it writes it after the transcription. For a damaged document, it does not write it, and a copy of that document keeps the old title inside.
-- **Set date and time** [NEW, cassini-ux D112 / L-87], under Star, for every meeting (a wrong date is as bad as none): a bottom sheet "When was this recorded?" with **Date** (the Material 3 date picker) and **Started at** (the Material 3 time picker, 12- or 24-hour as the phone), then Cancel and Save. It opens on the meeting's start; without one, on the imported file's last-saved time minus the length, with "Filled in from when the file was saved. Change it if it's wrong."; otherwise on today at the current time. Save calls `NoteRepository.setStartedAt`: the meeting moves to its day in the Library at once and "Date unknown" goes when it is empty. Unfolded, the sheet rises from the bottom of the right pane, at its width. [`data-formats.md`](../data-formats.md), "A start the person set", gives the storage.
+- **Set date and time** [NEW, zirmeto-ux D112 / L-87], under Star, for every meeting (a wrong date is as bad as none): a bottom sheet "When was this recorded?" with **Date** (the Material 3 date picker) and **Started at** (the Material 3 time picker, 12- or 24-hour as the phone), then Cancel and Save. It opens on the meeting's start; without one, on the imported file's last-saved time minus the length, with "Filled in from when the file was saved. Change it if it's wrong."; otherwise on today at the current time. Save calls `NoteRepository.setStartedAt`: the meeting moves to its day in the Library at once and "Date unknown" goes when it is empty. Unfolded, the sheet rises from the bottom of the right pane, at its width. [`data-formats.md`](../data-formats.md), "A start the person set", gives the storage.
 - **Transcribe again** [KEPT]: "Adds version 3. Speaker names carry over." The second sentence shows only when the voice model is ready. Plain notes show **Transcribe**. RUNNING shows **Stop and keep progress**. QUEUED shows **Remove from queue**. PAUSED shows **Resume** and **Start over**. For a document that is not OK (STALE_AUDIO, UNREADABLE, INVALID_METADATA), the app asks for the confirmation "Earlier versions can't be kept because the audio changed." Then it seals a new document.
 - **Document info** [KEPT]: the trust line, the title, the recording date and time, the duration, and "N versions · M speakers". For the selected version: the language, "Transcribed on this phone in 4 min 12 s · 11× realtime", "Parakeet Ultra, INT8" (another model's id as it is), "Speakers told apart on this phone" or "All words shown as one voice", "2 names from saved voices" and "Resumed from 12:40". Then the file size and the meeting ID (selectable mono text).
 - **Move to trash** [NEW] (destructive color): "Kept for 30 days, then deleted." The rules of section 8 apply. Then the app goes back to the Library and shows the Undo snackbar there. The row is hidden during a recording. For a running job, the app asks "Stop transcription and move to trash?".
 
 The "Save a copy" rows are:
 
-1. **Cassini file** `.opus`: "Audio with the transcript inside. Plays in any audio player." For DOCUMENT notes. It uses SAF `CreateDocument("audio/ogg")`, the name `ExportNames.file(title, "opus")`, and a byte-for-byte copy. A plain imported note shows **Original audio** `.<ext>` — "The audio exactly as it was imported, without a transcript." (the imported bytes, unchanged). A plain own recording shows **Audio file** `.opus` — "The recording as it is. No transcript yet."
+1. **Zirmeto file** `.opus`: "Audio with the transcript inside. Plays in any audio player." For DOCUMENT notes. It uses SAF `CreateDocument("audio/ogg")`, the name `ExportNames.file(title, "opus")`, and a byte-for-byte copy. A plain imported note shows **Original audio** `.<ext>` — "The audio exactly as it was imported, without a transcript." (the imported bytes, unchanged). A plain own recording shows **Audio file** `.opus` — "The recording as it is. No transcript yet."
 2. **Markdown** `.md` (`text/markdown`; section "Markdown export").
 3. **More formats**: a disclosure row, closed when the sheet opens (and kept open while one of its rows writes). It shows **Plain text** `.txt` (`text/plain`), **Subtitles (SRT)** `.srt` (`application/x-subrip`) and **Subtitles (WebVTT)** `.vtt` (`text/vtt`), each with its catalog description. TalkBack hears it as expandable/collapsible.
 
-**Share** [NEW, coordination D53]: each export row ends with a 44 dp Share button ("Share Cassini file", "Share Markdown", "Share Subtitles (SRT)", …). It writes the same file as the row, byte for byte for the document, into a fresh `cacheDir/share/<uuid>/<name>`, and sends it with `ACTION_SEND` through the system chooser: the `content://` Uri of the app's FileProvider (authority `<applicationId>.share`, only the `share/` cache folder) as the stream and as ClipData, with the read grant, the MIME type of the row and the note title as subject. A share folder is deleted at the next share once it is older than one day, because the receiving app may read it later. A failed write shows "Couldn't share the file". From the Library's sheet, the Note screen opens and runs the export or share (`NoteStart.SAVE_*` / `SHARE_*`).
+**Share** [NEW, coordination D53]: each export row ends with a 44 dp Share button ("Share Zirmeto file", "Share Markdown", "Share Subtitles (SRT)", …). It writes the same file as the row, byte for byte for the document, into a fresh `cacheDir/share/<uuid>/<name>`, and sends it with `ACTION_SEND` through the system chooser: the `content://` Uri of the app's FileProvider (authority `<applicationId>.share`, only the `share/` cache folder) as the stream and as ClipData, with the read grant, the MIME type of the row and the note title as subject. A share folder is deleted at the next share once it is older than one day, because the receiving app may read it later. A failed write shows "Couldn't share the file". From the Library's sheet, the Note screen opens and runs the export or share (`NoteStart.SAVE_*` / `SHARE_*`).
 
-**Acceptance**: JVM export goldens (section 9). Device `@NeedsModels`: the Cassini copy is the same, byte for byte (`run-as sha256sum`). The TXT, SRT and VTT exports of the FLEURS clip are equal to the goldens that we recorded one time on the emulator. Shot: `06-note-actions-and-export`, the plain-note, imported-audio and busy (More formats open) variants; `set-date-time*` (the sheet with and without the saved-time line, both pickers, light and dark, and unfolded).
+**Acceptance**: JVM export goldens (section 9). Device `@NeedsModels`: the Zirmeto copy is the same, byte for byte (`run-as sha256sum`). The TXT, SRT and VTT exports of the FLEURS clip are equal to the goldens that we recorded one time on the emulator. Shot: `06-note-actions-and-export`, the plain-note, imported-audio and busy (More formats open) variants; `set-date-time*` (the sheet with and without the saved-time line, both pickers, light and dark, and unfolded).
 
 ## 7. (reserved)
 
@@ -274,7 +274,7 @@ The "Save a copy" rows are:
 
 **Acceptance**: JVM `TrashPolicy` ("Deleted 2 Oct · 23 days left" on 9 Oct, "today · 30 days left", DST changes). Robo `PurgeOrderTest` (a crash after the file deletion, and the next run finishes), and a restore of a queued note puts it again into the queue. Shot `09-trash` and the empty variant. Device: trash → Undo → trash → Delete now removes `notes/<id>` and `voices/notes/<id>.json`.
 
-## 9. Export writers (`:core` `io.codemyriad.cassini.core.export`) [NEW]
+## 9. Export writers (`:core` `io.codemyriad.zirmeto.core.export`) [NEW]
 
 The input is `ExportTranscript(title, durationMs, words, labels)`. It has the words of the selected variant in canonical order (the writers never sort them again) and the display label of each speaker ID. Named labels are verbatim, and placeholders are the localized "Speaker N". If a label is missing, the writer uses the ID. The output is UTF-8 without BOM, with `\n` line ends and exactly one `\n` at the end. One space separates the words.
 
@@ -284,7 +284,7 @@ The input is `ExportTranscript(title, durationMs, words, labels)`. It has the wo
 - Cues (`SubtitleCues.build`): the writer reads the words in canonical order. The list "Cue breaks" after this list gives the conditions for a new cue.
 - SRT: the indices start at 1, with a blank line between the cues. The prefix `"<label>: "` is only on the first cue and at a speaker change in the output sequence, and only with 2 or more speakers. SRT has no markup.
 - VTT: a `WEBVTT` header, no cue IDs, and no STYLE or REGION. With 2 or more speakers, each cue is `<v Label>…</v>`. The writer escapes `&`, `<` and `>` in the text and in the labels. It removes the control characters from the labels and writes `-->` as `--&gt;`.
-- File names (`ExportNames.file`): the function replaces `/ \ : * ? " < > |` and the control characters with `_`. It joins each run of white space into one space. It removes the dots and the spaces at the ends. It cuts the name at 100 UTF-16 units, at a code-point boundary. If the result is empty, the name is "Cassini note". Then it adds the extension.
+- File names (`ExportNames.file`): the function replaces `/ \ : * ? " < > |` and the control characters with `_`. It joins each run of white space into one space. It removes the dots and the spaces at the ends. It cuts the name at 100 UTF-16 units, at a code-point boundary. If the result is empty, the name is "Zirmeto note". Then it adds the extension.
 
 Cue breaks: the writer starts a new cue before the word `w` in these conditions:
 
@@ -305,13 +305,13 @@ If a cue has more than 42 characters, the writer breaks the line. It uses the sp
 - Header: back (a11y "Back to settings") and "Saved voices".
 - Privacy note: "Voiceprints stay on this phone. They are never uploaded or written into shared files — only the names you choose are."
 - Rows: the avatar initial (the tint by index, the initial in the ink color of the tone), the name, and "14 notes · 22 min confirmed speech" ("under 1 min", "N h M min" from 60 min, with plurals).
-- The options button of a row (a11y "Options for Giulia") gives Rename… (at most 80 characters) and Forget… ("Forget Giulia? Cassini stops recognising this voice. Names already in your notes stay.").
+- The options button of a row (a11y "Options for Giulia") gives Rename… (at most 80 characters) and Forget… ("Forget Giulia? Zirmeto stops recognising this voice. Names already in your notes stay.").
 - The sort is by notes, then by confirmed seconds, then by name.
 - Stale hint: "Name them again in a note to keep recognising them". It shows exactly when `voice.model != ModelCatalog.voiceprintModel.sha256 || voice.mean.size != 512`. If the user names that speaker again with Remember on, the app enrols the voice again with the same ID.
 - Footnote: "To add someone, name a speaker in any note and keep “Remember this voice” on."
-- "Forget everyone…" asks "Forget everyone? Cassini stops recognising all N saved voices and deletes the voiceprints from every note. Names already in your notes stay." Then it calls `forgetEveryone()`. The new generation makes invalid the Remember choices of the drafts and the pending prints of the running jobs.
+- "Forget everyone…" asks "Forget everyone? Zirmeto stops recognising all N saved voices and deletes the voiceprints from every note. Names already in your notes stay." Then it calls `forgetEveryone()`. The new generation makes invalid the Remember choices of the drafts and the pending prints of the running jobs.
 - Empty: "No saved voices yet" and the footnote. "Forget everyone…" is hidden.
-- Error: for a newer or damaged `people.json`, the screen shows "Saved voices can't be read" — "They were made by a newer Cassini or are damaged. Nothing was changed." The edits are disabled.
+- Error: for a newer or damaged `people.json`, the screen shows "Saved voices can't be read" — "They were made by a newer Zirmeto or are damaged. Nothing was changed." The edits are disabled.
 
 **Acceptance**: Robo `VoiceRepositoryTest`: forget removes the matches in the sealed files, in the pending files and in the drafts. forgetEveryone increases the generation and clears the links and the pending files. An adopt after forgetEveryone writes no prints. A newer version is read-only. Shot `07-saved-voices`, and the empty, stale and error variants.
 
@@ -320,9 +320,9 @@ If a cue has more than 42 characters, the writer breaks the line. It uses the sp
 - **App language**: a row that names the current choice and opens the App language sheet (coordination R3, D53): Phone, English, Italiano, Français, Español, Português (Brasil) and Português (Portugal). Each language is named in its own language, never translated, and a screen reader speaks it in that language. A pick closes the sheet and calls `AppCompatDelegate.setApplicationLocales` (an empty list = Phone), which works below API 33 too. A language set in Android's per-app language setting shows as its choice (a region gives its language; Portuguese falls back as D50.1 says). A language that is not an app language (only adb can set one) shows by its own name and selects no choice, and Phone then clears it. Settings reads the language again when it resumes. For a11y, the sheet is a radio group. The footnote is "Speech is recognised in any language, automatically."
 - **On-device models**: "Speech recognition — INT8 · 640 MB", "Telling speakers apart — 62 MB" and "Recognising saved voices — 28 MB", with a status text. The status texts are Ready (teal), "Downloading 46%" / "Checking files" (blue), "Downloads with next transcription" (consent given and the model is missing, amber), "Not downloaded" (no consent, and the row opens Model download) and "Download failed — tries again next time" (red). A "Download failed" row also opens Model download, without a note. There, Download starts the download again (section 5). Opening a model row shows and downloads only that row's missing part, independently of the selected speech model. An explicit saved-voice model download also works before the diarizer is installed. For example, the row shows "Download failed" after Android stops a standalone download (architecture.md section 5.7, step 6). Nothing tries again in the background. The next transcription that needs the model, or a tap on the row, starts the download again. A missing row with consent can also open Model download, for example after Cancel or process restart. Ready, Downloading and Checking do not open downloads. The footnote is "Transcription runs on this phone. Audio never leaves it." There is no delete action.
 - **Privacy**: "Saved voices — 4 people" ("None yet") opens Saved voices. "Trash — 2 notes" ("Empty") opens Trash.
-- **About**: "**Cassini <versionName>** — turns speech into searchable, timed text on your phone." "Free software under GPLv3. Source code and notices" opens Licenses.
+- **About**: "**Zirmeto <versionName>** — turns speech into searchable, timed text on your phone." "Free software under GPLv3. Source code and notices" opens Licenses.
 - Notifications-off banner, when the user denied POST_NOTIFICATIONS: "Notifications are off — Progress of long transcriptions shows only in the app." [Turn on] opens the notification settings of the app.
-- **Licenses** (no board, ui.md section 8): Cassini (GPLv3), the third-party notices, the native dependencies, Instrument Sans (OFL), IBM Plex Mono (OFL), the model notices (OpenMDW for the diarizer), "Where the models come from" (the hosts and the download domains of architecture section 5.6), Privacy (`PRIVACY.md`), and "Source code on GitHub", which opens `https://github.com/codemyriad/cassini-android`.
+- **Licenses** (no board, ui.md section 8): Zirmeto (GPLv3), the third-party notices, the native dependencies, Instrument Sans (OFL), IBM Plex Mono (OFL), the model notices (OpenMDW for the diarizer), "Where the models come from" (the hosts and the download domains of architecture section 5.6), Privacy (`PRIVACY.md`), and "Source code on GitHub", which opens `https://github.com/codemyriad/cassini-android`.
 
 **Acceptance**: Shot `08-settings`, and the notifications-off and downloading variants. Device: the selection of Italiano stays after a process kill (`scripts/device-language-check.sh`). Robo `LicenseAssetsTest` covers the copies of the notices and of the privacy file. `FontAssetsTest` of `:ui` covers the font licenses.
 
@@ -334,10 +334,10 @@ If a cue has more than 42 characters, the writer breaks the line. It uses the sp
 | Processing (ongoing, id 2, ≤ 1 Hz) | processing | "Transcribing “<title>”" and "62% · 6–9 min left" or "Calculating time left…". Also "Starting…" and "Finishing the previous note…". For a download: "Downloading speech recognition — 46%" / "296 of 640 MB". "Checking files — 80%". "Matching voices…" and "Saving…". The sub-text is "1 more in queue". | Stop (stop all and hold) and Open. Cancel during a download. |
 | Transcribed | results | "Transcribed: <title>" / "3 speakers · 48:13" | The content opens the note. |
 | Couldn't transcribe | results | "Couldn't transcribe <title>" / the failure text | The content opens the note. |
-| Ready to transcribe | results | "<title> is waiting. Open Cassini to start." | The content opens the note. |
-| Paused by Android | results | "Paused at 12:40 of 34:12. Android limits background work to about 6 hours a day. Open Cassini to resume." (API 35 and later, the `mediaProcessing` budget) | The content and Resume open the note. |
-| Transcription stopped | results | "Cassini closed while transcribing <title>." | Resume (foreground service) |
-| Recording stopped / Microphone stopped working | results | The copy for storage ("Less than 200 MB free. The recording so far is saved."), for the file limit ("Cassini ends M4A recordings at 1 GB, about 74 hours. The recording so far is saved. Start a new recording to continue.") or for the microphone | It opens the note. |
+| Ready to transcribe | results | "<title> is waiting. Open Zirmeto to start." | The content opens the note. |
+| Paused by Android | results | "Paused at 12:40 of 34:12. Android limits background work to about 6 hours a day. Open Zirmeto to resume." (API 35 and later, the `mediaProcessing` budget) | The content and Resume open the note. |
+| Transcription stopped | results | "Zirmeto closed while transcribing <title>." | Resume (foreground service) |
+| Recording stopped / Microphone stopped working | results | The copy for storage ("Less than 200 MB free. The recording so far is saved."), for the file limit ("Zirmeto ends M4A recordings at 1 GB, about 74 hours. The recording so far is saved. Start a new recording to continue.") or for the microphone | It opens the note. |
 
 The app posts the results notifications only while the app is not visible. The text follows the app language. The public versions do not show the title.
 
@@ -356,23 +356,23 @@ A banner that the user can dismiss has a 48 dp close button at the end (a 20 dp 
 | TRUST_VERIFIED | ok | "Verified" — "Audio matches the transcript exactly. Everything works." | OK, when the user taps the chip | – |
 | TRUST_NOT_VERIFIED | warn | "Not verified" — "The audio could not be checked, so word timing may be off." | UNVERIFIED and not acknowledged | Play anyway (`acknowledgeTrust` and play) |
 | TRUST_AUDIO_CHANGED | warn | "Audio changed since transcription" — "Word timing may not match what you hear." | STALE_AUDIO | Transcribe again (a new document) |
-| TRUST_UNREADABLE | error | "Transcript can't be read" — "The file's Cassini data is damaged. The audio still plays." | UNREADABLE, INVALID_METADATA (Document info gives the read error) | Transcribe again |
-| TRUST_NEWER_FORMAT | error | "Newer Cassini format" — "This version can't be read here yet. The audio still plays." | UNKNOWN_FORMAT | – |
+| TRUST_UNREADABLE | error | "Transcript can't be read" — "The file's Zirmeto data is damaged. The audio still plays." | UNREADABLE, INVALID_METADATA (Document info gives the read error) | Transcribe again |
+| TRUST_NEWER_FORMAT | error | "Newer Zirmeto format" — "This version can't be read here yet. The audio still plays." | UNKNOWN_FORMAT | – |
 | PLAIN_AUDIO | plain | "Plain audio" — "No transcript yet." For audio longer than 36 h, the text of `Failure.LONG` (section 3.1) and no action. | PLAIN note | Transcribe |
-| UNPLAYABLE | error | "This recording can't be played" — "Cassini closed before the recording was saved. You can still save the file." (not on the board) | UNPLAYABLE | – |
+| UNPLAYABLE | error | "This recording can't be played" — "Zirmeto closed before the recording was saved. You can still save the file." (not on the board) | UNPLAYABLE | – |
 
 ### 13.2 Recording (the Recording screen in light tones, and the Library for the recovery)
 
 | Kind | Tone | Copy | Trigger | Actions |
 |---|---|---|---|---|
 | REC_PAUSED_OTHER_APP | warn | "Paused — another app is using audio" — "Resume when your call ends. Nothing was lost." | `pause == OTHER_APP` | Resume |
-| REC_STORAGE_LOW | warn | "Storage almost full — about 10 min left" — "Free some space to keep going. If it runs out, the recording saves automatically." For the AAC file limit (`BannerArgs.fileLimit`): "Recording file almost full — about 10 min left" — "Cassini ends M4A recordings at 1 GB and saves them. To keep going, stop and start a new recording." (not on the board) | StorageLow, or FileLimitNear for the file copy | – |
-| REC_STOPPED_FILE_LIMIT | warn | "Stopped — recording file is full" — "Cassini ends M4A recordings at 1 GB, about 74 hours. The recording so far is saved. Start a new recording to continue." (not on the board) | `Ended(StoppedAtFileLimit)`: an AAC file at 1 GB (also a notification in the background) | Open note |
+| REC_STORAGE_LOW | warn | "Storage almost full — about 10 min left" — "Free some space to keep going. If it runs out, the recording saves automatically." For the AAC file limit (`BannerArgs.fileLimit`): "Recording file almost full — about 10 min left" — "Zirmeto ends M4A recordings at 1 GB and saves them. To keep going, stop and start a new recording." (not on the board) | StorageLow, or FileLimitNear for the file copy | – |
+| REC_STOPPED_FILE_LIMIT | warn | "Stopped — recording file is full" — "Zirmeto ends M4A recordings at 1 GB, about 74 hours. The recording so far is saved. Start a new recording to continue." (not on the board) | `Ended(StoppedAtFileLimit)`: an AAC file at 1 GB (also a notification in the background) | Open note |
 | REC_STOPPED_STORAGE | warn | "Stopped — storage almost full" — "Less than 200 MB free. The recording so far is saved." | `Ended(StoppedForSpace)` (also a notification in the background) | Open note |
 | REC_MIC_OFF | error | "Microphone access is off" — "Turn it on in system settings. Recording starts when you come back." | RECORD_AUDIO permanently denied | Open settings |
 | REC_MIC_FAILED | error | "Microphone stopped working" — "Recording ended. The audio so far is in your library." | Capture error | Open note |
 | REC_COULD_NOT_START | error | "Couldn't start the microphone" — "Another app may be using it. Try again." (not on the board) | `Ended(CouldNotStart)` | Try again |
-| RECOVERED | info | "1 recording recovered" (plural) — "Cassini closed unexpectedly. We saved what was captured (05:12)." | `recover` returned IDs that are newer than `notices.recoveredAck` | Open (the most recent). The user can dismiss it. |
+| RECOVERED | info | "1 recording recovered" (plural) — "Zirmeto closed unexpectedly. We saved what was captured (05:12)." | `recover` returned IDs that are newer than `notices.recoveredAck` | Open (the most recent). The user can dismiss it. |
 
 ### 13.3 Transcription
 
@@ -394,14 +394,14 @@ A banner that the user can dismiss has a 48 dp close button at the end (a 20 dp 
 
 | Kind | Tone | Copy | Trigger | Actions |
 |---|---|---|---|---|
-| DL_DOWNLOADING | info | "Downloading speech recognition — 46%" — "296 of 640 MB." The app does not use "Keep Cassini open." of the board. No bar, as on the board. | Downloading(part) | Cancel (the `.part` file stays, and the note goes back to its earlier state) |
+| DL_DOWNLOADING | info | "Downloading speech recognition — 46%" — "296 of 640 MB." The app does not use "Keep Zirmeto open." of the board. No bar, as on the board. | Downloading(part) | Cancel (the `.part` file stays, and the note goes back to its earlier state) |
 | DL_CHECKING | info | "Checking files — 80%" — "Each file is verified before it is used." | Check of the files | – |
 | DL_NO_CONNECTION | error | "No connection" — "Connect to the internet and try again. Recording still works." | A DOWNLOAD failure without a validated network, or a timeout | Retry |
 | DL_STOPPED | error | "Download stopped" — "The connection dropped. Try again to continue where it stopped." (not on the board). When Android stopped the download: "Android stopped the download. Try again to continue where it stopped." (not on the board) | A DOWNLOAD failure with a network (HTTP status, an early end, a redirect outside the allow-list). Also `STOPPED_BY_SYSTEM`: Android stopped a standalone download (`onTimeout`, architecture.md section 5.7, step 6). | Retry |
 | DL_NO_SPACE | error | "Not enough storage" — "Free about 860 MB and try again." | SPACE (the figure is the remaining `requiredFreeBytes`) | Retry |
 | DL_FILE_CHECK | error | "File check failed" — "The download was damaged and has been discarded." | VERIFY | Download again |
 | DL_INSTALL_FAILED | error | "Couldn't finish installing" — "Try again. Your recordings are safe." (not on the board) | INSTALL | Try again |
-| DL_MODEL_UNAVAILABLE | error, can be closed | "Model not available" — "The model server no longer offers this version of the model. Update Cassini to download it." (not on the board; the copy iOS ships for D16 `DOWNLOAD_PIN_UNAVAILABLE`, R11) | MODEL_UNAVAILABLE: the model host's manifest no longer lists the pinned pair or files, or has another schema version | – (only an update of the app helps) |
+| DL_MODEL_UNAVAILABLE | error, can be closed | "Model not available" — "The model server no longer offers this version of the model. Update Zirmeto to download it." (not on the board; the copy iOS ships for D16 `DOWNLOAD_PIN_UNAVAILABLE`, R11) | MODEL_UNAVAILABLE: the model host's manifest no longer lists the pinned pair or files, or has another schema version | – (only an update of the app helps) |
 | DL_RECORD_NOW | info | "Record now, transcribe later" — "Transcription needs a one-time download. Audio is safe meanwhile." | No consent, and Audio-only notes exist | Download |
 
 A failure of a best-effort part never shows a red banner. It shows in Settings. After Done, it shows as TX_ONE_VOICE when the diarizer was missing.
@@ -416,10 +416,10 @@ A failure of a best-effort part never shows a red banner. It shows in Settings. 
 | IMPORT_TOO_LARGE | error | "File too large" — "Choose a file under 4 GB." (the board has 2 GB, ui.md section 11) | Rejected(LARGE) | Choose another |
 | IMPORT_NO_SPACE | error | "Not enough space to import" — "This file needs about 1.4 GB free. Free some space and try again." | Rejected(SPACE) | Try again |
 | IMPORT_WAV | error | "Unsupported WAV" — "Use 16-bit PCM WAV, or MP3, M4A or Opus." | Rejected(WAV) | Choose another |
-| IMPORT_OPEN | error | "Can't open this file" — "It doesn't look like audio Cassini can read." (not on the board) | Rejected(OPEN) | Choose another |
-| NO_ENCODER | warn | "This phone can't create Cassini files" — "It has no Opus encoder. You can still record (M4A) and open documents." when the capture format is M4A (the copy of the board). "It has no Opus encoder. You can still record and open documents." for the other formats. | `libcassini_opus` did not load (the seal needs it) | The user can dismiss it. |
+| IMPORT_OPEN | error | "Can't open this file" — "It doesn't look like audio Zirmeto can read." (not on the board) | Rejected(OPEN) | Choose another |
+| NO_ENCODER | warn | "This phone can't create Zirmeto files" — "It has no Opus encoder. You can still record (M4A) and open documents." when the capture format is M4A (the copy of the board). "It has no Opus encoder. You can still record and open documents." for the other formats. | `libzirmeto_opus` did not load (the seal needs it) | The user can dismiss it. |
 | NOTIFICATIONS_OFF | info | "Notifications are off" — "Progress shows only in the app." (not on the board) | POST_NOTIFICATIONS denied while a job runs (Library), or always (Settings) | Turn on |
-| VOICES_UNREADABLE | error | "Saved voices can't be read" — "They were made by a newer Cassini or are damaged. Nothing was changed." (not on the board) | A voice file is newer or damaged | – |
+| VOICES_UNREADABLE | error | "Saved voices can't be read" — "They were made by a newer Zirmeto or are damaged. Nothing was changed." (not on the board) | A voice file is newer or damaged | – |
 
 **Acceptance (all of the catalogue)**: JVM `NoticeCenterTest` makes each row that the app gives from a constructed state. Shot: the five columns of the States board are equal to the crops of the board (ui.md section 10.2). Each kind is in `StateVariantsTest` or in the component strip, in light and dark, and in English and Italian.
 
@@ -445,5 +445,5 @@ the reader, including inline replies and competing-speech labels. Plain audio an
 The result is UTF-8 without BOM, LF line endings and one final newline. The absolute date and headings follow the
 app language; the clock follows the system formatting locale and 12/24-hour choice. Imported personal notes from
 `x["gocassini.com"].notes` are included in time order. Export never edits the document or exports voiceprints.
-The system document picker handles name collisions. The S-5 reference and vectors are pinned from cassini-ux in
+The system document picker handles name collisions. The S-5 reference and vectors are pinned from zirmeto-ux in
 `core/src/test/resources/markdown/UPSTREAM.json`.

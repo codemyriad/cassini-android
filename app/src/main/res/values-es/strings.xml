@@ -1,6 +1,6 @@
 <resources>
     <!-- Spanish (neutral international, tú). Same names and arguments as values/strings.xml. -->
-    <string name="app_name">Cassini talk</string>
+    <string name="app_name">Zirmeto</string>
     <string name="error_open">No se pudo abrir esta grabación. Vuelve a elegir el archivo.</string>
     <string name="error_large">Este archivo es demasiado grande. Elige un archivo de menos de 4 GB.</string>
     <string name="error_long">Esta grabación es demasiado larga para transcribirla: una transcripción admite hasta 36 horas de audio y unas 11 horas de habla. Aún puedes reproducirla y guardar el archivo de audio con Guardar una copia.</string>
@@ -20,10 +20,10 @@
     <string name="error_cancelled">Operación cancelada.</string>
     <string name="error_unknown">Algo salió mal. Inténtalo de nuevo.</string>
     <string name="error_playback">La reproducción no está disponible para este archivo.</string>
-    <string name="error_opus_encoder">Este dispositivo no tiene codificador Opus. Puede abrir documentos existentes, pero no crear archivos Cassini nuevos.</string>
+    <string name="error_opus_encoder">Este dispositivo no tiene codificador Opus. Puede abrir documentos existentes, pero no crear archivos Zirmeto nuevos.</string>
     <string name="error_speakers">No se encontraron turnos de hablantes. La transcripción original no cambió.</string>
     <string name="error_document_unverified">No se pudo comprobar el audio de este documento, así que no se puede añadir una nueva versión.</string>
-    <string name="error_document_unknown_format">Este documento tiene un formato Cassini más reciente, así que aquí no se puede añadir una nueva versión.</string>
+    <string name="error_document_unknown_format">Este documento tiene un formato Zirmeto más reciente, así que aquí no se puede añadir una nueva versión.</string>
     <string name="recording_channel">Grabación</string>
     <string name="import_fallback_title">Audio importado</string>
     <!-- The body of a TXT export without words (features.md section 9). -->
@@ -78,15 +78,15 @@
     <string name="notif_failed_document">Esta transcripción no admite una nueva versión. Tu grabación se conserva.</string>
     <string name="notif_failed_no_connection">Sin conexión. Conéctate a internet e inténtalo de nuevo.</string>
     <string name="notif_ready_title">Lista para transcribir</string>
-    <string name="notif_ready_text">%1$s está en espera. Abre Cassini para empezar.</string>
-    <string name="notif_ready_public">Hay una reunión en espera. Abre Cassini para empezar.</string>
+    <string name="notif_ready_text">%1$s está en espera. Abre Zirmeto para empezar.</string>
+    <string name="notif_ready_public">Hay una reunión en espera. Abre Zirmeto para empezar.</string>
     <string name="notif_paused_title">Android pausó la transcripción</string>
-    <string name="notif_paused_text">En pausa en %1$s de %2$s. Android limita el trabajo en segundo plano a unas 6 horas al día. Abre Cassini para reanudar.</string>
-    <string name="notif_paused_text_early">En pausa antes de encontrar palabras. Android limita el trabajo en segundo plano a unas 6 horas al día. Abre Cassini para reanudar.</string>
-    <string name="notif_paused_public">Abre Cassini para reanudar.</string>
+    <string name="notif_paused_text">En pausa en %1$s de %2$s. Android limita el trabajo en segundo plano a unas 6 horas al día. Abre Zirmeto para reanudar.</string>
+    <string name="notif_paused_text_early">En pausa antes de encontrar palabras. Android limita el trabajo en segundo plano a unas 6 horas al día. Abre Zirmeto para reanudar.</string>
+    <string name="notif_paused_public">Abre Zirmeto para reanudar.</string>
     <string name="notif_stopped_title">Transcripción detenida</string>
-    <string name="notif_stopped_text">Cassini se cerró mientras transcribía %1$s.</string>
-    <string name="notif_stopped_public">Cassini se cerró mientras transcribía una reunión.</string>
+    <string name="notif_stopped_text">Zirmeto se cerró mientras transcribía %1$s.</string>
+    <string name="notif_stopped_public">Zirmeto se cerró mientras transcribía una reunión.</string>
     <!-- Recording (features.md sections 2, 12 and 13.2). -->
     <string name="rec_default_title">Reunión %1$s</string>
     <string name="notif_rec_title">Grabando</string>
@@ -99,7 +99,7 @@
     <string name="notif_rec_file_low">Archivo de grabación casi lleno — quedan unos %1$d min</string>
     <string name="notif_rec_stopped_title">Grabación detenida</string>
     <string name="notif_rec_stopped_text">Quedan menos de 200 MB libres. Lo grabado hasta ahora está guardado.</string>
-    <string name="notif_rec_file_full_text">Cassini termina las grabaciones M4A al llegar a 1 GB, unas 74 horas. Lo grabado hasta ahora está guardado. Empieza una grabación nueva para continuar.</string>
+    <string name="notif_rec_file_full_text">Zirmeto termina las grabaciones M4A al llegar a 1 GB, unas 74 horas. Lo grabado hasta ahora está guardado. Empieza una grabación nueva para continuar.</string>
     <string name="notif_rec_failed_title">El micrófono dejó de funcionar</string>
     <string name="notif_rec_failed_text">La grabación terminó. Lo grabado hasta ahora está en tu biblioteca.</string>
 

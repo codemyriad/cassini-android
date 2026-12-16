@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
         }
     }
     if (argc != 2) {
-        fprintf(stderr, "Usage: load-smoke /absolute/path/libcassini_needle.so\n");
+        fprintf(stderr, "Usage: load-smoke /absolute/path/libzirmeto_needle.so\n");
         return 2;
     }
     void* library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);

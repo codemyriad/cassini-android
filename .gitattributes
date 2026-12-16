@@ -2,4 +2,4 @@
 core/src/test/resources/export/** text eol=lf
 
 # The model host's NOTICE.txt is a byte-for-byte copy (LicenseAssetsTest pins its SHA-256).
-app/src/main/assets/licenses/dist.gocassini.com/NOTICE.txt -text
+app/src/main/assets/licenses/model-distribution/NOTICE.txt -text

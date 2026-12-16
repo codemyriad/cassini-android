@@ -41,7 +41,7 @@ def matches(path: Path, artifact: dict) -> bool:
 
 def download(artifact: dict, target: Path) -> None:
     partial = target.with_name(target.name + ".part")
-    headers = {"User-Agent": "cassini-android-ci", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": "zirmeto-android-ci", "Accept-Encoding": "identity"}
     request = urllib.request.Request(artifact["url"], headers=headers)
     for attempt in range(1, ATTEMPTS + 1):
         print(f"Downloading {artifact['url']} (attempt {attempt} of {ATTEMPTS})", flush=True)

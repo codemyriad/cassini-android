@@ -15,7 +15,7 @@ if not clip.is_file():
     with urllib.request.urlopen('https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/0-four-speakers-zh.wav', timeout=30) as source:
         clip.write_bytes(source.read())
 PY
-remote=/data/local/tmp/cassini-diar
+remote=/data/local/tmp/zirmeto-diar
 adb shell mkdir -p "$remote"
 for file in nemotron-3-diarization.int8.onnx four-speakers.wav; do
     adb push ".tools/diar/$file" "$remote/$file"
@@ -23,5 +23,5 @@ done
 # An explicitly supplied private conversation is never fetched or included in test assets.
 if [ -f .tools/diar/conversation.wav ]; then adb push .tools/diar/conversation.wav "$remote/conversation.wav"; fi
 adb shell chmod -R a+rX "$remote"
-export CASSINI_EXPECTED_TESTS=1
-scripts/device-smoke.sh --bench --class "${1:-io.codemyriad.cassini.bench.DiarizationPocTest#fourSpeakerClipTimeAndMemory}"
+export ZIRMETO_EXPECTED_TESTS=1
+scripts/device-smoke.sh --bench --class "${1:-io.codemyriad.zirmeto.bench.DiarizationPocTest#fourSpeakerClipTimeAndMemory}"

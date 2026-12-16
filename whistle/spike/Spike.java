@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package io.codemyriad.cassini.whistlespike;
+package io.codemyriad.zirmeto.whistlespike;
 
 import android.app.Instrumentation;
 import android.content.Context;
@@ -78,7 +78,7 @@ public final class Spike extends Instrumentation {
             JSONObject manifest = new JSONObject(new String(asset("manifest.json", 1048576), StandardCharsets.UTF_8));
             byte[] model = modelAsset();
             pins(model, manifest.getString("modelSha256"));
-            File runtime = new File(context.getApplicationInfo().nativeLibraryDir, "libcassini_needle.so");
+            File runtime = new File(context.getApplicationInfo().nativeLibraryDir, "libzirmeto_needle.so");
             pins(read(new FileInputStream(runtime), 4000000), manifest.getString("androidEngineSha256"));
             // This library has no dependency on Needle: its constructors cannot load the engine.
             System.loadLibrary("whistle_spike");

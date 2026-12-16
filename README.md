@@ -1,12 +1,12 @@
-# Cassini talk for Android
+# Zirmeto for Android
 
-Cassini records audio and makes the transcript on your phone. It labels the speakers and can remember the voices of the people that you name. It keeps the audio and the timed words together in one `.opus` file. Any audio player plays this file, and other Cassini software reads the transcript in it. On compatible arm64 phones with Android 10 or later, Whistle is included and is the initial default: basic transcription needs no model download or network connection. Once Parakeet is installed and verified, new transcriptions default to it; you can still choose Whistle. Parakeet is a recommended download from `dist.gocassini.com`, and remains the default on other devices. The Parakeet model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, a further-trained NVIDIA Parakeet TDT 0.6B v3 for 25 European languages.
+Zirmeto records audio and makes the transcript on your phone. It labels the speakers and can remember the voices of the people that you name. It keeps the audio and the timed words together in one `.opus` file. Any audio player plays this file, and other Zirmeto software reads the transcript in it. On compatible arm64 phones with Android 10 or later, Whistle is included and is the initial default: basic transcription needs no model download or network connection. Once Parakeet is installed and verified, new transcriptions default to it; you can still choose Whistle. Parakeet is a recommended download from `dist.gocassini.com`, and remains the default on other devices. The Parakeet model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, a further-trained NVIDIA Parakeet TDT 0.6B v3 for 25 European languages.
 
 **[Download the latest release](https://github.com/codemyriad/cassini-android/releases/latest)** · [Changelog](CHANGELOG.md)
 
 ## Privacy
 
-Cassini does all speech recognition and speaker analysis on the phone. It does not upload audio, transcripts or voiceprints. It has no accounts, no analytics and no advertising. The app uses the network only to download the models, and only after you agree. Voiceprints stay in the private storage of the app. Android can copy notes, the catalogue and saved voices in two ways, which you can turn off in Settings: encrypted cloud backup (Google or Seedvault, on by default) and, on Android 9 or later, direct device-to-device transfer to a new phone (on by default). Cassini itself uploads nothing, and downloaded models and unfinished work are never copied. Cassini never writes a voiceprint into a document or an export. [`PRIVACY.md`](PRIVACY.md) gives the full privacy policy.
+Zirmeto does all speech recognition and speaker analysis on the phone. It does not upload audio, transcripts or voiceprints. It has no accounts, no analytics and no advertising. The app uses the network only to download the models, and only after you agree. Voiceprints stay in the private storage of the app. Android can copy notes, the catalogue and saved voices in two ways, which you can turn off in Settings: encrypted cloud backup (Google or Seedvault, on by default) and, on Android 9 or later, direct device-to-device transfer to a new phone (on by default). Zirmeto itself uploads nothing, and downloaded models and unfinished work are never copied. Zirmeto never writes a voiceprint into a document or an export. [`PRIVACY.md`](PRIVACY.md) gives the full privacy policy.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ These screenshots are the phone goldens of the `:ui` screenshot tests ([`docs/de
 
 ```sh
 git clone --recurse-submodules https://github.com/codemyriad/cassini-android
-cd cassini-android
+cd zirmeto-android
 ./scripts/setup.sh
 ./gradlew :app:assembleDebug
 ```
@@ -44,7 +44,7 @@ The build needs JDK 17 and the Android SDK. [`CONTRIBUTING.md`](CONTRIBUTING.md)
 :app-logic  Pure Kotlin/JVM app policies (leaf state, import tracking, model-install
             ownership and sequencing).
 :data       Android library. Room catalogue, DataStore settings, file repositories.
-:engine     Android library. Native wrappers (sherpa-onnx, Whistle, libcassini_opus),
+:engine     Android library. Native wrappers (sherpa-onnx, Whistle, libzirmeto_opus),
             MediaCodec decoder, microphone capture, TranscriptionJob, ProgressTracker.
 :ui         Android library. Compose design system and stateless screens.
 :app        Android application. AppGraph, ViewModels, navigation, services, notifications.
@@ -74,8 +74,8 @@ bench, baselineprofile -(instrument)-> app
 - [`scripts/README.md`](scripts/README.md): the helper scripts, grouped by task.
 - [`SECURITY.md`](SECURITY.md), [`PRIVACY.md`](PRIVACY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
-The [cassini-format](https://github.com/codemyriad/cassini-format) repository gives the specification of the portable format. The desktop pipeline and the web viewer are in [gocassini](https://github.com/codemyriad/gocassini).
+The [zirmeto-format](https://github.com/codemyriad/cassini-format) repository gives the specification of the portable format. The desktop pipeline and the web viewer are in [gocassini](https://github.com/codemyriad/gocassini).
 
 ## License
 
-Cassini for Android is free software under the [GPLv3](LICENSE). [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) gives the licenses and sources of the dependencies and the models. We developed Cassini with AI coding assistance.
+Zirmeto for Android is free software under the [GPLv3](LICENSE). [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) gives the licenses and sources of the dependencies and the models. We developed Zirmeto with AI coding assistance.

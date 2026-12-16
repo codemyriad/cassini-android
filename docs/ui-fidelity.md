@@ -244,7 +244,7 @@ copy. The dark and the Italian screens fit without cut text.
 |---|---|---|---|
 | 3.82 | 2.76 % | 9.06 % (416-468 dp) | every row within ±0.5 dp |
 
-- The highest band holds the featured row "Cassini document". Its pixels are text anti-aliasing.
+- The highest band holds the featured row "Zirmeto document". Its pixels are text anti-aliasing.
 - The top padding of the content is 10.5 dp and the gap below the title is 3.5 dp. The board gives 12 dp and
   2 dp. Android sets the glyphs of an 18 sp line 1.5 dp lower than the browser.
 - The caption of the featured row uses a line box of 19.5 sp, not 18.2 sp. On the board, the 13 px lines sit inline
@@ -331,7 +331,7 @@ banners 12 dp apart. The test captures the column node, so the height is the con
 - The rows drift down by up to 2.5 dp at the end of column 5. This is a new deviation. The line height of the
   banner body is 14 sp x 1.45 = 20.3 dp on the board. `Type.kt` snaps it to the pixel grid as 20.5 dp. Each body
   line thus adds 0.2 dp. The drift is more than 2 dp only in the last banner of column 5.
-- The download banner does not say "Keep Cassini open." (accepted deviation 8). The NO_ENCODER banner keeps "(M4A)"
+- The download banner does not say "Keep Zirmeto open." (accepted deviation 8). The NO_ENCODER banner keeps "(M4A)"
   in the fixture.
 - TX_CALCULATING and TX_BATTERY are cards of the catalogue only (accepted deviation 9).
 - RECOVERED and NO_ENCODER show no close button, as on the board (accepted deviation 10).
@@ -450,7 +450,7 @@ board, and in KDoc or a code comment.
     list scrolls to the end. Only the list below the fixed progress card scrolls, so the card stays in view (new
     deviation 7). A scroll that stops above the end pauses this, and a scroll back to the end starts it again
     (features.md section 3.1).
-13. The Check of `CassiniCheckbox` uses `surface`, not white (ui.md section 6). In light, `surface` is white, so
+13. The Check of `ZirmetoCheckbox` uses `surface`, not white (ui.md section 6). In light, `surface` is white, so
     nothing changes. In dark, a white Check on `accent` (#8FA6FF) has a contrast of 2.3:1, and `surface` gives
     7.4:1 (P12, board 04).
 14. The `PlaybackBar` surface extends below the navigation bar. The inset is padding inside the surface.
@@ -465,7 +465,7 @@ board, and in KDoc or a code comment.
     the spec: features.md section 0.
 18. The title and the excerpt of a Library row do not show a space before the ellipsis (`EllipsisText`). When the
     ellipsis of `TextOverflow.Ellipsis` comes after a space, the row shows the text before the space and "…".
-19. The top of a sheet (`CassiniSheet`) stays below the status bar and the display cutout. When the keyboard is
+19. The top of a sheet (`ZirmetoSheet`) stays below the status bar and the display cutout. When the keyboard is
     open and the content is taller than the space, the content scrolls.
 20. A document with no words shows a plain card in the transcript pane: "No speech" with "No words were found in
     this recording." The text comes from the TXT export (`export_no_words`). The golden `variants/read-no-words.png`
@@ -604,7 +604,7 @@ test. "Open" items need more work.
    The goldens of board 02 did not change.
 4. Resolved. On Name a speaker, the top of the sheet stays below the status bar when the keyboard is open (new
    deviation 19). `ModalBottomSheet` of Material 3 1.4 already moves the sheet above the keyboard. Thus
-   `CassiniSheet` no longer adds its own IME padding. On emulator-5554,
+   `ZirmetoSheet` no longer adds its own IME padding. On emulator-5554,
    `SheetAndDraftDeviceTest.theNameSheetStaysBelowTheStatusBarWithTheKeyboardOpen` opened the keyboard. The top of
    the sheet was at 136 px, the bottom of the status bar. Without the correction, the same test found the top at
    0 px. The goldens did not change, because they draw the sheets inline. The test also checks that the name

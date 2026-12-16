@@ -1,6 +1,6 @@
 # Design reference
 
-This directory holds the visual reference for the Cassini 0.2 UI. The binding specification is
+This directory holds the visual reference for the Zirmeto 0.2 UI. The binding specification is
 [`docs/design/ui.md`](../../docs/design/ui.md) for visuals and
 [`docs/design/features.md`](../../docs/design/features.md) for behaviour and copy. These files show what
 those documents describe. When a board and the documents disagree, the documents win: ui.md section 11

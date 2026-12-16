@@ -26,7 +26,7 @@ The default `--golden` directory holds the committed board goldens of the P8 scr
 (`ui/src/test/screenshots/light/`). Their names are the board slugs. The goldens of the States columns are in
 `ui/src/test/screenshots/states/`.
 
-- `--design`: the design PNGs. The default is `$CASSINI_DESIGN_DIR`, else `design/reference/png`.
+- `--design`: the design PNGs. The default is `$ZIRMETO_DESIGN_DIR`, else `design/reference/png`.
 - `--golden`: the golden PNGs. The default is `ui/src/test/screenshots/light`.
 - `--out`: the output root. The default is `build/ui-fidelity`. The files go to
   `<out>/compare/<golden dir name>/`.

@@ -1,13 +1,13 @@
-# Cassini Android 0.2: UI system
+# Zirmeto Android 0.2: UI system
 
 Phase 1 Library presentation follows [WP2: Android Library and search](phase1-wp2.md). The descriptions below retain the existing workflow and action contracts.
 
 Status: this document is the binding specification for the `:ui` module (P7, P8) and for the Routes and ViewModels in `:app` (P10). The visual reference is `design/reference/png/*.png` and the markup with the exact inline styles in `design/reference/markup/*.html`. A phone board is 780 x 1688 px, that is 390 x 844 dp at 2x. The States board is 4540 x 2360 px, that is 2270 x 1180 dp. `features.md` gives the behavior and the copy.
 
-## 1. Module and package layout (`:ui`, package `io.codemyriad.cassini.ui`)
+## 1. Module and package layout (`:ui`, package `io.codemyriad.zirmeto.ui`)
 
 ```
-theme/       Color.kt, RecordingColors.kt, Tone.kt, Type.kt, Shape.kt, Spacing.kt, Fonts.kt, Theme.kt, CassiniIcons.kt
+theme/       Color.kt, RecordingColors.kt, Tone.kt, Type.kt, Shape.kt, Spacing.kt, Fonts.kt, Theme.kt, ZirmetoIcons.kt
 components/  one file per component (section 6)
 format/      Durations.kt, Dates.kt, Counts.kt, Spoken.kt, LocalFormat.kt (CompositionLocal: locale, is24Hour, zone)
 banner/      BannerKind.kt (catalogue with tone, title, body and action resources), BannerSpec.kt
@@ -21,7 +21,7 @@ src/test/    fixtures (BoardFixtures.kt, VariantFixtures.kt), BoardTest base, fr
 src/test/screenshots/{light,dark,it,fontscale,variants,components,states}/*.png   committed goldens
 ```
 
-`ui/build.gradle.kts` sets `resourcePrefix = "ui_"`. With this setting, each resource name of `:ui` starts with `ui_`: the strings, plurals, fonts, drawables, mipmaps and colors. Thus the resources of `:app` cannot replace them. `:ui` has no XML theme. `Theme.Cassini` is in `:app` (architecture section 6), and it uses `@color/ui_window_bg`.
+`ui/build.gradle.kts` sets `resourcePrefix = "ui_"`. With this setting, each resource name of `:ui` starts with `ui_`: the strings, plurals, fonts, drawables, mipmaps and colors. Thus the resources of `:app` cannot replace them. `:ui` has no XML theme. `Theme.Zirmeto` is in `:app` (architecture section 6), and it uses `@color/ui_window_bg`.
 
 `:ui` depends on Compose (BOM 2026.09.00: ui, foundation, material3, ui-tooling-preview), on `activity-compose` (only for previews) and on `kotlinx-collections-immutable` 0.5.2. It never depends on `:core`, `:data`, `:engine` or `:app`.
 
@@ -29,8 +29,8 @@ src/test/screenshots/{light,dark,it,fontscale,variants,components,states}/*.png 
 
 - The screens are stateless: `XxxScreen(state: XxxUiState, onEvent: (XxxEvent) -> Unit, modifier)`. A screen holds only the interaction state (scroll, focus, the selection in a text field).
 - `UiState` holds **semantic** values: enums, durations in milliseconds, `LocalDate`/`LocalTime`, counts, percent integers and user text (titles, names, words, snippets). `:ui` formats them with its own resources. Thus the same fixture shows in English and in Italian.
-- The screens read only `CassiniTheme.colors`, `CassiniTheme.type` and `CassiniTheme.shapes`. No raw hex values are permitted outside `theme/`.
-- The stock M3 components are permitted under the tokens (`ModalBottomSheet`, `BasicAlertDialog`, `DropdownMenu`, `Slider`). `CassiniCheckbox` replaces `Checkbox`. The tokens always give the style. `tonalElevation = 0.dp` everywhere.
+- The screens read only `ZirmetoTheme.colors`, `ZirmetoTheme.type` and `ZirmetoTheme.shapes`. No raw hex values are permitted outside `theme/`.
+- The stock M3 components are permitted under the tokens (`ModalBottomSheet`, `BasicAlertDialog`, `DropdownMenu`, `Slider`). `ZirmetoCheckbox` replaces `Checkbox`. The tokens always give the style. `tonalElevation = 0.dp` everywhere.
 - Each `UiState` class is `@Immutable` and uses `ImmutableList`.
 - The ViewModel classifies the formats that depend on "now" (Today, Yesterday, "23 days left") with an injected `Clock`. It gives them as semantic values (`DayLabel.Today`, `daysLeft = 23`).
 
@@ -42,8 +42,8 @@ meta stays 13 sp. Other row titles keep their existing sizes. Explicit transcrip
 
 ## 4. Tokens
 
-The W1 preview reads `third_party/cassini-ux/brand/tokens.json`, pinned to cassini-ux `b4dec41`.
-`Color.kt` owns Android aliases; `third_party/cassini-ux/brand/ANDROID-MAPPING.md` documents them.
+The W1 preview reads `third_party/zirmeto-ux/brand/tokens.json`, pinned to zirmeto-ux `b4dec41`.
+`Color.kt` owns Android aliases; `third_party/zirmeto-ux/brand/ANDROID-MAPPING.md` documents them.
 `scripts/generate-brand-colors.py` emits checked-in Kotlin and window/launcher XML. CI checks the
 source digest, generated outputs and absence of authored colour literals in production sources.
 The temporary #195 compatibility snapshot is deleted here. All values come from the canonical file,
@@ -122,7 +122,7 @@ This follows the coordinator's decision to remove the temporary old palette in #
 
 ### 4.2 Material mapping
 
-`CassiniTheme(darkTheme = isSystemInDarkTheme())` gives the locals and a `MaterialTheme`:
+`ZirmetoTheme(darkTheme = isSystemInDarkTheme())` gives the locals and a `MaterialTheme`:
 
 The complete mapping is in `theme/Theme.kt`. Primary uses accentFill/onAccentFill; containers use
 accentTint/accentInk; inverse roles use the three inverse tokens. Error text uses error, and its wash
@@ -132,9 +132,9 @@ modes; a filled success action uses successFill/onRecord. No white text sits on 
 error/success text colors. Both window modes read the generated ground/ink resources.
 
 
-There is no dynamic color. The ripples follow the content color. The XML `Theme.Cassini` in `:app` sets `android:windowBackground` to `@color/ui_window_bg` (bg, with a `values-night` value). Thus the first frame at a cold start has the correct color.
+There is no dynamic color. The ripples follow the content color. The XML `Theme.Zirmeto` in `:app` sets `android:windowBackground` to `@color/ui_window_bg` (bg, with a `values-night` value). Thus the first frame at a cold start has the correct color.
 
-### 4.3 Typography (`CassiniType`, from `LocalCassiniType`)
+### 4.3 Typography (`ZirmetoType`, from `LocalZirmetoType`)
 
 Normal lines use the Android system font's metrics; explicit paragraph leading is retained without the old
 browser half-pixel grid. Both sans and time helpers use the system family. The time helpers add tabular figures;
@@ -202,7 +202,7 @@ All sizes are in sp, and they change with the system font size. Fixed heights be
 
 The app does not use `material-icons-extended`. Each icon is an `ImageVector` that comes from the SVG path data of the design (viewport 24). The strokes have round caps and joins, and `Icon(tint)` gives the color. The stroke width is in viewport units.
 
-The code has `enum class Glyph(paths, filled, viewport)` and `CassiniIcon(glyph, size, stroke, tint, contentDescription)`, with a cache for each (glyph, stroke). `addPathNodes` parses `d`. A circle is two arcs.
+The code has `enum class Glyph(paths, filled, viewport)` and `ZirmetoIcon(glyph, size, stroke, tint, contentDescription)`, with a cache for each (glyph, stroke). `addPathNodes` parses `d`. A circle is two arcs.
 
 | Glyph | Path data | Sizes / stroke |
 |---|---|---|
@@ -231,7 +231,7 @@ The code has `enum class Glyph(paths, filled, viewport)` and `CassiniIcon(glyph,
 | Info | circle(12,12,9) + `M12 11v6M12 7.5v.5` | 24/1.7 |
 | Warn | `M12 4 3 20h18z` + `M12 10v4M12 17v.5` | 14/2 (trust chips) |
 
-The boards' line-art logo (a circle and an ellipse rotated −20°) is retired (L-04). The app draws the `cassini.talk` Saturn instead: the vendored cassini-ux `saturn-nav.svg` (37 x 24 dp, Library search field) and `saturn-mid.svg` (86 x 56 dp, Model download), rasterized per density and pinned by `scripts/check-nav-mark.py`. The line-art shape is still the small notification icon `ui_ic_stat_logo`. The launcher icon (D-1175, approved 26 Nov 2026, the same icon as the other Cassini talk apps) is `saturn-nav.svg` on the dark ground `#0D1015` (`ui_launcher_background`, from ground/dark): its drawn outline is 74% of the visible 72 dp (53.3 dp wide), centred on the 108 dp canvas. The Saturn's gradients and blur need a bitmap, so the foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the flat outline (`mark-flat.svg`), with the gap between ring and planet kept open.
+The boards' line-art logo (a circle and an ellipse rotated −20°) is retired (L-04). The app draws the `zirmeto.talk` Saturn instead: the vendored zirmeto-ux `saturn-nav.svg` (37 x 24 dp, Library search field) and `saturn-mid.svg` (86 x 56 dp, Model download), rasterized per density and pinned by `scripts/check-nav-mark.py`. The line-art shape is still the small notification icon `ui_ic_stat_logo`. The launcher icon (D-1175, approved 26 Nov 2026, the same icon as the other Zirmeto apps) is `saturn-nav.svg` on the dark ground `#0D1015` (`ui_launcher_background`, from ground/dark): its drawn outline is 74% of the visible 72 dp (53.3 dp wide), centred on the 108 dp canvas. The Saturn's gradients and blur need a bitmap, so the foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the flat outline (`mark-flat.svg`), with the gap between ring and planet kept open.
 
 ## 5. Touch targets
 
@@ -243,7 +243,7 @@ The inline text buttons inside a line of text (the Library row suffixes "· Resu
 
 The values in this section are in dp, unless the text gives a different unit.
 
-### `CassiniTopBar(title, subtitle?, onBack, actions)`
+### `ZirmetoTopBar(title, subtitle?, onBack, actions)`
 
 - Layout: a plain Row.
 - Board padding: 12/8/4 (bottom 0 on Read & listen). Gap: 4 (2).
@@ -360,7 +360,7 @@ All buttons are pills, with no elevation, a clipped ripple and `Role.Button`. A 
 - `HelperText`: `caption` text2 with lh 1.4. Margin: top 6, horizontal 20.
 - `AboutCard`: padding 14/16, `about` text3, the version in bold, and `LinkAnnotation.Clickable` "Source code and notices".
 
-### `CassiniSheet`
+### `ZirmetoSheet`
 
 - `ModalBottomSheet(skipPartiallyExpanded = true, shape top 28, containerColor surface, scrimColor scrim, dragHandle = DragHandle (36 x 4, radius 2, line2, 10 dp above), contentWindowInsets = navigationBars)`.
 - IME padding.
@@ -373,19 +373,19 @@ All buttons are pills, with no elevation, a clipped ripple and `Role.Button`. A 
 - `SheetSection`: `section`. Margin: top 8, horizontal 12, bottom 4.
 - Divider: 1 dp line, margin 8/12.
 
-### `CassiniDialog` (`BasicAlertDialog`)
+### `ZirmetoDialog` (`BasicAlertDialog`)
 
 - surface, radius 28, padding 24, gap 16.
 - The title is `sheetTitle`. The body is `body14` text3 or a custom slot (a text field, key/value rows).
 - The actions are at the end, with gap 8.
-- Its content is a separate composable, `CassiniDialogContent`. Thus `DialogBoardFrame` can draw it inline for the screenshots.
+- Its content is a separate composable, `ZirmetoDialogContent`. Thus `DialogBoardFrame` can draw it inline for the screenshots.
 
-### `CassiniMenu` (`DropdownMenu`)
+### `ZirmetoMenu` (`DropdownMenu`)
 
 - surface, radius 14, 1 dp line. The items have a minimum of 48 dp, horizontal padding 16 and `body16`. The destructive items are redInk.
-- The content is separate (`CassiniMenuContent`), for `MenuBoardFrame`.
+- The content is separate (`ZirmetoMenuContent`), for `MenuBoardFrame`.
 
-### `CassiniSnackbarHost`
+### `ZirmetoSnackbarHost`
 
 - At the bottom. Margin: horizontal 16, and 24 at the bottom, above the insets and the bottom bar.
 - snackbarBg, radius 14, padding 6/16/6. The message is `body14Plain`. The action is 14/600 snackbarAction (visual 44 / layout 48).
@@ -439,7 +439,7 @@ All buttons are pills, with no elevation, a clipped ripple and `Role.Button`. A 
 ### `PlaybackBar`
 
 - surface, with a 1 dp line border at the top. Padding: top 10 (compensated 0), horizontal 16, bottom 22 (compensated 18).
-- `CassiniSlider`: an M3 `Slider` with a custom thumb and track, and a 48 dp layout. The track is 8 dp with radius 4: accent for the active part, and boardBg with a 1 dp line2 border for the inactive part. The thumb is 16 dp accent. The contentDescription is "Position", and the stateDescription is "11:44 of 23:50". For accessibility, the steps are 10 s.
+- `ZirmetoSlider`: an M3 `Slider` with a custom thumb and track, and a 48 dp layout. The track is 8 dp with radius 4: accent for the active part, and boardBg with a 1 dp line2 border for the inactive part. The thumb is 16 dp accent. The contentDescription is "Position", and the stateDescription is "11:44 of 23:50". For accessibility, the steps are 10 s.
 - The times row: `monoSmall` text2, with an offset of −4 dp.
 - The controls are at the center, with gap 28.
 - `SkipButton`: a transparent 52 dp circle, Back10/Fwd10 28/1.6 ink, and "10" in `skip`, 2 dp under the center.
@@ -482,11 +482,11 @@ Phase 1 Recording component layout and shared catalog labels follow [WP4: Androi
 - On Recording, the banners keep their light tones.
 - No progress track. The `ProgressBannerCard` of the Library has its own track.
 
-### `CassiniTextField(value, onValueChange, label, error, showFocus: Boolean? = null)` and `CassiniCheckbox`
+### `ZirmetoTextField(value, onValueChange, label, error, showFocus: Boolean? = null)` and `ZirmetoCheckbox`
 
-- `CassiniTextField`: height 52, radius 14, padding 14, `field`. A 2 dp accent border when focused, 1 dp line2 at other times, and 2 dp redInk for an error. The label is `fieldLabel`, 6 dp above.
+- `ZirmetoTextField`: height 52, radius 14, padding 14, `field`. A 2 dp accent border when focused, 1 dp line2 at other times, and 2 dp redInk for an error. The label is `fieldLabel`, 6 dp above.
 - `showFocus = true` gives the focused look without a caret (fixtures, board 04). `null` follows the real focus.
-- `CassiniCheckbox`: 22 dp, radius 4. Checked: accent fill with a white Check 2.2. Not checked: a 2 dp text2 border. The full row is `toggleable(role = Checkbox)`.
+- `ZirmetoCheckbox`: 22 dp, radius 4. Checked: accent fill with a white Check 2.2. Not checked: a 2 dp text2 border. The full row is `toggleable(role = Checkbox)`.
 
 ## 7. Screen contracts (`UiState` and events)
 
@@ -588,9 +588,9 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 ### Merge sheet (no board)
 
-- The `CassiniSheet` with the title "Merge <A> into…" in `sheetTitle`.
+- The `ZirmetoSheet` with the title "Merge <A> into…" in `sheetTitle`.
 - One 56 dp row for each other speaker: an 8 dp dot in its tone, the label in `body16`, and the speaking time in `monoTime` text2 at the end.
-- A tap on a row opens the confirmation `CassiniDialog`, with the copy of features.md section 4 and a primary "Merge".
+- A tap on a row opens the confirmation `ZirmetoDialog`, with the copy of features.md section 4 and a primary "Merge".
 
 ### Versions sheet (no board)
 
@@ -604,7 +604,7 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 ### Document info (no board)
 
-- A `CassiniDialog` with key/value rows: the key in `caption` text2, the value in `body14` ink, and the meeting ID in `monoSmall` (selectable).
+- A `ZirmetoDialog` with key/value rows: the key in `caption` text2, the value in `body14` ink, and the meeting ID in `monoSmall` (selectable).
 - A trust line with the trust chip.
 - One "Close" `TextButton`.
 
@@ -628,13 +628,13 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 - The top bar and the privacy line variant.
 - A `GroupCard` with radius 18 and a 1 dp line. The rows have padding 12/14/8 (compensated 10/14/6), the avatar, the name, the meta line and the stale line (amberInk).
-- The options button of a row: MoreSmall 20, "Options for <name>". It opens a `CassiniMenu` with Rename, and Forget in redInk.
+- The options button of a row: MoreSmall 20, "Options for <name>". It opens a `ZirmetoMenu` with Rename, and Forget in redInk.
 - The helper: 13 text2, lh 1.45, top margin 16, horizontal margin 20.
 - A spacer, then "Forget everyone…" (margin 16, bottom 24).
 
 ### Settings (08)
 
-- "App language": a `GroupCard` with one `SettingsRow` (the current choice by its own name, a chevron) and the helper. The row opens the App language sheet: a `CassiniSheet` with the title in `sheetTitle` and a radio row per choice (at least 56 dp, the Versions sheet's 22 dp radio, the name in `rowTitle`).
+- "App language": a `GroupCard` with one `SettingsRow` (the current choice by its own name, a chevron) and the helper. The row opens the App language sheet: a `ZirmetoSheet` with the title in `sheetTitle` and a radio row per choice (at least 56 dp, the Versions sheet's 22 dp radio, the name in `rowTitle`).
 - An optional notifications banner.
 - "On-device models": a `GroupCard` and the helper.
 - "Privacy": rows with chevrons.
@@ -697,7 +697,7 @@ abstract class BoardTest {
   fun board(dir: String, name: String, dark: Boolean = false, window: Boolean = false, content: @Composable () -> Unit) {
     if (fontScale != 1f) RuntimeEnvironment.setFontScale(fontScale)
     rule.mainClock.autoAdvance = false
-    rule.setContent { CassiniTheme(darkTheme = dark) {
+    rule.setContent { ZirmetoTheme(darkTheme = dark) {
       ProvideFixedFormat(locale = locale, is24Hour = true, zone = ZoneId.of("Europe/Rome")) { content() } } }
     rule.mainClock.advanceTimeBy(1_000)
     val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.0005f))
@@ -708,7 +708,7 @@ abstract class BoardTest {
 }
 ```
 
-- Determinism: the fixtures have fixed values, relative to a fixed "now" of 2026-10-09 10:30 Europe/Rome. `ProvideFixedFormat` fixes the locale, the 24-hour time and the zone. The fields with the focused look use `CassiniTextField(showFocus = true)` (no caret).
+- Determinism: the fixtures have fixed values, relative to a fixed "now" of 2026-10-09 10:30 Europe/Rome. `ProvideFixedFormat` fixes the locale, the 24-hour time and the zone. The fields with the focused look use `ZirmetoTextField(showFocus = true)` (no caret).
 - The sheets show inside `SheetBoardFrame`, the dialogs inside `DialogBoardFrame`, and the person menu inside `MenuBoardFrame`. The frames have the scrim (#8A9098 in light, or the dark equivalent) and put the content where the real window puts it. The tests capture all of them with `onRoot()`.
 - For each window type, one more test (a real `ModalBottomSheet`, a real `BasicAlertDialog`, a real `DropdownMenu`) uses `window = true` (`captureScreenRoboImage`), only as a golden.
 - We record and compare the goldens only on Linux x86_64 (this machine and the ubuntu CI runner).
@@ -803,7 +803,7 @@ Accepted deviations from the boards. The reviewer examines each one, and the tol
 5. Compose makes Plex Mono 600 from 500.
 6. Turn 1 of Read & listen is 2 dp lower than on the board.
 7. Board 05: the added row "Where the models come from · Privacy" under the footnote (no other pixel moves).
-8. Board 10: the download banner does not have "Keep Cassini open.", because downloads continue when the user leaves the app. The NO_ENCODER body does not have "(M4A)" when the capture format is Opus. In the other cases and in the fixture, the app uses the copy of the board.
+8. Board 10: the download banner does not have "Keep Zirmeto open.", because downloads continue when the user leaves the app. The NO_ENCODER body does not have "(M4A)" when the capture format is Opus. In the other cases and in the fixture, the app uses the copy of the board.
 9. Board 10: TX_CALCULATING and TX_BATTERY are cards of the catalogue only. The app shows these states in the stat cells of the progress card.
 10. The banners that the user can dismiss (RECOVERED, NO_ENCODER) have a close button that the board does not show. The catalogue column draws them without it, as on the board.
 11. Board 09: the "moved to trash" snackbar over Trash is a state of the fixture only. The app shows that snackbar on the Library.
@@ -811,7 +811,7 @@ Accepted deviations from the boards. The reviewer examines each one, and the tol
 13. The Library row suffixes keep their board size. Their 48 dp touch area comes from extended hit testing (section 5). ATF can report them, and the tests permit this.
 14. The UI without a board (the "no board" items of section 8, the dark theme, and the extra banners marked "not on the board" in features.md section 13) follows this document and waits for the review of the owner.
 15. Board 10: IMPORT_TOO_LARGE says "Choose a file under 4 GB." The board says 2 GB. The import limit changed on 2026-10-11 (architecture.md section 3.7).
-16. Boards 00 and 05: the line-art logo is the `cassini.talk` Saturn image (L-04): saturn-nav in the Library search field, saturn-mid (86 x 56 dp, 30 dp wider than the 56 dp board logo, same height) on Model download.
+16. Boards 00 and 05: the line-art logo is the `zirmeto.talk` Saturn image (L-04): saturn-nav in the Library search field, saturn-mid (86 x 56 dp, 30 dp wider than the 56 dp board logo, same height) on Model download.
 
 Mapping to features.md section 14 (the acceptance list):
 
@@ -863,7 +863,7 @@ The table gives the key Italian copy. The implementer writes the other strings i
 | No speech | Nessun parlato |
 | No words were found in this recording. | Non sono state trovate parole in questa registrazione. |
 | Save a copy | Salva una copia |
-| Cassini document | Documento Cassini |
+| Zirmeto document | Documento Zirmeto |
 | Transcript as text | Trascrizione come testo |
 | Subtitles | Sottotitoli |
 | Rename | Rinomina |

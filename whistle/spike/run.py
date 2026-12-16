@@ -15,23 +15,23 @@ import time
 import uuid
 from pathlib import Path
 
-PACKAGE = "io.codemyriad.cassini.whistlespike"
+PACKAGE = "io.codemyriad.zirmeto.whistlespike"
 
 
 def worker_bench(command, args, output):
     """Only called after this invocation has booted its own disposable AVD."""
     env = dict(
         os.environ,
-        CASSINI_HEAVY_LOCK_HELD="1",
-        CASSINI_APK=str(args.apk.resolve()),
-        CASSINI_TEST_APK=str(args.worker_bench.resolve()),
-        CASSINI_EXPECTED_TESTS="2",
+        ZIRMETO_HEAVY_LOCK_HELD="1",
+        ZIRMETO_APK=str(args.apk.resolve()),
+        ZIRMETO_TEST_APK=str(args.worker_bench.resolve()),
+        ZIRMETO_EXPECTED_TESTS="2",
     )
     env["PATH"] = str(args.sdk / "platform-tools") + os.pathsep + env.get("PATH", "")
     script = Path(__file__).resolve().parents[2] / "scripts/device-smoke.sh"
-    privacy_env = dict(env, CASSINI_TEST_APK=str(args.worker_tests.resolve()), CASSINI_EXPECTED_TESTS="1")
+    privacy_env = dict(env, ZIRMETO_TEST_APK=str(args.worker_tests.resolve()), ZIRMETO_EXPECTED_TESTS="1")
     privacy = subprocess.run(
-        [str(script), "--serial", "emulator-5584", "--class", "io.codemyriad.cassini.WhistlePrivacyDeviceTest"],
+        [str(script), "--serial", "emulator-5584", "--class", "io.codemyriad.zirmeto.WhistlePrivacyDeviceTest"],
         env=privacy_env,
         capture_output=True,
         timeout=600,
@@ -41,7 +41,7 @@ def worker_bench(command, args, output):
         raise RuntimeError("Worker privacy refusals did not pass; neural inference was not attempted")
     rows = []
     failures = []
-    package = "io.codemyriad.cassini.talk.debug"
+    package = "io.codemyriad.zirmeto.debug"
     for name in ["dc-quiet-jfk-v1", "dc-quiet-jfk-v1-control"]:
         case = output / name
         case.mkdir(exist_ok=True)
@@ -57,7 +57,7 @@ def worker_bench(command, args, output):
                 "--serial",
                 "emulator-5584",
                 "--class",
-                "io.codemyriad.cassini.bench.WhistleWorkerParityTest",
+                "io.codemyriad.zirmeto.bench.WhistleWorkerParityTest",
                 "--arg",
                 f"whistleCase={name}",
             ],
@@ -110,7 +110,7 @@ def worker_bench(command, args, output):
 def parakeet_memory(command, args, output):
     """Run only after this invocation owns the booted AVD; never use an installed user's model directory."""
     root = Path(__file__).resolve().parents[2]
-    package = "io.codemyriad.cassini.talk.debug"
+    package = "io.codemyriad.zirmeto.debug"
     models = json.loads((root / "scripts/ci-models.json").read_text())["models"]
     models = [model for model in models if model["id"] in {"parakeet-ultra-0.6b-int8-v2", "silero-vad"}]
     if len(models) != 2:
@@ -135,12 +135,12 @@ def parakeet_memory(command, args, output):
                 raise ValueError("Copied lab model does not match its verified source")
         command("shell", f"run-as {package} sh -c 'cat > {home}/verified'", input=model["markerValue"].encode())
     command("shell", "am", "force-stop", package)
-    env = dict(os.environ, CASSINI_HEAVY_LOCK_HELD="1", CASSINI_EXPECTED_TESTS="1",
-               CASSINI_APK=str(args.apk.resolve()), CASSINI_TEST_APK=str(args.worker_bench.resolve()))
+    env = dict(os.environ, ZIRMETO_HEAVY_LOCK_HELD="1", ZIRMETO_EXPECTED_TESTS="1",
+               ZIRMETO_APK=str(args.apk.resolve()), ZIRMETO_TEST_APK=str(args.worker_bench.resolve()))
     env["PATH"] = str(args.sdk / "platform-tools") + os.pathsep + env.get("PATH", "")
     result = subprocess.run(
         [str(root / "scripts/device-smoke.sh"), "--bench", "--serial", "emulator-5584", "--class",
-         "io.codemyriad.cassini.bench.ParakeetMemoryTest", "--arg", "ownedWhistleLab=true"],
+         "io.codemyriad.zirmeto.bench.ParakeetMemoryTest", "--arg", "ownedWhistleLab=true"],
         env=env, capture_output=True, timeout=1800,
     )
     (output / "parakeet-memory-instrumentation.txt").write_bytes(result.stdout + result.stderr)
@@ -202,7 +202,7 @@ def main():
     if serial in devices:
         raise ValueError("Refusing to reuse an existing emulator transport")
     home = output / "avd"
-    avd = home / "cassini-whistle-lab.avd"
+    avd = home / "zirmeto-whistle-lab.avd"
     avd.mkdir(parents=True, exist_ok=True)
     # Use an owned image copy: writable emulator state and all image bytes stay on the external disk.
     image = args.image.resolve() if args.image else output / "image-api35"
@@ -210,7 +210,7 @@ def main():
         raise ValueError("Missing installed system image")
     if not image.exists():
         shutil.copytree(args.sdk / "system-images/android-35/google_apis/arm64-v8a", image)
-    (home / "cassini-whistle-lab.ini").write_text(f"avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-{args.api}\n")
+    (home / "zirmeto-whistle-lab.ini").write_text(f"avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-{args.api}\n")
     (avd / "config.ini").write_text(
         f"avd.ini.encoding=UTF-8\nabi.type=arm64-v8a\nhw.cpu.arch=arm64\nhw.cpu.ncore=2\n"
         f"hw.ramSize=2048\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\n"
@@ -231,7 +231,7 @@ def main():
             [
                 str(args.sdk / "emulator/emulator"),
                 "-avd",
-                "cassini-whistle-lab",
+                "zirmeto-whistle-lab",
                 "-port",
                 "5584",
                 "-no-window",
@@ -321,7 +321,7 @@ def main():
                 except subprocess.CalledProcessError:
                     hardware["bionicHashes"] = "Unavailable on this image"
                 hardware["fingerprint"] = command("shell", "getprop", "ro.build.fingerprint").stdout.decode().strip()
-                remote = "/data/local/tmp/cassini-drift-" + uuid.uuid4().hex
+                remote = "/data/local/tmp/zirmeto-drift-" + uuid.uuid4().hex
                 command("shell", "mkdir", remote)
                 try:
                     command("push", batch["dotprodProbe"], remote + "/dotprod-smoke")

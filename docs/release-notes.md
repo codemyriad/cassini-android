@@ -1,6 +1,6 @@
 # Release notes people read
 
-Cassini keeps two texts. PR titles form the complete developer changelog, shown only in a folded section of the
+Zirmeto keeps two texts. PR titles form the complete developer changelog, shown only in a folded section of the
 GitHub release. The notes above it and Play’s “What’s new” describe what someone using the app will notice.
 
 For each user-visible change, follow the [fragment rules](../release-notes.d/README.md). Do not add a fragment for

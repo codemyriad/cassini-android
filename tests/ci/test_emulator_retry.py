@@ -16,19 +16,19 @@ WORKFLOW = (ROOT / '.github/workflows/android.yml').read_text()
 SMOKE = (ROOT / 'scripts/ci-emulator-smoke.sh').read_text()
 
 DRY = 'Selected tests (dry run): 50\n'
-PASSED = """INSTRUMENTATION_STATUS: class=io.codemyriad.cassini.acceptance.ScreenshotFrameTest
+PASSED = """INSTRUMENTATION_STATUS: class=io.codemyriad.zirmeto.acceptance.ScreenshotFrameTest
 INSTRUMENTATION_STATUS: current=17
 INSTRUMENTATION_STATUS: test=aHardwareWindowWaitsForItsFrameCommit
 INSTRUMENTATION_STATUS_CODE: 1
-INSTRUMENTATION_STATUS: class=io.codemyriad.cassini.acceptance.ScreenshotFrameTest
+INSTRUMENTATION_STATUS: class=io.codemyriad.zirmeto.acceptance.ScreenshotFrameTest
 INSTRUMENTATION_STATUS: current=17
 INSTRUMENTATION_STATUS: stream=.
 INSTRUMENTATION_STATUS: test=aHardwareWindowWaitsForItsFrameCommit
 INSTRUMENTATION_STATUS_CODE: 0
 """
-STARTED = """INSTRUMENTATION_STATUS: class=io.codemyriad.cassini.background.PlaybackSessionTest
+STARTED = """INSTRUMENTATION_STATUS: class=io.codemyriad.zirmeto.background.PlaybackSessionTest
 INSTRUMENTATION_STATUS: current=18
-io.codemyriad.cassini.background.PlaybackSessionTest:
+io.codemyriad.zirmeto.background.PlaybackSessionTest:
 INSTRUMENTATION_STATUS: test=theSessionMirrorsThePlayerAndItsCommandsReachIt
 INSTRUMENTATION_STATUS_CODE: 1
 """
@@ -37,7 +37,7 @@ SYSTEM_CRASH = """onError: commandError=false message=INSTRUMENTATION_ABORTED: S
 INSTRUMENTATION_ABORTED: System has crashed.
 Device tests failed; inspect the instrumentation output above.
 """
-FAILED = """INSTRUMENTATION_STATUS: class=io.codemyriad.cassini.acceptance.ScreenshotFrameTest
+FAILED = """INSTRUMENTATION_STATUS: class=io.codemyriad.zirmeto.acceptance.ScreenshotFrameTest
 INSTRUMENTATION_STATUS: stack=java.lang.AssertionError
 INSTRUMENTATION_STATUS: test=aRootWithoutHardwareRenderingIsRejected
 INSTRUMENTATION_STATUS_CODE: -2
@@ -85,7 +85,7 @@ class Classify(unittest.TestCase):
         self.assertEqual(RETRY.classify(DRY_RUN_FAILED), 'before-tests')
 
     def test_a_failed_count_check_after_the_dry_run_is_a_test_failure(self):
-        report = DRY + 'The selection has 50 tests, but CASSINI_EXPECTED_TESTS is 49.\n'
+        report = DRY + 'The selection has 50 tests, but ZIRMETO_EXPECTED_TESTS is 49.\n'
         self.assertEqual(RETRY.classify(report), 'test-failure')
 
 
@@ -113,7 +113,7 @@ class Main(unittest.TestCase):
 
     def test_an_app_crash_in_the_crash_buffer_is_reported(self):
         crash = ('E AndroidRuntime: FATAL EXCEPTION: main\n'
-                 'E AndroidRuntime: Process: io.codemyriad.cassini.talk.debug, PID: 4242\n')
+                 'E AndroidRuntime: Process: io.codemyriad.zirmeto.debug, PID: 4242\n')
         code, out = run('classify', {'instrumentation.txt': DRY + STARTED + APP_CRASH + SYSTEM_CRASH,
                                      'crash-logcat.txt': crash})
         self.assertEqual(code, 1)

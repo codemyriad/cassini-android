@@ -161,7 +161,7 @@ class DeviceFarmQualifyTest(unittest.TestCase):
         self.assertIn("test03ThirtyMinuteContinuousQualification", long_selector)
 
         explicit_target = (
-            "io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest"
+            "io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest"
             "#test01HardwareCaptureLifecycleInterruptionsAndAacControl"
         )
         explicit_args = MODULE.build_parser().parse_args(["--test-class", explicit_target])
@@ -471,7 +471,7 @@ class DeviceFarmQualifyTest(unittest.TestCase):
         self.assertEqual({"arn": "arn:run:1"}, result)
         self.assertEqual("ssh", popen_mock.call_args.args[0][0])
         self.assertEqual("drmeyers", popen_mock.call_args.args[0][1])
-        self.assertIn("flock -x ~/.cache/cassini-devicefarm/schedule.lock", popen_mock.call_args.args[0][2])
+        self.assertIn("flock -x ~/.cache/zirmeto-devicefarm/schedule.lock", popen_mock.call_args.args[0][2])
         self.assertEqual(
             ["lock_acquire:drmeyers", "list_projects", "list_runs", "schedule_run", "lock_release"],
             events,
@@ -479,11 +479,11 @@ class DeviceFarmQualifyTest(unittest.TestCase):
 
     def test_test_spec_validates_arguments_and_rejects_shell_metacharacters(self) -> None:
         spec = MODULE.build_test_spec(
-            "io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest#test02Paired",
-            {"cassiniHandsetQual": "true", "shortSeconds": "300"},
+            "io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest#test02Paired",
+            {"zirmetoHandsetQual": "true", "shortSeconds": "300"},
         )
         self.assertIn("android_test_host: amazon_linux_2", spec)
-        self.assertIn("-e cassiniHandsetQual true", spec)
+        self.assertIn("-e zirmetoHandsetQual true", spec)
         self.assertIn("android.permission.RECORD_AUDIO", spec)
 
         with self.assertRaises(SystemExit):
@@ -507,7 +507,7 @@ class DeviceFarmQualifyTest(unittest.TestCase):
         import subprocess
         import tempfile
 
-        spec = MODULE.build_test_spec(selector, {"cassiniHandsetQual": "true"})
+        spec = MODULE.build_test_spec(selector, {"zirmetoHandsetQual": "true"})
         script = self._extract_testspec_check_script(spec)
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "instrument.log").write_text(log_text, encoding="utf-8")
@@ -541,7 +541,7 @@ class DeviceFarmQualifyTest(unittest.TestCase):
 
     def test_expected_method_verification_rejects_smoke_only_log_for_three_method_request(self) -> None:
         default_selector = MODULE.resolve_test_class(None, "none")
-        spec = MODULE.build_test_spec(default_selector, {"cassiniHandsetQual": "true"})
+        spec = MODULE.build_test_spec(default_selector, {"zirmetoHandsetQual": "true"})
         self.assertIn('if [ "$STARTED" -lt 3 ]', spec)
         self.assertIn('! [ "$OK_COUNT" -eq 3 ]', spec)
         self.assertIn("test01HardwareCaptureLifecycleInterruptionsAndAacControl", spec)
@@ -604,7 +604,7 @@ class DeviceFarmQualifyTest(unittest.TestCase):
         import tempfile
 
         selector = "pkg.Outer$Inner#check"
-        spec = MODULE.build_test_spec(selector, {"cassiniHandsetQual": "true"})
+        spec = MODULE.build_test_spec(selector, {"zirmetoHandsetQual": "true"})
 
         # 1) Verifier loop must match literal pkg.Outer$Inner#check and reject expanded pkg.Outer#check.
         expanded_log = self._instrument_log([("pkg.Outer", "check")])
@@ -652,13 +652,13 @@ class DeviceFarmQualifyTest(unittest.TestCase):
     def test_extract_reports_from_text_parses_multiple_framed_blocks(self) -> None:
         log = (
             "INSTRUMENTATION_STATUS: stream=\n"
-            "CASSINI_HANDSET_QUAL_BEGIN:test01\n"
+            "ZIRMETO_HANDSET_QUAL_BEGIN:test01\n"
             '{"test": "test01", "passed": true}\n'
-            "CASSINI_HANDSET_QUAL_END:test01\n"
+            "ZIRMETO_HANDSET_QUAL_END:test01\n"
             "noise between blocks\n"
-            "CASSINI_HANDSET_QUAL_BEGIN:test02\n"
+            "ZIRMETO_HANDSET_QUAL_BEGIN:test02\n"
             '{"test": "test02", "speedup": 2.15}\n'
-            "CASSINI_HANDSET_QUAL_END:test02\n"
+            "ZIRMETO_HANDSET_QUAL_END:test02\n"
         )
         reports = MODULE.extract_reports_from_text(log)
         self.assertEqual(

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Cassini's sherpa-onnx AAR: release 1.13.7 plus Sortformer speaker diarization
+# Build Zirmeto's sherpa-onnx AAR: release 1.13.7 plus Sortformer speaker diarization
 # (Nemotron-3-Diarization), for arm64-v8a and x86_64. Follows upstream's android.yaml, then
 # installs the AAR into the repo-local Maven repository native/m2. scripts/setup.sh --from-source
 # runs it; scripts/verify-native-runtime.sh compares the result with the pinned release build.

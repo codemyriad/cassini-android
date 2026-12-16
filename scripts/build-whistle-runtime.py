@@ -150,14 +150,14 @@ def main() -> None:
     inputs.mkdir(parents=True, exist_ok=True)
     for name, pin in pins[args.abi].items():
         fetch(inputs / name, pin, args.offline)
-    library = output / 'libcassini_needle.so'
+    library = output / 'libzirmeto_needle.so'
     command = [
         tools / 'aarch64-linux-android26-clang++', '-std=c++17', '-shared', '-fPIC', '-O2',
         ROOT / 'whistle/abi-check.cpp', '-I', inputs,
         '-Wl,--whole-archive', inputs / 'libneedle.a', '-Wl,--no-whole-archive',
         '-static-libstdc++', '-Wl,--no-undefined', '-Wl,-z,text', '-Wl,-z,now', '-Wl,-z,relro',
         '-Wl,-z,max-page-size=16384', '-Wl,-z,common-page-size=16384',
-        f'-Wl,--version-script={ROOT / "whistle/exports.map"}', '-Wl,-soname,libcassini_needle.so',
+        f'-Wl,--version-script={ROOT / "whistle/exports.map"}', '-Wl,-soname,libzirmeto_needle.so',
         '-o', library,
     ]
     run(command)

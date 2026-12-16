@@ -1,5 +1,5 @@
 // JNI shim over transcribe.cpp 0.6.0 (MIT) for Cohere Transcribe 2 Nano Q4_K_M (D-1341). It follows the C API call
-// sequence of cassini-ux docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md section 2: CPU backend, memory-mapped weights,
+// sequence of zirmeto-ux docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md section 2: CPU backend, memory-mapped weights,
 // n_threads chosen by the caller (min(4, physical cores)), word timestamps, verbatim style, one run at a time.
 // Word texts cross as UTF-8 byte arrays: NewStringUTF takes modified UTF-8 and would refuse supplementary characters.
 #include <jni.h>
@@ -43,7 +43,7 @@ void put_status(JNIEnv * env, jintArray status, int value) {
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeLoad(
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeLoad(
         JNIEnv * env, jobject, jstring path, jint threads, jintArray status) {
     const char * c_path = env->GetStringUTFChars(path, nullptr);
     if (c_path == nullptr) return 0;
@@ -73,7 +73,7 @@ Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeLoad(
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeRun(
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeRun(
         JNIEnv * env, jobject, jlong ptr, jfloatArray pcm, jint count, jstring language) {
     Handle * handle = from(ptr);
     if (handle == nullptr || count <= 0 || count > env->GetArrayLength(pcm)) return TRANSCRIBE_ERR_INVALID_ARG;
@@ -96,7 +96,7 @@ Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeRun(
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeWordTexts(JNIEnv * env, jobject, jlong ptr) {
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeWordTexts(JNIEnv * env, jobject, jlong ptr) {
     Handle * handle = from(ptr);
     jclass bytes = env->FindClass("[B");
     int n = handle == nullptr ? 0 : transcribe_n_words(handle->session);
@@ -120,7 +120,7 @@ Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeWordTexts(JNIEnv
 
 // Two values per word, t0_ms then t1_ms, from the start of the PCM given to the last run.
 extern "C" JNIEXPORT jlongArray JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeWordTimes(JNIEnv * env, jobject, jlong ptr) {
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeWordTimes(JNIEnv * env, jobject, jlong ptr) {
     Handle * handle = from(ptr);
     int n = handle == nullptr ? 0 : transcribe_n_words(handle->session);
     if (n < 0) n = 0;
@@ -139,13 +139,13 @@ Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeWordTimes(JNIEnv
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeAbort(JNIEnv *, jobject, jlong ptr) {
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeAbort(JNIEnv *, jobject, jlong ptr) {
     Handle * handle = from(ptr);
     if (handle != nullptr) handle->abort.store(true, std::memory_order_relaxed);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeFree(JNIEnv *, jobject, jlong ptr) {
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeFree(JNIEnv *, jobject, jlong ptr) {
     Handle * handle = from(ptr);
     if (handle == nullptr) return;
     transcribe_session_free(handle->session);
@@ -154,13 +154,13 @@ Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeFree(JNIEnv *, j
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeStatusString(JNIEnv * env, jobject, jint status) {
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeStatusString(JNIEnv * env, jobject, jint status) {
     const char * text = transcribe_status_string(status);
     return env->NewStringUTF(text == nullptr ? "" : text);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_io_codemyriad_cassini_engine_cohere_TranscribeNative_nativeVersion(JNIEnv * env, jobject) {
+Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeVersion(JNIEnv * env, jobject) {
     const char * text = transcribe_version();
     return env->NewStringUTF(text == nullptr ? "" : text);
 }

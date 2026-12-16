@@ -8,7 +8,7 @@
 using Processor = sentencepiece::SentencePieceProcessor;
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_io_codemyriad_cassini_engine_search_EmbeddingNative_openTokenizer(JNIEnv *env, jobject, jstring path) {
+Java_io_codemyriad_zirmeto_engine_search_EmbeddingNative_openTokenizer(JNIEnv *env, jobject, jstring path) {
     auto processor = std::make_unique<Processor>();
     const char *filename = env->GetStringUTFChars(path, nullptr);
     if (!filename) return 0;
@@ -22,7 +22,7 @@ Java_io_codemyriad_cassini_engine_search_EmbeddingNative_openTokenizer(JNIEnv *e
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL
-Java_io_codemyriad_cassini_engine_search_EmbeddingNative_encode(JNIEnv *env, jobject, jlong handle, jbyteArray utf8) {
+Java_io_codemyriad_zirmeto_engine_search_EmbeddingNative_encode(JNIEnv *env, jobject, jlong handle, jbyteArray utf8) {
     auto processor = reinterpret_cast<Processor *>(handle);
     std::string text(env->GetArrayLength(utf8), '\0');
     env->GetByteArrayRegion(utf8, 0, text.size(), reinterpret_cast<jbyte *>(text.data()));
@@ -40,6 +40,6 @@ Java_io_codemyriad_cassini_engine_search_EmbeddingNative_encode(JNIEnv *env, job
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_codemyriad_cassini_engine_search_EmbeddingNative_closeTokenizer(JNIEnv *, jobject, jlong handle) {
+Java_io_codemyriad_zirmeto_engine_search_EmbeddingNative_closeTokenizer(JNIEnv *, jobject, jlong handle) {
     delete reinterpret_cast<Processor *>(handle);
 }

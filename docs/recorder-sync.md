@@ -1,7 +1,7 @@
 # Recorder sync
 
-This document describes how Cassini for Android works with the Cassini voice recorder (open firmware, Bluetooth phone
-mode). Cassini copies the recordings from the recorder into new notes, transcribes them on the phone, and sends each
+This document describes how Zirmeto for Android works with the Zirmeto voice recorder (open firmware, Bluetooth phone
+mode). Zirmeto copies the recordings from the recorder into new notes, transcribes them on the phone, and sends each
 transcript back to the recorder. The recorder shows the transcript during playback.
 
 The user interface is plain for now. Its strings are in English only (`app/src/main/res/values/recorder.xml`,
@@ -47,7 +47,7 @@ syncing after the update.
 
 - The recorder's radio is on only while the user has it in Bluetooth phone mode (Home, BT, ENTER; on some builds a
   choice screen follows: select Phone). In other modes, a connection fails. The app expects this and stays quiet.
-- The recorder name is `Cassini_XX`. The XREC server is the Serial Port Profile service (UUID
+- The recorder name is `Zirmeto_XX`. The XREC server is the Serial Port Profile service (UUID
   `00001101-0000-1000-8000-00805F9B34FB`, RFCOMM channel 1). It accepts only a secure link with an authenticated
   (MITM) bond.
 - ENTER on the Bluetooth screen opens a pairing window of 60 seconds. The recorder then shows a 6-digit PIN.
@@ -57,9 +57,9 @@ syncing after the update.
 
 1. The user opens Settings, Recorder, and pushes "Bind recorder". The screen tells the user to press ENTER on the
    recorder.
-2. "Find recorder" opens the companion device chooser of Android (`CompanionDeviceManager`, filter `Cassini_.*`). The
+2. "Find recorder" opens the companion device chooser of Android (`CompanionDeviceManager`, filter `Zirmeto_.*`). The
    chooser needs no scan permission and no location permission. Without the chooser, the screen lists the bonded
-   devices with a `Cassini_` name, and the user can pair the recorder in the Bluetooth settings of Android first.
+   devices with a `Zirmeto_` name, and the user can pair the recorder in the Bluetooth settings of Android first.
 3. If the phone has no bond with the recorder, the app calls `createBond()`. Android shows its pairing dialog, and the
    user pushes Pair. The recorder accepts inside its pairing window. The app follows `ACTION_BOND_STATE_CHANGED`: a
    refusal ends the wait at once, and a bond that does not start within 5 seconds is a failure. The wait ends after 60

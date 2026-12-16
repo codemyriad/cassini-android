@@ -1,9 +1,9 @@
 # Real v1 recording-time migration fixture
 
-Generated against unmodified production code at cassini-android d65fd02b (Room schema 1),
+Generated against unmodified production code at zirmeto-android d65fd02b (Room schema 1),
 by `GenerateV1TimeFixtureTest.kt` in this directory. It is a generator, not a test source of
 this checkout. Run it in a detached checkout of that commit under the heavy lock, setting
-CASSINI_V1_TIME_FIXTURE_OUT to a scratch output directory, with
+ZIRMETO_V1_TIME_FIXTURE_OUT to a scratch output directory, with
 `:data:testDebugUnitTest --tests '*GenerateV1TimeFixtureTest'`.
 
 The generator calls the v1 recording creation, finish, seal and adopt APIs. `own-v1.db`

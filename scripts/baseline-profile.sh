@@ -30,20 +30,20 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -z "${CASSINI_RELEASE_KEYSTORE_FILE:-}" ]; then
-    export CASSINI_RELEASE_KEYSTORE_FILE=$HOME/.android/debug.keystore
-    export CASSINI_RELEASE_STORE_PASSWORD=${CASSINI_RELEASE_STORE_PASSWORD:-android}
-    export CASSINI_RELEASE_KEY_PASSWORD=${CASSINI_RELEASE_KEY_PASSWORD:-android}
-    export CASSINI_RELEASE_KEY_ALIAS=${CASSINI_RELEASE_KEY_ALIAS:-androiddebugkey}
+if [ -z "${ZIRMETO_RELEASE_KEYSTORE_FILE:-}" ]; then
+    export ZIRMETO_RELEASE_KEYSTORE_FILE=$HOME/.android/debug.keystore
+    export ZIRMETO_RELEASE_STORE_PASSWORD=${ZIRMETO_RELEASE_STORE_PASSWORD:-android}
+    export ZIRMETO_RELEASE_KEY_PASSWORD=${ZIRMETO_RELEASE_KEY_PASSWORD:-android}
+    export ZIRMETO_RELEASE_KEY_ALIAS=${ZIRMETO_RELEASE_KEY_ALIAS:-androiddebugkey}
 fi
 ./gradlew --no-daemon :app:assembleReleaseTest :baselineprofile:assembleReleaseTest
 adb install -r app/build/outputs/apk/releaseTest/app-releaseTest.apk
 adb install -r baselineprofile/build/outputs/apk/releaseTest/baselineprofile-releaseTest.apk
 
-runner=io.codemyriad.cassini.baselineprofile/androidx.test.runner.AndroidJUnitRunner
+runner=io.codemyriad.zirmeto.baselineprofile/androidx.test.runner.AndroidJUnitRunner
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
-adb shell am instrument -w -r -e class io.codemyriad.cassini.baselineprofile.BaselineProfileGenerator "$runner" | tee "$report"
+adb shell am instrument -w -r -e class io.codemyriad.zirmeto.baselineprofile.BaselineProfileGenerator "$runner" | tee "$report"
 # am instrument can return shell status 0 even when the test fails.
 if ! grep -q '^OK (1 test)' "$report"; then
     printf 'The generator failed; no profile was copied.\n' >&2
@@ -51,7 +51,7 @@ if ! grep -q '^OK (1 test)' "$report"; then
 fi
 
 # BaselineProfileRule writes BaselineProfileGenerator_generate-baseline-prof.txt (and a timestamped copy) here.
-output=/sdcard/Android/media/io.codemyriad.cassini.baselineprofile
+output=/sdcard/Android/media/io.codemyriad.zirmeto.baselineprofile
 profile=$(adb shell "ls $output/" | tr -d '\r' | grep -E '^BaselineProfileGenerator_generate-.*prof\.txt$' \
     | grep -v -E '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1)
 profile=${profile:+$output/$profile}

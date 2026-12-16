@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "io.codemyriad.cassini.baselineprofile"
+    namespace = "io.codemyriad.zirmeto.baselineprofile"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
     targetProjectPath = ":app"

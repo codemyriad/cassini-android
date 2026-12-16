@@ -66,7 +66,7 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(log.call_count, 3)
 
     def test_job_token_is_never_forwarded_to_redirected_assets(self):
-        with patch.dict(DOWNLOADS.os.environ, CASSINI_GITHUB_TOKEN='test-job-token'):
+        with patch.dict(DOWNLOADS.os.environ, ZIRMETO_GITHUB_TOKEN='test-job-token'):
             request = DOWNLOADS.github_request('https://api.github.com/repos/vendor/repo', 'application/octet-stream')
             self.assertEqual(request.get_header('Authorization'), 'Bearer test-job-token')
             self.assertNotIn('Authorization', request.headers)
@@ -218,7 +218,7 @@ class DownloadTests(unittest.TestCase):
         info = DOWNLOADS.gradle_info()
         properties = DOWNLOADS.read_properties(DOWNLOADS.ROOT / 'gradle/wrapper/gradle-wrapper.properties')
         self.assertEqual(info['checksum'], properties['distributionSha256Sum'])
-        self.assertEqual(info['cache_key'], f"cassini-gradle-zip-v1-{info['version']}-{info['checksum']}")
+        self.assertEqual(info['cache_key'], f"zirmeto-gradle-zip-v1-{info['version']}-{info['checksum']}")
         self.assertEqual(info['archive'].name, properties['distributionUrl'].rsplit('/', 1)[1])
 
     def distribution(self, root):
@@ -349,7 +349,7 @@ class DownloadTests(unittest.TestCase):
 
     def test_github_token_applies_to_github_release_urls_and_never_non_github_hosts(self):
         with patch.dict(DOWNLOADS.os.environ, {'GITHUB_TOKEN': 'gh-release-token'}, clear=False):
-            DOWNLOADS.os.environ.pop('CASSINI_GITHUB_TOKEN', None)
+            DOWNLOADS.os.environ.pop('ZIRMETO_GITHUB_TOKEN', None)
             release_req = DOWNLOADS.request_for_url(
                 'https://github.com/codemyriad/sherpa-onnx/releases/download/v1/asset.aar',
             )
@@ -434,7 +434,7 @@ class WhistleFetchTests(unittest.TestCase):
         hf_pin = self.pin('https://huggingface.co/Cactus-Compute/whistle/resolve/abc/whistle.cact', body)
         wait = Mock()
         with tempfile.TemporaryDirectory() as tmp, \
-                patch.dict(DOWNLOADS.os.environ, {'CASSINI_GITHUB_TOKEN': 'whistle-gh-token'}):
+                patch.dict(DOWNLOADS.os.environ, {'ZIRMETO_GITHUB_TOKEN': 'whistle-gh-token'}):
             with patch.object(WHISTLE.urllib.request, 'urlopen', return_value=io.BytesIO(body)) as fetch:
                 WHISTLE.fetch(Path(tmp) / 'silero_vad.onnx', gh_pin, offline=False, wait=wait)
             req = fetch.call_args.args[0]

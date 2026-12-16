@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerates the committed :ui screenshot goldens in ui/src/test/screenshots in place, for the nightly
-# refresh-on-UI-change workflow (.github/workflows/screenshot-refresh.yml, vendored from cassini-ux, D-1138).
+# refresh-on-UI-change workflow (.github/workflows/screenshot-refresh.yml, vendored from zirmeto-ux, D-1138).
 # The workflow runs it from the repository root on ubuntu-24.04 (Linux x86_64, where CI compares the goldens), after
 # .github/actions/screenshot-refresh-setup; locally it needs what :ui:verifyRoborazziDebug needs (JDK 17, the
 # Android SDK and the native runtime of scripts/setup.sh).

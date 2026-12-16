@@ -1,7 +1,7 @@
 # About copyright line names Codemyriad OÜ on Android (D-1090 / D103 §6 q5, D81.1)
 
 The Phase 2 boards disagreed on the copyright holder (question q5). D81.1 settles it: copyright lines name the legal
-entity, "Codemyriad OÜ". cassini-ux#51 changed only the text of `about.licenceLine.phone`; no id is renamed or removed.
+entity, "Codemyriad OÜ". zirmeto-ux#51 changed only the text of `about.licenceLine.phone`; no id is renamed or removed.
 
 ## Catalog pin
 

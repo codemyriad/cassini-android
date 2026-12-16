@@ -1,8 +1,8 @@
 # Local LLM summaries: tiers, prompt and titles
 
-D-1461 brings the Wave 0 local LLM contract of cassini-ux (`contract/LOCAL-LLM-TIERS.md` and
-`contract/local-llm-tiers.json`, vendored in [`third_party/cassini-ux`](../third_party/cassini-ux/README.md)) to
-Android. The harness is plain Kotlin in `:core` (`io.codemyriad.cassini.core.llm`), a port of the reference harness
+D-1461 brings the Wave 0 local LLM contract of zirmeto-ux (`contract/LOCAL-LLM-TIERS.md` and
+`contract/local-llm-tiers.json`, vendored in [`third_party/zirmeto-ux`](../third_party/zirmeto-ux/README.md)) to
+Android. The harness is plain Kotlin in `:core` (`io.codemyriad.zirmeto.core.llm`), a port of the reference harness
 in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.py`, `bin/transcript_compress.py` at
 `9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
 The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
@@ -33,7 +33,7 @@ interruption also leaves the draft in place. Titles that a user set, imported or
 `TitleRefinement.TIER` holds the floors: 1.5 GiB of available RAM before the download and again before each run, and
 free space for the installed file, the compressed file and the download slack before the download, less the bytes that
 an interrupted download kept. The real weights peaked at about 0.9 GiB of resident memory (4096-token context, q8_0 KV)
-through `libcassini_llama` on x86_64. The shared catalog does not list the model, so it is never selected for a summary.
+through `libzirmeto_llama` on x86_64. The shared catalog does not list the model, so it is never selected for a summary.
 A Gemma model that is already installed is reused for titles if the title model is not installed. The scheduling,
 cancellation and crash rules of "Meeting and storage" below apply to titles too.
 
@@ -43,7 +43,7 @@ Summary UI, summary model import and summary generation are off by default. Rele
 For development on a scratch library, build with `./gradlew -PsummaryPreview=true :app:assembleDebug`.
 Do not enable this by default until the shared layouts and remaining copy are approved, the dist weights
 are pinned in MODELS.md, and portable title ownership survives a round trip.
-The shared D123 actions and resource warnings come from the pinned cassini-ux catalog.
+The shared D123 actions and resource warnings come from the pinned zirmeto-ux catalog.
 Other preview messages are provisional.
 
 ### Install a summary model
@@ -53,7 +53,7 @@ An installed model enables automatic summaries and the additional title pass aft
 to remove the weights. A saved summary stays readable after removal. A normal build does not offer these files. It
 lists one only if its files are already on the phone, and only to remove them.
 
-The Cassini dist manifest has no compressed pins for the Gemma models as of 15 December 2026.
+The Zirmeto dist manifest has no compressed pins for the Gemma models as of 15 December 2026.
 Until publication, use Import with the exact GGUF from the reference harness.
 The app checks the decoded length and SHA-256 from the upstream Git LFS object before installation.
 
@@ -107,8 +107,8 @@ Neither the complete portable Opus artifact nor the word-body JSON export carrie
 
 ## Tier selection
 
-`LocalLlmTiers.bundled()` reads the catalog. The `:core` build copies it verbatim from `third_party/cassini-ux` into
-the module resources. Never edit it here: update cassini-ux and bump the pin. `LocalLlmTiersTest` checks the copy, its
+`LocalLlmTiers.bundled()` reads the catalog. The `:core` build copies it verbatim from `third_party/zirmeto-ux` into
+the module resources. Never edit it here: update zirmeto-ux and bump the pin. `LocalLlmTiersTest` checks the copy, its
 SHA-256 and its commit.
 
 `LocalLlmTiers.select` follows the contract. It walks the tiers from the highest rank down and takes the first where
@@ -177,7 +177,7 @@ of the reference harness, saved in `core/src/test/resources/llm/harness-parity.j
 
 ### Native smoke test
 
-Run `scripts/device-smoke.sh --class io.codemyriad.cassini.LlamaSessionDeviceTest` on an x86_64 emulator
+Run `scripts/device-smoke.sh --class io.codemyriad.zirmeto.LlamaSessionDeviceTest` on an x86_64 emulator
 or arm64 device. The CI smoke suite also runs this test. It builds a one-layer GGUF in temporary
 storage, loads the JNI library with a 16K context and q8_0 KV, tokenizes a prompt and checks the exact
 completion. It waits for the native abort callback during decode, stops the session from another thread and checks

@@ -1,10 +1,10 @@
 # Cross-app transcription parity (D-1357)
 
-This document audits Android against cassini-ux [`contract/TRANSCRIPTION-PARITY.md`](../third_party/cassini-ux/contract/TRANSCRIPTION-PARITY.md) (D-1353, vendored at the vectors' commit). The goal is that the same recording, with the same model and settings, gives the same saved `cassini.words.v1` items, document `language` and `recordingDetails.writingDown` as the other Cassini apps.
+This document audits Android against zirmeto-ux [`contract/TRANSCRIPTION-PARITY.md`](../third_party/zirmeto-ux/contract/TRANSCRIPTION-PARITY.md) (D-1353, vendored at the vectors' commit). The goal is that the same recording, with the same model and settings, gives the same saved `cassini.words.v1` items, document `language` and `recordingDetails.writingDown` as the other Zirmeto apps.
 
 ## Vectors and tests
 
-`third_party/cassini-ux/vectors/transcription-parity/` vendors the shared vectors byte for byte, from cassini-ux `0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b`. `third_party/cassini-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI. The copy replaces the earlier ad hoc `third_party/cassini-gnome/cohere-final-v1` pin. Those three files were promoted into cassini-ux unchanged, so their SHA-256 values are the same.
+`third_party/zirmeto-ux/vectors/transcription-parity/` vendors the shared vectors byte for byte, from zirmeto-ux `0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b`. `third_party/zirmeto-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI. The copy replaces the earlier ad hoc `third_party/zirmeto-gnome/cohere-final-v1` pin. Those three files were promoted into zirmeto-ux unchanged, so their SHA-256 values are the same.
 
 | Test | What it runs |
 |---|---|
@@ -13,13 +13,13 @@ This document audits Android against cassini-ux [`contract/TRANSCRIPTION-PARITY.
 | `engine` `CohereGoldenParityTest` | `cohere-final-v1/italian.wav` through `CohereFinalPipeline` (`cohere-vad-final-v1`) against `italian-final.json` |
 | `app` `CohereFinalParityDeviceTest` | The same golden's language and words on a device, using the real `transcribe.cpp` and Silero |
 
-Two vector groups are not run. `cohere-policy-vectors.json` `repetitionAndRateCases` and `extraGroupCases`, and the `policy.json` `groups` and `candidate` cases, belong to the retired `cohere-final-v1` selective context joining (D-1394) and are no longer run either. `silentTrackD56Cases`: see "Remaining deltas" below. `divergenceTraceCases`: these pin the cassini-ux `diff_stages` tool, not app output.
+Two vector groups are not run. `cohere-policy-vectors.json` `repetitionAndRateCases` and `extraGroupCases`, and the `policy.json` `groups` and `candidate` cases, belong to the retired `cohere-final-v1` selective context joining (D-1394) and are no longer run either. `silentTrackD56Cases`: see "Remaining deltas" below. `divergenceTraceCases`: these pin the zirmeto-ux `diff_stages` tool, not app output.
 
 ## Divergences found and fixed
 
 Each entry gives the first stage where Android differed (`PCM → VAD → raw decode → placement → label → formatting`).
 
-1. **Stage 1, Cohere PCM.** Cohere Transcribe 2 Nano read audio through Parakeet's decoder, so 48 kHz recordings were resampled with the legacy sinc kernel instead of `cassini-fir-48k-16k-v1`. Every later stage then saw different samples from the desktop. Cohere now uses `InstalledEngines.canonicalAudio`, the origin-decoding FIR path that Whistle already used.
+1. **Stage 1, Cohere PCM.** Cohere Transcribe 2 Nano read audio through Parakeet's decoder, so 48 kHz recordings were resampled with the legacy sinc kernel instead of `zirmeto-fir-48k-16k-v1`. Every later stage then saw different samples from the desktop. Cohere now uses `InstalledEngines.canonicalAudio`, the origin-decoding FIR path that Whistle already used.
 2. **Stage 3b, Parakeet window seams.** `SeamMerge.merge` collapsed two copies of a word that started within 200 ms of each other, even when they shared no time. A real "yes" / "yes" repetition across the 28 s window seam therefore lost one word (`parakeet-window-overlap-preserves-repetitions`). A lone duplicate now also needs temporal overlap (`SeamMerge.temporallyAligned`). An adjacent run of matches with a consistent shift still counts as alignment evidence, so a phrase that two decodes timed about 300 ms apart is still merged once. Merged words are now ordered by `(startMs, endMs)`, not by start alone.
 3. **Stage 3b, Parakeet D16 end.** `TokenWords` used `Char.isLetterOrDigit` to decide whether a piece extends a word's end. That misses `Nl` and `No` numbers (`²`, `½`, `Ⅷ`) and supplementary-plane letters. It now tests Unicode `L*` and `N*` per code point (`TokenWords.speechBearing`).
 4. **Stage 4, presence filter.** `CohereFinal.presentWords` compared the session-clock midpoint `8 * (startMs + endMs)` with presence ranges given in track samples. For a track with a non-zero offset, that kept or dropped the wrong words. `TrackPlacement.keepWords` subtracts the track origin, as `reference.py` does.
@@ -33,7 +33,7 @@ Also aligned:
 
 ## Matched without changes
 
-- **Stage 1.** Whistle's `cassini-fir-48k-16k-v1` decimation (`WhistleFirConformanceTest`, `whistleFirConformance`) and 16 kHz pass-through.
+- **Stage 1.** Whistle's `zirmeto-fir-48k-16k-v1` decimation (`WhistleFirConformanceTest`, `whistleFirConformance`) and 16 kHz pass-through.
 - **Stage 2.** `WhistleSpeechGate` matches all six SpeechGate cases: 2-of-3 onset, 0.50 / 0.35 hysteresis, the 10-frame preroll, 19-frame silence, `durationPause`, `durationLimit`, `flush`. `SileroInputFilter` is the D26.1 high-pass, applied only to the VAD input.
 - **Stage 3c.** Cohere groups, candidate gates (empty output, more than 8 words/s, gap midpoint, periodic runs) and profile handling. The Italian golden matches exactly for both profiles.
 - **Stage 5.** The `lid.176.ftz` pin, FNV-1a, 32-token blocks with remainder ≥ 4, filtering of `</s>`, `__label__` and tokens over 128 scalars, and `und` abstention.
@@ -48,5 +48,5 @@ Each of these needs a follow-up decision or ticket; none is a silent relaxation.
 3. **Forced-cut splice (Stage 3b).** `SeamMerge.splice`, which joins two decodes of one span forced to a cut, does not require temporal overlap for candidate anchors (`requireTemporalOverlap = false`) and still falls back to `aligned` when nothing firmer exists. This avoids dropping intervening words on a shifted cut-side anchor or doubling a word that two decodes timed 220 to 240 ms apart, as measured on the phone. A real quick repetition at a forced cut can therefore still collapse.
 4. **Document language for Whistle and Parakeet (Stage 5).** Only Cohere runs `lid.176.ftz`. Whistle and Parakeet write `und`.
 5. **`writingDown` and D56 (Stages 1.4 and 6).** Android writes `recordingDetails.writingDown` only for Cohere, and does not implement D56 silent-track exclusion or `silentTracks`. A phone note has one physical microphone track; a silent one gives no words either way, but the metadata differs.
-6. **Cache file formats.** Android's work-directory caches (`cassini.whistle-segment-cache.v1` and the Cohere raw segment cache) are not `cassini.recognition-cache.v2` files. They never leave the device and use the same `(model, pcmF32Sha256, sampleCount)` identity, so the saved transcript is unaffected.
+6. **Cache file formats.** Android's work-directory caches (`zirmeto.whistle-segment-cache.v1` and the Cohere raw segment cache) are not `zirmeto.recognition-cache.v2` files. They never leave the device and use the same `(model, pcmF32Sha256, sampleCount)` identity, so the saved transcript is unaffected.
 7. **Cross-architecture.** Cohere runs only on arm64-v8a. The JVM golden uses the recorded raw decode, so the section 6 tolerance of 10 ms on raw word boundaries between arm64 and x86_64 has not yet been exercised on Android.

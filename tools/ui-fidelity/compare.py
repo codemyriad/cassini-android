@@ -70,7 +70,7 @@ class PairResult:
 
 
 def default_design_dir() -> Path:
-    env = os.environ.get("CASSINI_DESIGN_DIR")
+    env = os.environ.get("ZIRMETO_DESIGN_DIR")
     return Path(env) if env else REPO_ROOT / "design" / "reference" / "png"
 
 
@@ -338,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
         "--design",
         type=Path,
         default=None,
-        help="design PNGs (default: $CASSINI_DESIGN_DIR, else design/reference/png)",
+        help="design PNGs (default: $ZIRMETO_DESIGN_DIR, else design/reference/png)",
     )
     parser.add_argument(
         "--golden",

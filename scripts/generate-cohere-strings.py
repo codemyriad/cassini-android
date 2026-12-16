@@ -8,11 +8,11 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = Path('third_party/cassini-ux')
+VENDOR = Path('third_party/zirmeto-ux')
 SOURCE = 'cohere/strings.json'
 LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-es',
            'pt-BR': 'values-pt-rBR', 'pt-PT': 'values-pt-rPT'}
-# Android resource name -> (catalog id, placeholders in argument order). cassini-ux D-1287 / D-1338, draft copy.
+# Android resource name -> (catalog id, placeholders in argument order). zirmeto-ux D-1287 / D-1338, draft copy.
 LABELS = {
     'model_cohere_nano': ('models.cohereNano.name', ()),
     'model_cohere_nano_removed_fallback': ('models.cohereNano.removedFallback', ()),
@@ -62,7 +62,7 @@ def generated(root, source=SOURCE, labels=LABELS, filename='cohere_nano.xml'):
     entries = {entry['id']: entry for entry in json.loads(raw)['entries']}
     for locale, qualifier in LOCALES.items():
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
-                 f"<!-- Generated from cassini-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
+                 f"<!-- Generated from zirmeto-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
         for name, (identifier, arguments) in labels.items():
             entry = entries[identifier]
             # D117 extends the shared removedFallback message to Android.

@@ -3,7 +3,7 @@
 GitHub-hosted runners share outbound IPs that hit HTTP 429 Too Many Requests on repo.maven.apache.org:
 - D-1243: Declaring Google's Maven Central mirror before mavenCentral() avoids 429 transport failures while
   keeping mavenCentral() as a 404 fallback.
-- D-1249: Scoping the local native/m2 repository with exclusiveContent for org.cassini.native ensures
+- D-1249: Scoping the local native/m2 repository with exclusiveContent for org.zirmeto.native ensures
   Gradle never queries remote repositories (e.g. mavenCentral) for local-only native artifacts.
 - D-1258: Robolectric fetches its android-all runtime jars itself (repo1.maven.org by default), outside Gradle's
   repositories, so build.gradle.kts must pass robolectric.dependency.repo.url = the mirror to every Test task.
@@ -21,13 +21,13 @@ BUILD_PATH = ROOT / 'build.gradle.kts'
 ROBOLECTRIC_REPO_PROPERTY = 'robolectric.dependency.repo.url'
 GOOGLE_MIRROR_URL = 'https://maven-central.storage-download.googleapis.com/maven2/'
 NATIVE_M2_PATH = 'native/m2'
-NATIVE_GROUP = 'org.cassini.native'
+NATIVE_GROUP = 'org.zirmeto.native'
 NATIVE_GROUP_FILTER_RE = re.compile(
     r'\b(?:'
-    r'includeGroup\(\s*"org\.cassini\.native"\s*\)'
-    r'|includeGroupAndSubgroups\(\s*"org\.cassini\.native"\s*\)'
-    r'|includeGroupByRegex\(\s*"org\\\\\.cassini\\\\\.native(?:\.\*)?"\s*\)'
-    r'|includeGroupByRegex\(\s*"""org\\\.cassini\\\.native(?:\.\*)?"""\s*\)'
+    r'includeGroup\(\s*"org\.zirmeto\.native"\s*\)'
+    r'|includeGroupAndSubgroups\(\s*"org\.zirmeto\.native"\s*\)'
+    r'|includeGroupByRegex\(\s*"org\\\\\.zirmeto\\\\\.native(?:\.\*)?"\s*\)'
+    r'|includeGroupByRegex\(\s*"""org\\\.zirmeto\\\.native(?:\.\*)?"""\s*\)'
     r')'
 )
 
@@ -276,7 +276,7 @@ class MavenMirrorPolicyTest(unittest.TestCase):
 
 
 class NativeExclusiveContentPolicyTest(unittest.TestCase):
-    def test_settings_isolates_org_cassini_native_in_exclusive_content(self):
+    def test_settings_isolates_org_zirmeto_native_in_exclusive_content(self):
         text = SETTINGS_PATH.read_text(encoding='utf-8')
         self.assertEqual([], check_native_exclusive_content_policy(text))
 
@@ -289,7 +289,7 @@ class NativeExclusiveContentPolicyTest(unittest.TestCase):
                 mavenCentral()
                 maven {
                     url = uri("native/m2")
-                    content { includeGroup("org.cassini.native") }
+                    content { includeGroup("org.zirmeto.native") }
                 }
             }
         }
@@ -298,7 +298,7 @@ class NativeExclusiveContentPolicyTest(unittest.TestCase):
         self.assertTrue(any('exclusiveContent block' in p for p in problems), problems)
         self.assertTrue(any('outside exclusiveContent' in p for p in problems), problems)
 
-    def test_missing_filter_for_org_cassini_native_is_rejected(self):
+    def test_missing_filter_for_org_zirmeto_native_is_rejected(self):
         bad = '''
         dependencyResolutionManagement {
             repositories {
@@ -330,7 +330,7 @@ class NativeExclusiveContentPolicyTest(unittest.TestCase):
                         maven { url = uri("other/m2") }
                     }
                     filter {
-                        includeGroup("org.cassini.native")
+                        includeGroup("org.zirmeto.native")
                     }
                 }
             }
@@ -352,7 +352,7 @@ class NativeExclusiveContentPolicyTest(unittest.TestCase):
                         maven { url = uri("native/m2") }
                     }
                     filter {
-                        includeGroup("org.cassini.native")
+                        includeGroup("org.zirmeto.native")
                     }
                 }
             }
@@ -373,7 +373,7 @@ class NativeExclusiveContentPolicyTest(unittest.TestCase):
                         maven { url = uri("native/m2") }
                     }
                     filter {
-                        includeGroupByRegex("org\\.cassini\\.native.*")
+                        includeGroupByRegex("org\\.zirmeto\\.native.*")
                     }
                 }
             }

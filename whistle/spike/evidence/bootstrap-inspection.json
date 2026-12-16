@@ -10,8 +10,8 @@
     "libdl.so"
   ],
   "exports": [
-    "Java_io_codemyriad_cassini_whistlespike_Spike_load",
-    "Java_io_codemyriad_cassini_whistlespike_Spike_transcribe"
+    "Java_io_codemyriad_zirmeto_whistlespike_Spike_load",
+    "Java_io_codemyriad_zirmeto_whistlespike_Spike_transcribe"
   ],
   "imports": [
     "__cxa_atexit@LIBC",
