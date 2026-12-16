@@ -18,8 +18,9 @@ The audit itself uses category names so it adds no entries to the scan.
 ## Verification
 
 The Android PR and shared UX PR are linked in the PR description with tested commits and Actions results.
-The recording identity tests cover both comment orders, missing chunks, edit cleanup, speaker provenance,
-timings, multilingual text and audio integrity. The conformance tests also run the independent reference reader.
+The recording identity tests cover both comment orders, single-family diagnostics, display payloads,
+missing chunks, edit cleanup, speaker provenance, timings, multilingual text and audio integrity.
+The conformance tests also run the independent reference reader.
 The UX pin checker, generated resource checks, native link checks, unit tests, screenshot verification, lint
 and debug APK inspection cover the remaining categories.
 
@@ -68,7 +69,7 @@ and debug APK inspection cover the remaining categories.
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/MarkedMoments.kt` | Opus | 45 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/OggOpus.kt` | Opus | 45 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/Transcript.kt` | Opus | 27, 47 |
-| `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/ZirmetoDocument.kt` | Opus | 19, 20, 161, 192, 193, 194, 235, 254, 453, 722, 741 |
+| `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/ZirmetoDocument.kt` | Opus | 19, 20, 161, 192, 193, 194, 235, 252, 451, 741, 764 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/ZirmetoPayload.kt` | Opus | 16, 17 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/llm/LocalLlmTiers.kt` | UX | 144 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/llm/Stopwords.kt` | Repo | 3 |
@@ -91,7 +92,7 @@ and debug APK inspection cover the remaining categories.
 | `core/src/test/kotlin/io/codemyriad/zirmeto/core/export/MarkdownExportTest.kt` | Repo | 231 |
 | `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/DocumentStateTest.kt` | Opus | 16, 17 |
 | `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/MarkedMomentsTest.kt` | Opus | 97, 109, 111, 113, 136, 138 |
-| `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/RecordingIdentityTest.kt` | Opus | 50, 58, 63 |
+| `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/RecordingIdentityTest.kt` | Opus | 52, 60, 65, 79, 83 |
 | `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/SpeakerColourIndexTest.kt` | Opus | 162, 164 |
 | `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/StartedAtTest.kt` | Opus | 201, 202 |
 | `core/src/test/kotlin/io/codemyriad/zirmeto/core/format/TranscriptTest.kt` | Opus | 18, 25, 39 |

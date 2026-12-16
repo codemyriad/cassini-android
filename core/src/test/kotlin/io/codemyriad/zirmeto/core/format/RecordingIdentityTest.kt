@@ -1,5 +1,7 @@
 package io.codemyriad.zirmeto.core.format
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,5 +65,98 @@ class RecordingIdentityTest {
             val incomplete = damaged.filterNot { it.startsWith("CASSINI_PAYLOAD_000=") }
             assertFalse(ZirmetoDocument.read(mixed(incomplete)).variants.any { it.body != null })
         }
+    }
+
+    private fun withManifest(doc: ZirmetoDocument, change: (JSONObject) -> Unit): List<String> {
+        val manifest = JSONObject(doc.manifest.toString()).also(change)
+        val prefix = doc.comments.single { it.contains("_FORMAT=") }.substringBefore('_') + "_PAYLOAD_"
+        return doc.comments.filterNot { it.startsWith(prefix) && !it.startsWith(prefix + "SCHEMA=") } +
+            ZirmetoPayload.encode(prefix, ZirmetoPayload.MIME, manifest.toString()).second
+    }
+
+    @Test fun displayPayloadSurvivesRetitleAndExportFromEitherFamily() {
+        val body = """{"blocks":[{"text":"Bonjour, José!"}]}"""
+        val outputPrefix = "CASSINI_TX_DISPLAY_PAYLOAD_"
+        for (doc in listOf(modern, ZirmetoDocument.read(fixture("legacy")))) {
+            val family = doc.comments.single { it.contains("_FORMAT=") }.substringBefore('_')
+            val prefix = family + "_TX_DISPLAY_PAYLOAD_"
+            val (ref, tags) = ZirmetoPayload.encode(prefix, "application/vnd.cassini.transcript-readable+json", body)
+            val comments = withManifest(doc) {
+                val display = JSONObject().put("id", "display").put("role", "display")
+                    .put("format", "transcript.display.v1").put("sourceTranscriptId", "main")
+                    .put("payloadRef", ref.put("prefix", prefix.lowercase()))
+                it.put("readableTranscripts", JSONArray().put(display))
+            }
+            val file = mixed(comments + tags)
+            val original = ZirmetoDocument.read(file)
+            val renamed = ZirmetoDocument.retitle(file, original, "Edited", folder.newFile())
+            val exported = ZirmetoDocument.create(
+                file.readBytes(),
+                requireNotNull(original.selected(null)?.transcript),
+                "Export",
+                JSONObject(),
+                original,
+            )
+            for (result in listOf(renamed, ZirmetoDocument.read(exported))) {
+                val entry = requireNotNull(result.manifest).getJSONArray("readableTranscripts").getJSONObject(0)
+                val written = entry.getJSONObject("payloadRef")
+                assertEquals(outputPrefix, written.getString("prefix"))
+                val kept = result.comments.filter { it.startsWith(outputPrefix) }
+                assertEquals(tags.map { it.replaceFirst(prefix, outputPrefix) }, kept)
+                val chunks = List(written.getInt("chunkCount")) { index ->
+                    val key = outputPrefix + index.toString().padStart(3, '0') + "="
+                    kept.single { it.startsWith(key) }.substringAfter('=')
+                }
+                val decoded = ZirmetoPayload.decode(
+                    chunks,
+                    written.getLong("rawBytes"),
+                    written.getLong("gzipBytes"),
+                    written.getString("sha256"),
+                )
+                assertEquals(body, decoded)
+            }
+            val incomplete = mixed(comments + tags.dropLast(1))
+            val damaged = ZirmetoDocument.read(incomplete)
+            val cleaned = ZirmetoDocument.retitle(incomplete, damaged, "Edited", folder.newFile())
+            assertFalse(requireNotNull(cleaned.manifest).has("readableTranscripts"))
+            assertFalse(cleaned.comments.any { it.startsWith(outputPrefix) })
+        }
+    }
+
+    @Test fun modernOnlyReportsStaleAudio() {
+        val digest = "0".repeat(64)
+        val tags = withManifest(modern) { it.getJSONObject("integrity").put("opusAudioSha256", digest) }
+            .map { if (it.startsWith("ZIRMETO_AUDIO_OPUS_SHA256=")) "ZIRMETO_AUDIO_OPUS_SHA256=$digest" else it }
+        assertEquals(DocumentState.STALE_AUDIO.code, ZirmetoDocument.read(mixed(tags)).state)
+    }
+
+    @Test fun modernOnlyReportsUnknownMajorVersion() {
+        val tags = modern.comments.map {
+            if (it.startsWith("ZIRMETO_FORMAT=")) it.substringBeforeLast('/') + "/2" else it
+        }
+        assertEquals(DocumentState.UNKNOWN_FORMAT.code, ZirmetoDocument.read(mixed(tags)).state)
+    }
+
+    @Test fun modernOnlyRetainsMirrorWarning() {
+        val tags = modern.comments.filterNot { it.startsWith("ZIRMETO_TRANSCRIPT_DEFAULT=") }
+        val doc = ZirmetoDocument.read(mixed(tags))
+        assertEquals(DocumentState.UNVERIFIED.code, doc.state)
+        assertTrue("tag-manifest-disagreement: ZIRMETO_TRANSCRIPT_DEFAULT" in doc.warnings)
+        assertEquals(modern.selected(null)?.body, doc.selected(null)?.body)
+    }
+
+    @Test fun modernOnlyKeepsSupportedVariantAlongsideUnsupportedFormat() {
+        val tags = withManifest(modern) {
+            val entries = it.getJSONArray("transcripts")
+            val extra = JSONObject(entries.getJSONObject(0).toString()).put("id", "extra")
+                .put("format", "future.v2").put("default", false)
+            extra.getJSONObject("payloadRef").put("prefix", "ZIRMETO_TX_EXTRA_PAYLOAD_")
+            entries.put(extra)
+        }.map { if (it.startsWith("ZIRMETO_TRANSCRIPT_IDS=")) "ZIRMETO_TRANSCRIPT_IDS=extra,main" else it }
+        val extra = tags.filter { it.startsWith("ZIRMETO_TX_MAIN_") }.map { it.replaceFirst("_MAIN_", "_EXTRA_") }
+        val doc = ZirmetoDocument.read(mixed(tags + extra))
+        assertEquals("ok", doc.state)
+        assertEquals(modern.selected(null)?.body, doc.selected(null)?.body)
+        assertTrue(doc.variants.single { it.id == "extra" }.error != null)
     }
 }
