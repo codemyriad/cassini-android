@@ -12,6 +12,7 @@ The audit itself uses category names so it adds no entries to the scan.
 | Base | Historical source paths for the reviewed 0.1.0 diff, checkpoint identity or published FIR digest | Android maintainers retire only with the corresponding historical regression test. |
 | AAR | Actual upstream fork tag, release URL or native build receipt | Runtime owners replace only with a verified new upstream release and matching source and binary hashes. |
 | Dist | Distribution host, host policy, D54 User-Agent, exact notice, manifest or tests | Chris and Android maintainers move these together after mirroring and verifying hashes, notices, redirects and resume. |
+| Bluetooth | Existing recorder firmware broadcasts the legacy name. The Android chooser and the paired device list must both recognise it. | Android maintainers remove the legacy prefix and its tests only when no supported firmware broadcasts that prefix. |
 | Opus | Published v1 payload, schema, tag, digest, document state, vendor, extension, fixture, conformance tool or corresponding regression check | Chris, Marco and Silvio switch the writer only after every supported reader passes D124. Keep archive reading, stable v1 identifiers and tests for the lifetime of v1 support. |
 
 ## Verification
@@ -55,9 +56,11 @@ and debug APK inspection cover the remaining categories.
 | `app/src/main/assets/licenses/native-dependencies.json` | AAR | 4, 11, 18 |
 | `app/src/main/java/io/codemyriad/zirmeto/AppGraph.kt` | Dist | 1190, 1196 |
 | `app/src/main/java/io/codemyriad/zirmeto/licenses/LicenseTexts.kt` | Dist | 22 |
+| `app/src/main/java/io/codemyriad/zirmeto/recorder/RecorderCompanion.kt` | Bluetooth | 31 |
 | `app/src/test/java/io/codemyriad/zirmeto/AppGraphTest.kt` | Dist | 82, 83 |
 | `app/src/test/java/io/codemyriad/zirmeto/LicenseAssetsTest.kt` | Dist | 46 |
 | `app/src/test/java/io/codemyriad/zirmeto/licenses/LicensesViewModelTest.kt` | Dist | 120 |
+| `app/src/test/java/io/codemyriad/zirmeto/recorder/RecorderAndroidAdaptersTest.kt` | Bluetooth | 63 |
 | `config/detekt/baseline.xml` | Opus | 28, 58, 70, 71, 72, 115, 127, 128, 133, 134, 135, 503, 504, 1020, 1449, 1458 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/asr/SpeechFeed.kt` | Repo | 11, 29 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/export/ReadingTurns.kt` | Repo | 40 |
@@ -162,6 +165,7 @@ and debug APK inspection cover the remaining categories.
 | `docs/notes/feasibility.md` | Repo | 15, 31, 35 |
 | `docs/notes/pixel8-results.md` | Opus | 28 |
 | `docs/notes/pixel8-results.md` | Repo | 197 |
+| `docs/recorder-sync.md` | Bluetooth | 50, 63 |
 | `docs/release.md` | Dist | 176 |
 | `docs/release.md` | Repo | 187, 188, 189, 192 |
 | `docs/review/android-ci-d82.md` | Repo | 3, 34, 58, 93, 94, 95, 96 |

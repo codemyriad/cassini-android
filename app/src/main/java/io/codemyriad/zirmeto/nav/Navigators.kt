@@ -20,7 +20,7 @@ internal fun libraryNavigator(backStack: NavBackStack<NavKey>) = object : Librar
         if (backStack.lastOrNull() != key) backStack.replaceWith(backStack.take(1) + key)
     }
 
-    override fun openRecording() = backStack.replaceWith(DeepLinks.recording(backStack))
+    override fun openRecording() = backStack.replaceWith(DeepLinks.recording(backStack, returnOnly = false))
 }
 
 /** The Note screen's navigation: back pops it; after Move to trash only the Library stays. */
@@ -46,12 +46,12 @@ internal fun noteNavigator(
 /** The Recording screen's navigation: minimise pops it; Finish puts the note (and Model download) in its place. */
 internal fun recordingNavigator(backStack: NavBackStack<NavKey>) = object : RecordingNavigator {
     override fun close() {
-        val index = backStack.lastIndexOf(RecordingKey)
+        val index = backStack.indexOfLast { it is RecordingKey }
         if (index > 0) backStack.removeAt(index)
     }
 
     override fun replaceWith(keys: List<NavKey>) {
-        val index = backStack.lastIndexOf(RecordingKey)
+        val index = backStack.indexOfLast { it is RecordingKey }
         val below = if (index >= 0) backStack.take(index) else backStack.toList()
         backStack.replaceWith(DeepLinks.rooted(below) + keys)
     }

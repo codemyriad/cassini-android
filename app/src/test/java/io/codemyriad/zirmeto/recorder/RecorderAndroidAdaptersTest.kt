@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.MacAddress
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.data.recorder.RecorderDevice
@@ -54,6 +55,30 @@ class RecorderAndroidAdaptersTest {
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         adapter = app.getSystemService(BluetoothManager::class.java).adapter
         shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+    }
+
+    @Test fun chooserAndBondedRecordersAcceptBothFirmwareNames() {
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_BLUETOOTH, true)
+        val devices = listOf(
+            RecorderDevice("00:11:22:33:44:55", "Cassini_55"),
+            RecorderDevice("00:11:22:33:44:56", "Zirmeto_55"),
+            RecorderDevice("00:11:22:33:44:57", "Headphones"),
+        )
+        val bonded = devices.map { device ->
+            adapter.getRemoteDevice(device.address).also { shadowOf(it).setName(device.name) }
+        }
+        shadowOf(adapter).setBondedDevices(bonded.toSet())
+
+        val filter = RecorderCompanion.chooserFilter
+        val accepted = bonded.filter {
+            ReflectionHelpers.callInstanceMethod<Boolean>(
+                filter,
+                "matches",
+                ReflectionHelpers.ClassParameter.from(BluetoothDevice::class.java, it),
+            )
+        }
+        assertEquals(bonded.take(2), accepted)
+        assertEquals(devices.take(2), BluetoothRecorderRadio(app, Dispatchers.IO).bondedRecorders())
     }
 
     @Suppress("DEPRECATION")

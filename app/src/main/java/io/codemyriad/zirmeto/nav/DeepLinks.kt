@@ -105,10 +105,10 @@ object DeepLinks {
     private val OWN_PROVIDER_SUFFIXES = listOf("share", "documents", "debugstatus", "androidx-startup")
 
     /** The recording notification: pop to [RecordingKey] when it is in [stack], else push it. */
-    fun recording(stack: List<NavKey>): List<NavKey> {
+    fun recording(stack: List<NavKey>, returnOnly: Boolean = true): List<NavKey> {
         val rooted = rooted(stack)
-        val index = rooted.lastIndexOf(RecordingKey)
-        return if (index >= 0) rooted.take(index + 1) else rooted + RecordingKey
+        val index = rooted.indexOfLast { it is RecordingKey }
+        return if (index >= 0) rooted.take(index + 1) else rooted + RecordingKey(returnOnly)
     }
 
     /**

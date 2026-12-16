@@ -49,8 +49,8 @@ class RecordingViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(sdkInt: Int = 34): RecordingViewModel {
-        val viewModel = RecordingViewModel(saved, ports, sdkInt)
+    private fun TestScope.viewModel(sdkInt: Int = 34, returnOnly: Boolean = false): RecordingViewModel {
+        val viewModel = RecordingViewModel(saved, ports, sdkInt, returnOnly)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         return viewModel
@@ -299,6 +299,27 @@ class RecordingViewModelTest {
             assertEquals(RecordingEffect.Close, awaitItem())
         }
         assertTrue(ports.actions.isEmpty())
+    }
+
+    @Test
+    fun aReturnLinkClosesIfTheRecordingDisappearedBeforeEntry() = runTest(dispatcher) {
+        val viewModel = viewModel(returnOnly = true)
+        viewModel.effects.test {
+            viewModel.onEnter(micGranted = true, notificationsGranted = true)
+            assertEquals(RecordingEffect.Close, awaitItem())
+        }
+        assertTrue(ports.actions.isEmpty())
+    }
+
+    @Test
+    fun returningToAnEndedRecordingOpensTheSavedNoteWithoutStartingCapture() = runTest(dispatcher) {
+        ports.state.value = RecordingState.Ended("n1", RecordingOutcome.Saved(AfterFinish.TRANSCRIBE))
+        val viewModel = viewModel(returnOnly = true)
+        viewModel.effects.test {
+            viewModel.onEnter(micGranted = true, notificationsGranted = true)
+            assertEquals(RecordingEffect.ReplaceWith(listOf(NoteKey("n1"))), awaitItem())
+        }
+        assertEquals(listOf("dismissEnded"), ports.actions)
     }
 
     @Test

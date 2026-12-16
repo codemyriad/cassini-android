@@ -139,7 +139,7 @@ class BluetoothRecorderRadio(context: Context, private val io: CoroutineDispatch
         wrap = ::SocketLink,
     )
 
-    /** The bonded devices whose name is `Zirmeto_…`: the choice when the companion device chooser is missing. */
+    /** The bonded devices with a supported recorder name, for phones without the companion device chooser. */
     fun bondedRecorders(): List<RecorderDevice> {
         if (readiness() != RadioReadiness.READY) return emptyList()
         return adapter?.bondedDevices.orEmpty()

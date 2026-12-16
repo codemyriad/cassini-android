@@ -58,7 +58,9 @@ import io.codemyriad.zirmeto.recorder.RecorderRoute
 import io.codemyriad.zirmeto.recorder.RecorderViewModel
 import io.codemyriad.zirmeto.recording.GraphRecordingPorts
 import io.codemyriad.zirmeto.recording.RecordingRoute
+import io.codemyriad.zirmeto.recording.RecordingState
 import io.codemyriad.zirmeto.recording.RecordingViewModel
+import io.codemyriad.zirmeto.recording.inProgress
 import io.codemyriad.zirmeto.settings.GraphSettingsPorts
 import io.codemyriad.zirmeto.settings.SettingsRoute
 import io.codemyriad.zirmeto.settings.SettingsViewModel
@@ -94,9 +96,7 @@ fun ZirmetoApp(graph: AppGraph, links: Flow<DeepLink>, modifier: Modifier = Modi
     val wide = with(LocalDensity.current) {
         ListDetailSceneStrategy.isWide(window.width.toDp().value.toInt(), window.height.toDp().value.toInt())
     }
-    LaunchedEffect(links) {
-        links.collect { link -> open(graph, backStack, link) }
-    }
+    LaunchedEffect(links) { links.collect { link -> open(graph, backStack, link) } }
     // A viewed file's note opens when its import ends, also in an activity that was recreated meanwhile.
     LaunchedEffect(graph) {
         graph.viewedImports.ready.collect { ready ->
@@ -136,9 +136,10 @@ fun ZirmetoApp(graph: AppGraph, links: Flow<DeepLink>, modifier: Modifier = Modi
                 entry<NoteKey>(metadata = LibraryNoteScenes.note()) { key ->
                     NoteEntry(key, graph, backStack, noteBounds, morph)
                 }
-                entry<RecordingKey>(metadata = recordingTransitions) {
+                entry<RecordingKey>(metadata = recordingTransitions) { key ->
                     val viewModel = viewModel {
-                        RecordingViewModel(createSavedStateHandle(), GraphRecordingPorts(graph))
+                        val ports = GraphRecordingPorts(graph)
+                        RecordingViewModel(createSavedStateHandle(), ports, returnOnly = key.returnOnly)
                     }
                     RecordingRoute(viewModel, recordingNavigator(backStack))
                 }
@@ -243,7 +244,15 @@ private fun EntryProviderScope<NavKey>.screenEntries(
  */
 private fun open(graph: AppGraph, backStack: NavBackStack<NavKey>, link: DeepLink) {
     val target = when (link) {
-        DeepLink.Recording -> DeepLinks.recording(backStack)
+        DeepLink.Recording -> {
+            // Entering Recording while idle starts the microphone. A link can only return to a recording.
+            val state = graph.recording.state.value
+            if (state.inProgress || state is RecordingState.Ended) {
+                DeepLinks.recording(backStack)
+            } else {
+                listOf(LibraryKey)
+            }
+        }
         is DeepLink.Note -> {
             // "Resume" of the paused-by-Android notification: the app is visible now, so the note can start again.
             if (link.resume) graph.appScope.launch { resume(graph, link.noteId) }

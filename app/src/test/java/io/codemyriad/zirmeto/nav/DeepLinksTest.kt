@@ -145,10 +145,10 @@ class DeepLinksTest {
     }
 
     @Test fun theRecordingNotificationPopsToRecordingOrPushesIt() {
-        assertEquals(listOf(LibraryKey, RecordingKey), DeepLinks.recording(listOf(LibraryKey)))
-        val above = listOf(LibraryKey, RecordingKey, SettingsKey)
-        assertEquals(listOf(LibraryKey, RecordingKey), DeepLinks.recording(above))
-        assertEquals(listOf(LibraryKey, RecordingKey), DeepLinks.recording(emptyList()))
+        val target = listOf(LibraryKey, RecordingKey(returnOnly = true))
+        assertEquals(target, DeepLinks.recording(listOf(LibraryKey)))
+        assertEquals(target, DeepLinks.recording(target + SettingsKey))
+        assertEquals(target, DeepLinks.recording(emptyList()))
     }
 
     @Test fun aNoteNotificationKeepsPopsToOrPushesTheNote() {
@@ -163,8 +163,8 @@ class DeepLinksTest {
 
     @Test fun anImportedNoteGoesOnTopWithTheLibraryUnderIt() {
         assertEquals(listOf(LibraryKey, NoteKey("c")), DeepLinks.imported(emptyList(), "c"))
-        val recording = listOf(LibraryKey, RecordingKey)
-        assertEquals(listOf(LibraryKey, RecordingKey, NoteKey("c")), DeepLinks.imported(recording, "c"))
+        val recording = listOf(LibraryKey, RecordingKey(returnOnly = true))
+        assertEquals(recording + NoteKey("c"), DeepLinks.imported(recording, "c"))
         assertEquals(listOf(LibraryKey, NoteKey("c")), DeepLinks.imported(listOf(LibraryKey, NoteKey("c")), "c"))
         val lower = listOf(LibraryKey, NoteKey("c"), ModelDownloadKey("c"))
         assertEquals(

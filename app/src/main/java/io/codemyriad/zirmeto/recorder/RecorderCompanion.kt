@@ -19,19 +19,21 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.IntentCompat
 import io.codemyriad.zirmeto.data.recorder.RecorderDevice
-import java.util.regex.Pattern
 
 /**
  * The companion device chooser of Android (CompanionDeviceManager): the system finds the recorders by name
- * (`Zirmeto_XX`) and the user picks one. The app needs no scan or location permission for it, and an associated app
+ * and the user picks one. The app needs no scan or location permission for it, and an associated app
  * may start its foreground service from the background (with `REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_
  * BACKGROUND`), which "Auto sync" uses. Devices without the chooser use the bonded recorders instead.
  */
 object RecorderCompanion {
-    /** The name that every recorder announces: `Zirmeto_` and two uppercase hex digits. */
-    val NAME = Regex("Zirmeto_.*")
+    /** Accept both the original firmware prefix and the new prefix. */
+    val NAME = Regex("(?:Cassini|Zirmeto)_.*")
 
     private const val TAG = "RecorderCompanion"
+
+    internal val chooserFilter: BluetoothDeviceFilter
+        get() = BluetoothDeviceFilter.Builder().setNamePattern(NAME.toPattern()).build()
 
     fun supported(context: Context): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) &&
@@ -43,8 +45,7 @@ object RecorderCompanion {
      */
     fun associate(context: Context, onChooser: (IntentSender) -> Unit, onFailure: (CharSequence?) -> Unit) {
         val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return onFailure(null)
-        val filter = BluetoothDeviceFilter.Builder().setNamePattern(Pattern.compile(NAME.pattern)).build()
-        val request = AssociationRequest.Builder().addDeviceFilter(filter).setSingleDevice(false).build()
+        val request = AssociationRequest.Builder().addDeviceFilter(chooserFilter).setSingleDevice(false).build()
         val callback = object : CompanionDeviceManager.Callback() {
             // From API 33 the default onAssociationPending calls this method.
             @Deprecated("Replaced by onAssociationPending in API 33")

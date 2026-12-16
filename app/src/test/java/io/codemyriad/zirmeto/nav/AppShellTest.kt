@@ -2,6 +2,7 @@ package io.codemyriad.zirmeto.nav
 
 import android.Manifest
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import android.view.ViewGroup
@@ -34,6 +35,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.AppGraph
 import io.codemyriad.zirmeto.GraphFactory
 import io.codemyriad.zirmeto.MainActivity
@@ -182,7 +184,40 @@ class AppShellTest {
         rule.onNodeWithText(TITLE).assertExists()
     }
 
-    @Test fun backOnRecordingMinimisesItAndTheLibraryShowsTheCard() {
+    @Test fun recordingLinkWhileIdleShowsLibraryWithoutStartingTheMicrophone() {
+        shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        rule.onNodeWithContentDescription("Settings").performClick()
+        waitFor(hasText("Backup"))
+
+        openRecordingLink()
+
+        rule.onNodeWithContentDescription(RECORD).assertExists()
+        assertEquals(RecordingState.Idle, app.graph.recording.state.value)
+    }
+
+    @Test fun recordingLinkReturnsToTheSameActiveRecording() {
+        val started = startRecording()
+        Espresso.pressBack()
+        rule.onNodeWithText("Tap to return").assertExists()
+
+        openRecordingLink()
+
+        rule.onNodeWithText("Stop").assertExists()
+        assertEquals(started.noteId, (app.graph.recording.state.value as RecordingState.Active).noteId)
+    }
+
+    private fun openRecordingLink() {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("zirmeto://recording"))
+        rule.activityRule.scenario.onActivity { activity ->
+            // MainActivity replaces its intent. ActivityScenario tracks teardown by the original launch intent.
+            val launchIntent = activity.intent
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, intent)
+            activity.intent = launchIntent
+        }
+        rule.waitForIdle()
+    }
+
+    private fun startRecording(): RecordingState.Active {
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         // The Library state is built off the main thread: wait for the loaded Library.
         waitFor(hasContentDescription(RECORD))
@@ -196,7 +231,11 @@ class AppShellTest {
         }
         assertTrue("the recording starts: $started", started is RecordingState.Active)
         rule.onNodeWithText("Stop").assertExists()
+        return started as RecordingState.Active
+    }
 
+    @Test fun backOnRecordingMinimisesItAndTheLibraryShowsTheCard() {
+        startRecording()
         Espresso.pressBack()
         rule.onNodeWithText("Stop").assertDoesNotExist()
         rule.onNodeWithText("Tap to return").assertExists()

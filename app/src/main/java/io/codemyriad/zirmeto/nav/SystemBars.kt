@@ -35,7 +35,7 @@ fun SystemBarsAppearance(darkIcons: Boolean) {
  * dark theme. A sheet or a dialog keeps the bars of the screen under it.
  */
 internal fun darkBarIcons(key: NavKey?, darkTheme: Boolean): Boolean = when (key) {
-    RecordingKey -> false
+    is RecordingKey -> false
     else -> !darkTheme
 }
 

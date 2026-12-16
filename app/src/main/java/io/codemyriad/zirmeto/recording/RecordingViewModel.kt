@@ -159,6 +159,7 @@ class RecordingViewModel(
     private val saved: SavedStateHandle,
     private val ports: RecordingPorts,
     private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val returnOnly: Boolean = false,
 ) : ViewModel() {
     private val effectChannel = Channel<RecordingEffect>(Channel.BUFFERED)
 
@@ -171,8 +172,8 @@ class RecordingViewModel(
     private val ended = MutableStateFlow<Pair<RecordingOutcome, String?>?>(null)
     private val format = MutableStateFlow<CaptureFormat?>(null)
 
-    /** This ViewModel saw a capture in progress: only then does an Ended state lead away from the screen. */
-    private var sawCapture = false
+    /** A return link can arrive after capture ends. A new Record tap ignores an old result. */
+    private var sawCapture = returnOnly
     private var leaving = false
 
     private val flags = combine(micDenied, pendingStart, ended, format) { denied, pending, ended, format ->
@@ -335,7 +336,7 @@ class RecordingViewModel(
             return
         }
         saved[KEY_ENTERED] = true
-        if (ports.state.value.inProgress) return
+        if (returnOnly || ports.state.value.inProgress) return
         viewModelScope.launch {
             val askNotifications =
                 sdkInt >= TIRAMISU && !notificationsGranted && guarded { ports.notificationsAsked() } != true
@@ -416,7 +417,8 @@ class RecordingViewModel(
                 }
             }
             is RecordingState.Ended -> if (sawCapture) onEnded(recorder)
-            RecordingState.Idle -> Unit
+            // The recording can disappear between opening a link and mounting the screen.
+            RecordingState.Idle -> if (returnOnly && sawCapture) close()
         }
     }
 

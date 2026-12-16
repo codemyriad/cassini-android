@@ -667,7 +667,7 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 | Source | Intent | Back stack |
 |---|---|---|
-| Recording notification | `open = recording` | Go back to `RecordingKey` if it is in the stack, else push it |
+| Recording notification or ACTION_VIEW | `open = recording` or `zirmeto://recording` | Return to the current recording or its pending result. When idle, show the Library. The link never starts capture. |
 | Processing and results notifications | `open = note`, `noteId` | Nothing if the note is on top. Go back to it if it is in the stack. Else push it, with the Library at the bottom. |
 | ACTION_VIEW | Data URI (another app's `content://` only) | Import on IO with the "Importing…" banner, then push `NoteKey(id)` |
 | ACTION_SEND (`audio/*`, `application/ogg`) | `EXTRA_STREAM` URI | The same as ACTION_VIEW: an audio file shared from another app's share sheet |

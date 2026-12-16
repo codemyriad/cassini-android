@@ -37,7 +37,7 @@ enum class NoteStart {
 
 /** The active recording. Back minimises it; the recording continues. */
 @Serializable
-data object RecordingKey : NavKey
+data class RecordingKey(val returnOnly: Boolean) : NavKey
 
 /** The model download consent. With [noteId] it transcribes that note once the models are there. */
 @Serializable
