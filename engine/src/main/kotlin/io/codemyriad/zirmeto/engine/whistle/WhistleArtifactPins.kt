@@ -7,7 +7,7 @@ internal object WhistleArtifactPins {
     const val VAD_OFFSET = 16941056L
     private val hashes = mapOf(
         "libzirmeto_needle.so" to setOf(
-            "f067271e71fb8aec52aca4cc41db135f6642d40eec5a32ab69d81fd3e4446a79",
+            "6ac60cc2e36df5c8845edc1aec4748edb7b59359cf5f8793a9670f60997dbc87",
             "3ce7ee0100d9bf8e824d3b0e05322ce9db3b69e5948ab901e8dd3610cd14b88d",
         ),
         "libzirmeto_whistle_ort.so" to setOf("e40f09d07dc53726b8bfbf48a7907673b8f86718a057655a62790a39874a7302"),

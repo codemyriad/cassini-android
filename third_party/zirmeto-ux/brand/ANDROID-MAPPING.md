@@ -1,6 +1,6 @@
 # Android canvas mapping
 
-This preview reads byte-identical cassini-ux b4dec4160a04a5e9995ce0a74d0215aa24a3da9c,
+This preview reads byte-identical shared UX tokens from aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7,
 version 2026-11-12.3, SHA-256 9d3d10d88db5d86d18a1cd099df36ca1c00234344fa383d28283992b734c6358.
 All 53 authored colours and derived card-rest are decided. The sync test checks every role and
 packed colour alias in both modes. No speaker or avatar rendering is frozen.

@@ -75,6 +75,7 @@ data class ZirmetoDocument(
     }
 
     /** Each attempt has a fresh tag index. References are checked against the same family before decoding. */
+    @Suppress("TooGenericExceptionCaught") // Invalid JSON, gzip and timing failures must all permit legacy fallback.
     private class FamilyReader(
         val comments: List<String>,
         val head: ByteArray,
@@ -91,7 +92,11 @@ data class ZirmetoDocument(
             val format = tags[family + "FORMAT"]
             return when {
                 format == null -> ZirmetoDocument("plain-audio", comments = comments)
-                duplicates.isNotEmpty() -> ZirmetoDocument(DocumentState.INVALID_METADATA.code, comments = comments, warnings = duplicates)
+                duplicates.isNotEmpty() -> ZirmetoDocument(
+                    DocumentState.INVALID_METADATA.code,
+                    comments = comments,
+                    warnings = duplicates,
+                )
                 format != FORMAT -> ZirmetoDocument(DocumentState.UNKNOWN_FORMAT.code, comments = comments)
                 else -> decode(family, tags, verify, metadataOnly)
             }
@@ -102,7 +107,8 @@ data class ZirmetoDocument(
                 require(tags[family + "PROFILE"] == "ogg-opus")
                 require(tags[family + "PAYLOAD_MIME"] == ZirmetoPayload.MIME)
                 require(tags[family + "PAYLOAD_SCHEMA"] == SCHEMA)
-                ZirmetoPayload.json(payload(tags, manifestRef(tags, family + "PAYLOAD_"))).also { validateManifest(it, family) }
+                val ref = manifestRef(tags, family + "PAYLOAD_")
+                ZirmetoPayload.json(payload(tags, ref)).also { validateManifest(it, family) }
             } catch (error: Exception) {
                 return ZirmetoDocument(
                     DocumentState.INVALID_METADATA.code,
@@ -131,7 +137,8 @@ data class ZirmetoDocument(
                 "OPUS_SHA256" to "opusAudioSha256",
             )
             mirrors.forEach { (suffix, field) -> checkMirror("AUDIO_$suffix", integrity.opt(field)?.toString()) }
-            val supported = integrity.keys().asSequence().toSet() == integrityKeys && integrity.optString("matchPolicy") == "exact-opus-audio-v1"
+            val supported = integrity.keys().asSequence().toSet() == integrityKeys &&
+                integrity.optString("matchPolicy") == "exact-opus-audio-v1"
             val state = if (verify && supported && warnings.isEmpty()) audioState(manifest, warnings) else "unverified"
             return ZirmetoDocument(state, manifest, variants, comments, warnings)
         }
@@ -150,7 +157,8 @@ data class ZirmetoDocument(
             }
             if (metadataOnly) return Variant(id, descriptor, null, null)
             return try {
-                require(ref.keys().asSequence().toSet() == refKeys && descriptor.getString("format") == "cassini.words.v1")
+                require(ref.keys().asSequence().toSet() == refKeys)
+                require(descriptor.getString("format") == "cassini.words.v1")
                 require(ref.getString("mime") == ZirmetoPayload.WORD_MIME)
                 val body = payload(tags, ref)
                 Variant(id, descriptor, body, Transcript.fromJson(body, allowPhrases = true))
@@ -165,7 +173,7 @@ data class ZirmetoDocument(
             val integrity = manifest.getJSONObject("integrity")
             val audio = manifest.getJSONObject("audio")
             val shape = mapOf(
-                "sampleRate" to 48000L,
+                "sampleRate" to OPUS_SAMPLE_RATE,
                 "channels" to stream.channels.toLong(),
                 "sampleCount" to stream.sampleCount,
                 "durationMs" to stream.durationMs,
@@ -180,6 +188,7 @@ data class ZirmetoDocument(
     }
 
     companion object {
+        private const val OPUS_SAMPLE_RATE = 48000L
         private const val SCHEMA = "https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json"
         const val FORMAT = "org.cassini.portable-meeting/1"
         private const val WRITE_PREFIX = "CASSINI_"
@@ -196,7 +205,7 @@ data class ZirmetoDocument(
         private val fields = linkedMapOf("mime" to "MIME", "encoding" to "ENCODING", "chunkCount" to "CHUNK_COUNT",
             "sha256" to "SHA256", "rawBytes" to "RAW_BYTES", "gzipBytes" to "GZIP_BYTES")
         fun read(bytes: ByteArray) = read { ByteArrayInputStream(bytes) }
-        /** Streams [file]; without [verify] only the headers are read and the audio stays unverified. */
+        /** Streams [file]; without [verify] legacy-only files use the header fast path. */
         fun read(file: File, verify: Boolean = true) = read(verify) { file.inputStream().buffered() }
 
         /**
@@ -214,7 +223,7 @@ data class ZirmetoDocument(
             return read(file, verify)
         }
 
-        /** Validates the envelope and manifest without decoding transcript bodies or reading audio packets. */
+        /** Returns metadata without bodies. Legacy-only files need just the header pages. */
         fun readMetadata(file: File): ZirmetoDocument = read(verify = false, metadataOnly = true) {
             file.inputStream().buffered()
         }
@@ -225,6 +234,8 @@ data class ZirmetoDocument(
             val comments = try { readComments(tagPacket) } catch (_: Exception) { return ZirmetoDocument("invalid-cassini-metadata") }
             val present = families.filter { family -> comments.any { it.startsWith(family, true) } }
             if (present.isEmpty()) return ZirmetoDocument("plain-audio", comments = comments)
+            // Single legacy archives retain v1 diagnostics (including unavailable individual variants).
+            // A new family or competing families require full verification even for a metadata request.
             val strict = families.first() in present
             val reader = FamilyReader(comments, head, open)
             for (family in present) {
@@ -399,7 +410,7 @@ data class ZirmetoDocument(
          * D112 (L-87): writes the meeting start a person set ([startedAt], RFC 3339 with their offset, [StartedAt]) into
          * the file, so it travels with the `.opus` and every Zirmeto app reads it (MAPPING.md): manifest
          * `meeting.startedAt` (A4), `meeting.recordedAtUtc` (the same instant, which the pinned reader takes first),
-         * `meeting.recordedAtLocal` (its wall-clock part), the DATE tag and the `${WRITE_PREFIX}RECORDED_AT_*` mirrors. A
+         * `meeting.recordedAtLocal` (its wall-clock part), the DATE tag and the `recording-time` mirrors. A
          * Library v2 `x["codemyriad.io"].meeting` already in the file gets `startedAt` and `startedAtSource: "user"`;
          * Android, which keeps no Library v2 session, never creates that object. `createdAtUtc`, the meeting id, the
          * title, the audio and every transcript body stay as they are.
@@ -550,7 +561,7 @@ data class ZirmetoDocument(
         /**
          * Makes [variantId] the default transcript, so every reader opens the file on it (the spec selects the first
          * descriptor with `default: true`): its descriptor gets `default: true`, a descriptor that had `default: true`
-         * gets `false`, and `${WRITE_PREFIX}TRANSCRIPT_DEFAULT` names it, where it stands. Bodies, variants and their order,
+         * gets `false`, and the default transcript tag names it, where it stands. Bodies, variants and their order,
          * `x`, unknown members, other tags and the audio stay as they are; the manifest tags are re-encoded. The
          * written file must read back identical apart from those flags, with [variantId] as its default.
          */

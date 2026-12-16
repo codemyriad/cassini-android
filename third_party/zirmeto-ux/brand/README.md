@@ -1,8 +1,8 @@
 # Brand token pin
 
 `tokens.json`, `mark/saturn-nav.svg` and `mark/saturn-mid.svg` are byte-identical to their sources at
-cassini-ux commit `5e0c34e0f1bb390298dabdf4eedc494e933fd329`. The catalog,
-contracts and vectors use the same pin. [../UPSTREAM.json](../UPSTREAM.json)
+shared UX commit `aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7`. The catalog,
+identity contracts and mobile checkpoint vectors use the same pin. [../UPSTREAM.json](../UPSTREAM.json)
 records each source path and SHA-256; `scripts/check-ux-pin.py` checks the bundle.
 
 Run `python3 -I scripts/generate-brand-colors.py` from the repository root to

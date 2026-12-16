@@ -28,7 +28,7 @@
   "linkedRuntime": {
     "Darwin": {
       "size": 1856488,
-      "sha256": "f067271e71fb8aec52aca4cc41db135f6642d40eec5a32ab69d81fd3e4446a79"
+      "sha256": "6ac60cc2e36df5c8845edc1aec4748edb7b59359cf5f8793a9670f60997dbc87"
     },
     "Linux": {
       "size": 1856304,
