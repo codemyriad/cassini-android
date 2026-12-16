@@ -1,18 +1,23 @@
 package io.codemyriad.cassini.core.llm
 
 import io.codemyriad.cassini.core.format.Word
+import java.text.Normalizer
 import java.time.LocalDate
+import java.util.Locale
 
 /** D-1528 cold start. Structured words exclude synthetic labels and timestamps by construction. */
 object RecurringTitle {
     private const val MAX_WORD = 40
     private const val MIN_WORD = 3
-    private val tokens = Regex("""\p{L}++(?:[-'’]\p{L}++)*+|[^ \t]""")
+    private const val PERCENT = 100L
+    private const val MIN_STOP_PERCENT = 40L
+    private const val SEGMENT = """(?:\p{L}\p{M}*+)++"""
+    private val tokens = Regex("""$SEGMENT(?:[-'’]$SEGMENT)*+|[^\p{Zs}\t]""")
     private val article =
         Regex("""^(?:l|d|all|dall|dell|nell|sull|c|un|quest|quell|anch|cos|com)['’]""", RegexOption.IGNORE_CASE)
     private val spaces = Regex("""[\s\p{Z}]+""")
 
-    // Combined D-1527 and D-1528 conversational boundaries, including code-switched turns.
+    // Combined EN and IT lists from cassini-ux 1f37546 vectors/titles/stop.json.
     private val filler = """
         a an the and or but so for on of in at to by from with it this that these those about i we they he she you our
         your my their us is was were be are am have has had do did can may could will would should need want not now
@@ -46,14 +51,15 @@ object RecurringTitle {
         dico dici dice detto diciamo penso credo sembra sai sa sappiamo vedere vediamo visto andare va vai andiamo
         voglio vuole vogliamo serve bisogna capire capito tipo magari insomma ecco praticamente veramente certo giusto
         esatto beh eh boh mh dunque vabbè vabbé vabbene adesso sto stai sta stiamo stanno vado faccio dell nell dall
-        sull guys bit better kinda sorta gotta dunno alrighty anyhow anyway anyways whatever whoever whenever wherever
-        however otherwise within among throughout eri eravamo eravate avevo avevi avevamo avevate avevano avuto po
-        cose vabbe appunto davvero
+        sull
     """.trimIndent().split(spaces).toSet()
 
     private data class Topic(val first: String, val second: String, val spelling: String, var count: Int = 0)
 
-    fun topics(words: List<Word>, background: Set<String> = emptySet()): String? {
+    fun topics(words: List<Word>, language: String, background: Set<String> = emptySet()): String? {
+        val primary = language.trim().substringBefore('-').substringBefore('_').lowercase(Locale.ROOT)
+        val unknown = primary.isEmpty() || primary == "und"
+        if (!unknown && primary != "en" && primary != "it") return null
         val counter = Counter()
         var speaker: String? = null
         for (word in words) {
@@ -62,10 +68,10 @@ object RecurringTitle {
             if (speaker in background || word.endMs <= word.startMs) {
                 counter.boundary()
             } else {
-                for (token in tokens.findAll(word.text)) counter.accept(token.value)
+                counter.scan(word.text)
             }
         }
-        return counter.title()
+        return if (unknown && !counter.hasEnoughStopWords()) null else counter.title()
     }
 
     fun fallback(room: String?, day: LocalDate?): String? =
@@ -76,25 +82,43 @@ object RecurringTitle {
         private val counts = linkedMapOf<Pair<String, String>, Topic>()
         private var previous: String? = null
 
+        private var total = 0L
+        private var hits = 0L
+
         fun boundary() {
             previous = null
         }
 
-        fun accept(token: String) {
+        fun hasEnoughStopWords() = total > 0 && PERCENT * hits >= MIN_STOP_PERCENT * total
+
+        fun scan(text: String) {
+            for (match in tokens.findAll(Normalizer.normalize(text, Normalizer.Form.NFC))) {
+                val token = match.value
+                if (Character.isLetter(token.codePointAt(0))) accept(token) else boundary()
+            }
+        }
+
+        private fun accept(token: String) {
+            // Language evidence counts spoken words before elision and eligibility filtering.
+            total++
+            val rawKey = token.lowercase(Locale.ROOT)
+            if (token != "AI" && rawKey in filler) hits++
             val word = article.replaceFirst(token, "")
             if (word != token) boundary()
-            val key = word.lowercase()
+            val key = if (word == token) rawKey else word.lowercase(Locale.ROOT)
             if (!eligible(word, key)) return boundary()
             previous?.let { last ->
-                val first = last.lowercase()
+                val first = last.lowercase(Locale.ROOT)
                 if (first != key) counts.getOrPut(first to key) { Topic(first, key, "$last $word") }.count++
             }
             previous = word
         }
 
-        private fun eligible(word: String, key: String): Boolean =
-            word.length <= MAX_WORD && word.first().isLetter() && '\'' !in word && '’' !in word &&
-                (word.length >= MIN_WORD || word.all { it.isUpperCase() }) && (word == "AI" || key !in filler)
+        private fun eligible(word: String, key: String): Boolean {
+            val length = word.codePointCount(0, word.length)
+            return length <= MAX_WORD && '\'' !in word && '’' !in word &&
+                (length >= MIN_WORD || word.all { it.isUpperCase() }) && (word == "AI" || key !in filler)
+        }
 
         fun title(): String? {
             // Linked iteration breaks equal-frequency ties by first occurrence, without sorting.

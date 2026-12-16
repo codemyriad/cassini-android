@@ -284,7 +284,7 @@ class DocumentRepositoryTest {
         assertEquals("words", row.selectedVariant)
         assertFalse(row.titleDirty)
         assertEquals(first.words.size, h.notes.words("a", "words").size)
-        assertEquals(row.recordingTime()?.day(java.time.ZoneId.systemDefault()).toString(), row.title)
+        assertEquals(row.recordingTime()?.day(java.time.ZoneOffset.UTC).toString(), row.title)
         assertEquals(RefreshOutcome.Fresh, h.notes.refreshIfStale("a"))
 
         h.documents.deleteAdoptedWork("a")

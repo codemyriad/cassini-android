@@ -41,7 +41,7 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -616,7 +616,7 @@ class DocumentRepository(
         } else {
             null
         }
-        val topics = transcript?.let { RecurringTitle.topics(it.words, document.backgroundSpeakers) }
+        val topics = transcript?.let { RecurringTitle.topics(it.words, it.language, document.backgroundSpeakers) }
         return database.runInTransaction(
             Callable {
                 notes.noteBlocking(noteId)?.let { row ->
@@ -643,7 +643,7 @@ class DocumentRepository(
     private fun draft(derived: NoteCache, document: CassiniDocument, topics: String?): NoteCache {
         val row = derived.note
         val room = document.manifest?.optJSONObject("meeting")?.opt("roomName") as? String
-        val title = topics ?: RecurringTitle.fallback(room, row.recordingTime()?.day(ZoneId.systemDefault()))
+        val title = topics ?: RecurringTitle.fallback(room, row.recordingTime()?.day(ZoneOffset.UTC))
         val clean = title?.let(NoteTitles::clean)
         if (clean == null || !database.summaries().claimDraft(row.id)) return derived
         return derived.copy(note = row.copy(title = clean, titleDirty = clean != document.title))

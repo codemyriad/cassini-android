@@ -30,9 +30,18 @@ class DraftTitleTest {
         h.documents.sealBlocking(id, audio, words, title, JSONObject().put("engine", "test"), existing, emptyMap())
     }
 
+    @Test fun unsupportedTranscriptLanguageFallsBackToRecordingDay() = runTest {
+        h.plainNote("a")
+        val words = transcript("The solar panels. The solar panels.").copy(language = "fr")
+        seal("a", File(h.dir("a"), "capture.opus"), words, "Recording")
+        h.notes.adoptSealed("a")
+        assertEquals("2023-11-14", h.row("a").title)
+        assertEquals("2023-11-14", h.readFile("a").title)
+    }
+
     @Test fun adoptDraftsWithoutModelsAndRenameWinsBeforeTheNextAdopt() = runTest {
         h.plainNote("a")
-        val words = transcript("Cloud costs. cloud costs.", turn = 2)
+        val words = transcript("Cloud costs. cloud costs.", turn = 2).copy(language = "en-GB")
         seal("a", File(h.dir("a"), "capture.opus"), words, "Recording")
         h.notes.adoptSealed("a")
         assertEquals("Cloud costs", h.row("a").title)
