@@ -14,6 +14,7 @@ The audit itself uses category names so it adds no entries to the scan.
 | Dist | Distribution host, host policy, D54 User-Agent, exact notice, manifest or tests | Chris and Android maintainers move these together after mirroring and verifying hashes, notices, redirects and resume. |
 | Bluetooth | Existing recorder firmware broadcasts the legacy name. The Android chooser and the paired device list must both recognise it. | Android maintainers remove the legacy prefix and its tests only when no supported firmware broadcasts that prefix. |
 | Opus | Published v1 payload, schema, tag, digest, document state, vendor, extension, fixture, conformance tool or corresponding regression check | Chris, Marco and Silvio switch the writer only after every supported reader passes D124. Keep archive reading, stable v1 identifiers and tests for the lifetime of v1 support. |
+| History | Package name, file name, signing key name or dated record from before the rename. These are facts about published builds and the release key that Zirmeto still uses. | Android maintainers keep them. A rename would make them false. |
 
 ## Verification
 
@@ -34,8 +35,9 @@ and debug APK inspection cover the remaining categories.
 | `.github/workflows/screenshot-refresh.yml` | CI | 1, 2 |
 | `.gitmodules` | Repo | 3 |
 | `AGENTS.md` | Repo | 4, 9 |
-| `CHANGELOG.md` | Dist | 105, 106, 121 |
-| `CHANGELOG.md` | Repo | 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322 |
+| `CHANGELOG.md` | Dist | 107, 108, 123 |
+| `CHANGELOG.md` | Repo | 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324 |
+| `CHANGELOG.md` | History | 5, 13, 17, 40, 60, 64, 86, 99, 114, 117, 145, 241 |
 | `CONTRIBUTING.md` | Repo | 21, 209 |
 | `PRIVACY.md` | Dist | 55, 65, 69, 73 |
 | `PRIVACY.md` | Repo | 75, 149 |
@@ -141,8 +143,10 @@ and debug APK inspection cover the remaining categories.
 | `docs/README.md` | Repo | 21 |
 | `docs/architecture.md` | Repo | 49, 1067, 1097, 1098 |
 | `docs/architecture.md` | Dist | 62, 801, 802, 804 |
-| `docs/architecture.md` | Opus | 310, 378, 1015 |
+| `docs/architecture.md` | Opus | 310, 378, 633, 738, 1015 |
 | `docs/architecture.md` | AAR | 965 |
+| `docs/architecture.md` | History | 53 |
+| `docs/backup.md` | History | 130 |
 | `docs/benchmarks/app-unit-test-jit.md` | Repo | 93 |
 | `docs/data-formats.md` | Repo | 171, 200, 297, 299 |
 | `docs/data-formats.md` | Opus | 175, 176, 186, 190, 221, 222 |
@@ -160,15 +164,18 @@ and debug APK inspection cover the remaining categories.
 | `docs/native-runtime.md` | AAR | 21, 60, 97 |
 | `docs/notes/2026-10-12-pre-release-0.2.0.md` | Opus | 96, 97, 98 |
 | `docs/notes/2026-10-12-pre-release-0.2.0.md` | Repo | 99 |
+| `docs/notes/2026-10-12-pre-release-0.2.0.md` | History | 3, 13, 18, 50, 51, 53, 54, 56, 64, 67, 68, 82, 85, 106, 115, 118 |
 | `docs/notes/2026-11-04-pre-release-0.4.0.md` | Opus | 71, 72, 73 |
 | `docs/notes/2026-11-04-pre-release-0.4.0.md` | Repo | 74 |
+| `docs/notes/2026-11-04-pre-release-0.4.0.md` | History | 3, 15, 17, 18, 26, 59, 60, 67, 91 |
 | `docs/notes/feasibility.md` | Opus | 9 |
 | `docs/notes/feasibility.md` | Repo | 15, 31, 35 |
 | `docs/notes/pixel8-results.md` | Opus | 28 |
 | `docs/notes/pixel8-results.md` | Repo | 197 |
 | `docs/recorder-sync.md` | Bluetooth | 50, 63 |
-| `docs/release.md` | Dist | 176 |
-| `docs/release.md` | Repo | 187, 188, 189, 192 |
+| `docs/release.md` | Dist | 188 |
+| `docs/release.md` | Repo | 199, 200, 201, 204 |
+| `docs/release.md` | History | 78, 80, 81, 86, 87, 100, 104, 105, 106, 124, 125, 128, 243 |
 | `docs/review/android-ci-d82.md` | Repo | 3, 34, 58, 93, 94, 95, 96 |
 | `docs/review/android-flake-api29-heap.md` | Repo | 3 |
 | `docs/review/ci-memory-evidence.md` | Repo | 3, 4 |

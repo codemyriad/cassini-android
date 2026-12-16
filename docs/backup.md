@@ -127,7 +127,8 @@ so an incomplete or older library cannot become the next successful snapshot.
 
 Android restores a package dataset to the same installed package identity and checks signing
 compatibility. This is not migration between package names: `io.codemyriad.zirmeto` does not
-receive the old `io.codemyriad.zirmeto` dataset, and the debug `.talk.debug` package is separate.
+receive the old `io.codemyriad.cassini.talk` or `io.codemyriad.cassini` dataset, and the debug
+`io.codemyriad.zirmeto.debug` package is separate.
 This conclusion comes from Android's package-keyed restore implementation, rather than a physical
 cross-package phone-transfer test. Use exported files to move notes across those app identities.
 
