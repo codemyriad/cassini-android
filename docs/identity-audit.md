@@ -65,7 +65,7 @@ and debug APK inspection cover the remaining categories.
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/MarkedMoments.kt` | Opus | 45 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/OggOpus.kt` | Opus | 45 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/Transcript.kt` | Opus | 27, 47 |
-| `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/ZirmetoDocument.kt` | Opus | 19, 20, 161, 192, 193, 194, 234, 253, 452, 721, 740 |
+| `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/ZirmetoDocument.kt` | Opus | 19, 20, 161, 192, 193, 194, 235, 254, 453, 722, 741 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/format/ZirmetoPayload.kt` | Opus | 16, 17 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/llm/LocalLlmTiers.kt` | UX | 144 |
 | `core/src/main/kotlin/io/codemyriad/zirmeto/core/llm/Stopwords.kt` | Repo | 3 |

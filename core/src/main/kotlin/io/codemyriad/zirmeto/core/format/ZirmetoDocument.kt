@@ -205,6 +205,7 @@ data class ZirmetoDocument(
         private val fields = linkedMapOf("mime" to "MIME", "encoding" to "ENCODING", "chunkCount" to "CHUNK_COUNT",
             "sha256" to "SHA256", "rawBytes" to "RAW_BYTES", "gzipBytes" to "GZIP_BYTES")
         fun read(bytes: ByteArray) = read { ByteArrayInputStream(bytes) }
+
         /** Streams [file]; without [verify] legacy-only files use the header fast path. */
         fun read(file: File, verify: Boolean = true) = read(verify) { file.inputStream().buffered() }
 

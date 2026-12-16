@@ -4,6 +4,9 @@ cmake_minimum_required(VERSION 3.16)
 # shim always use the Release flags.
 set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 project(zirmeto_audio LANGUAGES C CXX)
+# Do not ship host checkout paths in native diagnostics or assertion strings.
+get_filename_component(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../.." ABSOLUTE)
+add_compile_options("-ffile-prefix-map=${REPOSITORY_ROOT}=.")
 if(NOT OPUS_SOURCE OR NOT EXISTS "${OPUS_SOURCE}/CMakeLists.txt")
   message(FATAL_ERROR "OPUS_SOURCE does not point at the libopus source. Run scripts/setup.sh.")
 endif()

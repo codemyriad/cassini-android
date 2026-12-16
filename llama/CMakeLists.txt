@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 project(zirmeto_llama LANGUAGES C CXX)
+# Do not ship host checkout paths in native diagnostics or assertion strings.
+get_filename_component(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+add_compile_options("-ffile-prefix-map=${REPOSITORY_ROOT}=.")
 set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
