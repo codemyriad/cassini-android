@@ -58,11 +58,12 @@ jobs:
     with:
       daily_test: true
       daily_plan: ${{ needs.plan.outputs.plan }}
+    # The repository still stores the release key as CASSINI_RELEASE_*. The same key signs Zirmeto.
     secrets:
-      ZIRMETO_RELEASE_KEYSTORE: ${{ secrets.ZIRMETO_RELEASE_KEYSTORE }}
-      ZIRMETO_RELEASE_STORE_PASSWORD: ${{ secrets.ZIRMETO_RELEASE_STORE_PASSWORD }}
-      ZIRMETO_RELEASE_KEY_PASSWORD: ${{ secrets.ZIRMETO_RELEASE_KEY_PASSWORD }}
-      ZIRMETO_RELEASE_KEY_ALIAS: ${{ secrets.ZIRMETO_RELEASE_KEY_ALIAS }}
+      ZIRMETO_RELEASE_KEYSTORE: ${{ secrets.ZIRMETO_RELEASE_KEYSTORE || secrets.CASSINI_RELEASE_KEYSTORE }}
+      ZIRMETO_RELEASE_STORE_PASSWORD: ${{ secrets.ZIRMETO_RELEASE_STORE_PASSWORD || secrets.CASSINI_RELEASE_STORE_PASSWORD }}
+      ZIRMETO_RELEASE_KEY_PASSWORD: ${{ secrets.ZIRMETO_RELEASE_KEY_PASSWORD || secrets.CASSINI_RELEASE_KEY_PASSWORD }}
+      ZIRMETO_RELEASE_KEY_ALIAS: ${{ secrets.ZIRMETO_RELEASE_KEY_ALIAS || secrets.CASSINI_RELEASE_KEY_ALIAS }}
       PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
   github-notes:
