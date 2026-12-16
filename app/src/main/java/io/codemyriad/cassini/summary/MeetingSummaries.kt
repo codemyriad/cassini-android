@@ -62,7 +62,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
 
     // Persist before the processing service can stop. A cached process may be frozen or killed.
     suspend fun enqueue(id: String) = withContext(graph.dispatchers.io) {
-        if (!graph.config.summaryPreview || !runtime.installed()) return@withContext
+        if (!runtime.installed()) return@withContext
         graph.awaitCatalogue().database.summaries().enqueue(id)
     }
 
@@ -73,7 +73,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
     }
 
     suspend fun resumePending() = withContext(graph.dispatchers.io) {
-        if (!graph.config.summaryPreview || cooling.value || !graph.maySummarize()) return@withContext
+        if (cooling.value || !graph.maySummarize()) return@withContext
         if (runtime.select() == null && runtime.hasSupportedModel()) return@withContext
         val dao = graph.awaitCatalogue().database.summaries()
         for (id in dao.pending()) {
@@ -148,7 +148,8 @@ internal class MeetingSummaries(private val graph: AppGraph) {
     @Synchronized
     fun start(id: String, automatic: Boolean = false) {
         val coolingDown = automatic && cooling.value
-        if (!graph.config.summaryPreview || coolingDown || id in cancelling) return
+        val manualDisabled = !automatic && !graph.config.summaryPreview
+        if (manualDisabled || coolingDown || id in cancelling) return
         // A tap can also join an automatic job still waiting for the model lock or checksum.
         if (!automatic) {
             requested.add(id)
@@ -271,7 +272,8 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             }
             if (defer) Result.DEFERRED else Result.UNAVAILABLE
         } else {
-            val input = pipeline.prepare(id) ?: return Result.NO_INPUT
+            val titleOnly = !graph.config.summaryPreview
+            val input = pipeline.prepare(id, titleOnly) ?: return Result.NO_INPUT
             context.ensureActive()
             graph.yieldEmbeddingSession()
             status.update { it + (id to SummaryStatus.RUNNING) }
@@ -286,7 +288,11 @@ internal class MeetingSummaries(private val graph: AppGraph) {
                         continuation.invokeOnCancellation { session.stop() }
                         session.load(model.path(root, model.artifacts.single().name), tier.launch())
                         context.ensureActive()
-                        pipeline.run(id, input, tier, model.sourceSha256, session)
+                        if (titleOnly) {
+                            pipeline.refineDraft(id, input, tier, session)
+                        } else {
+                            pipeline.run(id, input, tier, model.sourceSha256, session)
+                        }
                     }
                     continuation.resume(Unit)
                 }

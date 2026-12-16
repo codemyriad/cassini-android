@@ -77,19 +77,19 @@ internal fun ModelFiles.problem(): SummaryStatus? = when {
 }
 
 @Composable
-internal fun SummarySettings(models: SummaryModels) {
+internal fun SummarySettings(models: SummaryModels, preview: Boolean) {
     val files by models.state.collectAsStateWithLifecycle()
     LaunchedEffect(models) { models.refresh() }
     Column(Modifier.padding(20.dp)) {
-        Text(stringResource(R.string.ui_summary_heading))
-        Text(stringResource(R.string.ui_summary_automatic))
+        Text(stringResource(if (preview) R.string.ui_summary_heading else R.string.ui_title_label))
+        Text(stringResource(if (preview) R.string.ui_summary_automatic else R.string.ui_title_refinement))
         files.error?.let { Text(stringResource(it)) }
-        phoneModels.forEach { model -> ModelRow(model, files, models) }
+        phoneModels.forEach { model -> ModelRow(model, files, models, preview) }
     }
 }
 
 @Composable
-private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels) {
+private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels, preview: Boolean) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -114,16 +114,22 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
     } else if (files.operation == null && files.eligible != null) {
         val eligible = model.id in files.eligible
         if (!eligible) {
-            val reason = if (model.id in files.diskLimited) R.string.ui_summary_disk else R.string.ui_summary_limited
-            Text(stringResource(reason))
+            Text(stringResource(modelLimitMessage(preview, model.id in files.diskLimited)))
         }
         if (model.id !in files.installed && eligible) {
             if (artifact.download != null) {
                 TextButton(stringResource(R.string.ui_action_download), { models.install(model) })
-            } else {
+            } else if (preview) {
                 Text(stringResource(R.string.ui_summary_import))
             }
             TextButton(stringResource(R.string.ui_action_import), { picker.launch(arrayOf("*/*")) })
         }
     }
+}
+
+internal fun modelLimitMessage(preview: Boolean, disk: Boolean): Int = when {
+    preview && disk -> R.string.ui_summary_disk
+    preview -> R.string.ui_summary_limited
+    disk -> R.string.ui_banner_import_no_space_title
+    else -> R.string.ui_banner_tx_memory_title
 }

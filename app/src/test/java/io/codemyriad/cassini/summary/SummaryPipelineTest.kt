@@ -83,6 +83,29 @@ class SummaryPipelineTest {
         pipeline.run("id", input, tier, "weights", backend)
     }
 
+    @Test fun oversizedTitlePromptKeepsDraft() {
+        assertTrue(dao.claimDraft("id"))
+        val draft = dao.saved("id")
+        val backend = object : LlmBackend {
+            override fun countTokens(text: String) = tier.ctxSize
+            override fun complete(request: LlmRequest): LlmCompletion = error("No room for inference")
+        }
+        pipeline.refineDraft("id", requireNotNull(pipeline.prepare("id")), tier, backend)
+        assertEquals("Original", db.notes().noteBlocking("id")?.title)
+        assertEquals(draft, dao.saved("id"))
+    }
+
+    @Test fun installedTitleOnlyUsesOneRequestAndLeavesSummaryEmpty() {
+        var requests = 0
+        val backend = object : LlmBackend {
+            override fun complete(request: LlmRequest) = LlmCompletion("Orion billing migration").also { requests++ }
+        }
+        pipeline.refineDraft("id", requireNotNull(pipeline.prepare("id")), tier, backend)
+        assertEquals(1, requests)
+        assertEquals("Orion billing migration", db.notes().noteBlocking("id")?.title)
+        assertNull(dao.saved("id")?.body)
+    }
+
     @Test fun automaticTitlesAndVerifiedSummaryRoundTrip() {
         dao.enqueue("id")
         dao.beginAttempt("id")

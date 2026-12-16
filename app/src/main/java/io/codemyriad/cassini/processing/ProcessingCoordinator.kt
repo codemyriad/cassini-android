@@ -205,9 +205,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
 
     init {
         scope.launch { watchVoices() }
-        if (graph.config.summaryPreview) {
-            scope.launch { guarded("retry summaries") { graph.retryPendingSummaries() } }
-        }
+        scope.launch { guarded("retry summaries") { graph.retryPendingSummaries() } }
         scope.launch { parts.visibility.visible.collect { visible -> if (visible) onAppStarted() } }
         scope.launch { announceInterrupted() }
     }

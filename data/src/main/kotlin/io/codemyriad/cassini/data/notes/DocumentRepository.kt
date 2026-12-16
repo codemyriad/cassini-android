@@ -20,8 +20,10 @@ import io.codemyriad.cassini.core.format.MeetingTime
 import io.codemyriad.cassini.core.format.SpeakerMerges
 import io.codemyriad.cassini.core.format.Transcript
 import io.codemyriad.cassini.core.format.Word
+import io.codemyriad.cassini.core.format.backgroundSpeakers
 import io.codemyriad.cassini.core.format.markedMoments
 import io.codemyriad.cassini.core.library.AudioKind
+import io.codemyriad.cassini.core.llm.RecurringTitle
 import io.codemyriad.cassini.data.AppPaths
 import io.codemyriad.cassini.data.CassiniDispatchers
 import io.codemyriad.cassini.data.DocumentSignature
@@ -39,6 +41,7 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -606,16 +609,45 @@ class DocumentRepository(
         select: String? = null,
         removeJob: Boolean = false,
         clearMomentsDirty: Boolean = false,
-    ): NoteCache? =
-        database.runInTransaction(
+    ): NoteCache? {
+        // Only a newly adopted transcription. Count outside Room while the note lock pins the sealed file.
+        val transcript = if (removeJob && select != null && document.documentState == DocumentState.OK) {
+            document.variants.firstOrNull { it.id == select }?.transcript
+        } else {
+            null
+        }
+        val topics = transcript?.let { RecurringTitle.topics(it.words, it.language, document.backgroundSpeakers) }
+        return database.runInTransaction(
             Callable {
                 notes.noteBlocking(noteId)?.let { row ->
                     if (removeJob) jobs.deleteBlocking(noteId)
-                    DocumentDerivation.derive(row, document, signature, clock(), select, clearMomentsDirty)
-                        .also(cache::replaceCacheBlocking)
+                    val derived = DocumentDerivation.derive(
+                        row,
+                        document,
+                        signature,
+                        clock(),
+                        select,
+                        clearMomentsDirty,
+                    )
+                    val result = if (transcript == null || row.trashedAt != null) {
+                        derived
+                    } else {
+                        draft(derived, document, topics)
+                    }
+                    result.also(cache::replaceCacheBlocking)
                 }
             },
         )
+    }
+
+    private fun draft(derived: NoteCache, document: CassiniDocument, topics: String?): NoteCache {
+        val row = derived.note
+        val room = document.manifest?.optJSONObject("meeting")?.opt("roomName") as? String
+        val title = topics ?: RecurringTitle.fallback(room, row.recordingTime()?.day(ZoneOffset.UTC))
+        val clean = title?.let(NoteTitles::clean)
+        if (clean == null || !database.summaries().claimDraft(row.id)) return derived
+        return derived.copy(note = row.copy(title = clean, titleDirty = clean != document.title))
+    }
 
     private fun adoptLocked(noteId: String, selectNewDefault: Boolean): AdoptOutcome {
         val dir = paths.note(noteId)
