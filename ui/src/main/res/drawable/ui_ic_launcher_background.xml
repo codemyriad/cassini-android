@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive launcher icon, background layer: the bg token on the full 108 dp canvas. -->
+<!-- Adaptive launcher icon, background layer: the Pinecone icon's warm dark on the full 108 dp canvas. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
