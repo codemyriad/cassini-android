@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.management.ManagementFactory
 import java.time.LocalDate
+import java.util.Locale
 
 class RecurringTitleTest {
     private fun word(text: String, speaker: String = "a") = Word(speaker, 0, 100, text)
@@ -58,6 +59,17 @@ class RecurringTitleTest {
     @Test fun canonicalSpellingAndRemainingMarks() {
         val text = "cafe\u0301 nero. CAFÉ NERO. q\u0307bit design. Q\u0307BIT DESIGN."
         assertEquals("café nero · q\u0307bit design", RecurringTitle.topics(listOf(word(text)), "it"))
+    }
+
+    @Test fun turkishLocaleDoesNotChangeLanguageOrPairKeys() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            val words = listOf(word("INDICE FISCALE. indice fiscale."))
+            assertEquals("INDICE FISCALE", RecurringTitle.topics(words, "IT-IT"))
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 
     @Test fun noHistoryOrInventedDate() {
