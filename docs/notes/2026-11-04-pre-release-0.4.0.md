@@ -68,9 +68,9 @@ We saved the note of steps 5 to 8 with **Save a copy** › **Zirmeto document** 
 
 | Tool | Result |
 | --- | --- |
-| `zirmeto-extract.py --check` | Exit 0. `manifest ok kind=cassini-portable-meeting version=1 profile=ogg-opus` and `words ok 1609 items`. |
-| `zirmeto-opus-digest.py` | Exit 0. The audio SHA-256 `dea9669a…9ac5ef` is equal to `integrity.opusAudioSha256` in the manifest. 48 kHz, 1 channel, 950,400 ms. |
-| `zirmeto-read-pure.py` | Exit 0. It prints the words with their times. |
+| `cassini-extract.py --check` | Exit 0. `manifest ok kind=cassini-portable-meeting version=1 profile=ogg-opus` and `words ok 1609 items`. |
+| `cassini-opus-digest.py` | Exit 0. The audio SHA-256 `dea9669a…9ac5ef` is equal to `integrity.opusAudioSha256` in the manifest. 48 kHz, 1 channel, 950,400 ms. |
+| `cassini-read-pure.py` | Exit 0. It prints the words with their times. |
 | `node scripts/check-portable-document.mjs` (Node 26.11.1, `../gocassini` at d5aba38) | Exit 0. Title "gate-long-16min", 1609 words, language `und`, 950,400 ms. |
 
 The manifest gives Parakeet TDT (`moondream/parakeet-ultra INT8`), sherpa-onnx 1.13.7, language `und`, Sortformer diarization with one speaker, "Speaker 1".

@@ -22,9 +22,9 @@ import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.Dates
 import io.codemyriad.zirmeto.ui.format.DayLabel
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 @Composable
 internal fun RowMeta(row: NoteRowUi, day: DayLabel, status: RowStatus, onAction: (NoteRowAction) -> Unit) {

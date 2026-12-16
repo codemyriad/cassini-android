@@ -37,11 +37,11 @@ import io.codemyriad.zirmeto.ui.banner.BannerArgs
 import io.codemyriad.zirmeto.ui.banner.BannerKind
 import io.codemyriad.zirmeto.ui.banner.BannerSpec
 import io.codemyriad.zirmeto.ui.banner.BannerText
-import io.codemyriad.zirmeto.ui.theme.ZirmetoColors
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.LocalZirmetoColors
 import io.codemyriad.zirmeto.ui.theme.Tone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.tone
 
 /**

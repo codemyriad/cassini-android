@@ -11,14 +11,14 @@ import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.Origin
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.data.AppPaths
-import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.NoteIds
 import io.codemyriad.zirmeto.data.NoteLocks
 import io.codemyriad.zirmeto.data.Sha256
+import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.checkpoint.WordLogFile
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.db.JobEntity
 import io.codemyriad.zirmeto.data.db.NoteEntity
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.voices.VoiceRepository
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -175,7 +175,7 @@ class CatalogueRepository(
             title = recoveredTitle.of(createdAt),
             createdAt = createdAt,
             addedAt = now,
-            origin = if (vendor?.startsWith(APP_VENDOR) == true) Origin.RECORDED else Origin.IMPORTED_DOCUMENT,
+            origin = if (APP_VENDORS.any { vendor?.startsWith(it) == true }) Origin.RECORDED else Origin.IMPORTED_DOCUMENT,
             audioFile = NoteFiles.DOCUMENT,
             audioKind = AudioKind.DOCUMENT,
             updatedAt = now,
@@ -243,7 +243,7 @@ class CatalogueRepository(
 
     private companion object {
         const val TAG = "CatalogueRepository"
-        const val APP_VENDOR = "zirmeto-android"
+        val APP_VENDORS = listOf("zirmeto-android", "cassini-android")
         const val CAPTURE_PREFIX = "capture."
         const val CHECKPOINT = "checkpoint.json"
     }

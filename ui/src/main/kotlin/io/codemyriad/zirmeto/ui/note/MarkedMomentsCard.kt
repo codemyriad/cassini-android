@@ -35,9 +35,9 @@ import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.IconButton44
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.Durations
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 import kotlinx.collections.immutable.ImmutableList
 
 /**

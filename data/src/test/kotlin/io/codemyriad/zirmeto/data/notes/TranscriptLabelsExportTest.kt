@@ -3,9 +3,9 @@ package io.codemyriad.zirmeto.data.notes
 import android.net.Uri
 import io.codemyriad.zirmeto.core.export.MarkdownCopy
 import io.codemyriad.zirmeto.core.export.MarkdownOptions
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject

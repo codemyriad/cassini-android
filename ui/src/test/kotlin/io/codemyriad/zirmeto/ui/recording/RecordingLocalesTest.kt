@@ -31,8 +31,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.fixtures.BoardFixtures
 import io.codemyriad.zirmeto.ui.format.ProvideFixedFormat
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.DarkColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

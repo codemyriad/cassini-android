@@ -1,7 +1,7 @@
 package io.codemyriad.zirmeto.core.checkpoint
 
-import io.codemyriad.zirmeto.core.format.ZirmetoPayload
 import io.codemyriad.zirmeto.core.format.Transcript
+import io.codemyriad.zirmeto.core.format.ZirmetoPayload
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import org.junit.Test

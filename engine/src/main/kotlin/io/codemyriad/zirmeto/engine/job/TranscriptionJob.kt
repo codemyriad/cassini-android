@@ -11,7 +11,6 @@ import io.codemyriad.zirmeto.core.audio.PcmFile
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointOrigin
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointState
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.QuotePairing
@@ -20,6 +19,7 @@ import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.format.WordBodyBudget
 import io.codemyriad.zirmeto.core.format.WritingDownFacts
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.ModelCatalog

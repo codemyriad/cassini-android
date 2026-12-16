@@ -5,10 +5,10 @@ import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.core.search.EmbeddingRecipe
 import io.codemyriad.zirmeto.core.search.PromptTokenizer
 import io.codemyriad.zirmeto.core.search.SpeakerRef
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.db.NoteCache
 import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.db.ScratchCatalogue
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.db.cache
 import io.codemyriad.zirmeto.data.db.note
 import io.codemyriad.zirmeto.data.db.writeGarbage

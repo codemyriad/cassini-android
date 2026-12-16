@@ -76,12 +76,12 @@ import io.codemyriad.zirmeto.ui.components.Waveform
 import io.codemyriad.zirmeto.ui.components.rememberSyncedText
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
 import io.codemyriad.zirmeto.ui.format.Durations
-import io.codemyriad.zirmeto.ui.theme.ZirmetoColors
-import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.DarkColors
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.LightColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The Recording screen (board 01, features.md section 2; ui.md section 8). It is dark in both app themes: every

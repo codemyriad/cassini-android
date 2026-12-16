@@ -33,7 +33,12 @@ class RecordingIdentityTest {
             assertEquals("mtg_$digest", manifest.getJSONObject("meeting").getString("id"))
             assertEquals("2026-11-23T14:36:00+01:00", doc.meetingTime?.value)
             assertEquals("Sam", doc.speakerLabel("spk-1"))
-            assertEquals(legacy.manifest!!.getJSONObject("provenance").toString(), manifest.getJSONObject("provenance").toString())
+            val extension = manifest.getJSONObject("x").getJSONObject("codemyriad.io")
+            val speakers = extension.getJSONObject("meeting").getJSONArray("speakers")
+            assertEquals("user", speakers.getJSONObject(0).getString("provenance"))
+            val words = requireNotNull(doc.selected(null)?.transcript).words
+            assertEquals(1000L, words.first().startMs)
+            assertEquals(8000L, words.last().endMs)
             val body = requireNotNull(doc.selected(null)?.body)
             assertTrue(body.contains("Bonjour, ça va ?"))
             assertTrue(body.contains(if (doc === edited) "Buongiorno, José!" else "Ciao, José!"))

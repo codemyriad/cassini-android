@@ -12,8 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.codemyriad.zirmeto.ui.R
-import io.codemyriad.zirmeto.ui.components.ZirmetoDialog
 import io.codemyriad.zirmeto.ui.components.TextButton
+import io.codemyriad.zirmeto.ui.components.ZirmetoDialog
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 enum class SummaryStatus { PREPARING, RUNNING, LIMITED, DISK, MISSING, INTERRUPTED, FAILED }

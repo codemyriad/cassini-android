@@ -27,7 +27,7 @@ These screenshots are the phone goldens of the `:ui` screenshot tests ([`docs/de
 ## Build
 
 ```sh
-git clone --recurse-submodules https://github.com/codemyriad/cassini-android
+git clone --recurse-submodules https://github.com/codemyriad/cassini-android zirmeto-android
 cd zirmeto-android
 ./scripts/setup.sh
 ./gradlew :app:assembleDebug

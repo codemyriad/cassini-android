@@ -23,9 +23,9 @@ import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.TurnUi
 import io.codemyriad.zirmeto.ui.components.WordRef
 import io.codemyriad.zirmeto.ui.format.Counts
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 /**
  * Where a turn stands in a run of consecutive background turns (zirmeto-ux D112 / L-86): the run's [key] (its first

@@ -30,8 +30,8 @@ import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.HelperText
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.licenses.SOURCE_CODE_URL
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.coroutines.delay
 
 @Composable

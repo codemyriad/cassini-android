@@ -34,8 +34,8 @@ import io.codemyriad.zirmeto.ui.components.SectionHeader
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.Durations
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /** D103: a short map, the choices, then source and licence details. */
 @Composable

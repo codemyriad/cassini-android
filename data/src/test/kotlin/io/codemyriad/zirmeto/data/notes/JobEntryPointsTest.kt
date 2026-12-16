@@ -1,7 +1,7 @@
 package io.codemyriad.zirmeto.data.notes
 
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.core.speakers.Voiceprints

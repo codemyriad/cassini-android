@@ -20,8 +20,8 @@ import io.codemyriad.zirmeto.ui.note.NoteEvent
 import io.codemyriad.zirmeto.ui.note.NoteMode
 import io.codemyriad.zirmeto.ui.note.NoteScreen
 import io.codemyriad.zirmeto.ui.note.NoteUiState
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule

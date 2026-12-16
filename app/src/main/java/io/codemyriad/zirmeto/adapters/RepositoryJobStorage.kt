@@ -2,8 +2,8 @@ package io.codemyriad.zirmeto.adapters
 
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointState
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.MarkedMoment
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.NoteLocks
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointRepository

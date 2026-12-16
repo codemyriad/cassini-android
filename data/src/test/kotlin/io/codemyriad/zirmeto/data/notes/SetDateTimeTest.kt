@@ -1,9 +1,9 @@
 package io.codemyriad.zirmeto.data.notes
 
 import android.net.Uri
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.MeetingTime
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.Origin

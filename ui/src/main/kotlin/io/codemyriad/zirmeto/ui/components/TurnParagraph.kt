@@ -50,9 +50,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
+import io.codemyriad.zirmeto.ui.theme.SANS_NORMAL_LINE_HEIGHT
 import io.codemyriad.zirmeto.ui.theme.ZirmetoColors
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.SANS_NORMAL_LINE_HEIGHT
 import io.codemyriad.zirmeto.ui.theme.speaker
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf

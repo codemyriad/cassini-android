@@ -8,8 +8,8 @@ import android.app.NotificationManager
 import android.app.Service
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.AppGraph
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.GraphFactory
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.core.audio.Limits
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.data.AppPaths
@@ -173,7 +173,7 @@ class RecordingServiceTest {
 
     private fun ongoing(): Notification? = shadowOf(app.getSystemService(NotificationManager::class.java))
         .allNotifications
-        .firstOrNull { it.channelId == "recording" }
+        .firstOrNull { it.channelId == "zirmeto.recording" }
 
     private fun Notification.title(): String? = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 

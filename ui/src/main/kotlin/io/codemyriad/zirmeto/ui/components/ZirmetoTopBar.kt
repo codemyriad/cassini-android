@@ -21,8 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The top bar styles: [Screen] (Settings, Saved voices, Trash: `screenTitle`), [Note] (the Note screen with its

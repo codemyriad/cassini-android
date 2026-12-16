@@ -3,9 +3,9 @@ package io.codemyriad.zirmeto.data.notes
 import android.net.Uri
 import io.codemyriad.zirmeto.core.export.ExportTranscript
 import io.codemyriad.zirmeto.core.export.TextExport
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState

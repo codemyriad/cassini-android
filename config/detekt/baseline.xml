@@ -26,8 +26,6 @@
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("id")</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("id", it)</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("invalid-cassini-metadata")</ID>
-    <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("invalid-cassini-metadata", comments = comments, warnings = duplicates)</ID>
-    <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("invalid-cassini-metadata", comments = comments, warnings = listOf(error.message.orEmpty()))</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("label", label.trim())</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("label", speakerLabels[it] ?: it)</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$("language", transcript.language)</ID>
@@ -61,14 +59,12 @@
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(o.get(key) is String &amp;&amp; o.getString(key).isNotEmpty())</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(ref, "gzipBytes")</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(ref, "rawBytes")</ID>
-    <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(ref.keys().asSequence().toSet() == refKeys &amp;&amp; descriptor.getString("format") == "cassini.words.v1")</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(s, "id")</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(s, "label")</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(s.getString("id"))</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(sealed.state == "ok" &amp;&amp; same(sealed.manifest, manifest))</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(speakerIds.add(s.getString("id")))</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(tagPacket)</ID>
-    <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(tags["CASSINI_PAYLOAD_SCHEMA"] == "https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json")</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(vendor)</ID>
     <ID>ArgumentListWrapping:ZirmetoDocument.kt$ZirmetoDocument.Companion$(vendor.size)</ID>
     <ID>ArgumentListWrapping:ZirmetoDocumentTest.kt$ZirmetoDocumentTest$("CASSINI_AUDIO_FUTURE=keep")</ID>
@@ -705,7 +701,6 @@
     <ID>ComplexCondition:BatteryProjection.kt$BatteryProjection$elapsed &gt;= 120000 &amp;&amp; drop &gt;= .5 &amp;&amp; remainingMs != null &amp;&amp; remainingMs &gt; 0</ID>
     <ID>ComplexCondition:BatteryProjection.kt$BatteryProjection$first == null || now.elapsedMs &lt; first.elapsedMs || now.percent &gt; first.percent || (now.chargeUah != null &amp;&amp; first.chargeUah != null &amp;&amp; now.chargeUah &gt; first.chargeUah)</ID>
     <ID>ComplexCondition:BatteryProjection.kt$BatteryProjection$start.chargeUah != null &amp;&amp; now.chargeUah != null &amp;&amp; start.chargeUah &gt; 0 &amp;&amp; start.percent &gt; 0</ID>
-    <ID>ComplexCondition:ZirmetoDocument.kt$ZirmetoDocument.Companion$tags.put(name, comment.substring(equals + 1)) != null &amp;&amp; (name == "CASSINI_FORMAT" || name.startsWith(MANIFEST_PREFIX) || name.startsWith("CASSINI_TX_"))</ID>
     <ID>ComplexCondition:ZirmetoDocument.kt$ZirmetoDocument.Companion$verify &amp;&amp; integrity.keys().asSequence().toSet() == integrityKeys &amp;&amp; integrity.optString("matchPolicy") == "exact-opus-audio-v1" &amp;&amp; warnings.isEmpty()</ID>
     <ID>ComplexCondition:OggOpus.kt$OggOpus.Reader$pageSerial != serial || pageSeq != seq++ || eos || page[4] != 0.toByte()</ID>
     <ID>ComplexCondition:ParakeetDecoder.kt$ParakeetDecoder$headPad == 0 &amp;&amp; tailPad == 0 &amp;&amp; start == 0 &amp;&amp; length == audio.samples.size</ID>
@@ -1007,20 +1002,13 @@
     <ID>MaxLineLength:AudioDecoder.kt$AudioDecoder$requireUser(info.presentationTimeUs &lt;= Limits.MAX_TRANSCRIBE_MS * 1000 + (if (opusSamples != null) 120_000 else 0), Failure.LONG)</ID>
     <ID>MaxLineLength:AudioDecoder.kt$AudioDecoder$val playableFrames = opusSamples?.let { minOf(frames.toLong(), (it * sampleRate / 48000 - firstFrame).coerceAtLeast(0)).toInt() } ?: frames</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument$Variant</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$"CASSINI_DECODE_HINT=Concatenate CASSINI_PAYLOAD_000..N for the manifest; for a transcript body concatenate CASSINI_TX_&lt;ID&gt;_PAYLOAD_000..N. Each chunk set: base64url decode, gzip decompress, parse UTF-8 JSON."</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$"CASSINI_MEETING_ID=${manifest.getJSONObject("meeting").getString("id")}"</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$"CASSINI_TRANSCRIPT_IDS=${(0 until descriptors.length()).map { descriptors.getJSONObject(it).getString("id") }.sorted().joinToString(",")}"</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$.</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$a is JSONObject &amp;&amp; b is JSONObject -&gt; a.keys().asSequence().toSet() == b.keys().asSequence().toSet() &amp;&amp; a.keys().asSequence().all { same(a.get(it), b.get(it)) }</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$for (i in 0 until speakers.length()) { val s = speakers.getJSONObject(i); nonempty(s, "id"); nonempty(s, "label"); require(speakerIds.add(s.getString("id"))) }</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$if</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$if (existing == null &amp;&amp; comments.none { it.substringBefore('=').equals("TITLE", true) }) comments += "TITLE=${manifest.getJSONObject("meeting").getString("title")}"</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$if (tags["CASSINI_AUDIO_$suffix"] != integrity.opt(field)?.toString()) warnings += "tag-manifest-disagreement: CASSINI_AUDIO_$suffix"</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$if (tags["CASSINI_TRANSCRIPT_IDS"] != variants.map { it.id }.sorted().joinToString(",")) warnings += "tag-manifest-disagreement: CASSINI_TRANSCRIPT_IDS"</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$labels.forEach { (id, label) -&gt; require(label.isNotBlank()) { "Blank label" }; (byId[id] ?: throw IllegalArgumentException("Unknown speaker $id")).put("label", label.trim()) }</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$name in setOf("CASSINI_TRANSCRIPT_IDS", "CASSINI_TRANSCRIPT_DEFAULT", "CASSINI_DECODE_HINT", "CASSINI_SPEAKER_COUNT", "CASSINI_MEETING_ID", "CASSINI_CREATED_AT")</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$private fun isManifestTag(name: String)</ID>
-    <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$require(tags["CASSINI_PAYLOAD_SCHEMA"] == "https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json")</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$transcript.words.map { it.speaker }.distinct().filterNot { it in known }.forEach { speakers.put(JSONObject().put("id", it).put("label", speakerLabels[it] ?: it)) }</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$val</ID>
     <ID>MaxLineLength:ZirmetoDocument.kt$ZirmetoDocument.Companion$val (comments, digest) = seal(OggOpus.scan(ByteArrayInputStream(audioBytes)), transcript, title, processing, existing, speakerLabels)</ID>

@@ -10,10 +10,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
-import io.codemyriad.zirmeto.nav.ZirmetoApp
 import io.codemyriad.zirmeto.nav.DeepLink
 import io.codemyriad.zirmeto.nav.DeepLinks
 import io.codemyriad.zirmeto.nav.ImportGrantService
+import io.codemyriad.zirmeto.nav.ZirmetoApp
 import io.codemyriad.zirmeto.processing.ProcessingNotifications
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.coroutines.channels.Channel

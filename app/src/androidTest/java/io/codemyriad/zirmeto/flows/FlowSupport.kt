@@ -34,10 +34,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.BuildConfig
 import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.background.Background
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.data.db.LibraryRow
 import io.codemyriad.zirmeto.data.notes.ImportOutcome

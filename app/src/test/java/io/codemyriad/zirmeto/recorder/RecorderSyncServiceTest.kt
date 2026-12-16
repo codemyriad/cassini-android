@@ -6,8 +6,8 @@ import android.app.Notification
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.AppGraph
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.GraphFactory
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.core.recorder.FakeRecorder
 import io.codemyriad.zirmeto.core.recorder.XrecAuth
 import io.codemyriad.zirmeto.data.AppPaths

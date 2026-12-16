@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.format.LocalFormat
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.sans
 
 /**

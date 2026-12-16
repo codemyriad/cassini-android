@@ -1,9 +1,9 @@
 package io.codemyriad.zirmeto.engine.job
 
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import org.json.JSONObject

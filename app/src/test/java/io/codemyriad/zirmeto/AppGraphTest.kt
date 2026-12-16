@@ -3,10 +3,10 @@ package io.codemyriad.zirmeto
 import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.models.ModelPart

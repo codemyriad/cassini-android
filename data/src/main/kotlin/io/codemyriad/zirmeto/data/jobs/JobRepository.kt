@@ -9,15 +9,15 @@ import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.data.AppPaths
-import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.NoteIds
 import io.codemyriad.zirmeto.data.NoteLocks
+import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointLoad
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointRepository
 import io.codemyriad.zirmeto.data.checkpoint.WorkFiles
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.db.JobEntity
 import io.codemyriad.zirmeto.data.db.QueueRow
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.notes.AdoptOutcome
 import io.codemyriad.zirmeto.data.notes.JobQueueWriter
 import io.codemyriad.zirmeto.data.notes.SealedAdopter

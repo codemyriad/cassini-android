@@ -10,10 +10,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.audioDecoder
 import io.codemyriad.zirmeto.background.Background
 import io.codemyriad.zirmeto.core.audio.PcmAudio
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.engine.capture.CaptureFactory
 import io.codemyriad.zirmeto.engine.opus.StreamingOpusEncoder
 import io.codemyriad.zirmeto.notices.OpusLibrary

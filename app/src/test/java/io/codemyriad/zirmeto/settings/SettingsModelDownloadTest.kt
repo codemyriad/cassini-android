@@ -17,9 +17,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.AppGraph
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.GraphFactory
 import io.codemyriad.zirmeto.MainActivity
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelDescriptor
 import io.codemyriad.zirmeto.core.models.ModelPart

@@ -13,8 +13,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.R
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.library.notificationSettings
 import io.codemyriad.zirmeto.nav.RecorderKey
 import io.codemyriad.zirmeto.nav.ScreenNavigator

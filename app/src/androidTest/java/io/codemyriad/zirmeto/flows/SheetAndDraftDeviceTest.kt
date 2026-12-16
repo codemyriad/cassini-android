@@ -46,8 +46,8 @@ import io.codemyriad.zirmeto.ui.note.NoteUiState
 import io.codemyriad.zirmeto.ui.note.SaveState
 import io.codemyriad.zirmeto.ui.note.TrustUi
 import io.codemyriad.zirmeto.ui.note.VoiceOptionUi
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

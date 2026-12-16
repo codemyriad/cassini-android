@@ -46,11 +46,11 @@ import io.codemyriad.zirmeto.ui.components.WordUi
 import io.codemyriad.zirmeto.ui.fixtures.BoardFixtures
 import io.codemyriad.zirmeto.ui.fixtures.VariantFixtures
 import io.codemyriad.zirmeto.ui.format.ProvideFixedFormat
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTypography
 import io.codemyriad.zirmeto.ui.theme.DarkColors
 import io.codemyriad.zirmeto.ui.theme.LightColors
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTypography
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals

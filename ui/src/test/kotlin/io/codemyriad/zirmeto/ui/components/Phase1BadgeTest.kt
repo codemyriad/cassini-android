@@ -18,10 +18,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTypography
 import io.codemyriad.zirmeto.ui.theme.DarkColors
 import io.codemyriad.zirmeto.ui.theme.LightColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTypography
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

@@ -22,10 +22,10 @@ import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.TestHooks
 import io.codemyriad.zirmeto.background.Background
 import io.codemyriad.zirmeto.core.asr.TranscriptionMode
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.OggOpusPrefixScanner
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.core.models.WhistleCapability

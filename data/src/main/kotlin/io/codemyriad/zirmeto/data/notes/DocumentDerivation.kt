@@ -1,9 +1,9 @@
 package io.codemyriad.zirmeto.data.notes
 
 import io.codemyriad.zirmeto.core.export.ReadingText
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.backgroundSpeakers
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind

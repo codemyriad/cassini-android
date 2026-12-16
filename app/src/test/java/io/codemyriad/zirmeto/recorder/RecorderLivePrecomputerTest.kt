@@ -12,9 +12,9 @@ import io.codemyriad.zirmeto.core.checkpoint.DiarizerState
 import io.codemyriad.zirmeto.core.checkpoint.EncoderState
 import io.codemyriad.zirmeto.core.checkpoint.PrefixDecision
 import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan

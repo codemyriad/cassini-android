@@ -16,10 +16,9 @@ import io.codemyriad.zirmeto.core.library.SearchQuery
 import io.codemyriad.zirmeto.core.library.TrashPolicy
 import io.codemyriad.zirmeto.core.speakers.DefaultLabels
 import io.codemyriad.zirmeto.data.AppPaths
-import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.NoteLocks
 import io.codemyriad.zirmeto.data.Threads
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
+import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.Counts
 import io.codemyriad.zirmeto.data.db.LibraryRow
 import io.codemyriad.zirmeto.data.db.NoteDetails
@@ -29,6 +28,7 @@ import io.codemyriad.zirmeto.data.db.SearchRow
 import io.codemyriad.zirmeto.data.db.TrashRow
 import io.codemyriad.zirmeto.data.db.VariantEntity
 import io.codemyriad.zirmeto.data.db.WordEntity
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll

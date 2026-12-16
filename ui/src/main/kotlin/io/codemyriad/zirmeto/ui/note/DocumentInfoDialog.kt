@@ -19,10 +19,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
-import io.codemyriad.zirmeto.ui.components.ZirmetoDialog
-import io.codemyriad.zirmeto.ui.components.ZirmetoDialogContent
 import io.codemyriad.zirmeto.ui.components.LargeChip
 import io.codemyriad.zirmeto.ui.components.TextButton
+import io.codemyriad.zirmeto.ui.components.ZirmetoDialog
+import io.codemyriad.zirmeto.ui.components.ZirmetoDialogContent
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.Dates
 import io.codemyriad.zirmeto.ui.format.Durations

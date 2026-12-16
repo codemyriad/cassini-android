@@ -10,8 +10,8 @@ import android.content.pm.ServiceInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.AppGraph
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.GraphFactory
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.ModelCatalog

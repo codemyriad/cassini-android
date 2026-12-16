@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import io.codemyriad.zirmeto.ZirmetoTestRunner
 import io.codemyriad.zirmeto.MainActivity
+import io.codemyriad.zirmeto.ZirmetoTestRunner
 import io.codemyriad.zirmeto.flows.Flows.awaitUi
 import io.codemyriad.zirmeto.test.Manual
 import org.junit.Assume.assumeTrue

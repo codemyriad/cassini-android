@@ -28,7 +28,7 @@ class BrandTokenSyncTest {
         assertEquals(40, commit.length)
         assertEquals(commit, pin.optString("commit", commit))
         val sheet = JSONObject(bytes.toString(Charsets.UTF_8))
-        assertEquals("zirmeto-ux/brand-tokens@1", sheet.getString("schema"))
+        assertEquals("cassini-ux/brand-tokens@1", sheet.getString("schema"))
         val accepted = checkedActiveRoles(sheet)
         assertEquals(53, sheet.getJSONObject("tokens").length())
         assertEquals(54, accepted.size) // Includes derived card-rest.

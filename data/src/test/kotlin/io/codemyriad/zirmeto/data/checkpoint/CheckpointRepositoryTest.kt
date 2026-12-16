@@ -4,10 +4,10 @@ import android.util.AtomicFile
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointOrigin
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointState
 import io.codemyriad.zirmeto.core.checkpoint.CommittedPrefix
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.OggOpusPrefixScanner
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.PauseReason

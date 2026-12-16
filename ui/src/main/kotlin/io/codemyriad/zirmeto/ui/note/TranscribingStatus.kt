@@ -40,9 +40,9 @@ import io.codemyriad.zirmeto.ui.components.LinearTrack
 import io.codemyriad.zirmeto.ui.components.ProcessingCardUi
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.LocalFormat
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 /** The compact status stays above the draft; details and Stop are separate native touch targets. */
 @Composable

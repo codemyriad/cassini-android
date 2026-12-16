@@ -15,8 +15,8 @@ import io.codemyriad.zirmeto.ui.components.HelperText
 import io.codemyriad.zirmeto.ui.components.SectionHeader
 import io.codemyriad.zirmeto.ui.components.SettingsRow
 import io.codemyriad.zirmeto.ui.components.SettingsTrailing
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Tone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /** Inclusion policy, not a claim that Android has completed a backup. Settings and model files never move. */
 @Composable

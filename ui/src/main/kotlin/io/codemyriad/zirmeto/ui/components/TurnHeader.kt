@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.format.Durations
 import io.codemyriad.zirmeto.ui.format.Spoken
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.colors
 
 /** The height of a turn header row: the 48 dp touch target. */

@@ -7,13 +7,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
-import io.codemyriad.zirmeto.ZirmetoTestRunner
 import io.codemyriad.zirmeto.MainActivity
+import io.codemyriad.zirmeto.ZirmetoTestRunner
 import io.codemyriad.zirmeto.background.Background
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.flows.Flows.import
 import io.codemyriad.zirmeto.flows.Flows.rows
 import io.codemyriad.zirmeto.flows.Flows.waitGone

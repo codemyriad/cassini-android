@@ -14,8 +14,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.format.Counts
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Tone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The Note screen's queued card (no board): the plain banner with "Queued" and "2 ahead of this note." ([ahead] > 0)

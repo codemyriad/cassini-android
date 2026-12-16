@@ -8,9 +8,9 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import io.codemyriad.zirmeto.ui.theme.SpeakerTone
 import io.codemyriad.zirmeto.ui.theme.ZirmetoColors
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.SpeakerTone
 import io.codemyriad.zirmeto.ui.theme.speaker
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

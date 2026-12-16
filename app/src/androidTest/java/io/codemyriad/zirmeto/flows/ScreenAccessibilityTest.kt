@@ -44,8 +44,8 @@ import io.codemyriad.zirmeto.ui.settings.ModelRowUi
 import io.codemyriad.zirmeto.ui.settings.ModelStatusUi
 import io.codemyriad.zirmeto.ui.settings.SettingsScreen
 import io.codemyriad.zirmeto.ui.settings.SettingsUiState
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

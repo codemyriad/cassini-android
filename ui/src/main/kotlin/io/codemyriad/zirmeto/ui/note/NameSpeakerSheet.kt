@@ -54,8 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.Avatar
-import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
-import io.codemyriad.zirmeto.ui.components.ZirmetoTextField
 import io.codemyriad.zirmeto.ui.components.DISABLED_ALPHA
 import io.codemyriad.zirmeto.ui.components.LikelyTag
 import io.codemyriad.zirmeto.ui.components.NAME_MAX_LENGTH
@@ -63,16 +61,18 @@ import io.codemyriad.zirmeto.ui.components.PrimaryButton
 import io.codemyriad.zirmeto.ui.components.SecondaryButton
 import io.codemyriad.zirmeto.ui.components.SecondaryButtonSize
 import io.codemyriad.zirmeto.ui.components.TextButton
+import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
+import io.codemyriad.zirmeto.ui.components.ZirmetoTextField
 import io.codemyriad.zirmeto.ui.components.display
 import io.codemyriad.zirmeto.ui.components.firstGrapheme
 import io.codemyriad.zirmeto.ui.components.overhang
 import io.codemyriad.zirmeto.ui.components.touchTarget
 import io.codemyriad.zirmeto.ui.format.Durations
 import io.codemyriad.zirmeto.ui.format.LocalFormat
-import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The Name a speaker sheet (board 04; features.md section 4) in its [ZirmetoSheet] window. Every control sends a

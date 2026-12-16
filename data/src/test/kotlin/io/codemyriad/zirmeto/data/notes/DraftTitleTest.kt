@@ -1,7 +1,7 @@
 package io.codemyriad.zirmeto.data.notes
 
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.Transcript
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.data.db.offMain
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject

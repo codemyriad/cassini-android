@@ -1,8 +1,8 @@
 package io.codemyriad.zirmeto.data.notes
 
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.MeetingTime
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.Origin
 import io.codemyriad.zirmeto.data.db.LibraryRow

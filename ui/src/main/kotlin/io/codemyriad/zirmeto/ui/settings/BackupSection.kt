@@ -22,9 +22,9 @@ import io.codemyriad.zirmeto.ui.components.HelperText
 import io.codemyriad.zirmeto.ui.components.SectionHeader
 import io.codemyriad.zirmeto.ui.components.SettingsRow
 import io.codemyriad.zirmeto.ui.components.SettingsTrailing
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 /** D106 L-58/L-59 Backup settings: switches say what is backed up, no top banner. */
 @Composable

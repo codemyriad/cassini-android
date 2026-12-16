@@ -15,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.BoardTest
 import io.codemyriad.zirmeto.ui.format.StageUi
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import org.junit.Test
 import org.robolectric.annotation.Config
 

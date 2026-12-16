@@ -57,10 +57,10 @@ import io.codemyriad.zirmeto.ui.components.VersionChip
 import io.codemyriad.zirmeto.ui.components.WordRef
 import io.codemyriad.zirmeto.ui.components.display
 import io.codemyriad.zirmeto.ui.format.Counts
-import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.Tone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay

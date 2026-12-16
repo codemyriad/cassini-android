@@ -31,10 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
-import io.codemyriad.zirmeto.ui.components.ZirmetoTopBar
 import io.codemyriad.zirmeto.ui.components.GroupCard
 import io.codemyriad.zirmeto.ui.components.SettingsRow
 import io.codemyriad.zirmeto.ui.components.SettingsTrailing
+import io.codemyriad.zirmeto.ui.components.ZirmetoTopBar
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 

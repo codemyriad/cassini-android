@@ -27,14 +27,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.codemyriad.zirmeto.ui.R
-import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
 import io.codemyriad.zirmeto.ui.components.PrimaryButton
 import io.codemyriad.zirmeto.ui.components.PrimaryButtonSize
 import io.codemyriad.zirmeto.ui.components.SecondaryButton
 import io.codemyriad.zirmeto.ui.components.SecondaryButtonSize
+import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 /**
  * The one voices question (D103, L-60; board P2Voices-Phones) in its [ZirmetoSheet] window over the open meeting. It

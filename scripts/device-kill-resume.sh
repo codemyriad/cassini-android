@@ -199,7 +199,7 @@ if [ "$done_state" != OK ]; then printf 'The sealed document is %s, not OK.\n' "
 document="$work/$note.opus"
 adb exec-out "run-as $package cat files/$name/notes/$note/document.opus" > "$document"
 log "Pulled document.opus ($(stat -c %s "$document") bytes)"
-python3 third_party/zirmeto-format/tools/zirmeto-extract.py --check "$document"
+python3 third_party/zirmeto-format/tools/cassini-extract.py --check "$document"
 if [ -d ../gocassini ]; then
     node scripts/check-portable-document.mjs "$document"
 else

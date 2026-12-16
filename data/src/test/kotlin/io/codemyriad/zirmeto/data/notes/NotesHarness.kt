@@ -1,18 +1,18 @@
 package io.codemyriad.zirmeto.data.notes
 
 import androidx.test.core.app.ApplicationProvider
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.Origin
-import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.NoteLocks
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
+import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.db.ScratchCatalogue
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

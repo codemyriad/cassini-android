@@ -40,9 +40,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.rememberSyncedText
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 /**
  * Search stays in its native collapsed surface; results use the existing Library list, never an overlay. At rest the

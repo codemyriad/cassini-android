@@ -32,10 +32,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.format.LocalFormat
-import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.Tone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.colors
 
 /**

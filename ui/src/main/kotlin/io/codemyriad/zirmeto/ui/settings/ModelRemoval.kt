@@ -13,15 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
-import io.codemyriad.zirmeto.ui.components.ZirmetoMenu
-import io.codemyriad.zirmeto.ui.components.ZirmetoMenuItem
 import io.codemyriad.zirmeto.ui.components.ConfirmDialog
 import io.codemyriad.zirmeto.ui.components.ConfirmSpec
 import io.codemyriad.zirmeto.ui.components.IconButton44
+import io.codemyriad.zirmeto.ui.components.ZirmetoMenu
+import io.codemyriad.zirmeto.ui.components.ZirmetoMenuItem
 import io.codemyriad.zirmeto.ui.format.ModelPartUi
 import io.codemyriad.zirmeto.ui.format.Sizes
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /** The model's name as its row shows it: "Parakeet Ultra" for speech, the part's row name for the speaker models. */
 @Composable

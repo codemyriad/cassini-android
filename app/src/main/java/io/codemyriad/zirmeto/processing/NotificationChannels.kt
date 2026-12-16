@@ -13,10 +13,10 @@ import io.codemyriad.zirmeto.inAppLanguage
  * come from [inAppLanguage], so they follow the app language on every API level.
  */
 object NotificationChannels {
-    const val RECORDING = "recording"
-    const val PROCESSING = "processing"
-    const val RESULTS = "results"
-    const val RECORDER = "recorder"
+    const val RECORDING = "zirmeto.recording"
+    const val PROCESSING = "zirmeto.processing"
+    const val RESULTS = "zirmeto.results"
+    const val RECORDER = "zirmeto.recorder"
 
     fun create(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return

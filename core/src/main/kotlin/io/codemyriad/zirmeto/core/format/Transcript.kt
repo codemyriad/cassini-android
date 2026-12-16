@@ -42,7 +42,7 @@ data class Transcript(val words: List<Word>, val language: String = "") {
         fun knownLanguage(tag: String?): String? =
             tag?.takeUnless { it.isEmpty() || it.equals(UNDETERMINED, ignoreCase = true) }
 
-        fun fromJson(json: String): Transcript {
+        fun fromJson(json: String, allowPhrases: Boolean = false): Transcript {
             val body = ZirmetoPayload.json(json)
             requireUser(body.getString("format") == "cassini.words.v1", Failure.TIMINGS)
             require(body.get("format") is String)
@@ -52,7 +52,10 @@ data class Transcript(val words: List<Word>, val language: String = "") {
                 val item = items.getJSONObject(i)
                 require(item.get("speaker") is String && item.get("text") is String)
                 val word = Word(item.getString("speaker"), ZirmetoDocument.number(item, "startMs"), ZirmetoDocument.number(item, "endMs"), item.getString("text"))
-                requireUser(word.startMs >= 0 && word.endMs >= word.startMs && word.text.isNotBlank() && word.speaker.isNotEmpty() && word.text.none { it.isWhitespace() }, Failure.TIMINGS)
+                // D124 recordings can time a whole phrase as one item. Keep its exact text and extent.
+                requireUser(word.endMs >= word.startMs && word.speaker.isNotEmpty(), Failure.TIMINGS)
+                requireUser(word.text.isNotBlank(), Failure.TIMINGS)
+                requireUser(allowPhrases || word.text.none { it.isWhitespace() }, Failure.TIMINGS)
                 word
             }
             return Transcript(words, body.optString("language", ""))

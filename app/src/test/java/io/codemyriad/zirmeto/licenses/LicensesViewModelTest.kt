@@ -117,7 +117,7 @@ class LicensesViewModelTest {
         val models = texts.text(LicenseEntry.MODELS)
         assertTrue(models.startsWith("Downloaded models and local test fixtures\n"))
         assertTrue("nemotron-3-diarization/OpenMDW-1.1.txt" in models)
-        assertTrue("the model host's notices", "dist.gocassini.com/NOTICE.txt\n\nZirmeto model distribution" in models)
+        assertTrue("the model host's notices", "model-distribution/NOTICE.txt\n\nCassini model distribution" in models)
         val sources = texts.text(LicenseEntry.MODEL_SOURCES)
         assertTrue(sources.startsWith("Network\n"))
         for (host in ModelCatalog.DOWNLOAD_HOSTS) assertTrue(host, host in sources)

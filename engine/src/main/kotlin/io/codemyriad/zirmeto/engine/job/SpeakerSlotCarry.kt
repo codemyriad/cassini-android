@@ -1,10 +1,10 @@
 package io.codemyriad.zirmeto.engine.job
 
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.MAX_SAFE_INTEGER
 import io.codemyriad.zirmeto.core.format.SpeakerMerges
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.speakersByFirstSpeech
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint

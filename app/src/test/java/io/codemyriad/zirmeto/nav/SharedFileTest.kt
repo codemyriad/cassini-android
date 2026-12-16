@@ -16,10 +16,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.AppGraph
 import io.codemyriad.zirmeto.BuildConfig
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.GraphFactory
 import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.TestFilesProvider
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.models.ModelFetcher

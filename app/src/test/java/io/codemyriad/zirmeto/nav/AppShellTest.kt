@@ -35,12 +35,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import io.codemyriad.zirmeto.AppGraph
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.GraphFactory
 import io.codemyriad.zirmeto.MainActivity
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.models.ModelFetcher
 import io.codemyriad.zirmeto.data.notes.ImportOutcome

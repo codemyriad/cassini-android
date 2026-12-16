@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.IconButton44
 import io.codemyriad.zirmeto.ui.components.rememberSyncedText
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /** The query always keeps usable width; wider counters and large text get a separate action row. */
 @Composable

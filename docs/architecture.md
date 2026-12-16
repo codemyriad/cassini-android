@@ -1012,7 +1012,7 @@ CI has three workflows in `.github/workflows/`. `docs/development.md` ("Continuo
 5. Process-death and persistence checks with host scripts. The paragraphs after this list describe them.
 6. Acceptance (P12): `scripts/acceptance-walk.sh`, an instrumented walk through each board on emulator-5554 with device screenshots. A reviewer compared the screenshots with the design (`docs/ui-fidelity.md`).
 7. Device safety: never run the Gradle `connected*` or managed-device tasks. They uninstall the app and erase about 770 MB of models on emulator-5554. Install with `adb install -r`. Run the instrumentation with `adb shell am instrument` or `scripts/device-smoke.sh`. Never use `adb uninstall io.codemyriad.zirmeto` or `pm clear`. Before a test that `ZirmetoTestRunner` or a debug root does not isolate, make a backup of the `files/` metadata (not the models) with `run-as` and `tar`.
-8. Pre-release gate (by hand, `docs/development.md`): an end-to-end run on a Pixel 8 (API 37). Music that plays during a recording does not pause the recording. An incoming call pauses the capture. An API 35/36 AVD for `mediaProcessing` and `onTimeout`. `node scripts/check-portable-document.mjs` and `zirmeto-extract.py --check` accept a document that the new engine sealed.
+8. Pre-release gate (by hand, `docs/development.md`): an end-to-end run on a Pixel 8 (API 37). Music that plays during a recording does not pause the recording. An incoming call pauses the capture. An API 35/36 AVD for `mediaProcessing` and `onTimeout`. `node scripts/check-portable-document.mjs` and `cassini-extract.py --check` accept a document that the new engine sealed.
 
 `TranscriptionJobTest` covers these items:
 

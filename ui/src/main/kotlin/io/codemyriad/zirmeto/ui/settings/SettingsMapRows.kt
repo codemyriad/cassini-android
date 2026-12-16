@@ -28,9 +28,9 @@ import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.GroupCard
 import io.codemyriad.zirmeto.ui.components.IconButton44
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 @Composable
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

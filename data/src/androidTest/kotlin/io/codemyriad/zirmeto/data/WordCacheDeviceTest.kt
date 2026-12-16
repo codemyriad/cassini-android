@@ -8,11 +8,11 @@ import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.Origin
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabaseOpener
 import io.codemyriad.zirmeto.data.db.NoteCache
 import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.db.VariantEntity
 import io.codemyriad.zirmeto.data.db.WordEntity
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabaseOpener
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

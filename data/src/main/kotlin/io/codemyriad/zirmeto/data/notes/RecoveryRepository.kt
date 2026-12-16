@@ -2,8 +2,8 @@ package io.codemyriad.zirmeto.data.notes
 
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.data.AppPaths
-import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.NoteLocks
+import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import java.io.File
 

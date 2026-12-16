@@ -55,8 +55,8 @@ import io.codemyriad.zirmeto.ui.components.TurnUi
 import io.codemyriad.zirmeto.ui.components.display
 import io.codemyriad.zirmeto.ui.format.Durations
 import io.codemyriad.zirmeto.ui.format.Spoken
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The live transcript destination (D-1275): [RecorderLiveScreen] over [RecorderLiveViewModel]. When the recording is

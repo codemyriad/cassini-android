@@ -41,8 +41,8 @@ import io.codemyriad.zirmeto.ui.components.TextButton
 import io.codemyriad.zirmeto.ui.components.TextButtonSize
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
 import io.codemyriad.zirmeto.ui.format.Sizes
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The Model download screen (board 05, features.md section 5; ui.md section 8; D106 L-61). A Column on bg with the

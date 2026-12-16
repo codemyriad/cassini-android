@@ -28,9 +28,9 @@ import io.codemyriad.zirmeto.ui.components.TurnMode
 import io.codemyriad.zirmeto.ui.components.TurnParagraph
 import io.codemyriad.zirmeto.ui.components.TurnUi
 import io.codemyriad.zirmeto.ui.components.display
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.DarkColors
 import io.codemyriad.zirmeto.ui.theme.LocalZirmetoColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * Scrollable middle viewport of [RecordingScreen] once live transcription turns have arrived (D-1337).

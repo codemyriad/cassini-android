@@ -14,12 +14,12 @@ import io.codemyriad.zirmeto.core.llm.PhoneTierPolicy
 import io.codemyriad.zirmeto.core.llm.TierSelection
 import io.codemyriad.zirmeto.core.models.Artifact
 import io.codemyriad.zirmeto.core.models.ModelDescriptor
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.db.NoteCache
 import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.db.SpeakerEntity
 import io.codemyriad.zirmeto.data.db.VariantEntity
 import io.codemyriad.zirmeto.data.db.WordEntity
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After

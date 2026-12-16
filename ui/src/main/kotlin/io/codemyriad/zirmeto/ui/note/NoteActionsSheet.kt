@@ -25,18 +25,18 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
-import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
 import io.codemyriad.zirmeto.ui.components.RowShare
 import io.codemyriad.zirmeto.ui.components.SheetActionRow
 import io.codemyriad.zirmeto.ui.components.SheetDivider
 import io.codemyriad.zirmeto.ui.components.SheetRowStyle
 import io.codemyriad.zirmeto.ui.components.SheetSection
+import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.Dates
 import io.codemyriad.zirmeto.ui.format.Durations
 import io.codemyriad.zirmeto.ui.format.Sizes
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The Note actions sheet (board 06) in its [ZirmetoSheet] window. The Library (long press) and the Note screen

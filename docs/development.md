@@ -302,7 +302,7 @@ The CI artifact `zirmeto-android-device-tests` holds both APKs. The script refus
 5. It kills the process with `adb shell run-as io.codemyriad.zirmeto.debug kill -9 <pid>`.
 6. It waits for the system to deliver the service intent again. If the system does not do this in time, it opens `DebugCommandActivity` with `am start`.
 7. It reads the status file until the job is done.
-8. It copies the document to the host and runs `zirmeto-extract.py --check` on it. If `../gocassini` exists, it also runs `check-portable-document.mjs`.
+8. It copies the document to the host and runs `cassini-extract.py --check` on it. If `../gocassini` exists, it also runs `check-portable-document.mjs`.
 9. It deletes `files/debug-root.txt` and the scratch root.
 
 CAUTION: If the script stops before step 9, delete the debug root file with `adb shell run-as io.codemyriad.zirmeto.debug rm files/debug-root.txt`. Until you delete it, the debug app uses the scratch root and does not show your notes.
@@ -452,7 +452,7 @@ words	ok	538 items
 checked: the manifest and 1 transcript payload(s), sha256 and byte counts.
 ```
 
-`check-portable-document.mjs` read the document with the web viewer of `../gocassini` (538 words, 316800 ms). `zirmeto-opus-digest.py` gives the audio digest `55a12554…f383`. This value is equal to `integrity.opusAudioSha256` in the manifest.
+`check-portable-document.mjs` read the document with the web viewer of `../gocassini` (538 words, 316800 ms). `cassini-opus-digest.py` gives the audio digest `55a12554…f383`. This value is equal to `integrity.opusAudioSha256` in the manifest.
 
 ### Stop and Continue
 
@@ -510,8 +510,8 @@ To examine a document from a device, do these steps:
 2. Run the reference reader and the digest tool:
 
    ```sh
-   python3 third_party/zirmeto-format/tools/zirmeto-extract.py note.opus --check
-   python3 third_party/zirmeto-format/tools/zirmeto-opus-digest.py note.opus
+   python3 third_party/zirmeto-format/tools/cassini-extract.py note.opus --check
+   python3 third_party/zirmeto-format/tools/cassini-opus-digest.py note.opus
    ```
 
 3. If `../gocassini` exists, run the reader of the web viewer with Node 24 or later:
@@ -654,7 +654,7 @@ CI does not do these checks. Before the owner makes a release tag, do them by ha
 6. Make the time limit short with `adb shell device_config put activity_manager media_processing_fgs_timeout_duration 60000`.
 7. Wait for the limit. Make sure that the notification "Paused by Android" ("Paused at … of …. Open to resume.") shows and that the note shows Paused, not an error.
 8. Reset the limit with `adb shell device_config delete activity_manager media_processing_fgs_timeout_duration`.
-9. Copy a document that the new engine sealed. Run `zirmeto-extract.py --check` and `check-portable-document.mjs` on it (see [Portable file checks](#portable-file-checks)).
+9. Copy a document that the new engine sealed. Run `cassini-extract.py --check` and `check-portable-document.mjs` on it (see [Portable file checks](#portable-file-checks)).
 10. Write the results in a dated file in [`notes/`](notes/).
 
 The `device_config` key comes from the Android 15 documentation of the foreground service timeouts. If the AVD does not accept it, read the documentation for the current key.

@@ -2,11 +2,11 @@ package io.codemyriad.zirmeto.data.db
 
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
-import io.codemyriad.zirmeto.core.format.ZirmetoPayload
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.MeetingTime
 import io.codemyriad.zirmeto.core.format.OggOpus
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
+import io.codemyriad.zirmeto.core.format.ZirmetoPayload
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.DocumentSignature
 import io.codemyriad.zirmeto.data.notes.NoteFiles

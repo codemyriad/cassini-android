@@ -16,8 +16,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.R
+import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.inAppLanguage
 import io.codemyriad.zirmeto.processing.NotificationChannels
 import io.codemyriad.zirmeto.startForegroundWithType

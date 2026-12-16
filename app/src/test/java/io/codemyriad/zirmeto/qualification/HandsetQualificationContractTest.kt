@@ -10,9 +10,9 @@ import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
 import io.codemyriad.zirmeto.core.checkpoint.WhistleCachedSegment
 import io.codemyriad.zirmeto.core.checkpoint.WhistleSegmentCache
 import io.codemyriad.zirmeto.core.checkpoint.WordLogRef
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.OggOpusPrefixScanner
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.engine.job.Recognizer

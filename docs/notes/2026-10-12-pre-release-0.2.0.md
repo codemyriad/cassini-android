@@ -93,9 +93,9 @@ We copied `gate-rc-export.opus` from Download on the Pixel 8 to the host. Its SH
 
 | Tool | Result |
 | --- | --- |
-| `zirmeto-extract.py --check` | Exit 0. `manifest ok kind=cassini-portable-meeting version=1 profile=ogg-opus` and `words ok 73 items`. |
-| `zirmeto-opus-digest.py` | Exit 0. The audio SHA-256 `fec43451…080dfc` is equal to `opusAudioSha256` in the manifest. 48 kHz, 1 channel, 52,522 ms. |
-| `zirmeto-read-pure.py` | Exit 0. 73 words. |
+| `cassini-extract.py --check` | Exit 0. `manifest ok kind=cassini-portable-meeting version=1 profile=ogg-opus` and `words ok 73 items`. |
+| `cassini-opus-digest.py` | Exit 0. The audio SHA-256 `fec43451…080dfc` is equal to `opusAudioSha256` in the manifest. 48 kHz, 1 channel, 52,522 ms. |
+| `cassini-read-pure.py` | Exit 0. 73 words. |
 | `node scripts/check-portable-document.mjs` (Node 24.16.0, `../gocassini`) | Exit 0. Title "gate-speech-conversation", 73 words, 52,522 ms. |
 
 The manifest gives Parakeet TDT, sherpa-onnx 1.13.7, Sortformer with 2 speakers, CAM++ with 1 automatic name, and the labels "Silvio" and "Ospite".

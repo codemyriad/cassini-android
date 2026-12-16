@@ -5,10 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.core.asr.IncrementalTranscript
 import io.codemyriad.zirmeto.core.audio.PcmSource
 import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind

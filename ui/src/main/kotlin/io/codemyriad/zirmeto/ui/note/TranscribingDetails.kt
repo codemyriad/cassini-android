@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.banner.BannerAction
 import io.codemyriad.zirmeto.ui.components.Banner
-import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
 import io.codemyriad.zirmeto.ui.components.LinearTrack
 import io.codemyriad.zirmeto.ui.components.ProcessingCardUi
 import io.codemyriad.zirmeto.ui.components.SecondaryButton
@@ -43,6 +42,7 @@ import io.codemyriad.zirmeto.ui.components.SecondaryButtonSize
 import io.codemyriad.zirmeto.ui.components.StatGrid
 import io.codemyriad.zirmeto.ui.components.StatItem
 import io.codemyriad.zirmeto.ui.components.TrackHeight
+import io.codemyriad.zirmeto.ui.components.ZirmetoSheet
 import io.codemyriad.zirmeto.ui.components.stageStates
 import io.codemyriad.zirmeto.ui.format.BatteryUi
 import io.codemyriad.zirmeto.ui.format.Counts
@@ -53,9 +53,9 @@ import io.codemyriad.zirmeto.ui.format.ProgressHeadline
 import io.codemyriad.zirmeto.ui.format.StageState
 import io.codemyriad.zirmeto.ui.format.StageUi
 import io.codemyriad.zirmeto.ui.format.TimeLeftUi
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 import kotlinx.collections.immutable.toImmutableList
 
 /** Local presentation only; the caller supplies current processing state and the existing actions. */

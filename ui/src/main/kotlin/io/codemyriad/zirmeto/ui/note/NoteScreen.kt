@@ -37,16 +37,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.Banner
-import io.codemyriad.zirmeto.ui.components.ZirmetoSnackbarHost
-import io.codemyriad.zirmeto.ui.components.ZirmetoTopBar
 import io.codemyriad.zirmeto.ui.components.FollowChip
 import io.codemyriad.zirmeto.ui.components.IconButton44
 import io.codemyriad.zirmeto.ui.components.PlaybackBar
 import io.codemyriad.zirmeto.ui.components.SpeedControl
 import io.codemyriad.zirmeto.ui.components.TopBarStyle
+import io.codemyriad.zirmeto.ui.components.ZirmetoSnackbarHost
+import io.codemyriad.zirmeto.ui.components.ZirmetoTopBar
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
  * The Note screen (boards 02 and 03; features.md section 3; ui.md section 8): one destination whose body follows

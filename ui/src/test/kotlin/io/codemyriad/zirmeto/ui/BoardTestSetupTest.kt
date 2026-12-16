@@ -11,9 +11,9 @@ import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.format.FIXED_ZONE
 import io.codemyriad.zirmeto.ui.format.FormatSettings
 import io.codemyriad.zirmeto.ui.format.LocalFormat
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.DarkColors
 import io.codemyriad.zirmeto.ui.theme.LightColors
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

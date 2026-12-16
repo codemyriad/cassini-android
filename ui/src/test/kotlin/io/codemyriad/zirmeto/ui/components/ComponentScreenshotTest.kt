@@ -18,11 +18,11 @@ import io.codemyriad.zirmeto.ui.banner.boardArgs
 import io.codemyriad.zirmeto.ui.format.DayLabel
 import io.codemyriad.zirmeto.ui.format.ModelPartUi
 import io.codemyriad.zirmeto.ui.settings.AboutRow
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.LightColors
 import io.codemyriad.zirmeto.ui.theme.SpeakerTone
 import io.codemyriad.zirmeto.ui.theme.Tone
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.robolectric.annotation.Config

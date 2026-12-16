@@ -5,9 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.audio.ImportTypes
 import io.codemyriad.zirmeto.core.audio.Limits
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.format.OggOpus
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.Origin
 import io.codemyriad.zirmeto.data.DocumentSignature

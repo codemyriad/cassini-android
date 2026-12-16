@@ -31,9 +31,9 @@ import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.TestHooks
 import io.codemyriad.zirmeto.background.Background
 import io.codemyriad.zirmeto.core.asr.TranscriptionProgress.Stage
-import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint

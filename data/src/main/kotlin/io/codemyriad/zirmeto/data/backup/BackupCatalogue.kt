@@ -6,9 +6,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import io.codemyriad.zirmeto.core.backup.BackupManifest
 import io.codemyriad.zirmeto.data.AppPaths
-import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.NoteIds
 import io.codemyriad.zirmeto.data.NoteLocks
+import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.db.ZirmetoDatabaseOpener
 import io.codemyriad.zirmeto.data.notes.DocumentRepository

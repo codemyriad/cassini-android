@@ -58,9 +58,9 @@ import androidx.compose.ui.unit.sp
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.format.Durations
 import io.codemyriad.zirmeto.ui.format.format
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 import java.text.NumberFormat
 
 /** The times row is drawn 4 dp higher than its layout slot, so the 48 dp slider keeps the board's 28 dp spacing. */

@@ -38,8 +38,8 @@ import io.codemyriad.zirmeto.ui.format.ProgressHeadline
 import io.codemyriad.zirmeto.ui.format.ProvideFixedFormat
 import io.codemyriad.zirmeto.ui.format.StageState
 import io.codemyriad.zirmeto.ui.format.StageUi
-import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.theme.Glyph
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

@@ -5,11 +5,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.Origin
 import io.codemyriad.zirmeto.core.library.SearchQuery
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
-import io.codemyriad.zirmeto.data.db.ZirmetoDatabaseOpener
 import io.codemyriad.zirmeto.data.db.NoteCache
 import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.db.VariantEntity
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
+import io.codemyriad.zirmeto.data.db.ZirmetoDatabaseOpener
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After

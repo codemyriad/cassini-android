@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.Banner
-import io.codemyriad.zirmeto.ui.components.ZirmetoSnackbarHost
 import io.codemyriad.zirmeto.ui.components.DayHeader
 import io.codemyriad.zirmeto.ui.components.ImportRow
 import io.codemyriad.zirmeto.ui.components.ImportRowUi
@@ -59,6 +58,7 @@ import io.codemyriad.zirmeto.ui.components.NoteRowAction
 import io.codemyriad.zirmeto.ui.components.NoteRowUi
 import io.codemyriad.zirmeto.ui.components.ProgressBannerCard
 import io.codemyriad.zirmeto.ui.components.RecordingBannerCard
+import io.codemyriad.zirmeto.ui.components.ZirmetoSnackbarHost
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
 import io.codemyriad.zirmeto.ui.format.Counts
 import io.codemyriad.zirmeto.ui.format.Dates

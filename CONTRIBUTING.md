@@ -18,7 +18,7 @@ All people in this project obey the [Code of Conduct](CODE_OF_CONDUCT.md). To re
 1. Clone the repository with its submodules:
 
    ```sh
-   git clone --recurse-submodules https://github.com/codemyriad/cassini-android
+   git clone --recurse-submodules https://github.com/codemyriad/cassini-android zirmeto-android
    cd zirmeto-android
    ```
 

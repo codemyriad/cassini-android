@@ -74,7 +74,113 @@ data class ZirmetoDocument(
         }
     }
 
+    /** Each attempt has a fresh tag index. References are checked against the same family before decoding. */
+    private class FamilyReader(
+        val comments: List<String>,
+        val head: ByteArray,
+        val open: () -> InputStream,
+    ) {
+        fun read(family: String, verify: Boolean, metadataOnly: Boolean): ZirmetoDocument {
+            val tags = linkedMapOf<String, String>()
+            val duplicates = mutableListOf<String>()
+            for (comment in comments) {
+                if (!comment.startsWith(family, true)) continue
+                val name = comment.substringBefore('=').uppercase(Locale.ROOT)
+                if (tags.put(name, comment.substringAfter('=', "")) != null) duplicates += name
+            }
+            val format = tags[family + "FORMAT"]
+            return when {
+                format == null -> ZirmetoDocument("plain-audio", comments = comments)
+                duplicates.isNotEmpty() -> ZirmetoDocument(DocumentState.INVALID_METADATA.code, comments = comments, warnings = duplicates)
+                format != FORMAT -> ZirmetoDocument(DocumentState.UNKNOWN_FORMAT.code, comments = comments)
+                else -> decode(family, tags, verify, metadataOnly)
+            }
+        }
+
+        private fun decode(family: String, tags: Map<String, String>, verify: Boolean, metadataOnly: Boolean): ZirmetoDocument {
+            val manifest = try {
+                require(tags[family + "PROFILE"] == "ogg-opus")
+                require(tags[family + "PAYLOAD_MIME"] == ZirmetoPayload.MIME)
+                require(tags[family + "PAYLOAD_SCHEMA"] == SCHEMA)
+                ZirmetoPayload.json(payload(tags, manifestRef(tags, family + "PAYLOAD_"))).also { validateManifest(it, family) }
+            } catch (error: Exception) {
+                return ZirmetoDocument(
+                    DocumentState.INVALID_METADATA.code,
+                    comments = comments,
+                    warnings = listOf(error.message.orEmpty()),
+                )
+            }
+            val warnings = mutableListOf<String>()
+            val descriptors = manifest.getJSONArray("transcripts")
+            val variants = (0 until descriptors.length()).map {
+                variant(descriptors.getJSONObject(it), tags, warnings, metadataOnly)
+            }
+            val default = variants.firstOrNull { it.descriptor.optBoolean("default") }?.id ?: variants.first().id
+            fun checkMirror(key: String, expected: String?) {
+                if (tags[family + key] != expected) warnings += "tag-manifest-disagreement: $family$key"
+            }
+            checkMirror("TRANSCRIPT_IDS", variants.map { it.id }.sorted().joinToString(","))
+            checkMirror("TRANSCRIPT_DEFAULT", default)
+            val integrity = manifest.getJSONObject("integrity")
+            val mirrors = mapOf(
+                "SAMPLE_RATE" to "sampleRate",
+                "CHANNELS" to "channels",
+                "SAMPLE_COUNT" to "sampleCount",
+                "DURATION_MS" to "durationMs",
+                "MATCH_POLICY" to "matchPolicy",
+                "OPUS_SHA256" to "opusAudioSha256",
+            )
+            mirrors.forEach { (suffix, field) -> checkMirror("AUDIO_$suffix", integrity.opt(field)?.toString()) }
+            val supported = integrity.keys().asSequence().toSet() == integrityKeys && integrity.optString("matchPolicy") == "exact-opus-audio-v1"
+            val state = if (verify && supported && warnings.isEmpty()) audioState(manifest, warnings) else "unverified"
+            return ZirmetoDocument(state, manifest, variants, comments, warnings)
+        }
+
+        private fun variant(
+            descriptor: JSONObject,
+            tags: Map<String, String>,
+            warnings: MutableList<String>,
+            metadataOnly: Boolean,
+        ): Variant {
+            val id = descriptor.getString("id")
+            val ref = descriptor.getJSONObject("payloadRef")
+            val prefix = ref.getString("prefix").uppercase(Locale.ROOT)
+            fields.forEach { (field, suffix) ->
+                if (tags[prefix + suffix] != ref.get(field).toString()) warnings += "tag-manifest-disagreement: $prefix$suffix"
+            }
+            if (metadataOnly) return Variant(id, descriptor, null, null)
+            return try {
+                require(ref.keys().asSequence().toSet() == refKeys && descriptor.getString("format") == "cassini.words.v1")
+                require(ref.getString("mime") == ZirmetoPayload.WORD_MIME)
+                val body = payload(tags, ref)
+                Variant(id, descriptor, body, Transcript.fromJson(body, allowPhrases = true))
+            } catch (error: Exception) {
+                Variant(id, descriptor, null, null, error.message ?: "Unavailable transcript")
+            }
+        }
+
+        private fun audioState(manifest: JSONObject, warnings: MutableList<String>): String = try {
+            val stream = open().use(OggOpus::scan)
+            require(stream.head.contentEquals(head))
+            val integrity = manifest.getJSONObject("integrity")
+            val audio = manifest.getJSONObject("audio")
+            val shape = mapOf(
+                "sampleRate" to 48000L,
+                "channels" to stream.channels.toLong(),
+                "sampleCount" to stream.sampleCount,
+                "durationMs" to stream.durationMs,
+            )
+            val matches = shape.all { (key, value) -> number(audio, key) == value && number(integrity, key) == value }
+            val durationMatches = number(manifest.getJSONObject("meeting"), "durationMs") == stream.durationMs
+            if (stream.digest() == integrity.getString("opusAudioSha256") && matches && durationMatches) "ok" else "stale-audio"
+        } catch (_: Exception) {
+            warnings += "audio-verification-unavailable"
+            "unverified"
+        }
+    }
+
     companion object {
+        private const val SCHEMA = "https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json"
         const val FORMAT = "org.cassini.portable-meeting/1"
         private const val WRITE_PREFIX = "CASSINI_"
         private const val MANIFEST_PREFIX = WRITE_PREFIX + "PAYLOAD_"
@@ -119,92 +225,19 @@ data class ZirmetoDocument(
             val comments = try { readComments(tagPacket) } catch (_: Exception) { return ZirmetoDocument("invalid-cassini-metadata") }
             val present = families.filter { family -> comments.any { it.startsWith(family, true) } }
             if (present.isEmpty()) return ZirmetoDocument("plain-audio", comments = comments)
-            var failure: ZirmetoDocument? = null
+            val strict = families.first() in present
+            val reader = FamilyReader(comments, head, open)
             for (family in present) {
-                val candidate = readFamily(family, comments, head, verify, metadataOnly, open)
-                if (candidate.state == "ok" || (!verify && candidate.state == "unverified" && candidate.warnings.isEmpty())) {
-                    if (candidate.variants.all { it.error == null }) return candidate
+                val candidate = reader.read(family, verify || strict, metadataOnly && !strict)
+                if (!strict) return candidate
+                if (candidate.state == "ok" && candidate.variants.all { it.error == null }) {
+                    if (!metadataOnly) return candidate
+                    return candidate.copy(variants = candidate.variants.map { it.copy(body = null, transcript = null) })
                 }
-                if (failure == null || failure.state == "plain-audio") failure = candidate
             }
-            // Keep the published single-family diagnostics for damaged archives.
-            return requireNotNull(failure)
+            return ZirmetoDocument(DocumentState.INVALID_METADATA.code, comments = comments)
         }
 
-        private fun readFamily(
-            family: String,
-            comments: List<String>,
-            head: ByteArray,
-            verify: Boolean,
-            metadataOnly: Boolean,
-            open: () -> InputStream,
-        ): ZirmetoDocument {
-            val manifestPrefix = family + "PAYLOAD_"
-            val tags = linkedMapOf<String, String>()
-            val duplicates = mutableListOf<String>()
-            comments.forEach { comment ->
-                val equals = comment.indexOf('=')
-                if (equals > 0 && comment.startsWith(family, true)) {
-                    val name = comment.substring(0, equals).uppercase(Locale.ROOT)
-                    if (tags.put(name, comment.substring(equals + 1)) != null &&
-                        (name == "${family}FORMAT" || name.startsWith(manifestPrefix) || name.startsWith("${family}TX_"))) duplicates += name
-                }
-            }
-            val format = tags["${family}FORMAT"] ?: return ZirmetoDocument("plain-audio", comments = comments)
-            if (duplicates.isNotEmpty()) return ZirmetoDocument("invalid-cassini-metadata", comments = comments, warnings = duplicates)
-            if (format != FORMAT) return ZirmetoDocument("unknown-cassini-format", comments = comments)
-            val warnings = mutableListOf<String>()
-            val manifest: JSONObject
-            try {
-                require(tags["${family}PROFILE"] == "ogg-opus" && tags["${family}PAYLOAD_MIME"] == ZirmetoPayload.MIME)
-                require(tags["${family}PAYLOAD_SCHEMA"] == "https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json")
-                manifest = ZirmetoPayload.json(payload(tags, manifestRef(tags, manifestPrefix)))
-                validateManifest(manifest, family)
-            } catch (error: Exception) {
-                return ZirmetoDocument("invalid-cassini-metadata", comments = comments, warnings = listOf(error.message.orEmpty()))
-            }
-            val descriptors = manifest.getJSONArray("transcripts")
-            val variants = (0 until descriptors.length()).map { i ->
-                val descriptor = descriptors.getJSONObject(i)
-                val id = descriptor.getString("id")
-                val ref = descriptor.getJSONObject("payloadRef")
-                val prefix = ref.getString("prefix").uppercase(Locale.ROOT)
-                fields.forEach { (field, suffix) ->
-                    if (tags[prefix + suffix] != ref.get(field).toString()) warnings += "tag-manifest-disagreement: $prefix$suffix"
-                }
-                if (metadataOnly) return@map Variant(id, descriptor, null, null)
-                try {
-                    require(ref.keys().asSequence().toSet() == refKeys && descriptor.getString("format") == "cassini.words.v1")
-                    require(ref.getString("mime") == ZirmetoPayload.WORD_MIME)
-                    val body = payload(tags, ref)
-                    Variant(id, descriptor, body, Transcript.fromJson(body))
-                } catch (error: Exception) { Variant(id, descriptor, null, null, error.message ?: "Unavailable transcript") }
-            }
-            val default = variants.firstOrNull { it.descriptor.optBoolean("default") }?.id ?: variants.first().id
-            if (tags["${family}TRANSCRIPT_IDS"] != variants.map { it.id }.sorted().joinToString(",")) warnings += "tag-manifest-disagreement: ${family}TRANSCRIPT_IDS"
-            if (tags["${family}TRANSCRIPT_DEFAULT"] != default) warnings += "tag-manifest-disagreement: ${family}TRANSCRIPT_DEFAULT"
-            val integrity = manifest.getJSONObject("integrity")
-            val audio = manifest.getJSONObject("audio")
-            val mirrors = mapOf("SAMPLE_RATE" to "sampleRate", "CHANNELS" to "channels", "SAMPLE_COUNT" to "sampleCount", "DURATION_MS" to "durationMs",
-                "MATCH_POLICY" to "matchPolicy", "OPUS_SHA256" to "opusAudioSha256")
-            mirrors.forEach { (suffix, field) ->
-                if (tags["${family}AUDIO_$suffix"] != integrity.opt(field)?.toString()) warnings += "tag-manifest-disagreement: ${family}AUDIO_$suffix"
-            }
-            var state = "unverified"
-            if (verify && integrity.keys().asSequence().toSet() == integrityKeys && integrity.optString("matchPolicy") == "exact-opus-audio-v1" && warnings.isEmpty()) {
-                try {
-                    val stream = open().use(OggOpus::scan)
-                    require(stream.head.contentEquals(head))
-                    val digest = stream.digest()
-                    val shapeMatches = number(audio, "sampleRate") == 48000L && number(audio, "channels") == stream.channels.toLong() &&
-                        number(audio, "sampleCount") == stream.sampleCount && number(audio, "durationMs") == stream.durationMs &&
-                        number(manifest.getJSONObject("meeting"), "durationMs") == stream.durationMs &&
-                        listOf("sampleRate", "channels", "sampleCount", "durationMs").all { number(integrity, it) == number(audio, it) }
-                    state = if (digest == integrity.getString("opusAudioSha256") && shapeMatches) "ok" else "stale-audio"
-                } catch (_: Exception) { warnings += "audio-verification-unavailable" }
-            }
-            return ZirmetoDocument(state, manifest, variants, comments, warnings)
-        }
         private fun validateManifest(m: JSONObject, family: String) {
             require(m.getString("kind") == "cassini-portable-meeting" && number(m, "version") == 1L && m.getString("profile") == "ogg-opus")
             val meeting = m.getJSONObject("meeting")
@@ -240,12 +273,13 @@ data class ZirmetoDocument(
             require(value != null && value.matches(Regex("0|[1-9][0-9]*")))
             return value.toLong().also { require(it in 0..9007199254740991L) }
         }
-        private fun manifestRef(tags: Map<String, String>, prefix: String): JSONObject = JSONObject().put("prefix", prefix).also { ref ->
-            fields.forEach { (key, suffix) ->
-                val tag = tags[prefix + suffix] ?: error("Missing manifest descriptor")
-                ref.put(key, if (key in listOf("chunkCount", "rawBytes", "gzipBytes")) decimal(tag) else tag)
+        private fun manifestRef(tags: Map<String, String>, prefix: String): JSONObject =
+            JSONObject().put("prefix", prefix).also { ref ->
+                fields.forEach { (key, suffix) ->
+                    val tag = tags[prefix + suffix] ?: error("Missing manifest descriptor")
+                    ref.put(key, if (key in listOf("chunkCount", "rawBytes", "gzipBytes")) decimal(tag) else tag)
+                }
             }
-        }
         private fun payload(tags: Map<String, String>, ref: JSONObject): String {
             require(ref.getString("encoding") == ZirmetoPayload.ENCODING)
             val prefix = ref.getString("prefix").uppercase(Locale.ROOT)
@@ -381,7 +415,7 @@ data class ZirmetoDocument(
                 .put("recordedAtLocal", local)
             manifest.optJSONObject("x")?.optJSONObject(MeetingTime.UX_NAMESPACE)?.optJSONObject("meeting")
                 ?.put(MeetingTime.STARTED, value)?.put("startedAtSource", "user")
-            val timeTags = setOf("DATE", "${WRITE_PREFIX}RECORDED_AT_UTC", "${WRITE_PREFIX}RECORDED_AT_LOCAL", "${WRITE_PREFIX}STARTED_AT")
+            val timeTags = listOf("RECORDED_AT_UTC", "RECORDED_AT_LOCAL", "STARTED_AT").map { WRITE_PREFIX + it } + "DATE"
             val kept = existing.writeComments().filterNot {
                 isManifestComment(it) || it.substringBefore('=').uppercase(Locale.ROOT) in timeTags
             }
@@ -720,37 +754,28 @@ data class ZirmetoDocument(
                 .put("wordsMeasured", 0).put("wordsFlagged", 0).put("wordsDropped", 0))
             val comments = (existing?.writeComments() ?: readComments(stream.tags).filterNot(::isPortableTag)).filterNot {
                 val name = it.substringBefore('=').uppercase(Locale.ROOT)
-                name == "${WRITE_PREFIX}FORMAT" || name == "${WRITE_PREFIX}PROFILE" || name == "${WRITE_PREFIX}PAYLOAD_SCHEMA" ||
-                    isManifestTag(name) ||
-                    name in setOf(
-                        "${WRITE_PREFIX}TRANSCRIPT_IDS",
-                        "${WRITE_PREFIX}TRANSCRIPT_DEFAULT",
-                        "${WRITE_PREFIX}DECODE_HINT",
-                        "${WRITE_PREFIX}SPEAKER_COUNT",
-                        "${WRITE_PREFIX}MEETING_ID",
-                        "${WRITE_PREFIX}CREATED_AT",
-                    ) ||
-                    name in setOf("${WRITE_PREFIX}RECORDED_AT_UTC", "${WRITE_PREFIX}RECORDED_AT_LOCAL", "DATE") ||
-                    name in setOf(
-                        "${WRITE_PREFIX}AUDIO_SAMPLE_RATE",
-                        "${WRITE_PREFIX}AUDIO_CHANNELS",
-                        "${WRITE_PREFIX}AUDIO_SAMPLE_COUNT",
-                        "${WRITE_PREFIX}AUDIO_DURATION_MS",
-                        "${WRITE_PREFIX}AUDIO_MATCH_POLICY",
-                        "${WRITE_PREFIX}AUDIO_OPUS_SHA256",
-                    )
+                name == "DATE" || (isPortableTag(name) && !name.startsWith("${WRITE_PREFIX}TX_"))
             }.toMutableList()
-            comments += listOf("${WRITE_PREFIX}FORMAT=$FORMAT", "${WRITE_PREFIX}PROFILE=ogg-opus",
-                "${WRITE_PREFIX}PAYLOAD_SCHEMA=https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json",
-                "${WRITE_PREFIX}TRANSCRIPT_IDS=${(0 until descriptors.length()).map { descriptors.getJSONObject(it).getString("id") }.sorted().joinToString(",")}",
-                "${WRITE_PREFIX}TRANSCRIPT_DEFAULT=$id", "${WRITE_PREFIX}SPEAKER_COUNT=${speakers.length()}",
-                "${WRITE_PREFIX}MEETING_ID=${manifest.getJSONObject("meeting").getString("id")}", "${WRITE_PREFIX}CREATED_AT=${manifest.getJSONObject("meeting").getString("createdAtUtc")}",
-                "${WRITE_PREFIX}DECODE_HINT=Concatenate ${WRITE_PREFIX}PAYLOAD_000..N for the manifest; for a transcript body concatenate ${WRITE_PREFIX}TX_<ID>_PAYLOAD_000..N. Each chunk set: base64url decode, gzip decompress, parse UTF-8 JSON.")
+            val ids = (0 until descriptors.length()).map { descriptors.getJSONObject(it).getString("id") }.sorted()
+            val meeting = manifest.getJSONObject("meeting")
+            val hint = "Concatenate ${WRITE_PREFIX}PAYLOAD_000..N for the manifest; " +
+                "for a transcript body concatenate ${WRITE_PREFIX}TX_<ID>_PAYLOAD_000..N. " +
+                "Each chunk set: base64url decode, gzip decompress, parse UTF-8 JSON."
+            comments += listOf(
+                "${WRITE_PREFIX}FORMAT=$FORMAT",
+                "${WRITE_PREFIX}PROFILE=ogg-opus",
+                "${WRITE_PREFIX}PAYLOAD_SCHEMA=$SCHEMA",
+                "${WRITE_PREFIX}TRANSCRIPT_IDS=${ids.joinToString(",")}",
+                "${WRITE_PREFIX}TRANSCRIPT_DEFAULT=$id",
+                "${WRITE_PREFIX}SPEAKER_COUNT=${speakers.length()}",
+                "${WRITE_PREFIX}MEETING_ID=${meeting.getString("id")}",
+                "${WRITE_PREFIX}CREATED_AT=${meeting.getString("createdAtUtc")}",
+                "${WRITE_PREFIX}DECODE_HINT=$hint",
+            )
             mapOf("SAMPLE_RATE" to "48000", "CHANNELS" to stream.channels.toString(), "SAMPLE_COUNT" to stream.sampleCount.toString(),
                 "DURATION_MS" to stream.durationMs.toString(), "MATCH_POLICY" to "exact-opus-audio-v1", "OPUS_SHA256" to digest)
                 .forEach { (key, value) -> comments += "${WRITE_PREFIX}AUDIO_$key=$value" }
             if (existing == null && comments.none { it.substringBefore('=').equals("TITLE", true) }) comments += "TITLE=${manifest.getJSONObject("meeting").getString("title")}"
-            val meeting = manifest.getJSONObject("meeting")
             val start = MeetingTime.resolve(manifest, existing?.comments.orEmpty())
             val started = start?.takeIf { it.source == MeetingTime.STARTED }?.value
             val utc = start?.takeIf { it.source == MeetingTime.UTC }?.value

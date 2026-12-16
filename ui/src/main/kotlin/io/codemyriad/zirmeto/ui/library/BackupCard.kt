@@ -25,9 +25,9 @@ import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.components.IconButton44
 import io.codemyriad.zirmeto.ui.components.SecondaryButton
 import io.codemyriad.zirmeto.ui.components.SecondaryButtonSize
+import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoIcon
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
-import io.codemyriad.zirmeto.ui.theme.Glyph
 
 /** D106 floating notice after a saved meeting (L-59). Keep and close keep backup on. */
 @Composable
