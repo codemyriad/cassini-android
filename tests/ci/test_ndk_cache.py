@@ -27,7 +27,7 @@ NATIVE_PATHS_SPEC = importlib.util.spec_from_file_location('native_paths', ROOT 
 NATIVE_PATHS = importlib.util.module_from_spec(NATIVE_PATHS_SPEC)
 NATIVE_PATHS_SPEC.loader.exec_module(NATIVE_PATHS)
 
-FAKE_ELF64 = b'\x7fELF\x02\x01\x01' + b'\x00' * 57 + b'cassini-elf-payload'
+FAKE_ELF64 = b'\x7fELF\x02\x01\x01' + b'\x00' * 57 + b'zirmeto-elf-payload'
 
 
 def populate_valid_ndk(ndk_dir: Path, version: str, *, host_tag: str = 'linux-x86_64') -> dict[str, Any]:
@@ -593,12 +593,12 @@ class ConflictingInheritedNdkAndWorkflowContractTests(unittest.TestCase):
         checks = RUNNERS.without_comments(android_jobs['checks'])
         self.assertNotIn('android-actions/setup-android', checks)
         self.assertIn('env -u ANDROID_HOME -u ANDROID_SDK_ROOT', checks)
-        self.assertIn('-PcassiniStaticChecksOnly=true', checks)
+        self.assertIn('-PzirmetoStaticChecksOnly=true', checks)
         self.assertIn('-Pandroid.builder.sdkDownload=false', checks)
         self.assertIn(':detekt', checks)
 
         settings_kts = (ROOT / 'settings.gradle.kts').read_text(encoding='utf-8')
-        self.assertIn('providers.gradleProperty("cassiniStaticChecksOnly")', settings_kts)
+        self.assertIn('providers.gradleProperty("zirmetoStaticChecksOnly")', settings_kts)
         self.assertIn('if (!staticChecksOnly)', settings_kts)
 
         build_kts = (ROOT / 'build.gradle.kts').read_text(encoding='utf-8')

@@ -1,6 +1,6 @@
 # Development notes
 
-This file is for contributors who build, test and examine Cassini for Android 0.2. [`CONTRIBUTING.md`](../CONTRIBUTING.md) gives the first steps and the rules for a change. [`architecture.md`](architecture.md) gives the design. [`data-formats.md`](data-formats.md) gives the files, the tables and the export formats.
+This file is for contributors who build, test and examine Zirmeto for Android 0.2. [`CONTRIBUTING.md`](../CONTRIBUTING.md) gives the first steps and the rules for a change. [`architecture.md`](architecture.md) gives the design. [`data-formats.md`](data-formats.md) gives the files, the tables and the export formats.
 
 ## Setup
 
@@ -29,20 +29,20 @@ The `:core` tests need only JDK 17 and the submodule:
 
 The flag `--configure-on-demand` stops Gradle from configuring the Android modules. If Gradle configures them, it needs the Android SDK, and it can download the NDK (more than 1 GB). If the submodule is not there, the `:core` tests fail. They do not skip.
 
-These files stay out of commits: `local.properties`, model weights, AAR downloads, recordings, private or YouTube-derived audio, build outputs and SDK paths. Their paths are in `.gitignore`. The committed test inputs are the CC-BY-4.0 FLEURS clip ([`fixtures/README.md`](../fixtures/README.md)), the golden checkpoint in `core/src/test/resources/checkpoint/` and the conformance vectors in the `third_party/cassini-format` submodule.
+These files stay out of commits: `local.properties`, model weights, AAR downloads, recordings, private or YouTube-derived audio, build outputs and SDK paths. Their paths are in `.gitignore`. The committed test inputs are the CC-BY-4.0 FLEURS clip ([`fixtures/README.md`](../fixtures/README.md)), the golden checkpoint in `core/src/test/resources/checkpoint/` and the conformance vectors in the `third_party/zirmeto-format` submodule.
 
 ## Modules
 
 | Module | Content | Build needs |
 |---|---|---|
-| `:core` | Plain Kotlin on the JVM, package `io.codemyriad.cassini.core`. The portable format, the audio arithmetic, the recognition windows and the speaker rules. The model pins and downloads, the checkpoint codec, the library rules and the export writers. The semantic search recipe, the recorder protocol and the local LLM summary harness. | JDK 17 and the submodule |
+| `:core` | Plain Kotlin on the JVM, package `io.codemyriad.zirmeto.core`. The portable format, the audio arithmetic, the recognition windows and the speaker rules. The model pins and downloads, the checkpoint codec, the library rules and the export writers. The semantic search recipe, the recorder protocol and the local LLM summary harness. | JDK 17 and the submodule |
 | `:app-logic` | Plain Kotlin/JVM app policies: service type, Unicode search, leaf state, import tracking and model-install ownership/sequencing. Android adapters stay in app. | JDK 17 and the submodule |
-| `:engine` | Android library, package `io.codemyriad.cassini.engine`. The sherpa-onnx wrappers, the MediaCodec decoder, the microphone capture, the Opus encoder with its JNI library `libcassini_opus.so`, and `TranscriptionJob` behind its ports. | The Android SDK, the NDK, CMake and `scripts/setup.sh` |
-| `:data` | Android library, package `io.codemyriad.cassini.data`. The Room catalogue, the DataStore settings and the file repositories. | The Android SDK |
-| `:ui` | Android library, package `io.codemyriad.cassini.ui`. The Compose design system, the stateless screens and the Roborazzi screenshot tests. | The Android SDK |
+| `:engine` | Android library, package `io.codemyriad.zirmeto.engine`. The sherpa-onnx wrappers, the MediaCodec decoder, the microphone capture, the Opus encoder with its JNI library `libzirmeto_opus.so`, and `TranscriptionJob` behind its ports. | The Android SDK, the NDK, CMake and `scripts/setup.sh` |
+| `:data` | Android library, package `io.codemyriad.zirmeto.data`. The Room catalogue, the DataStore settings and the file repositories. | The Android SDK |
+| `:ui` | Android library, package `io.codemyriad.zirmeto.ui`. The Compose design system, the stateless screens and the Roborazzi screenshot tests. | The Android SDK |
 | `:app` | The application. `AppGraph`, the ViewModels, the navigation, the services, the coordinators and the notifications. | All that `:engine` needs |
-| `:bench` | A `com.android.test` module, package `io.codemyriad.cassini.bench`, for experiments and calibration on a device. It instruments the debug build of `:app` and uses the models that the app installed. `ciTest` and CI do not run it. | All that `:app` needs |
-| `:baselineprofile` | A `com.android.test` module, package `io.codemyriad.cassini.baselineprofile`, that generates the Baseline Profile of `:app` ([Baseline Profile](#baseline-profile)). `ciTest` and CI do not run it. | All that `:app` needs |
+| `:bench` | A `com.android.test` module, package `io.codemyriad.zirmeto.bench`, for experiments and calibration on a device. It instruments the debug build of `:app` and uses the models that the app installed. `ciTest` and CI do not run it. | All that `:app` needs |
+| `:baselineprofile` | A `com.android.test` module, package `io.codemyriad.zirmeto.baselineprofile`, that generates the Baseline Profile of `:app` ([Baseline Profile](#baseline-profile)). `ciTest` and CI do not run it. | All that `:app` needs |
 
 The dependency graph is in [`architecture.md`](architecture.md), section 2. `tools/asr-eval/` holds a host program that runs the speech recognition pipeline on PCM files. Gradle does not build it. Its README tells how to run it.
 
@@ -53,8 +53,8 @@ A git worktree shares the repository, but it does not share the ignored files. A
 1. Make the worktree:
 
    ```sh
-   git worktree add ../cassini-android-NAME -b BRANCH
-   cd ../cassini-android-NAME
+   git worktree add ../zirmeto-android-NAME -b BRANCH
+   cd ../zirmeto-android-NAME
    ```
 
 2. Copy the SDK path with `cp MAIN/local.properties .`.
@@ -75,11 +75,11 @@ To remove a worktree, do these steps:
 
 ## One heavy run per machine
 
-When several checkouts or agents share one machine (the Android, iOS and Mac agents share a 16 GB Mac), two heavy runs at once make each of them slower and make tight waits fail. Each heavy run therefore takes the host lock `~/.cassini-heavy.lock`, an `flock` that the iOS scripts take too. It waits while another run holds it. The holder writes a line into the file that names it, and a run that waits prints that line.
+When several checkouts or agents share one machine (the Android, iOS and Mac agents share a 16 GB Mac), two heavy runs at once make each of them slower and make tight waits fail. Each heavy run therefore takes the host lock `~/.zirmeto-heavy.lock`, an `flock` that the iOS scripts take too. It waits while another run holds it. The holder writes a line into the file that names it, and a run that waits prints that line.
 
 - `device-smoke.sh`, `acceptance-walk.sh`, `note-opening-timing.sh`, `baseline-profile.sh`, `diarization-poc.sh` and `build-native-aar.sh` (so also `setup.sh --from-source`) take the lock themselves. A script that another locked script calls does not wait for it again.
 - For other heavy commands, such as a Gradle build or the local checks, use `scripts/heavy-lock.sh`, for example `scripts/heavy-lock.sh ./gradlew detekt ciTest`.
-- A run waits at most `CASSINI_LOCK_MINUTES` (default 60), then fails with exit status 75. `CASSINI_HEAVY_LOCK` names another lock file, or `off` for none.
+- A run waits at most `ZIRMETO_LOCK_MINUTES` (default 60), then fails with exit status 75. `ZIRMETO_HEAVY_LOCK` names another lock file, or `off` for none.
 - On CI (`CI=true`) the scripts take no lock, because a runner has one job.
 
 On macOS the lock is held by `/usr/bin/lockf -k`, elsewhere by `flock -o`. Neither passes the lock to the command, so a Gradle daemon that keeps running after the build does not hold it.
@@ -125,7 +125,7 @@ Legacy light-only entries name ANDROID-SCR-03; dark coverage follows separately.
 missing pairs, scheme/path mismatches and backgrounds that disagree with the declared rendered scheme.
 Recording's current always-dark appearance is explicit, including in light configurations.
 
-The script is vendored unchanged from cassini-ux commit `d46d36d` with a source header and hash test.
+The script is vendored unchanged from zirmeto-ux commit `d46d36d` with a source header and hash test.
 For its tests, create a Python 3.10+ venv with Pillow 11.3.0, then run its interpreter with
 `-I scripts/pr-shots.py --self-test` and `-m unittest discover -s tests/pr_shots -v`.
 
@@ -142,7 +142,7 @@ If you change a screen on purpose, do these steps on Linux x86_64:
 
 Without Linux x86_64, the `record-goldens.yml` workflow records them on CI for a pushed branch: `gh workflow run record-goldens.yml --ref <branch>`. It runs `:ui:recordRoborazziDebug` and uploads only the goldens that changed or are new, as the artifact `recorded-goldens` (kept 7 days). The job summary lists them. Download them with `gh run download <run id> --name recorded-goldens --dir .`, examine each one and commit them with the change. The workflow commits nothing, and no temporary workflow is needed on the branch.
 
-The nightly `screenshot-refresh.yml` workflow keeps the goldens in step with `main` (D-1138). It is vendored unchanged from cassini-ux `tools/screenshot-refresh` with `.github/screenshot-refresh/` (`refresh_gate.py`, `apps.json`, `SHA256SUMS`); `scripts/check-screenshot-refresh.py` checks the copies against `SHA256SUMS` and that file against its cassini-ux commit, so change them in cassini-ux, copy them again and bump the pin. A gate job reads only the git history: when no UI-facing commit (the `ui` paths of `apps.json`) landed after the last golden commit or the last successful refresh, the run ends in seconds. Otherwise it runs `scripts/screenshot-refresh.sh` on ubuntu-24.04 after the composite action `.github/actions/screenshot-refresh-setup` (JDK, SDK, NDK, Gradle and the native runtime, as in `record-goldens.yml`), and a GitHub-hosted job opens or updates the PR `screenshot-refresh/android` (`needs-human`). Run `gh workflow run screenshot-refresh.yml` to try it on `main`.
+The nightly `screenshot-refresh.yml` workflow keeps the goldens in step with `main` (D-1138). It is vendored unchanged from zirmeto-ux `tools/screenshot-refresh` with `.github/screenshot-refresh/` (`refresh_gate.py`, `apps.json`, `SHA256SUMS`); `scripts/check-screenshot-refresh.py` checks the copies against `SHA256SUMS` and that file against its zirmeto-ux commit, so change them in zirmeto-ux, copy them again and bump the pin. A gate job reads only the git history: when no UI-facing commit (the `ui` paths of `apps.json`) landed after the last golden commit or the last successful refresh, the run ends in seconds. Otherwise it runs `scripts/screenshot-refresh.sh` on ubuntu-24.04 after the composite action `.github/actions/screenshot-refresh-setup` (JDK, SDK, NDK, Gradle and the native runtime, as in `record-goldens.yml`), and a GitHub-hosted job opens or updates the PR `screenshot-refresh/android` (`needs-human`). Run `gh workflow run screenshot-refresh.yml` to try it on `main`.
 
 `scripts/screenshot-refresh.sh` also works locally on Linux x86_64 and takes the host lock. It runs `:ui:compareRoborazziDebug :ui:recordRoborazziDebug` (Roborazzi's `CompareAndRecord` mode), which rewrites only the goldens that fail the pixel check without aborting multi-capture tests at the first diff (a plain record rewrites every PNG with noise under the threshold), then `:ui:verifyRoborazziDebug`, which must pass, and then deletes the PNGs that no test captures any more. It leaves `shots.json` alone: the refresh PR's `tests/pr_shots` check names the rows that a new or deleted golden needs.
 
@@ -157,7 +157,7 @@ The Compose accessibility checks (`enableAccessibilityChecks()`) do not operate 
 - `flows/ScreenAccessibilityTest` checks the Library, the Note screen (reading and processing), Recording and Settings in board states.
 - `flows/AppAccessibilityTest` checks the Library and Settings of the real app.
 
-Each ERROR or WARNING of the checks fails the test, with two exceptions. The exceptions are the small touch targets of the Library row suffixes, and the low contrast of the old waveform bars (`rec.barIdle`, permitted in `docs/design/ui.md` section 11). The tests write each finding to logcat with the tag `CassiniA11y`.
+Each ERROR or WARNING of the checks fails the test, with two exceptions. The exceptions are the small touch targets of the Library row suffixes, and the low contrast of the old waveform bars (`rec.barIdle`, permitted in `docs/design/ui.md` section 11). The tests write each finding to logcat with the tag `ZirmetoA11y`.
 
 One more `@CiSmoke` device test, `flows/SheetAndDraftDeviceTest`, does the checks of `docs/ui-fidelity.md` (device follow-ups 3 and 4) on an edge-to-edge window. With the keyboard open, the Name a speaker sheet must stay below the status bar, and the name field must stay above the keyboard. A second sheet check sets the system font scale to 1.3. Then the Cancel and Save name buttons must be fully above the keyboard. On Transcribing, new draft text must not move the progress card out of view. The test writes a screenshot of each check to `files/device-checks/` in the app data. During the sheet checks, the test sets the secure setting `show_ime_with_hard_keyboard` to 1, so that the soft keyboard opens also on an emulator with a hardware keyboard. The font scale check also sets the system setting `font_scale`. After each check, the test sets the old values again. The sheet checks wait for events, never for a fixed time: the sheet window gets the input focus, the window gets the IME inset, and the sheet stands on the keyboard when the keyboard animation has ended. If one of them does not happen within 15 s, the same bound as the other flow waits, the test fails with the focused window and any system error dialog in the message.
 
@@ -173,18 +173,18 @@ The `@CiSmoke` device test `background/PlaybackSessionTest` checks the MediaSess
 
 ### Device flow tests
 
-The tests in `app/src/androidTest/.../flows/` start the real `MainActivity` on the scratch root of `CassiniTestRunner`. They wait for the state flows of the graph or for the screen, and they do not use fixed delays. `FlowSupport.kt` holds the shared parts.
+The tests in `app/src/androidTest/.../flows/` start the real `MainActivity` on the scratch root of `ZirmetoTestRunner`. They wait for the state flows of the graph or for the screen, and they do not use fixed delays. `FlowSupport.kt` holds the shared parts.
 
 | Test | Annotation | What it does |
 |---|---|---|
 | `LibraryFlowTest` | `@CiSmoke` | It shows the empty Library. It opens the FLEURS clip through ACTION_VIEW, from a `file://` copy in the scratch cache. The Note screen opens, with the Library under it. The same file again gives the same note. The row is Audio only or Queued. Search finds a word of another note. A long press opens the actions sheet. Move to trash and Undo restore the note. |
-| `PortableDocumentTest` | `@CiSmoke` | It writes the encoder capability of the device to logcat (tag `CassiniCompatibility`). It makes a document with the libopus encoder of the app and reads it again. On API 34 only (`@SdkSuppress`), it encodes the clip with the platform Opus encoder and makes sure that the duration and the speech times stay the same. |
+| `PortableDocumentTest` | `@CiSmoke` | It writes the encoder capability of the device to logcat (tag `ZirmetoCompatibility`). It makes a document with the libopus encoder of the app and reads it again. On API 34 only (`@SdkSuppress`), it encodes the clip with the platform Opus encoder and makes sure that the duration and the speech times stay the same. |
 | `RecordingFlowTest` | `@NeedsMicrophone` | It records for 5 s and minimises the recording with back. The Library shows the recording card. It sends the Finish action of the notification, and the note shows in the Library. |
 | `NoteFlowTest` | `@NeedsModels` | It transcribes the FLEURS clip from its note and shows the progress card, the words and a seek on a word tap. Transcribe again adds version 2 to the Versions sheet. Save a copy gives the same bytes as `notes/<id>/document.opus`. The TXT, SRT and VTT exports are equal to the goldens. |
 | `SpeakerNamingFlowTest` | `@NeedsModels` | It saves a voice from a first transcription. The draft of a second transcription asks "Is this Luca?". "Yes, Luca" names the speaker. The sealed document has the label, and Saved voices shows Luca with 1 note. |
 | `NoteOpeningTimingTest` | `@Manual` | The timing check of [note-opening-timing.sh](#note-opening-timingsh). |
 | `AcceptanceWalkTest` | `@Manual` | The acceptance walk of [acceptance-walk.sh](#acceptance-walksh). It saves a screenshot of each board. |
-| `ModelDownloadFlowTest` | `@Manual` | On an empty model root, Settings shows "Not downloaded". The row opens the consent screen, its sources row opens Licenses, and "Not now" goes back to Settings. Nothing is downloaded. Run it with `scripts/device-smoke.sh --class io.codemyriad.cassini.flows.ModelDownloadFlowTest --arg emptyModelRoot=true`. |
+| `ModelDownloadFlowTest` | `@Manual` | On an empty model root, Settings shows "Not downloaded". The row opens the consent screen, its sources row opens Licenses, and "Not now" goes back to Settings. Nothing is downloaded. Run it with `scripts/device-smoke.sh --class io.codemyriad.zirmeto.flows.ModelDownloadFlowTest --arg emptyModelRoot=true`. |
 
 An `Instrumentation.ActivityMonitor` gives the result of the system file picker (`ACTION_CREATE_DOCUMENT`) in `NoteFlowTest`. The result is a file in the scratch cache, so no picker opens.
 
@@ -192,8 +192,8 @@ An `Instrumentation.ActivityMonitor` gives the result of the system file picker 
 
 The export goldens are in `app/src/androidTest/assets/goldens/`. We recorded them on emulator-5554 (API 34, x86_64). In the TXT golden, the second line is `<date> · 00:15`, because the date of the note changes at each run. If a golden is not there or is different, `NoteFlowTest` fails. Then it writes the export to `cache/goldens-candidate/` of the app. To record a golden again, do these steps:
 
-1. Run `scripts/device-smoke.sh --serial emulator-5554 --class io.codemyriad.cassini.flows.NoteFlowTest`.
-2. Copy the candidate with `adb exec-out run-as io.codemyriad.cassini.talk.debug cat cache/goldens-candidate/fleurs-it-short.txt`.
+1. Run `scripts/device-smoke.sh --serial emulator-5554 --class io.codemyriad.zirmeto.flows.NoteFlowTest`.
+2. Copy the candidate with `adb exec-out run-as io.codemyriad.zirmeto.debug cat cache/goldens-candidate/fleurs-it-short.txt`.
 3. Examine the candidate, and then put it in `app/src/androidTest/assets/goldens/`.
 4. Delete `cache/goldens-candidate/` on the device with `run-as`.
 
@@ -201,14 +201,14 @@ The export goldens are in `app/src/androidTest/assets/goldens/`. We recorded the
 
 CAUTION: Do not run the Gradle `connected*` tasks or the managed-device tasks. Their cleanup can uninstall the app, and the uninstall erases the app data and the models (about 770 MB).
 
-CAUTION: Do not run `adb uninstall io.codemyriad.cassini.talk` or `adb shell pm clear io.codemyriad.cassini.talk` (or the same on `io.codemyriad.cassini.talk.debug` when keeping downloaded models). These commands erase the app data and the models. Debug builds use `applicationId` `io.codemyriad.cassini.talk.debug` ("Cassini debug"), so installing a debug APK leaves the Play app (`io.codemyriad.cassini.talk`) untouched.
+CAUTION: Do not run `adb uninstall io.codemyriad.zirmeto` or `adb shell pm clear io.codemyriad.zirmeto` (or the same on `io.codemyriad.zirmeto.debug` when keeping downloaded models). These commands erase the app data and the models. Debug builds use `applicationId` `io.codemyriad.zirmeto.debug` ("Zirmeto debug"), so installing a debug APK leaves the Play app (`io.codemyriad.zirmeto`) untouched.
 
 Install an APK with `adb install -r`. Run instrumentation with `scripts/device-smoke.sh` or `adb shell am instrument`.
 
-Most device tests use a scratch root (see [CassiniTestRunner](#cassinitestrunner)), and the host scripts use a debug root. Before you run a test that has no scratch root, make a backup of the debug app files without the models:
+Most device tests use a scratch root (see [ZirmetoTestRunner](#zirmetotestrunner)), and the host scripts use a debug root. Before you run a test that has no scratch root, make a backup of the debug app files without the models:
 
 ```sh
-adb exec-out run-as io.codemyriad.cassini.talk.debug tar c \
+adb exec-out run-as io.codemyriad.zirmeto.debug tar c \
     --exclude=files/models --exclude=files/parakeet-ultra --exclude=files/vad --exclude=files/speaker-models \
     files > files-backup.tar
 ```
@@ -216,8 +216,8 @@ adb exec-out run-as io.codemyriad.cassini.talk.debug tar c \
 If the test damaged or erased your notes, restore the backup. First stop the app, then extract the backup into the app storage:
 
 ```sh
-adb shell am force-stop io.codemyriad.cassini.talk.debug
-adb exec-in run-as io.codemyriad.cassini.talk.debug tar xf - < files-backup.tar
+adb shell am force-stop io.codemyriad.zirmeto.debug
+adb exec-in run-as io.codemyriad.zirmeto.debug tar xf - < files-backup.tar
 ```
 
 The restore writes back each file in the backup. It does not delete the files that the test added.
@@ -226,9 +226,9 @@ Before you start a device run, make sure that no other run uses the device. `adb
 
 ## Device scripts
 
-### CassiniTestRunner
+### ZirmetoTestRunner
 
-The instrumentation runner `io.codemyriad.cassini.CassiniTestRunner` gives each run a scratch root. It sets `AppPaths.root` to `files/androidTest-<run>` and the cache to `cacheDir/androidTest-<run>`. The model root stays `filesDir`, so the tests use the installed models. A test for the download screens can ask for an empty scratch model root with `-e emptyModelRoot true`. The runner deletes its scratch root at the end of the run. At the start of a run, it deletes the scratch roots that an earlier run did not delete. Thus the tests do not touch the notes of the user. The 0.1.0 device tests still use `filesDir`.
+The instrumentation runner `io.codemyriad.zirmeto.ZirmetoTestRunner` gives each run a scratch root. It sets `AppPaths.root` to `files/androidTest-<run>` and the cache to `cacheDir/androidTest-<run>`. The model root stays `filesDir`, so the tests use the installed models. A test for the download screens can ask for an empty scratch model root with `-e emptyModelRoot true`. The runner deletes its scratch root at the end of the run. At the start of a run, it deletes the scratch roots that an earlier run did not delete. Thus the tests do not touch the notes of the user. The 0.1.0 device tests still use `filesDir`.
 
 The device tests use the committed FLEURS clip as audio.
 
@@ -248,7 +248,7 @@ The runner also gives the graph the test seams of `TestHooks`. Each seam does th
 | `--bench` | Operate the `:bench` experiments, not the app tests. Select them with `--class`. The script builds and installs the debug build only. |
 | `--help` | Show the usage |
 
-The script first does a dry run (`am instrument -e log true`) of the same selection to get the expected count. The run fails if a test fails or skips, or if the count is different. If you set `CASSINI_EXPECTED_TESTS`, the run also fails when the count is not equal to it.
+The script first does a dry run (`am instrument -e log true`) of the same selection to get the expected count. The run fails if a test fails or skips, or if the count is different. If you set `ZIRMETO_EXPECTED_TESTS`, the run also fails when the count is not equal to it.
 
 The script gives `downloadModels=true` to the tests. If the device has no Parakeet Ultra model or no speech detector, `DeviceSmokeTest` downloads them (several hundred MB) through `ModelRepository`. To prevent this download, select only the tests that need no models, for example `--annotation CiSmoke`. The `:bench` experiments do not download models.
 
@@ -267,8 +267,8 @@ Examples:
 scripts/device-smoke.sh --serial emulator-5554 --annotation NeedsModels
 scripts/device-smoke.sh --serial emulator-5554 --annotation NeedsMicrophone
 scripts/device-smoke.sh --serial emulator-5554 --annotation CiSmoke
-scripts/device-smoke.sh --serial emulator-5554 --bench --class io.codemyriad.cassini.bench.DiarizationPocTest
-scripts/device-smoke.sh --serial emulator-5554 --class io.codemyriad.cassini.flows.ModelDownloadFlowTest \
+scripts/device-smoke.sh --serial emulator-5554 --bench --class io.codemyriad.zirmeto.bench.DiarizationPocTest
+scripts/device-smoke.sh --serial emulator-5554 --class io.codemyriad.zirmeto.flows.ModelDownloadFlowTest \
     --arg emptyModelRoot=true
 ```
 
@@ -278,18 +278,18 @@ The YouTube samples are not in the repository. `tools/fetch-youtube-audio.sh` ge
 
 ```sh
 tools/fetch-youtube-audio.sh
-scripts/device-smoke.sh --sample youtube --class io.codemyriad.cassini.DeviceSmokeTest \
-    --arg notClass=io.codemyriad.cassini.DeviceSmokeTest#opusCheckpointContinuesIdenticalPacketsAfterClosingTheEncoder
+scripts/device-smoke.sh --sample youtube --class io.codemyriad.zirmeto.DeviceSmokeTest \
+    --arg notClass=io.codemyriad.zirmeto.DeviceSmokeTest#opusCheckpointContinuesIdenticalPacketsAfterClosingTheEncoder
 ```
 
 Unlock the phone before a run. The script wakes the phone and dismisses a keyguard without security. If the phone asks for authentication, the script stops.
 
 To test the APKs from CI, set these variables:
 
-- `CASSINI_APK=/absolute/path/app.apk`: the APK under test. The script finds out if it is `debug` or `releaseTest` and builds the matching test APK.
-- `CASSINI_TEST_APK=/absolute/path/test.apk`: the test APK from the same CI run.
+- `ZIRMETO_APK=/absolute/path/app.apk`: the APK under test. The script finds out if it is `debug` or `releaseTest` and builds the matching test APK.
+- `ZIRMETO_TEST_APK=/absolute/path/test.apk`: the test APK from the same CI run.
 
-The CI artifact `cassini-android-device-tests` holds both APKs. The script refuses an APK that R8 minified. R8 removes the members that only the tests call, so the minified `release` APK cannot be instrumented. Kotlin internal names are different in each variant, so use a test APK of the same variant. [`release.md`](release.md) describes `releaseTest`.
+The CI artifact `zirmeto-android-device-tests` holds both APKs. The script refuses an APK that R8 minified. R8 removes the members that only the tests call, so the minified `release` APK cannot be instrumented. Kotlin internal names are different in each variant, so use a test APK of the same variant. [`release.md`](release.md) describes `releaseTest`.
 
 ### device-kill-resume.sh
 
@@ -299,13 +299,13 @@ The CI artifact `cassini-android-device-tests` holds both APKs. The script refus
 2. It writes `files/debug-root.txt`. This file names a scratch root `files/killtest-<time>`. Only debug builds read it. The models stay in `files/`.
 3. It imports the clip through the debug-only `DebugCommandActivity`. The import starts a transcription job.
 4. It reads a debug status file in the scratch root until the job saved a checkpoint.
-5. It kills the process with `adb shell run-as io.codemyriad.cassini.talk.debug kill -9 <pid>`.
+5. It kills the process with `adb shell run-as io.codemyriad.zirmeto.debug kill -9 <pid>`.
 6. It waits for the system to deliver the service intent again. If the system does not do this in time, it opens `DebugCommandActivity` with `am start`.
 7. It reads the status file until the job is done.
 8. It copies the document to the host and runs `cassini-extract.py --check` on it. If `../gocassini` exists, it also runs `check-portable-document.mjs`.
 9. It deletes `files/debug-root.txt` and the scratch root.
 
-CAUTION: If the script stops before step 9, delete the debug root file with `adb shell run-as io.codemyriad.cassini.talk.debug rm files/debug-root.txt`. Until you delete it, the debug app uses the scratch root and does not show your notes.
+CAUTION: If the script stops before step 9, delete the debug root file with `adb shell run-as io.codemyriad.zirmeto.debug rm files/debug-root.txt`. Until you delete it, the debug app uses the scratch root and does not show your notes.
 
 A host script does this test because the two Android tools do not kill the process in the same way as the system:
 
@@ -316,7 +316,7 @@ A host script does this test because the two Android tools do not kill the proce
 
 ### device-language-check.sh
 
-`scripts/device-language-check.sh` makes sure that the app language stays after process death. It opens the App language sheet in Settings and selects Italiano, with `uiautomator dump` and `input tap`. Then it kills the process with `run-as io.codemyriad.cassini.talk.debug kill -9`, starts the app with `am start -W` and finds Italian text in a new `uiautomator dump`. At the end, it sets the language back to Phone.
+`scripts/device-language-check.sh` makes sure that the app language stays after process death. It opens the App language sheet in Settings and selects Italiano, with `uiautomator dump` and `input tap`. Then it kills the process with `run-as io.codemyriad.zirmeto.debug kill -9`, starts the app with `am start -W` and finds Italian text in a new `uiautomator dump`. At the end, it sets the language back to Phone.
 
 ```sh
 scripts/device-language-check.sh --serial emulator-5554
@@ -369,13 +369,13 @@ The store screenshots in `metadata/` come from this walk. The README shows the p
 4. Make them 540 pixels wide with Pillow, and make the files smaller with `optipng -o5 -strip all`.
 5. Save the English screenshots as `metadata/en-US/images/phoneScreenshots/1.png` to `5.png`, in the order of step 2. The French and Brazilian Portuguese variants give `metadata/fr-FR/images/phoneScreenshots/` and `metadata/pt-BR/images/phoneScreenshots/` the same way.
 
-The Settings store screenshot (`5.png`) shows the version number of the app in the About card. The About card shows the product name and the version, for example "Cassini talk 0.3.0". After the owner changes `versionName` for a release, make this screenshot again ([`release.md`](release.md#make-a-release)).
+The Settings store screenshot (`5.png`) shows the version number of the app in the About card. The About card shows the product name and the version, for example "Zirmeto 0.3.0". After the owner changes `versionName` for a release, make this screenshot again ([`release.md`](release.md#make-a-release)).
 
 ### note-opening-timing.sh
 
 `scripts/note-opening-timing.sh` measures the time from a tap on a Library row to the first transcript turn on the screen. It uses three documents: about one hour (the FLEURS clip 227 times, 6129 words, 25.6 MB), about ten minutes (the clip 37 times, 999 words) and the 15 s FLEURS clip (one turn). It measures the first open, later opens and the opens after process death. The notes take turns in each round, so that the warm-up of the process does not help one note more than the others.
 
-The script operates `NoteOpeningTimingTest` two times with `-e keepRoot timing`. With this argument, `CassiniTestRunner` keeps the scratch root `files/androidTest-kept-timing` after the run. The first run imports the documents and opens each document four times. Then the script force-stops the app. The second run opens each document three times in a new process. At the end, the script deletes the scratch root. Install the debug app and its test APK before you start the script.
+The script operates `NoteOpeningTimingTest` two times with `-e keepRoot timing`. With this argument, `ZirmetoTestRunner` keeps the scratch root `files/androidTest-kept-timing` after the run. The first run imports the documents and opens each document four times. Then the script force-stops the app. The second run opens each document three times in a new process. At the end, the script deletes the scratch root. Install the debug app and its test APK before you start the script.
 
 ```sh
 scripts/note-opening-timing.sh --serial emulator-5554
@@ -427,8 +427,8 @@ The checks 2 to 6, 8 and 9 use a debug root (`files/debug-root.txt`, see [device
 | 5. Font scale 2.0 | `adb shell settings put system font_scale 2.0`, then screenshots of Library, Note, Name a speaker and Settings | Passed after two corrections. See [Font scale 2.0](#font-scale-20). |
 | 6. Reduced motion | `adb shell settings put global animator_duration_scale 0`, then four Recording screenshots 0.3 s apart | Passed with a limit. See [Reduced motion](#reduced-motion). |
 | 7. App language after process death | `scripts/device-language-check.sh --serial emulator-5554` | Passed |
-| 8. Foreground service types | `adb shell dumpsys activity services io.codemyriad.cassini.talk` during check 4 | Passed: `ProcessingService` has `types=00000001` (`dataSync`) and `RecordingService` has `types=00000080` (`microphone`) |
-| 9. Cold start | `adb shell am start -W -n io.codemyriad.cassini.talk/io.codemyriad.cassini.MainActivity` after `am force-stop`, three times | `TotalTime` 3246, 2886 and 2923 ms |
+| 8. Foreground service types | `adb shell dumpsys activity services io.codemyriad.zirmeto` during check 4 | Passed: `ProcessingService` has `types=00000001` (`dataSync`) and `RecordingService` has `types=00000080` (`microphone`) |
+| 9. Cold start | `adb shell am start -W -n io.codemyriad.zirmeto/io.codemyriad.zirmeto.MainActivity` after `am force-stop`, three times | `TotalTime` 3246, 2886 and 2923 ms |
 | 10. Note opening time | `scripts/note-opening-timing.sh --serial emulator-5554` | Passed. See [Note opening time](#note-opening-time). |
 | Acceptance walk | `scripts/acceptance-walk.sh` | Passed in light, dark and Italian (P12 step 1). See [Acceptance walk runs](#acceptance-walk-runs). |
 
@@ -497,21 +497,21 @@ The median of the five later opens is 675 ms for one hour, 713 ms for ten minute
 
 ## Portable file checks
 
-The `:core` JVM tests run each conformance vector of the `third_party/cassini-format` submodule. The submodule is pinned to the revision that this app conforms to. To run the vectors of another checkout, for example a newer `../cassini-format`, add `-PcassiniConformanceDir=/path/to/spec/conformance`.
+The `:core` JVM tests run each conformance vector of the `third_party/zirmeto-format` submodule. The submodule is pinned to the revision that this app conforms to. To run the vectors of another checkout, for example a newer `../zirmeto-format`, add `-PzirmetoConformanceDir=/path/to/spec/conformance`.
 
 To examine a document from a device, do these steps:
 
 1. Copy the document to the host. Use **Save a copy** in the app, or copy the file of a debug build:
 
    ```sh
-   adb exec-out run-as io.codemyriad.cassini.talk cat files/notes/NOTE_ID/document.opus > note.opus
+   adb exec-out run-as io.codemyriad.zirmeto cat files/notes/NOTE_ID/document.opus > note.opus
    ```
 
 2. Run the reference reader and the digest tool:
 
    ```sh
-   python3 third_party/cassini-format/tools/cassini-extract.py note.opus --check
-   python3 third_party/cassini-format/tools/cassini-opus-digest.py note.opus
+   python3 third_party/zirmeto-format/tools/cassini-extract.py note.opus --check
+   python3 third_party/zirmeto-format/tools/cassini-opus-digest.py note.opus
    ```
 
 3. If `../gocassini` exists, run the reader of the web viewer with Node 24 or later:
@@ -531,7 +531,7 @@ The desktop pipeline is in `../gocassini`. The Android app is different in these
 - Android cuts a recording at speech pauses with the Silero VAD values of the desktop. It cuts a span of more than 28 s at its quietest 30 ms, between 20 s and 25 s after the previous cut. The window arithmetic, the seam alignment and the word gate come from `gocassini` `transcribe/stt.go`, together with their tests.
 - Android downloads its models with the rules of the desktop (D53.1): only from `dist.gocassini.com`, through its manifest, each model by its pinned pair (`id`, `source_sha256`), each file as its own seekable Zstandard object, and into `models/<id>/<source_sha256>/`. Android compiles the pins of the four models that it uses into `ModelCatalog` and never takes a newer entry of the manifest. It checks the compressed and decompressed size and SHA-256 of each file before it installs the file.
 - The desktop takes the speaker names from the call signaling and does no voice analysis. Android finds the speakers in the audio with Nemotron-3 Sortformer (at most 8, in the order of arrival). It compares them with CAM++ voiceprints that stay on the phone.
-- A saved voice gets its name automatically at a cosine similarity of 0.72 or more and at least 0.08 more than the next voice. Android suggests the name from 0.50. These values come from a small calibration on call recordings (`core/src/main/kotlin/io/codemyriad/cassini/core/speakers/VoiceprintSelection.kt`).
+- A saved voice gets its name automatically at a cosine similarity of 0.72 or more and at least 0.08 more than the next voice. Android suggests the name from 0.50. These values come from a small calibration on call recordings (`core/src/main/kotlin/io/codemyriad/zirmeto/core/speakers/VoiceprintSelection.kt`).
 
 [`data-formats.md`](data-formats.md) gives the differences in the documents and the exports.
 
@@ -563,7 +563,7 @@ The UI and the stores of 0.1.0 are not in the tree. To make sure of this, run th
 git grep -n -E 'LibraryActivity|SessionStore|LibraryStore|DocumentStore|ProcessingCheckpoint|AppLanguage' -- ':!CHANGELOG.md' ':!docs/notes' ':!docs/development.md'
 ```
 
-The command does not search `CHANGELOG.md`, `docs/notes/` and this file, because they name the old code on purpose. The command must find one line only: the `ProcessingCheckpoint` row of the `groups` table in `scripts/check-verbatim.sh`. This row is a permitted exception. It names the 0.1.0 file `app/src/main/java/io/codemyriad/cassini/ProcessingCheckpoint.kt` at the base commit, which is not in the tree. The script reads that file from git to show the restructured checkpoint group.
+The command does not search `CHANGELOG.md`, `docs/notes/` and this file, because they name the old code on purpose. The command must find one line only: the `ProcessingCheckpoint` row of the `groups` table in `scripts/check-verbatim.sh`. This row is a permitted exception. It names the 0.1.0 file `app/src/main/java/io/codemyriad/zirmeto/ProcessingCheckpoint.kt` at the base commit, which is not in the tree. The script reads that file from git to show the restructured checkpoint group.
 
 ## Continuous integration
 
@@ -609,10 +609,10 @@ job.
 
 The `build` job uploads these artifacts:
 
-- `cassini-android`: the content of `dist/`, that is the APK, its checksum and the notices. On a tag, also the R8 mapping and the native sources.
-- `cassini-android-play`: on a tag only, the content of `play/`, that is the signed bundle (`.aab`), the R8 mapping and the Play release notes.
-- `cassini-android-device-tests`: the APK under test and its instrumentation APK.
-- `cassini-data-device-tests`: the instrumentation APK of `:data`.
+- `zirmeto-android`: the content of `dist/`, that is the APK, its checksum and the notices. On a tag, also the R8 mapping and the native sources.
+- `zirmeto-android-play`: on a tag only, the content of `play/`, that is the signed bundle (`.aab`), the R8 mapping and the Play release notes.
+- `zirmeto-android-device-tests`: the APK under test and its instrumentation APK.
+- `zirmeto-data-device-tests`: the instrumentation APK of `:data`.
 - `android-checks`: the test reports and the lint reports.
 - `roborazzi-diffs`: if the job fails, the actual image and the diff of each changed screenshot (`**/build/outputs/roborazzi`).
 
@@ -620,8 +620,8 @@ The `build` job uploads these artifacts:
 
 0. It sets `hide_error_dialogs`, so Android shows no new "Application Not Responding" or "Application Error" dialog and stops the app instead, and it closes such a dialog that is already open by stopping its process. First it waits until every app that is in an ANR has its dialog or has stopped (`mNotResponding` in `dumpsys activity processes`), because the dialog of an ANR that started before the setting can open some time after the first look. Such a dialog stays over every test, so no activity gets window focus and no soft keyboard opens. On API 34 and 35 the launcher sometimes gets one at boot, because the emulator runner injects a key before the launcher has a window. If a dialog stays, the script stops before the tests, so the job tries again on a new emulator. The setting gets its old value at the end. For the run, the script also disables Google Messages, which no test uses: on the google_apis images it crashes in the background, and its "Application Error" dialog took the focus from the tests despite the setting. At the end Messages is enabled again, if the script disabled it.
 1. It runs the `@CiSmoke` tests with `scripts/device-smoke.sh`. The dry run of the same selection gives the expected count.
-2. It tells `PortableDocumentTest` if the system image has a platform Opus encoder (`expectPlatformOpus`). The images of API 26 and 29 have no encoder, so recordings there are AAC (`capture.m4a`). The image of API 34 has one. If the device does not agree, the test fails. On API 35, the test accepts both results, because no API 35 run has shown the value yet. A device on API 36 or more gets the rules of API 35, because no rule is different there. Thus you can run the script on a phone, for example `TEST_API=37` for a Pixel 8. The test writes the result to logcat (tag `CassiniCompatibility`).
-3. On API 26, it runs `io.codemyriad.cassini.data.NoteFtsDeviceTest` from the `:data` test APK with `adb shell am instrument`.
+2. It tells `PortableDocumentTest` if the system image has a platform Opus encoder (`expectPlatformOpus`). The images of API 26 and 29 have no encoder, so recordings there are AAC (`capture.m4a`). The image of API 34 has one. If the device does not agree, the test fails. On API 35, the test accepts both results, because no API 35 run has shown the value yet. A device on API 36 or more gets the rules of API 35, because no rule is different there. Thus you can run the script on a phone, for example `TEST_API=37` for a Pixel 8. The test writes the result to logcat (tag `ZirmetoCompatibility`).
+3. On API 26, it runs `io.codemyriad.zirmeto.data.NoteFtsDeviceTest` from the `:data` test APK with `adb shell am instrument`.
 4. It installs the published APK over the tested build and makes sure that the app starts (`scripts/launch-check.sh`).
 
 `PortableDocumentTest#platformOpusKeepsTheDurationAndTheSpeechClock` operates on API 34 only. A selected test that skips makes the job fail. Each emulator job uploads the instrumentation output and logcat as `emulator-api-<level>`.
@@ -650,7 +650,7 @@ CI does not do these checks. Before the owner makes a release tag, do them by ha
 2. Play music in another app. Then start a recording. Make sure that the music continues and the recording does not pause.
 3. Start a recording on an emulator. Send a call with `adb emu gsm call 5551234`, then answer it with `adb emu gsm accept 5551234`. Make sure that the recording pauses and shows "Paused — another app is using audio". Android silences the recording only when the call is active, not while the phone rings.
 4. End the call with `adb emu gsm cancel 5551234`. Make sure that the recording stays paused until you push Resume, and that one push on Resume continues it.
-5. On an API 35 or 36 AVD, start a transcription. Make sure that `adb shell dumpsys activity services io.codemyriad.cassini.talk` shows the type `mediaProcessing`.
+5. On an API 35 or 36 AVD, start a transcription. Make sure that `adb shell dumpsys activity services io.codemyriad.zirmeto` shows the type `mediaProcessing`.
 6. Make the time limit short with `adb shell device_config put activity_manager media_processing_fgs_timeout_duration 60000`.
 7. Wait for the limit. Make sure that the notification "Paused by Android" ("Paused at … of …. Open to resume.") shows and that the note shows Paused, not an error.
 8. Reset the limit with `adb shell device_config delete activity_manager media_processing_fgs_timeout_duration`.

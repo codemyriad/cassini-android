@@ -24,14 +24,14 @@ if not match:
     raise SystemExit("Could not read package name from AndroidManifest.xml.")
 print(match.group(1))
 ')
-component=$package/io.codemyriad.cassini.MainActivity
+component=$package/io.codemyriad.zirmeto.MainActivity
 adb install -r "$apk"
 adb shell am force-stop "$package"
 
 # Use the timestamp of a unique marker to exclude earlier launches, without clearing the device logs.
-marker="cassini-launch-$$-$RANDOM"
-adb shell log -p i -t CassiniLaunchCheck "$marker"
-since=$(adb logcat -d -b main -v epoch -v usec -e "^$marker$" -s CassiniLaunchCheck:I |
+marker="zirmeto-launch-$$-$RANDOM"
+adb shell log -p i -t ZirmetoLaunchCheck "$marker"
+since=$(adb logcat -d -b main -v epoch -v usec -e "^$marker$" -s ZirmetoLaunchCheck:I |
     awk '$1 ~ /^[0-9]+\.[0-9]+$/ { print $1 }')
 if [ -z "$since" ]; then
     printf 'Could not find the launch marker in logcat.\n' >&2

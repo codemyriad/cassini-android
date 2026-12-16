@@ -98,7 +98,7 @@ wait_for 30 'Dialog did not reach the expected state' "$WINDOW_NOTIFICATIONS" pr
             environment = dict(os.environ)
             environment.update(
                 PATH=str(root) + os.pathsep + os.environ["PATH"],
-                CASSINI_TEST_APK=str(root / "tests.apk"),
+                ZIRMETO_TEST_APK=str(root / "tests.apk"),
                 WINDOW_TEST_ROOT=str(root),
                 WINDOW_TARGET=target,
                 WINDOW_NOTIFY="yes" if notify else "no",

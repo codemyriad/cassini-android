@@ -81,7 +81,7 @@ manifest. The native entry point requires an isolated app UID as well as all
 three privacy flags before any neural `dlopen`. The worker proves denial of
 IPv4/IPv6 TCP/UDP socket creation before loading either neural runtime.
 
-The two models are now stored in `lib/arm64-v8a/libcassini_whistle_weights.so`.
+The two models are now stored in `lib/arm64-v8a/libzirmeto_whistle_weights.so`.
 This is a deterministic, read-only ELF data container, not executable model
 code: one read-only load segment, no executable segment, dynamic table,
 initializers or symbols. It is never passed to `dlopen`. The loader verifies

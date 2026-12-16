@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from play_changelog import utf16_units  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-FALLBACK = 'Fixes and improvements under the hood. Nothing changes in how you use Cassini.'
+FALLBACK = 'Fixes and improvements under the hood. Nothing changes in how you use Zirmeto.'
 KINDS = {'new': 'New', 'better': 'Better', 'fixed': 'Fixed'}
 SLUG = re.compile(r'[a-z0-9][a-z0-9-]*\.md')
 TECHNICAL = re.compile(

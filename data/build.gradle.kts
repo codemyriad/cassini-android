@@ -13,7 +13,7 @@ val fixtures: String = rootProject.file("fixtures").absolutePath
 val readingVectors: String = rootProject.file("core/src/test/resources/interjections").absolutePath
 
 android {
-    namespace = "io.codemyriad.cassini.data"
+    namespace = "io.codemyriad.zirmeto.data"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
     defaultConfig {
@@ -44,12 +44,12 @@ android {
                     .withPropertyName("legacyRecordingTime").withPathSensitivity(PathSensitivity.RELATIVE)
                 // A local copy: the lambda must not capture the script object (configuration cache).
                 val fixturesPath = fixtures
-                it.jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dcassini.fixtures=$fixturesPath") })
+                it.jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dzirmeto.fixtures=$fixturesPath") })
                 it.inputs.dir(rootProject.file("core/src/test/resources/interjections"))
                     .withPropertyName("readingVectors").withPathSensitivity(PathSensitivity.RELATIVE)
                 val vectorsPath = readingVectors
                 it.jvmArgumentProviders.add(
-                    CommandLineArgumentProvider { listOf("-Dcassini.interjections=$vectorsPath") },
+                    CommandLineArgumentProvider { listOf("-Dzirmeto.interjections=$vectorsPath") },
                 )
                 // Robolectric needs these on JDK 17.
                 it.jvmArgs(

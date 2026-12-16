@@ -11,8 +11,8 @@ runs:
       id: pin
       shell: bash
       env:
-        CASSINI_GRADLE_KIND: ${{ inputs.kind }}
-      run: python3 scripts/ci-downloads.py gradle-key --kind "$CASSINI_GRADLE_KIND"
+        ZIRMETO_GRADLE_KIND: ${{ inputs.kind }}
+      run: python3 scripts/ci-downloads.py gradle-key --kind "$ZIRMETO_GRADLE_KIND"
     - name: Restore distribution ZIP
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -22,9 +22,9 @@ runs:
     - name: Verify ZIP and stage wrapper cache
       shell: bash
       env:
-        CASSINI_GITHUB_TOKEN: ${{ github.token }}
-        CASSINI_GRADLE_KIND: ${{ inputs.kind }}
-      run: python3 scripts/ci-downloads.py gradle --kind "$CASSINI_GRADLE_KIND"
+        ZIRMETO_GITHUB_TOKEN: ${{ github.token }}
+        ZIRMETO_GRADLE_KIND: ${{ inputs.kind }}
+      run: python3 scripts/ci-downloads.py gradle --kind "$ZIRMETO_GRADLE_KIND"
     - name: Save verified distribution ZIP from hosted main only
       if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

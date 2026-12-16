@@ -21,8 +21,8 @@ class NavMarkTest(unittest.TestCase):
         launcher = json.loads((ROOT / 'scripts/launcher-mark.json').read_text())
         self.receipts = ['scripts/nav-mark.json', 'scripts/mid-mark.json', 'scripts/launcher-mark.json']
         self.paths = [*self.receipts,
-                      'third_party/cassini-ux/brand/mark/saturn-nav.svg',
-                      'third_party/cassini-ux/brand/mark/saturn-mid.svg',
+                      'third_party/zirmeto-ux/brand/mark/saturn-nav.svg',
+                      'third_party/zirmeto-ux/brand/mark/saturn-mid.svg',
                       *[row['path'] for row in self.receipt['images']],
                       *[row['path'] for row in mid['images']],
                       *[row['path'] for row in launcher['images']]]

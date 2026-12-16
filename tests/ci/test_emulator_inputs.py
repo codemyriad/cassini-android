@@ -13,11 +13,11 @@ SPEC.loader.exec_module(MODULE)
 class EmulatorInputsTest(unittest.TestCase):
     def fixture(self, root, variant):
         files = {
-            'dist/cassini-1-x86_64.apk': b'published',
+            'dist/zirmeto-1-x86_64.apk': b'published',
             f'app/build/outputs/apk/{variant}/app-x86_64-test.apk': b'under-test',
             f'app/build/outputs/apk/androidTest/{variant}/instrumentation.apk': b'tests',
             'data/build/outputs/apk/androidTest/debug/data.apk': b'data',
-            'dist/cassini-1-arm64-v8a.apk': b'arm',
+            'dist/zirmeto-1-arm64-v8a.apk': b'arm',
             f'app/build/outputs/apk/{variant}/app-universal-test.apk': b'universal',
         }
         for name, content in files.items():
@@ -33,7 +33,7 @@ class EmulatorInputsTest(unittest.TestCase):
                 output = MODULE.stage(root, variant)
                 self.assertEqual(
                     {p.relative_to(output).as_posix(): p.read_bytes() for p in output.rglob('*.apk')},
-                    {'ci-apk/cassini-1-x86_64.apk': b'published',
+                    {'ci-apk/zirmeto-1-x86_64.apk': b'published',
                      f'ci-tests/{variant}/app-x86_64-test.apk': b'under-test',
                      f'ci-tests/androidTest/{variant}/instrumentation.apk': b'tests',
                      'ci-data-tests/data.apk': b'data'},
@@ -46,7 +46,7 @@ class EmulatorInputsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             self.fixture(root, 'debug')
-            apk = root / 'dist/cassini-1-x86_64.apk'
+            apk = root / 'dist/zirmeto-1-x86_64.apk'
             apk.unlink()
             with self.assertRaises(SystemExit):
                 MODULE.stage(root, 'debug')

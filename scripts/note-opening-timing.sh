@@ -21,9 +21,9 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-package=io.codemyriad.cassini.talk.debug
-runner=$package.test/io.codemyriad.cassini.CassiniTestRunner
-test=io.codemyriad.cassini.flows.NoteOpeningTimingTest
+package=io.codemyriad.zirmeto.debug
+runner=$package.test/io.codemyriad.zirmeto.ZirmetoTestRunner
+test=io.codemyriad.zirmeto.flows.NoteOpeningTimingTest
 root=androidTest-kept-timing
 work=$(mktemp -d)
 started=false
@@ -69,7 +69,7 @@ if [ -n "$(adb shell pidof "$package" | tr -d '\r')" ]; then
     exit 1
 fi
 run opensAfterProcessDeath
-adb logcat -d -T "$since" -s CassiniTiming:I | tr -d '\r' > "$work/timing.txt"
+adb logcat -d -T "$since" -s ZirmetoTiming:I | tr -d '\r' > "$work/timing.txt"
 python3 -I - "$work/timing.txt" "$(adb shell getprop ro.product.model | tr -d '\r')" \
     "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" <<'PY'
 import json, statistics, sys
@@ -79,7 +79,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
     if start >= 0:
         rows.append(json.loads(line[start:]))
     elif 'Built ' in line:
-        print(line.split('CassiniTiming: ', 1)[-1].strip())
+        print(line.split('ZirmetoTiming: ', 1)[-1].strip())
 if not rows:
     raise SystemExit('No timing lines in logcat.')
 print(f'Device: {sys.argv[2]}, API {sys.argv[3]}')

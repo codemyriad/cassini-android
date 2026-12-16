@@ -19,15 +19,15 @@ The program is not part of the Gradle build, and no CI job compiles it. It needs
    float, little endian. If the output file of a job already has content, the program does not do that job again.
    Thus an interrupted run can continue.
 
-The environment variable `CASSINI_CONTEXT_MS` sets `DecodePolicy.contextMs` (the default is 0). Each output is the
+The environment variable `ZIRMETO_CONTEXT_MS` sets `DecodePolicy.contextMs` (the default is 0). Each output is the
 `cassini.words.v1` body, with the added keys `x-elapsedMs` and `x-durationMs`.
 
 ## Run the program
 
 1. Build `libsherpa-onnx-jni` for the host from the pinned sherpa-onnx source and
    `scripts/streaming-diarization.patch` (see `docs/native-runtime.md`).
-2. Copy `AsrEval.kt` into `engine/src/test/kotlin/io/codemyriad/cassini/tools/asreval/`. Do not commit the copy.
-3. In Android Studio, run `io.codemyriad.cassini.tools.asreval.AsrEval.main` with the unit-test classpath of `:engine`. Add
+2. Copy `AsrEval.kt` into `engine/src/test/kotlin/io/codemyriad/zirmeto/tools/asreval/`. Do not commit the copy.
+3. In Android Studio, run `io.codemyriad.zirmeto.tools.asreval.AsrEval.main` with the unit-test classpath of `:engine`. Add
    `-Djava.library.path=<directory of the host libsherpa-onnx-jni>`.
 
 `./gradlew :engine:compileDebugUnitTestKotlin` compiles the copy. That classpath has the JVM classes of the engine

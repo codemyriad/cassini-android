@@ -75,5 +75,5 @@ expected one APK. Explicit x86_64 selection fixed that; the full API26/29/34/35
 matrix passed at `b2936dd`. The first combined release APK/AAB invocation failed
 at AGP buildReleasePreBundle because multiple shrunk-resource files are not
 supported (Google issue402800800). The two separate invocations with
-`-PcassiniBundle=true` for the bundle both passed; CI and the recipe use them.
+`-PzirmetoBundle=true` for the bundle both passed; CI and the recipe use them.
 These packaging failures were not test assertion failures or parity waivers.

@@ -112,7 +112,7 @@ class VendoredPinTest(unittest.TestCase):
                  for line in sums.read_text().splitlines()]
         sums.write_text('\n'.join(lines) + '\n')
         issues = CHECK.problems(tmp)
-        self.assertTrue(any('not the one of cassini-ux' in issue for issue in issues), issues)
+        self.assertTrue(any('not the one of zirmeto-ux' in issue for issue in issues), issues)
         self.assertFalse(any('differs' in issue for issue in issues), issues)
 
     def test_missing_script_or_setup_is_rejected(self):
@@ -170,7 +170,7 @@ class RefreshScriptTest(unittest.TestCase):
 
     def run_script(self, record, verify, goldens, cwd=None, expect_new=()):
         env = {**os.environ, 'FAKE_RECORD': record, 'FAKE_VERIFY': verify, 'FAKE_GOLDENS': ','.join(goldens),
-               'FAKE_EXPECT_NEW': ','.join(expect_new), 'CASSINI_HEAVY_LOCK': 'off'}
+               'FAKE_EXPECT_NEW': ','.join(expect_new), 'ZIRMETO_HEAVY_LOCK': 'off'}
         return subprocess.run([str(self.repo / 'scripts/screenshot-refresh.sh')], cwd=cwd or self.repo, env=env,
                               capture_output=True, text=True, timeout=60)
 

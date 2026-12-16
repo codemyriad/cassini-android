@@ -6,15 +6,15 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = Path('third_party/cassini-ux')
-# Phase 2 inputs pinned at their own cassini-ux commit. Each must name that commit explicitly; every other input
+VENDOR = Path('third_party/zirmeto-ux')
+# Phase 2 inputs pinned at their own zirmeto-ux commit. Each must name that commit explicitly; every other input
 # shares the bundle commit. phase2/strings.json carries L-67 phone nouns (D-1048).
 # wave5/strings.json (D-975) carries the D98 first-run hero and privacy-line copy;
 # contract/import-types.json (D-1030) has its own contract pin. The bundle itself moved for L-10 (D-1035).
 # vectors/head-start/* (D-1119 / D-1124) carry the D109 head-start transcription
 # policy and mobile prefix checkpoint vectors.
-# d112/strings.json (D-1168) carries the D112 Background voices and speaker row copy (cassini-ux D-1171).
-# cohere/strings.json (D-1341) carries the draft Cohere Transcribe 2 Nano model row copy (cassini-ux D-1287, D-1338).
+# d112/strings.json (D-1168) carries the D112 Background voices and speaker row copy (zirmeto-ux D-1171).
+# cohere/strings.json (D-1341) carries the draft Cohere Transcribe 2 Nano model row copy (zirmeto-ux D-1287, D-1338).
 OWN_COMMIT = {
     'strings/strings.json',  # D123 local summaries (D-1491)
     'd112/strings.json',
@@ -33,7 +33,7 @@ OWN_COMMIT = {
     'vectors/library-vectors/round-trip/legacy-import-time-date.expected.json',
 }
 # D-1357: the D-1353 cross-app transcription parity contract vectors (TranscriptionParityVectorTest and the Cohere
-# golden tests), replacing the ad-hoc third_party/cassini-gnome/cohere-final-v1 pin, and the contract they pin.
+# golden tests), replacing the ad-hoc third_party/zirmeto-gnome/cohere-final-v1 pin, and the contract they pin.
 OWN_COMMIT |= {'contract/TRANSCRIPTION-PARITY.md'} | {
     f'vectors/transcription-parity/{name}' for name in (
         'README.md', 'SHA256SUMS', 'cohere-policy-vectors.json', 'formatting-and-language-vectors.json',
@@ -43,14 +43,14 @@ OWN_COMMIT |= {'contract/TRANSCRIPTION-PARITY.md'} | {
 }
 
 # D-1382: the D119 semantic passage search contract and its offline vectors (SemanticSearchVectorTest), pinned at the
-# cassini-ux D-1378 merge.
+# zirmeto-ux D-1378 merge.
 OWN_COMMIT |= {'contract/SEMANTIC-SEARCH.md'} | {
     f'vectors/semantic-search/{name}' for name in ('README.md', 'SHA256SUMS', 'cases.json', 'verify.py')
 }
 
 
 # D-1461: the Wave 0 local LLM tier catalog and harness contract (LocalLlmTiersTest, the bundled :core resource), pinned
-# at the cassini-ux #121 merge.
+# at the zirmeto-ux #121 merge.
 OWN_COMMIT |= {'contract/LOCAL-LLM-TIERS.md', 'contract/local-llm-tiers.json'}
 
 def check(root):

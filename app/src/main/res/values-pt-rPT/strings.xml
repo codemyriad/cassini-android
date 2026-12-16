@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- European Portuguese copy in the register of docs/design/ui.md section 12 and the i18n glossary (D50.1: European vocabulary, no "você"). Same names and arguments as values/strings.xml. -->
 <resources>
-    <string name="app_name">Cassini talk</string>
+    <string name="app_name">Zirmeto</string>
     <string name="error_open">Não foi possível abrir esta gravação. Escolha o ficheiro novamente.</string>
     <string name="error_large">Este ficheiro é demasiado grande. Escolha um ficheiro com menos de 4 GB.</string>
     <string name="error_long">Esta gravação é demasiado longa para transcrever: uma transcrição comporta até 36 horas de áudio e cerca de 11 horas de fala. Ainda pode reproduzi-la e guardar o ficheiro de áudio com Guardar uma cópia.</string>
@@ -21,10 +21,10 @@
     <string name="error_cancelled">Operação cancelada.</string>
     <string name="error_unknown">Ocorreu um erro. Tente novamente.</string>
     <string name="error_playback">A reprodução não está disponível para este ficheiro.</string>
-    <string name="error_opus_encoder">Este dispositivo não tem codificador Opus. Pode abrir documentos existentes, mas não pode criar novos ficheiros Cassini.</string>
+    <string name="error_opus_encoder">Este dispositivo não tem codificador Opus. Pode abrir documentos existentes, mas não pode criar novos ficheiros Zirmeto.</string>
     <string name="error_speakers">Não foram encontrados turnos de fala. A transcrição original não foi alterada.</string>
     <string name="error_document_unverified">Não foi possível verificar o áudio deste documento, por isso não é possível adicionar uma nova versão.</string>
-    <string name="error_document_unknown_format">Este documento tem um formato Cassini mais recente, por isso não é possível adicionar aqui uma nova versão.</string>
+    <string name="error_document_unknown_format">Este documento tem um formato Zirmeto mais recente, por isso não é possível adicionar aqui uma nova versão.</string>
     <string name="recording_channel">Gravação</string>
     <string name="import_fallback_title">Áudio importado</string>
     <!-- The body of a TXT export without words (features.md section 9). -->
@@ -79,15 +79,15 @@
     <string name="notif_failed_document">Esta transcrição não aceita uma nova versão. A sua gravação é mantida.</string>
     <string name="notif_failed_no_connection">Sem ligação. Ligue-se à Internet e tente novamente.</string>
     <string name="notif_ready_title">Pronta para transcrever</string>
-    <string name="notif_ready_text">%1$s está em espera. Abra o Cassini para começar.</string>
-    <string name="notif_ready_public">Uma reunião está em espera. Abra o Cassini para começar.</string>
+    <string name="notif_ready_text">%1$s está em espera. Abra o Zirmeto para começar.</string>
+    <string name="notif_ready_public">Uma reunião está em espera. Abra o Zirmeto para começar.</string>
     <string name="notif_paused_title">Transcrição pausada pelo Android</string>
-    <string name="notif_paused_text">Em pausa aos %1$s de %2$s. O Android limita o trabalho em segundo plano a cerca de 6 horas por dia. Abra o Cassini para retomar.</string>
-    <string name="notif_paused_text_early">Pausada antes de encontrar palavras. O Android limita o trabalho em segundo plano a cerca de 6 horas por dia. Abra o Cassini para retomar.</string>
-    <string name="notif_paused_public">Abra o Cassini para retomar.</string>
+    <string name="notif_paused_text">Em pausa aos %1$s de %2$s. O Android limita o trabalho em segundo plano a cerca de 6 horas por dia. Abra o Zirmeto para retomar.</string>
+    <string name="notif_paused_text_early">Pausada antes de encontrar palavras. O Android limita o trabalho em segundo plano a cerca de 6 horas por dia. Abra o Zirmeto para retomar.</string>
+    <string name="notif_paused_public">Abra o Zirmeto para retomar.</string>
     <string name="notif_stopped_title">Transcrição interrompida</string>
-    <string name="notif_stopped_text">O Cassini fechou durante a transcrição de %1$s.</string>
-    <string name="notif_stopped_public">O Cassini fechou durante a transcrição de uma reunião.</string>
+    <string name="notif_stopped_text">O Zirmeto fechou durante a transcrição de %1$s.</string>
+    <string name="notif_stopped_public">O Zirmeto fechou durante a transcrição de uma reunião.</string>
     <!-- Recording (features.md sections 2, 12 and 13.2). -->
     <string name="rec_default_title">Reunião %1$s</string>
     <string name="notif_rec_title">A gravar</string>
@@ -100,7 +100,7 @@
     <string name="notif_rec_file_low">Ficheiro de gravação quase cheio — restam cerca de %1$d min</string>
     <string name="notif_rec_stopped_title">Gravação interrompida</string>
     <string name="notif_rec_stopped_text">Menos de 200 MB livres. A gravação feita até agora está guardada.</string>
-    <string name="notif_rec_file_full_text">O Cassini termina as gravações M4A ao atingir 1 GB, cerca de 74 horas. A gravação feita até agora está guardada. Inicie uma nova gravação para continuar.</string>
+    <string name="notif_rec_file_full_text">O Zirmeto termina as gravações M4A ao atingir 1 GB, cerca de 74 horas. A gravação feita até agora está guardada. Inicie uma nova gravação para continuar.</string>
     <string name="notif_rec_failed_title">O microfone deixou de funcionar</string>
     <string name="notif_rec_failed_text">A gravação terminou. O áudio gravado até agora está na sua Biblioteca.</string>
 

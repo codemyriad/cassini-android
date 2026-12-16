@@ -1,6 +1,6 @@
 # WP6: Name a speaker
 
-Phase 1 decisions L-14, L-41 and L-46 retain Android's native modal sheet, text field, switch, keyboard handling and save reducer. The canonical token and string bundle remains pinned to cassini-ux `5e0c34e0f1bb390298dabdf4eedc494e933fd329`.
+Phase 1 decisions L-14, L-41 and L-46 retain Android's native modal sheet, text field, switch, keyboard handling and save reducer. The canonical token and string bundle remains pinned to zirmeto-ux `5e0c34e0f1bb390298dabdf4eedc494e933fd329`.
 
 The heading uses ink without a numbered avatar, while the native sheet window carries the localized `speakers.dialog.a11y` title. Speaking time and sampling (`speakers.talkTime`, `speakers.playSample`) precede a bounded quote from the selected speaker in the displayed transcript, including drafts. The quote excludes other speakers and synthetic overlap labels. Extraction runs on the compute dispatcher and stops at forty words or 240 UTF-16 units without splitting a surrogate pair.
 

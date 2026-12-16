@@ -177,7 +177,7 @@ def selection_problems(where: str, value: str) -> list[str]:
         for setting in [*FALLBACK, 'hetzner']:
             if select(value, setting, 'refs/tags/v1.2.3', event_name=event_name) != 'ubuntu-24.04':
                 found.append(f'{where}: tag {event_name} with CM_RUNNER={setting!r} leaves GitHub-hosted runners')
-    for untrusted_head in ('fork/cassini-android', 'codemyriad/other-repo', '', None):
+    for untrusted_head in ('fork/zirmeto-android', 'codemyriad/other-repo', '', None):
         picked = select(
             value, 'hetzner', 'refs/pull/1/merge', event_name='pull_request', head_repo=untrusted_head,
         )

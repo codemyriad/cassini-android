@@ -47,7 +47,7 @@ static int privacy(JNIEnv *env) {
 #endif
     return 1;
 }
-JNIEXPORT void JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_open(
+JNIEXPORT void JNICALL Java_io_codemyriad_zirmeto_engine_whistle_WhistleNative_open(
         JNIEnv *env, jobject self, jstring needle_path, jstring ort_path, jobject model, jobject vad) {
     (void)self;
     if (!privacy(env)) return;
@@ -79,7 +79,7 @@ JNIEXPORT void JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_o
     const OrtApiBase *(*base)(void) = dlsym(ort_library, "OrtGetApiBase");
     if (!base || !(api = base()->GetApi(ORT_API_VERSION))) { fail(env, "Unexpected private ORT API"); return; }
     OrtSessionOptions *options = NULL;
-    if (!check(env, api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "cassini-whistle", &ort_env))) return;
+    if (!check(env, api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "zirmeto-whistle", &ort_env))) return;
     if (!check(env, api->DisableTelemetryEvents(ort_env))) return;
     if (!check(env, api->CreateSessionOptions(&options))) return;
     int ok = check(env, api->SetIntraOpNumThreads(options, 1)) && check(env, api->SetInterOpNumThreads(options, 1)) &&
@@ -89,7 +89,7 @@ JNIEXPORT void JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_o
     if (!check(env, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory))) return;
     // Both mapped model buffers, libraries and runtime state remain alive until this private process exits.
 }
-JNIEXPORT jfloat JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_probability(
+JNIEXPORT jfloat JNICALL Java_io_codemyriad_zirmeto_engine_whistle_WhistleNative_probability(
         JNIEnv *env, jobject self, jfloatArray frame) {
     (void)self;
     if (!session || (*env)->GetArrayLength(env, frame) != 512) { fail(env, "Expected loaded VAD and 512 samples"); return 0; }
@@ -114,7 +114,7 @@ JNIEXPORT jfloat JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative
     return probability;
 #undef CHECK
 }
-JNIEXPORT jbyteArray JNICALL Java_io_codemyriad_cassini_engine_whistle_WhistleNative_transcribe(
+JNIEXPORT jbyteArray JNICALL Java_io_codemyriad_zirmeto_engine_whistle_WhistleNative_transcribe(
         JNIEnv *env, jobject self, jfloatArray samples) {
     (void)self;
     jsize count = (*env)->GetArrayLength(env, samples);

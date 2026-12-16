@@ -1,6 +1,6 @@
 # Export test CPU work (D88)
 
-The [11-hour export test](../../core/src/test/kotlin/io/codemyriad/cassini/core/export/LongExportTest.kt) keeps its 104,761-word fixture, all three writers, output-shape checks, final-word check and clocks past ten hours. Its former performance condition was less than 30 elapsed seconds. The D84 review of Android #94 recorded a 50.58-second failure with the old interval-pair implementation; #96 fixed that regression.
+The [11-hour export test](../../core/src/test/kotlin/io/codemyriad/zirmeto/core/export/LongExportTest.kt) keeps its 104,761-word fixture, all three writers, output-shape checks, final-word check and clocks past ten hours. Its former performance condition was less than 30 elapsed seconds. The D84 review of Android #94 recorded a 50.58-second failure with the old interval-pair implementation; #96 fixed that regression.
 
 The test now measures the calling thread's CPU work for the writers. Each measured batch keeps the 30-second CPU ceiling. Three alternating half/full pairs use medians for a 2N/N growth check below 3.5. Warming the writers and alternating input order reduce compilation bias. The five-minute outer timeout only stops a hung test.
 

@@ -51,7 +51,7 @@ if __name__ == '__main__':
     paths = list(ThreadPoolExecutor(max_workers=4).map(fetch, entries))
     destination = Path('dist')
     destination.mkdir(exist_ok=True)
-    archive = destination / 'cassini-native-sources.tar'
+    archive = destination / 'zirmeto-native-sources.tar'
     with tarfile.open(archive, 'w') as output:
         # Files keep their repository paths, so the packaged scripts find the manifest and the
         # patch where they look for them.

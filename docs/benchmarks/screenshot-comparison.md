@@ -63,7 +63,7 @@ On the shared Mac, use the heavy lock and memory admission for these commands.
 ```java
 import com.github.takahirom.roborazzi.*;
 import com.dropbox.differ.*;
-import io.codemyriad.cassini.ui.RowMajorComparator;
+import io.codemyriad.zirmeto.ui.RowMajorComparator;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Arrays;

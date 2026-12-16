@@ -1,6 +1,6 @@
 # User release-note fragments
 
-A change that someone using Cassini can notice adds one `<short-slug>.md` file:
+A change that someone using Zirmeto can notice adds one `<short-slug>.md` file:
 
 ```text
 kind: new

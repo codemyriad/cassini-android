@@ -65,7 +65,7 @@ val ciTest = tasks.register("ciTest") {
     description = "Runs the JVM, Robolectric and screenshot tests of every module."
     dependsOn(":core:test", ":app-logic:test")
 }
-val perfGate = providers.environmentVariable("CASSINI_PERF_GATE").orElse("")
+val perfGate = providers.environmentVariable("ZIRMETO_PERF_GATE").orElse("")
 
 // Robolectric downloads its android-all runtime jars itself, at test-class init, from repo1.maven.org by default:
 // the Gradle repositories in settings.gradle.kts do not apply to it. Shared GitHub-hosted runner IPs get HTTP 429
@@ -76,8 +76,8 @@ subprojects {
     val module = this
     val perfGateValue = perfGate
     tasks.withType<Test>().configureEach {
-        inputs.property("CASSINI_PERF_GATE", perfGateValue)
-        environment("CASSINI_PERF_GATE", perfGateValue.get())
+        inputs.property("ZIRMETO_PERF_GATE", perfGateValue)
+        environment("ZIRMETO_PERF_GATE", perfGateValue.get())
         systemProperty("robolectric.dependency.repo.url", robolectricRepoUrl)
     }
     listOf("com.android.application", "com.android.library").forEach { androidPlugin ->

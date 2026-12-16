@@ -34,7 +34,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-package=io.codemyriad.cassini.talk.debug
+package=io.codemyriad.zirmeto.debug
 name=killtest-$(date +%s)-$$
 clip=$(scripts/make-long-clip.sh --print-path)
 clip_name=$(basename "$clip")
@@ -154,7 +154,7 @@ adb exec-in "run-as $package sh -c 'cat > cache/$name/$clip_name'" < "$clip"
 printf '%s\n' "$name" | adb exec-in "run-as $package sh -c 'cat > files/debug-root.txt'"
 log "Scratch root files/$name; clip $clip_name ($(stat -c %s "$clip") bytes)"
 
-adb shell am start -W -n "$package/io.codemyriad.cassini.debug.DebugCommandActivity" --es cmd import --es file "$clip_name" | tr -d '\r'
+adb shell am start -W -n "$package/io.codemyriad.zirmeto.debug.DebugCommandActivity" --es cmd import --es file "$clip_name" | tr -d '\r'
 note=$(wait_for_value 60 command_note) || note=
 read_file debug-command.json
 printf '\n'
@@ -175,7 +175,7 @@ resumed_by=
 if wait_for_value 90 status "$resumed" >/dev/null; then resumed_by=redelivery; fi
 if [ -z "$resumed_by" ]; then
     log 'No redelivery within 90 s; opening the app'
-    adb shell am start -W -n "$package/io.codemyriad.cassini.debug.DebugCommandActivity" --es cmd open | tr -d '\r'
+    adb shell am start -W -n "$package/io.codemyriad.zirmeto.debug.DebugCommandActivity" --es cmd open | tr -d '\r'
     wait_for_value 60 status "$resumed" >/dev/null \
         || { printf 'The job did not start again.\n' >&2; exit 1; }
     resumed_by=relaunch
@@ -199,7 +199,7 @@ if [ "$done_state" != OK ]; then printf 'The sealed document is %s, not OK.\n' "
 document="$work/$note.opus"
 adb exec-out "run-as $package cat files/$name/notes/$note/document.opus" > "$document"
 log "Pulled document.opus ($(stat -c %s "$document") bytes)"
-python3 third_party/cassini-format/tools/cassini-extract.py --check "$document"
+python3 third_party/zirmeto-format/tools/cassini-extract.py --check "$document"
 if [ -d ../gocassini ]; then
     node scripts/check-portable-document.mjs "$document"
 else

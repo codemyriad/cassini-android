@@ -38,7 +38,7 @@ if os.environ.get('IS_TAG') == 'true' and os.environ['TAG'] != f'v{version}':
 source = output / element['outputFile']
 with zipfile.ZipFile(source) as apk:
     names = apk.namelist()
-    for required in ['assets/licenses/Cassini-GPL-3.0.txt', 'assets/licenses/THIRD_PARTY_NOTICES.md']:
+    for required in ['assets/licenses/Zirmeto-GPL-3.0.txt', 'assets/licenses/THIRD_PARTY_NOTICES.md']:
         if required not in names:
             raise SystemExit(f'APK is missing {required}')
     check_apk_models(apk, whistle_model_pins())
@@ -59,7 +59,7 @@ if os.environ.get('IS_TAG') == 'true':
     check_signed_release(source, sdk, expected)
 destination = Path('dist')
 destination.mkdir(exist_ok=True)
-name = f'cassini-android-{version}.apk'
+name = f'zirmeto-android-{version}.apk'
 shutil.copyfile(output / element['outputFile'], destination / name)
 checksum = hashlib.sha256((destination / name).read_bytes()).hexdigest()
 (destination / f'{name}.sha256').write_text(f'{checksum}  {name}\n')
@@ -74,7 +74,7 @@ for split in metadata['elements']:
     check_apk_compatibility(split_source, {abi})
     if os.environ.get('IS_TAG') == 'true':
         check_signed_release(split_source, sdk, expected)
-    split_name = f'cassini-android-{version}-{abi}.apk'
+    split_name = f'zirmeto-android-{version}-{abi}.apk'
     shutil.copyfile(split_source, destination / split_name)
     split_sha = hashlib.sha256((destination / split_name).read_bytes()).hexdigest()
     (destination / f'{split_name}.sha256').write_text(f'{split_sha}  {split_name}\n')
@@ -84,7 +84,7 @@ mapping = Path('app/build/outputs/mapping') / variant / 'mapping.txt'
 if variant == 'release':
     if not mapping.is_file():
         raise SystemExit(f'Release build has no R8 mapping at {mapping}')
-    mapping_name = f'cassini-android-{version}-mapping.txt'
+    mapping_name = f'zirmeto-android-{version}-mapping.txt'
     shutil.copyfile(mapping, destination / mapping_name)
     mapping_checksum = hashlib.sha256((destination / mapping_name).read_bytes()).hexdigest()
     (destination / f'{mapping_name}.sha256').write_text(f'{mapping_checksum}  {mapping_name}\n')
@@ -102,7 +102,7 @@ if os.environ.get('IS_TAG') == 'true':
         raise SystemExit('Bundle signing certificate does not match the release key')
     play = Path('play')
     play.mkdir(exist_ok=True)
-    shutil.copyfile(bundle, play / f'cassini-android-{version}.aab')
+    shutil.copyfile(bundle, play / f'zirmeto-android-{version}.aab')
     shutil.copyfile(mapping, play / 'mapping.txt')
     # Play shows at most 500 characters of release notes per language.
     notes = Path('metadata/en-US/changelogs') / f'{element["versionCode"]}.txt'

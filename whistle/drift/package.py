@@ -36,7 +36,7 @@ def main():
                 "--fixtures",
                 str(args.reference),
                 "--runtime",
-                str(native / "libcassini_needle.so"),
+                str(native / "libzirmeto_needle.so"),
                 "--runtime-report",
                 str(native / "report.json"),
                 "--keystore",

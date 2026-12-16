@@ -355,15 +355,15 @@
 
     <!-- Licenses (no board; features.md section 11). -->
     <string name="ui_licenses_third_party">Avisos de terceiros</string>
-    <string name="ui_licenses_third_party_body">Bibliotecas que o Cassini usa e suas licenças</string>
+    <string name="ui_licenses_third_party_body">Bibliotecas que o Zirmeto usa e suas licenças</string>
     <string name="ui_licenses_native">Bibliotecas nativas</string>
     <string name="ui_licenses_native_body">Bibliotecas de reconhecimento de fala, áudio e arquivos incluídas no app</string>
     <string name="ui_licenses_models">Avisos dos modelos</string>
     <string name="ui_licenses_models_body">Licenças dos modelos de fala e de voz</string>
     <string name="ui_licenses_sources">De onde vêm os modelos</string>
-    <string name="ui_licenses_sources_body">Os servidores de onde o Cassini baixa os modelos</string>
+    <string name="ui_licenses_sources_body">Os servidores de onde o Zirmeto baixa os modelos</string>
     <string name="ui_licenses_privacy">Privacidade</string>
-    <string name="ui_licenses_privacy_body">O que o Cassini mantém neste celular e o que envia</string>
+    <string name="ui_licenses_privacy_body">O que o Zirmeto mantém neste celular e o que envia</string>
     <string name="ui_licenses_source_code">Código-fonte no GitHub</string>
 
     <!-- Banner catalogue (board 10, features.md section 13): title, body. -->
@@ -374,22 +374,22 @@
     <string name="ui_banner_trust_audio_changed_title">Áudio alterado desde a transcrição</string>
     <string name="ui_banner_trust_audio_changed_body">Os tempos das palavras podem não corresponder ao que você ouve.</string>
     <string name="ui_banner_trust_unreadable_title">Transcrição ilegível</string>
-    <string name="ui_banner_trust_unreadable_body">Os dados Cassini do arquivo estão danificados. O áudio ainda toca.</string>
-    <string name="ui_banner_trust_newer_format_title">Formato Cassini mais recente</string>
+    <string name="ui_banner_trust_unreadable_body">Os dados Zirmeto do arquivo estão danificados. O áudio ainda toca.</string>
+    <string name="ui_banner_trust_newer_format_title">Formato Zirmeto mais recente</string>
     <string name="ui_banner_trust_newer_format_body">Esta versão ainda não pode ser lida aqui. O áudio ainda toca.</string>
     <string name="ui_banner_plain_audio_title">Só áudio</string>
     <string name="ui_banner_plain_audio_body">Ainda sem transcrição.</string>
     <string name="ui_banner_unplayable_title">Não é possível reproduzir esta gravação</string>
-    <string name="ui_banner_unplayable_body">O Cassini fechou antes de a gravação ser salva. Você ainda pode salvar o arquivo.</string>
+    <string name="ui_banner_unplayable_body">O Zirmeto fechou antes de a gravação ser salva. Você ainda pode salvar o arquivo.</string>
 
     <string name="ui_banner_rec_paused_other_app_title">Em pausa — outro app está usando o áudio</string>
     <string name="ui_banner_rec_paused_other_app_body">Retome quando a ligação terminar. Nada foi perdido.</string>
     <string name="ui_banner_rec_storage_low_title">Armazenamento quase cheio — restam cerca de %1$s</string>
     <string name="ui_banner_rec_storage_low_body">Libere espaço para continuar. Se acabar, a gravação é salva automaticamente.</string>
     <string name="ui_banner_rec_stopped_file_title">Gravação interrompida — arquivo cheio</string>
-    <string name="ui_banner_rec_stopped_file_body">O Cassini encerra gravações M4A ao atingir 1\u00A0GB, cerca de 74\u00A0horas. A gravação até agora está salva. Inicie uma nova gravação para continuar.</string>
+    <string name="ui_banner_rec_stopped_file_body">O Zirmeto encerra gravações M4A ao atingir 1\u00A0GB, cerca de 74\u00A0horas. A gravação até agora está salva. Inicie uma nova gravação para continuar.</string>
     <string name="ui_banner_rec_file_low_title">Arquivo de gravação quase cheio — restam cerca de %1$s</string>
-    <string name="ui_banner_rec_file_low_body">O Cassini encerra gravações M4A ao atingir 1\u00A0GB e as salva. Para continuar, pare e inicie uma nova gravação.</string>
+    <string name="ui_banner_rec_file_low_body">O Zirmeto encerra gravações M4A ao atingir 1\u00A0GB e as salva. Para continuar, pare e inicie uma nova gravação.</string>
     <string name="ui_banner_rec_stopped_storage_title">Gravação interrompida — armazenamento quase cheio</string>
     <string name="ui_banner_rec_stopped_storage_body">Menos de %1$s livres. A gravação até agora está salva.</string>
     <string name="ui_banner_rec_mic_off_title">O acesso ao microfone está desativado</string>
@@ -403,7 +403,7 @@
         <item quantity="many">%1$s gravações recuperadas</item>
         <item quantity="other">%1$s gravações recuperadas</item>
     </plurals>
-    <string name="ui_banner_recovered_body">O Cassini fechou inesperadamente. Salvamos o que foi capturado (%1$s).</string>
+    <string name="ui_banner_recovered_body">O Zirmeto fechou inesperadamente. Salvamos o que foi capturado (%1$s).</string>
 
     <string name="ui_banner_tx_paused_title">Pausada em %1$s de %2$s</string>
     <string name="ui_banner_tx_paused_body">Continue de onde parou. O rascunho até agora é mantido.</string>
@@ -446,7 +446,7 @@
     <string name="ui_banner_dl_install_failed_body">Tente novamente. Suas gravações estão seguras.</string>
     <!-- R11: the copy iOS ships for D16 DOWNLOAD_PIN_UNAVAILABLE, byte for byte. -->
     <string name="ui_banner_dl_model_unavailable_title">Modelo indisponível</string>
-    <string name="ui_banner_dl_model_unavailable_body">O servidor de modelos não oferece mais esta versão do modelo. Atualize o Cassini para baixá-lo.</string>
+    <string name="ui_banner_dl_model_unavailable_body">O servidor de modelos não oferece mais esta versão do modelo. Atualize o Zirmeto para baixá-lo.</string>
     <string name="ui_banner_dl_record_now_title">Grave agora, transcreva depois</string>
     <string name="ui_banner_dl_record_now_body">A transcrição precisa de um download único. Enquanto isso, o áudio está seguro.</string>
 
@@ -462,16 +462,16 @@
     <string name="ui_banner_import_wav_title">WAV não suportado</string>
     <string name="ui_banner_import_wav_body">Use WAV PCM de 16 bits, ou MP3, M4A ou Opus.</string>
     <string name="ui_banner_import_open_title">Não é possível abrir este arquivo</string>
-    <string name="ui_banner_import_open_body">Não parece um áudio que o Cassini consiga ler.</string>
-    <string name="ui_banner_no_encoder_title">Este celular não consegue criar arquivos Cassini</string>
+    <string name="ui_banner_import_open_body">Não parece um áudio que o Zirmeto consiga ler.</string>
+    <string name="ui_banner_no_encoder_title">Este celular não consegue criar arquivos Zirmeto</string>
     <string name="ui_banner_no_encoder_body_m4a">Não tem codificador Opus. Você ainda pode gravar (M4A) e abrir documentos.</string>
     <string name="ui_banner_no_encoder_body">Não tem codificador Opus. Você ainda pode gravar e abrir documentos.</string>
     <string name="ui_banner_notifications_off_title">As notificações estão desativadas</string>
     <string name="ui_banner_notifications_off_body">O progresso só aparece no app.</string>
     <string name="ui_banner_voices_unreadable_title">Não é possível ler as vozes salvas</string>
-    <string name="ui_banner_voices_unreadable_body">Foram criadas por uma versão mais recente do Cassini ou estão danificadas. Nada foi alterado.</string>
+    <string name="ui_banner_voices_unreadable_body">Foram criadas por uma versão mais recente do Zirmeto ou estão danificadas. Nada foi alterado.</string>
     <string name="ui_banner_lib_unavailable_title">Não é possível abrir suas reuniões</string>
-    <string name="ui_banner_lib_unavailable_body">Seus arquivos estão seguros. Libere espaço e abra o Cassini de novo.</string>
+    <string name="ui_banner_lib_unavailable_body">Seus arquivos estão seguros. Libere espaço e abra o Zirmeto de novo.</string>
     <string name="ui_settings_optional_size">Download opcional · %1$s</string>
     <string name="ui_settings_unavailable">Indisponível</string>
     <string name="ui_settings_not_available">Não disponível neste dispositivo.</string>
@@ -481,7 +481,7 @@
     <string name="ui_parakeet_suggestion_body">O Whistle vem incluído para você começar na hora. O Parakeet Ultra é mais preciso. O download tem %1$s.</string>
     <string name="ui_parakeet_now_default">As novas reuniões agora usam o Parakeet Ultra.</string>
     <string name="ui_turn_crosstalk">Provável sobreposição de vozes</string>
-    <!-- cassini-ux b86b7b0: Markdown export, D50.2/D50.3. -->
+    <!-- zirmeto-ux b86b7b0: Markdown export, D50.2/D50.3. -->
     <string name="ui_actions_markdown" formatted="false">Markdown</string>
     <string name="ui_markdown_speakers" formatted="false">Locutores: {names}</string>
     <string name="ui_markdown_transcript" formatted="false">Transcrição</string>
@@ -489,7 +489,7 @@
     <string name="ui_markdown_over" formatted="false">(ao mesmo tempo que {names})</string>
     <string name="ui_meeting_duration_hours">{h} h {mm} min</string>
     <string name="ui_meeting_duration_minutes">{m} min</string>
-    <!-- cassini-ux library.group.unknownDate (D95); see docs/recorded-at.md. -->
+    <!-- zirmeto-ux library.group.unknownDate (D95); see docs/recorded-at.md. -->
     <string name="ui_day_unknown">Data desconhecida</string>
     <string name="ui_settings_transfer_unavailable">Esta opção requer o Android 9 ou mais recente.</string>
     <string name="ui_settings_transfer_choice_failed">Não foi possível salvar esta opção. Tente novamente.</string>
@@ -505,7 +505,7 @@
     <string name="ui_progress_getting_ready">Preparando para transcrever %1$s</string>
     <string name="ui_transcription_after_recording">Depois de gravar</string>
     <string name="ui_actions_export">Exportar…</string>
-    <string name="ui_actions_export_body">Arquivo Cassini, Markdown e mais</string>
+    <string name="ui_actions_export_body">Arquivo Zirmeto, Markdown e mais</string>
     <string name="ui_name_voices_off">O reconhecimento de voz está desativado. Ative-o em %1$s para lembrar vozes.</string>
     <string name="ui_recording_title_placeholder">Adicionar um título</string>
     <string name="ui_settings_export_all">Exportar todas as reuniões</string>

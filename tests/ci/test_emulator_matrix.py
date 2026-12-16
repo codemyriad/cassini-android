@@ -16,7 +16,7 @@ JOBS = dict(POLICY.jobs(ROOT / '.github/workflows/android.yml'))
 MATRIX = re.search(r'^        api: (.+)$', JOBS['emulator'], re.M).group(1)
 GROUP = re.search(r'^  group: (.+)$', TEXT, re.M).group(1)
 CANCEL = re.search(r'^  cancel-in-progress: (.+)$', TEXT, re.M).group(1)
-PERF_GATE = re.search(r'^  CASSINI_PERF_GATE: (.+)$', TEXT, re.M).group(1)
+PERF_GATE = re.search(r'^  ZIRMETO_PERF_GATE: (.+)$', TEXT, re.M).group(1)
 STATUS_FUNCTIONS = ('always()', 'cancelled()', 'failure()', 'success()')
 
 
@@ -85,6 +85,7 @@ def evaluate(
         else POLICY._NULL
     )
     context = {
+        'vars': NS(ZIRMETO_PLAY_PACKAGE='io.codemyriad.zirmeto'),
         'github': NS(
             event_name=POLICY._CIString(event),
             event=event_ns,
@@ -271,9 +272,9 @@ class EmulatorMatrixTest(unittest.TestCase):
         self.assertEqual('1', evaluate(PERF_GATE, event='workflow_dispatch', action='', daily=False))
         self.assertEqual('', evaluate(PERF_GATE, event='schedule', action='', daily=True))
         gradle = (ROOT / 'build.gradle.kts').read_text()
-        self.assertIn('providers.environmentVariable("CASSINI_PERF_GATE")', gradle)
-        self.assertIn('inputs.property("CASSINI_PERF_GATE", perfGateValue)', gradle)
-        self.assertIn('environment("CASSINI_PERF_GATE", perfGateValue.get())', gradle)
+        self.assertIn('providers.environmentVariable("ZIRMETO_PERF_GATE")', gradle)
+        self.assertIn('inputs.property("ZIRMETO_PERF_GATE", perfGateValue)', gradle)
+        self.assertIn('environment("ZIRMETO_PERF_GATE", perfGateValue.get())', gradle)
         self.assertIn('python3 tests/ci/perf-gate-cache-smoke.py', JOBS['core-only'])
 
 

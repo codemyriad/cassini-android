@@ -47,7 +47,7 @@ static void free_handle(SileroVadHandle *h) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeOpen(
+Java_io_codemyriad_zirmeto_engine_cohere_SileroFrameVadNative_nativeOpen(
         JNIEnv *env, jclass clazz, jstring model_path) {
     (void)clazz;
     if (model_path == NULL) {
@@ -71,7 +71,7 @@ Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeOpen(
         free_handle(h);
         return 0;
     }
-    if (!check_ort(env, h->api, h->api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "cassini-silero-vad", &h->env))) {
+    if (!check_ort(env, h->api, h->api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "zirmeto-silero-vad", &h->env))) {
         free_handle(h);
         return 0;
     }
@@ -105,7 +105,7 @@ Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeOpen(
 }
 
 JNIEXPORT jfloat JNICALL
-Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeProbability(
+Java_io_codemyriad_zirmeto_engine_cohere_SileroFrameVadNative_nativeProbability(
         JNIEnv *env, jclass clazz, jlong ptr, jfloatArray frame) {
     (void)clazz;
     SileroVadHandle *h = (SileroVadHandle *)(intptr_t)ptr;
@@ -159,7 +159,7 @@ cleanup:
 }
 
 JNIEXPORT void JNICALL
-Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeReset(
+Java_io_codemyriad_zirmeto_engine_cohere_SileroFrameVadNative_nativeReset(
         JNIEnv *env, jclass clazz, jlong ptr) {
     (void)env;
     (void)clazz;
@@ -170,7 +170,7 @@ Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeReset(
 }
 
 JNIEXPORT void JNICALL
-Java_io_codemyriad_cassini_engine_cohere_SileroFrameVadNative_nativeClose(
+Java_io_codemyriad_zirmeto_engine_cohere_SileroFrameVadNative_nativeClose(
         JNIEnv *env, jclass clazz, jlong ptr) {
     (void)env;
     (void)clazz;

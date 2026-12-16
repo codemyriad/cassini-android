@@ -2,7 +2,7 @@
 plugins { alias(libs.plugins.android.library) }
 
 android {
-    namespace = "io.codemyriad.cassini.llama"
+    namespace = "io.codemyriad.zirmeto.llama"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
     ndkVersion = libs.versions.ndk.get()

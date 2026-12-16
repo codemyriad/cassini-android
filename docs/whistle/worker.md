@@ -80,7 +80,7 @@ heavy-job lock:
 
 ```sh
 ./gradlew --no-daemon :app:assembleRelease
-./gradlew --no-daemon -PcassiniBundle=true :app:bundleRelease
+./gradlew --no-daemon -PzirmetoBundle=true :app:bundleRelease
 python3 whistle/worker/review_measure.py \
   --apk-dir app/build/outputs/apk/release \
   --bundle app/build/outputs/bundle/release/app-release.aab \

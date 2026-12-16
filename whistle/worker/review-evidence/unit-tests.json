@@ -6,17 +6,17 @@
     "skipped": 0,
     "newTests": [
       {
-        "name": "io.codemyriad.cassini.whistle.WhistleWorkerTest",
+        "name": "io.codemyriad.zirmeto.whistle.WhistleWorkerTest",
         "tests": "3",
         "failures": "0"
       },
       {
-        "name": "io.codemyriad.cassini.whistle.WhistleIsolationTest",
+        "name": "io.codemyriad.zirmeto.whistle.WhistleIsolationTest",
         "tests": "2",
         "failures": "0"
       },
       {
-        "name": "io.codemyriad.cassini.whistle.WhistleProtocolTest",
+        "name": "io.codemyriad.zirmeto.whistle.WhistleProtocolTest",
         "tests": "1",
         "failures": "0"
       }
@@ -29,17 +29,17 @@
     "skipped": 1,
     "newTests": [
       {
-        "name": "io.codemyriad.cassini.engine.whistle.WhistleArtifactPinsTest",
+        "name": "io.codemyriad.zirmeto.engine.whistle.WhistleArtifactPinsTest",
         "tests": "1",
         "failures": "0"
       },
       {
-        "name": "io.codemyriad.cassini.engine.whistle.ApkStoredEntryTest",
+        "name": "io.codemyriad.zirmeto.engine.whistle.ApkStoredEntryTest",
         "tests": "1",
         "failures": "0"
       },
       {
-        "name": "io.codemyriad.cassini.engine.whistle.WhistleStreamTest",
+        "name": "io.codemyriad.zirmeto.engine.whistle.WhistleStreamTest",
         "tests": "2",
         "failures": "0"
       }

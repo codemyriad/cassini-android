@@ -281,16 +281,16 @@
           "text": "Le prossime note riconosceranno {name} automaticamente."
         },
         "fr": {
-          "text": "Cassini nommera {name} automatiquement dans les prochaines notes."
+          "text": "Zirmeto nommera {name} automatiquement dans les prochaines notes."
         },
         "es": {
-          "text": "En las próximas notas, Cassini reconocerá a {name} automáticamente."
+          "text": "En las próximas notas, Zirmeto reconocerá a {name} automáticamente."
         },
         "pt-BR": {
-          "text": "Nas próximas notas, o Cassini vai nomear {name} automaticamente."
+          "text": "Nas próximas notas, o Zirmeto vai nomear {name} automaticamente."
         },
         "pt-PT": {
-          "text": "Nas próximas notas, o Cassini reconhece {name} automaticamente."
+          "text": "Nas próximas notas, o Zirmeto reconhece {name} automaticamente."
         }
       }
     },
@@ -310,16 +310,16 @@
           "text": "Le prossime note riconosceranno questa persona automaticamente."
         },
         "fr": {
-          "text": "Cassini nommera cette personne automatiquement dans les prochaines notes."
+          "text": "Zirmeto nommera cette personne automatiquement dans les prochaines notes."
         },
         "es": {
-          "text": "En las próximas notas, Cassini reconocerá a esta persona automáticamente."
+          "text": "En las próximas notas, Zirmeto reconocerá a esta persona automáticamente."
         },
         "pt-BR": {
-          "text": "Nas próximas notas, o Cassini vai nomear esta pessoa automaticamente."
+          "text": "Nas próximas notas, o Zirmeto vai nomear esta pessoa automaticamente."
         },
         "pt-PT": {
-          "text": "Nas próximas notas, o Cassini reconhece esta pessoa automaticamente."
+          "text": "Nas próximas notas, o Zirmeto reconhece esta pessoa automaticamente."
         }
       }
     },

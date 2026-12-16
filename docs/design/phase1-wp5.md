@@ -1,6 +1,6 @@
 # WP5: Transcribing
 
-The Phase 1 brief and decisions L-45/L-55 define the compact status and details sheet. The shared catalog stays pinned to cassini-ux `5e0c34e0f1bb390298dabdf4eedc494e933fd329`.
+The Phase 1 brief and decisions L-45/L-55 define the compact status and details sheet. The shared catalog stays pinned to zirmeto-ux `5e0c34e0f1bb390298dabdf4eedc494e933fd329`.
 
 The Android top bar keeps Back, the meeting title, its date and More actions. The date leaves on draft scroll; the title and divider remain. Search and playback arrive with the finished transcript. The accent spinner, current time-left estimate, chevron, Stop and thin progress track stay above the draft. Both status actions have separate native touch targets.
 

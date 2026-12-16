@@ -1,11 +1,11 @@
 @file:Suppress("InvalidPackageDeclaration") // Kept flat under tools/asr-eval; see README.md.
 
-package io.codemyriad.cassini.tools.asreval
+package io.codemyriad.zirmeto.tools.asreval
 
-import io.codemyriad.cassini.core.asr.DecodePolicy
-import io.codemyriad.cassini.core.audio.PcmAudio
-import io.codemyriad.cassini.engine.asr.Parakeet
-import io.codemyriad.cassini.engine.asr.ParakeetFiles
+import io.codemyriad.zirmeto.core.asr.DecodePolicy
+import io.codemyriad.zirmeto.core.audio.PcmAudio
+import io.codemyriad.zirmeto.engine.asr.Parakeet
+import io.codemyriad.zirmeto.engine.asr.ParakeetFiles
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
@@ -28,7 +28,7 @@ object AsrEval {
             val bytes = ByteBuffer.wrap(File(pcm).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             val audio = PcmAudio(FloatArray(bytes.remaining()).also { bytes.get(it) }, rate.toInt())
             val began = System.nanoTime()
-            val contextMs = System.getenv("CASSINI_CONTEXT_MS")?.toInt() ?: 0
+            val contextMs = System.getenv("ZIRMETO_CONTEXT_MS")?.toInt() ?: 0
             val transcript = Parakeet.transcribe(
                 audio,
                 ParakeetFiles(

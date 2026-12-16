@@ -10,16 +10,16 @@ plugins {
 
 // AGP cannot shrink ABI APK resources and build an AAB in one configuration (Google issue 402800800).
 // Bundle invocations use the same native inputs with ABI delivery controlled by the bundle itself.
-val abiApks = !providers.gradleProperty("cassiniBundle").map { it.toBooleanStrict() }.getOrElse(false)
+val abiApks = !providers.gradleProperty("zirmetoBundle").map { it.toBooleanStrict() }.getOrElse(false)
 
 android {
-    namespace = "io.codemyriad.cassini"
+    namespace = "io.codemyriad.zirmeto"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
-    // libcassini_opus is built in :engine; the app's NDK strips the packaged native libraries.
+    // libzirmeto_opus is built in :engine; the app's NDK strips the packaged native libraries.
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {
-        applicationId = "io.codemyriad.cassini.talk"
+        applicationId = "io.codemyriad.zirmeto"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         // D98 (D-980): encrypted cloud backup is offered and on by default; the agent enforces the choices.
@@ -29,7 +29,7 @@ android {
         versionName = "0.4.2"
         if (!abiApks) ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // Builds the graph on a scratch root (docs/architecture.md section 9).
-        testInstrumentationRunner = "io.codemyriad.cassini.CassiniTestRunner"
+        testInstrumentationRunner = "io.codemyriad.zirmeto.ZirmetoTestRunner"
     }
     splits {
         abi {
@@ -43,16 +43,16 @@ android {
     testBuildType = providers.gradleProperty("deviceTestBuildType").getOrElse("debug")
     // Release signing is configured only when CI or a maintainer supplies the keystore and its secrets. The same
     // key signs the GitHub APK and the Play bundle, and Play App Signing holds it too (docs/release.md).
-    val releaseKeystore = providers.environmentVariable("CASSINI_RELEASE_KEYSTORE_FILE").orNull
+    val releaseKeystore = providers.environmentVariable("ZIRMETO_RELEASE_KEYSTORE_FILE").orNull
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 fun secret(name: String) = providers.environmentVariable(name).orNull
-                    ?: throw GradleException("CASSINI_RELEASE_KEYSTORE_FILE is set but $name is not.")
+                    ?: throw GradleException("ZIRMETO_RELEASE_KEYSTORE_FILE is set but $name is not.")
                 storeFile = file(releaseKeystore)
-                storePassword = secret("CASSINI_RELEASE_STORE_PASSWORD")
-                keyAlias = secret("CASSINI_RELEASE_KEY_ALIAS")
-                keyPassword = secret("CASSINI_RELEASE_KEY_PASSWORD")
+                storePassword = secret("ZIRMETO_RELEASE_STORE_PASSWORD")
+                keyAlias = secret("ZIRMETO_RELEASE_KEY_ALIAS")
+                keyPassword = secret("ZIRMETO_RELEASE_KEY_PASSWORD")
             }
         }
     }
@@ -103,9 +103,9 @@ android {
     androidResources { noCompress += listOf("cact", "onnx") }
     packaging.jniLibs.excludes += setOf("lib/armeabi-v7a/**", "lib/x86/**")
     packaging.jniLibs.keepDebugSymbols += setOf(
-        "**/libcassini_needle.so",
-        "**/libcassini_whistle_ort.so",
-        "**/libcassini_whistle_weights.so",
+        "**/libzirmeto_needle.so",
+        "**/libzirmeto_whistle_ort.so",
+        "**/libzirmeto_whistle_weights.so",
     )
     // The conformance vectors and the golden checkpoint are :core test data, not :app test inputs.
     testOptions {
@@ -129,13 +129,13 @@ android {
                     .withPropertyName("legacyRecordingTime").withPathSensitivity(PathSensitivity.RELATIVE)
                 // A local copy: the lambda must not capture the script object (configuration cache).
                 val fixturesPath = rootDir.resolve("fixtures").absolutePath
-                it.jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dcassini.fixtures=$fixturesPath") })
+                it.jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dzirmeto.fixtures=$fixturesPath") })
                 // D84: share the copied core vector as a relocatable input to plain JVM mapping tests.
                 it.inputs.dir(rootDir.resolve("core/src/test/resources/interjections"))
                     .withPropertyName("readingVectors").withPathSensitivity(PathSensitivity.RELATIVE)
                 val vectorsPath = rootDir.resolve("core/src/test/resources/interjections").absolutePath
                 it.jvmArgumentProviders.add(
-                    CommandLineArgumentProvider { listOf("-Dcassini.interjections=$vectorsPath") },
+                    CommandLineArgumentProvider { listOf("-Dzirmeto.interjections=$vectorsPath") },
                 )
                 // C1 reduces warmup in this test worker; :ui keeps full JIT for PNG comparison.
                 // C1 otherwise reduces the code-cache default to 48 MiB, which the full Robolectric suite
@@ -163,7 +163,7 @@ android {
         // committed. The private meeting clips (tools/private-fixtures) go into the :bench APK only.
         getByName("androidTest") {
             assets.directories.add(rootDir.resolve("fixtures/audio").path)
-            assets.directories.add(rootDir.resolve("third_party/cassini-ux/vectors/transcription-parity").path)
+            assets.directories.add(rootDir.resolve("third_party/zirmeto-ux/vectors/transcription-parity").path)
         }
         // The loopback network configuration and the test files provider of the instrumented build types
         // (src/instrumented).
@@ -185,7 +185,7 @@ dependencies {
     implementation(project(":ui"))
     implementation(project(":core"))
     implementation(project(":app-logic"))
-    // The native wrappers, libcassini_opus, sherpa-onnx and the zstd-jni AAR (engine/build.gradle.kts).
+    // The native wrappers, libzirmeto_opus, sherpa-onnx and the zstd-jni AAR (engine/build.gradle.kts).
     implementation(project(":engine"))
     // The Room catalogue, DataStore settings and file repositories that AppGraph wires (architecture 2.3 and 2.5).
     implementation(project(":data"))
@@ -250,7 +250,7 @@ tasks.named("preBuild") { dependsOn(checkWhistlePackage) }
 // Keep the documented install paths while publishing ABI-specific outputs in the generated metadata.
 for (variant in listOf("debug", "release", "releaseTest")) {
     val capitalized = variant.replaceFirstChar { it.uppercase() }
-    val signed = providers.environmentVariable("CASSINI_RELEASE_KEYSTORE_FILE").isPresent
+    val signed = providers.environmentVariable("ZIRMETO_RELEASE_KEYSTORE_FILE").isPresent
     val suffix = if (variant == "debug" || signed) "" else "-unsigned"
     val universal = layout.buildDirectory.file("outputs/apk/$variant/app-universal-$variant$suffix.apk")
     val legacy = layout.buildDirectory.file("outputs/apk/$variant/app-$variant$suffix.apk")

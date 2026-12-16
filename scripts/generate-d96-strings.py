@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ROOT / 'third_party/cassini-ux'
+VENDOR = ROOT / 'third_party/zirmeto-ux'
 LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-es',
            'pt-BR': 'values-pt-rBR', 'pt-PT': 'values-pt-rPT'}
 # D96 entries the catalog has but Android does not show yet. import.failed.diskFull (D-1059) needs disk-full detection
@@ -36,9 +36,9 @@ def generated():
                if (e['milestone'] == 'D96' and e['id'] not in DEFERRED) or e['id'] in {'common.cancel', 'common.done'}]
     for language, directory in LOCALES.items():
         lines = ['<?xml version="1.0" encoding="utf-8"?>',
-                 '<!-- Generated from cassini-ux ' + pin['commit'] + '; do not edit. -->', '<resources>']
+                 '<!-- Generated from zirmeto-ux ' + pin['commit'] + '; do not edit. -->', '<resources>']
         for entry in entries:
-            name = resource_id(entry['id'])
+            name = resource_id(entry['id']).replace('cassini', 'zirmeto')
             translation = entry if language == 'en' else entry['l10n'][language]
             placeholders = list(entry.get('placeholders', {}))
             if 'plural' in entry:

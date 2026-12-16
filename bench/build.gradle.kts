@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "io.codemyriad.cassini.bench"
+    namespace = "io.codemyriad.zirmeto.bench"
     compileSdk = libs.versions.compileSdk.get().toInt()
     buildToolsVersion = libs.versions.buildTools.get()
     targetProjectPath = ":app"

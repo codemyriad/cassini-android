@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from cassini-ux 692d5b63d3d0b105f27ead6674ea200f6835f216; do not edit. -->
+<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
 <resources>
     <string name="ui_settings_voices">Saved voices</string>
     <string name="ui_settings_trash">Trash</string>
@@ -20,8 +20,8 @@
     <string name="ui_voices_options">Options for %1$s</string>
     <string name="ui_voices_forget">Forget…</string>
     <plurals name="ui_voices_forget_everyone_body">
-        <item quantity="one">Cassini stops recognising %1$s saved voice and deletes the voiceprints from every meeting. Names already in your meetings stay.</item>
-        <item quantity="other">Cassini stops recognising all %1$s saved voices and deletes the voiceprints from every meeting. Names already in your meetings stay.</item>
+        <item quantity="one">Zirmeto stops recognising %1$s saved voice and deletes the voiceprints from every meeting. Names already in your meetings stay.</item>
+        <item quantity="other">Zirmeto stops recognising all %1$s saved voices and deletes the voiceprints from every meeting. Names already in your meetings stay.</item>
     </plurals>
     <string name="ui_trash_intro">Meetings here are deleted for good after 30 days.</string>
     <string name="ui_trash_delete_body">Its audio, transcripts and voiceprints from this meeting are deleted. This can’t be undone.</string>
@@ -50,14 +50,14 @@
     <string name="ui_models_keep_transcript">Meetings already transcribed keep their transcript.</string>
     <string name="ui_transcription_online_heading">Going online</string>
     <string name="ui_models_where_from">Where the models come from</string>
-    <string name="ui_transcription_online">Cassini goes online only to download a model you ask for. Each file is checked before it is used.</string>
+    <string name="ui_transcription_online">Zirmeto goes online only to download a model you ask for. Each file is checked before it is used.</string>
     <string name="ui_speakers_who">Who is speaking</string>
     <string name="ui_speakers_tell_apart">Tell speakers apart</string>
     <string name="ui_speakers_tell_apart_short">Speaker 1, Speaker 2 and so on.</string>
     <string name="ui_speakers_recognise">Recognise saved voices</string>
     <string name="ui_speakers_recognise_short">Names people you’ve saved.</string>
     <string name="ui_speakers_auto_name">Name people automatically</string>
-    <string name="ui_speakers_auto_name_subtitle">Only when Cassini is sure. Matches can be wrong, so this is off by default.</string>
+    <string name="ui_speakers_auto_name_subtitle">Only when Zirmeto is sure. Matches can be wrong, so this is off by default.</string>
     <string name="ui_speakers_on_device">Both run on this phone, after transcription.</string>
     <string name="ui_backup_cloud_title">Encrypted cloud backup</string>
     <string name="ui_backup_cloud_body_on">Meetings are included in your phone’s backups and when you move to a new phone. Downloaded speech models are not backed up; a new phone downloads them again.</string>
@@ -93,7 +93,7 @@
     <string name="ui_backup_new_phone_detail">Copied phone to phone, by cable or Wi-Fi. Nothing goes to a cloud account.</string>
     <string name="ui_backup_zip">A ZIP you export</string>
     <string name="ui_backup_zip_detail">Whoever can open the place you put it.</string>
-    <string name="ui_backup_never">Cassini itself never uploads or reads your meetings.</string>
+    <string name="ui_backup_never">Zirmeto itself never uploads or reads your meetings.</string>
     <string name="ui_backup_own_copy">Your own copy</string>
     <string name="ui_backup_zip_subtitle">Save every meeting to a folder or app.</string>
     <string name="ui_backup_export_all">Export All as ZIP…</string>
@@ -101,13 +101,13 @@
     <string name="ui_about_title">About</string>
     <string name="ui_about_tagline">Turns speech into searchable, timed text, right here on your phone.</string>
     <string name="ui_about_help">Help</string>
-    <string name="ui_about_help_subtitle">Answers on cassini.talk</string>
+    <string name="ui_about_help_subtitle">Answers on zirmeto.talk</string>
     <string name="ui_about_report_problem">Report a problem</string>
     <string name="ui_about_report_problem_subtitle">Tell us what went wrong</string>
     <string name="ui_about_privacy">Privacy</string>
     <string name="ui_about_privacy_subtitle">What stays on this phone, and what is sent</string>
     <string name="ui_about_licences">Licences and notices</string>
-    <string name="ui_about_licences_subtitle">Cassini, its libraries and models</string>
+    <string name="ui_about_licences_subtitle">Zirmeto, its libraries and models</string>
     <string name="ui_about_source">Source code</string>
     <plurals name="ui_settings_people">
         <item quantity="one">%1$s person</item>
@@ -122,20 +122,20 @@
         <item quantity="other">%1$s hours</item>
     </plurals>
     <string name="ui_settings_library_stats">%1$s, %2$s of audio.</string>
-    <string name="ui_about_name_version">Cassini talk %1$s</string>
+    <string name="ui_about_name_version">Zirmeto %1$s</string>
     <string name="ui_about_version">Version %1$s</string>
     <string name="ui_about_licence_line">Free software under GPLv3. © %1$s Codemyriad OÜ and contributors.</string>
     <string name="ui_voices_setup_title">Recognise people you name?</string>
-    <string name="ui_voices_setup_body">When you name a speaker, Cassini can remember their voice and name them for you in later meetings.</string>
+    <string name="ui_voices_setup_body">When you name a speaker, Zirmeto can remember their voice and name them for you in later meetings.</string>
     <string name="ui_voices_setup_privacy">Voiceprints are created on this phone and are never written into exported or shared files. You can choose in Settings whether backups include them.</string>
     <string name="ui_voices_setup_enable">Yes, remember voices</string>
     <string name="ui_action_not_now">Not now</string>
     <string name="ui_voices_setup_kindness">It’s kind to ask people before you save their voice.</string>
     <string name="ui_voices_setup_change_later">You can change this in Settings › Speakers.</string>
     <string name="ui_speakers_remember">Remember people I name</string>
-    <string name="ui_speakers_remember_short">Next time, Cassini names them for you.</string>
+    <string name="ui_speakers_remember_short">Next time, Zirmeto names them for you.</string>
     <string name="ui_models_title">Transcribe on this phone</string>
-    <string name="ui_models_body">Cassini needs a one-time download of %1$s. After that, everything happens on this phone, even offline.</string>
+    <string name="ui_models_body">Zirmeto needs a one-time download of %1$s. After that, everything happens on this phone, even offline.</string>
     <string name="ui_part_speech">Speech recognition</string>
     <string name="ui_part_speakers">Telling speakers apart</string>
     <string name="ui_part_voices">Recognising saved voices</string>
@@ -149,9 +149,9 @@
     <string name="ui_first_run_privacy_backups">Backups follow your phone’s settings.</string>
     <string name="ui_setting_on">On</string>
     <string name="ui_transcription_right_away">Transcribe right away</string>
-    <string name="ui_transcription_right_away_subtitle">When this is off, Cassini keeps the audio and you choose when to transcribe.</string>
+    <string name="ui_transcription_right_away_subtitle">When this is off, Zirmeto keeps the audio and you choose when to transcribe.</string>
     <string name="ui_export_heading">Export</string>
-    <string name="ui_export_cassini_file_short">Audio and transcript in one file</string>
+    <string name="ui_export_zirmeto_file_short">Audio and transcript in one file</string>
     <string name="ui_export_markdown_short">Transcript with speakers and times</string>
     <string name="ui_export_plain_text_short">Transcript only, no formatting</string>
     <string name="ui_export_subtitles">Subtitles</string>
@@ -167,9 +167,9 @@
     <string name="ui_voices_needs_naming">Needs naming again</string>
     <string name="ui_voices_caption">To add someone, name a speaker in a meeting and keep “Remember this voice” on.</string>
     <string name="ui_voices_empty">No saved voices yet</string>
-    <string name="ui_voices_empty_body">Name a speaker in a meeting and keep “Remember this voice” on. Next time, Cassini names them for you.</string>
+    <string name="ui_voices_empty_body">Name a speaker in a meeting and keep “Remember this voice” on. Next time, Zirmeto names them for you.</string>
     <string name="ui_voices_forget_title">Forget %1$s’s voice?</string>
-    <string name="ui_voices_forget_body">Cassini will no longer recognise %1$s in new meetings. Names already in transcripts stay.</string>
+    <string name="ui_voices_forget_body">Zirmeto will no longer recognise %1$s in new meetings. Names already in transcripts stay.</string>
     <string name="ui_voices_forget_action">Forget</string>
     <string name="ui_meeting_set_date_time">Set date and time</string>
     <string name="ui_meeting_set_date_time_title">When was this recorded?</string>

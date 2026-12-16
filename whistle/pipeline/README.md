@@ -1,7 +1,7 @@
 # Desktop preprocessing parity
 
 The first increment adds `WhistleResampler` as a separate, bounded streaming
-stage. It implements the published `cassini-fir-48k-16k-v1` contract: fixed
+stage. It implements the published `zirmeto-fir-48k-16k-v1` contract: fixed
 float32 coefficient bits, scalar binary64 multiplication and accumulation in
 ascending tap order, one rounding to float32, zero padding only at true track
 edges, and ceil(input length / 3) output samples. Mono 16 kHz passes through;
@@ -26,7 +26,7 @@ To independently reproduce candidate synthetic data on the Mac, put this command
 under the shared heavy lock, with an external output directory:
 
 ```sh
-python3 whistle/pipeline/reference-fir.py --mac /path/to/cassini-mac \
+python3 whistle/pipeline/reference-fir.py --mac /path/to/zirmeto-mac \
   --coefficients core/src/test/resources/whistle/fir-48k-16k.json \
   --output /Volumes/DrMeyers2/fir-reference
 ```
@@ -40,7 +40,7 @@ committing recordings or PCM. Under the shared lock, run:
 
 ```sh
 ./gradlew --configure-on-demand :core:whistleFirConformance \
-  -PcassiniWhistleVectorsDir=/path/to/cassini-coordination/ux-draft
+  -PzirmetoWhistleVectorsDir=/path/to/zirmeto-coordination/ux-draft
 ```
 
 Missing paths or corrupt inputs fail this task; it never skips them. It requires

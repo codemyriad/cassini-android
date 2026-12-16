@@ -1,16 +1,16 @@
 # Native runtime
 
-Cassini uses two native libraries: a sherpa-onnx AAR that Cassini builds itself, and `libcassini_opus.so`. This file tells where they come from, how the repository pins them and how to build them from source.
+Zirmeto uses two native libraries: a sherpa-onnx AAR that Zirmeto builds itself, and `libzirmeto_opus.so`. This file tells where they come from, how the repository pins them and how to build them from source.
 
 ## The sherpa-onnx AAR
 
-The AAR is sherpa-onnx 1.13.7 from the Cassini fork at the tag [`v1.13.7-cassini-parakeet-ultra-v1`](https://github.com/codemyriad/sherpa-onnx/tree/v1.13.7-cassini-parakeet-ultra-v1), commit `0c2ee3f3`: the engine pin of coordination decision D16, the same as the desktop apps and iOS (D53.2). The fork adds, on top of the upstream release, Sortformer speaker diarization for [Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (ONNX interface v2), the NeMo-reference frontend for Parakeet TDT 0.6B v3 and Parakeet Ultra (it operates when the encoder metadata identifies one of these models), and Parakeet Ultra's TDT decoding, so that the unmodified model files of dist.gocassini.com load.
+The AAR is sherpa-onnx 1.13.7 from the Zirmeto fork at the tag [`v1.13.7-cassini-parakeet-ultra-v1`](https://github.com/codemyriad/sherpa-onnx/tree/v1.13.7-cassini-parakeet-ultra-v1), commit `0c2ee3f3`: the engine pin of coordination decision D16, the same as the desktop apps and iOS (D53.2). The fork adds, on top of the upstream release, Sortformer speaker diarization for [Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (ONNX interface v2), the NeMo-reference frontend for Parakeet TDT 0.6B v3 and Parakeet Ultra (it operates when the encoder metadata identifies one of these models), and Parakeet Ultra's TDT decoding, so that the unmodified model files of dist.gocassini.com load.
 
 The fork has no Kotlin binding for Sortformer, because the desktop apps use the C API. `scripts/streaming-diarization.patch` adds it (the `OfflineSpeakerSegmentationSortformerModelConfig` class and its JNI reader, as in the earlier Android branch of the fork) and the streaming API with the save and restore of the speaker cache (see [The patch API](#the-patch-api)). Until 0.3.0 the AAR came from the branch `feat/nemotron3-diarization-android-parakeet-ultra` at `dbbeef9c`, with the Parakeet frontend of upstream pull request [k2-fsa/sherpa-onnx#4024](https://github.com/k2-fsa/sherpa-onnx/pull/4024).
 
-The AAR contains the sherpa-onnx JNI library and the ONNX Runtime 1.27.1 Android library, for arm64-v8a and x86_64. It also contains text-to-speech parts that Cassini does not call.
+The AAR contains the sherpa-onnx JNI library and the ONNX Runtime 1.27.1 Android library, for arm64-v8a and x86_64. It also contains text-to-speech parts that Zirmeto does not call.
 
-The app uses the AAR as the Maven coordinate `org.cassini.native:sherpa-onnx-nemotron:1.13.7-0c2ee3f3`. Gradle reads this coordinate from the repository-local Maven directory `native/m2/` (see [its README](../native/m2/README.md)). Git ignores all of `native/m2/` except the README.
+The app uses the AAR as the Maven coordinate `org.zirmeto.native:sherpa-onnx-nemotron:1.13.7-0c2ee3f3`. Gradle reads this coordinate from the repository-local Maven directory `native/m2/` (see [its README](../native/m2/README.md)). Git ignores all of `native/m2/` except the README.
 
 ## Prebuilt or from source
 
@@ -18,7 +18,7 @@ The app uses the AAR as the Maven coordinate `org.cassini.native:sherpa-onnx-nem
 
 1. The AAR that is already in `native/m2`, if its SHA-256 agrees with the pin.
 2. The file `app/libs/sherpa-onnx-1.13.7-nemotron.aar` of an older checkout, if its SHA-256 agrees with the pin.
-3. The prebuilt AAR of the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) of the codemyriad/sherpa-onnx fork, with `scripts/fetch-native-aar.sh`. The same release holds the iOS xcframework, the patches and one `CASSINI-SHA256SUMS` (coordination D53.3); the AAR is the Linux build of `native.yml`.
+3. The prebuilt AAR of the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) of the codemyriad/sherpa-onnx fork, with `scripts/fetch-native-aar.sh`. The same release holds the iOS xcframework, the patches and one `ZIRMETO-SHA256SUMS` (coordination D53.3); the AAR is the Linux build of `native.yml`.
 4. A build from source, with `scripts/build-native-aar.sh`.
 
 | Command | Result |
@@ -43,7 +43,7 @@ The script does these steps:
 2. It applies `scripts/streaming-diarization.patch`.
 3. It runs the upstream scripts `build-android-arm64-v8a.sh` and `build-android-x86-64.sh` with `SHERPA_ONNX_ENABLE_C_API=ON` and ONNX Runtime 1.27.1.
 4. It copies the libraries into `android/SherpaOnnxAar` and runs `./gradlew :sherpa_onnx:assembleRelease` there, as the upstream `.github/workflows/android.yaml` does.
-5. It installs the AAR and a minimal POM into `native/m2/org/cassini/native/sherpa-onnx-nemotron/1.13.7-0c2ee3f3/`.
+5. It installs the AAR and a minimal POM into `native/m2/org/zirmeto/native/sherpa-onnx-nemotron/1.13.7-0c2ee3f3/`.
 
 The upstream build scripts download a prebuilt ONNX Runtime Android library. Its build is in [onnxruntime-libs](https://github.com/csukuangfj/onnxruntime-libs/tree/v1.27.1), `.github/workflows/android-shared.yaml`. That workflow gives the NDK, the Android API level and the build flags. It also removes the VERSION and SOVERSION properties of the shared library from the CMake build of ONNX Runtime. The source archives of the dependencies keep their own build scripts and licenses.
 
@@ -57,7 +57,7 @@ The upstream build scripts download a prebuilt ONNX Runtime Android library. Its
 | `sherpa-onnx-aar` | The URL and SHA-256 of the prebuilt AAR, and `patchSha256`, the SHA-256 of the patch that the AAR contains |
 | `onnxruntime` and the other entries | The source archives of the dependencies |
 
-The `onnxruntime` source archive is the upstream `v1.27.1` tag tarball, mirrored on the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) as `onnxruntime-1.27.1-source.tar.gz` (listed in its `CASSINI-SHA256SUMS`). The mirror was added when github.com/microsoft/onnxruntime returned 404 and release builds could not collect the source bundle (D-1128). It has the same SHA-256 as the upstream tarball, taken from the bundle of release `android-internal-32`.
+The `onnxruntime` source archive is the upstream `v1.27.1` tag tarball, mirrored on the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) as `onnxruntime-1.27.1-source.tar.gz` (listed in its `ZIRMETO-SHA256SUMS`). The mirror was added when github.com/microsoft/onnxruntime returned 404 and release builds could not collect the source bundle (D-1128). It has the same SHA-256 as the upstream tarball, taken from the bundle of release `android-internal-32`.
 
 `scripts/verify-native-runtime.sh` makes sure of three things:
 
@@ -72,7 +72,7 @@ To change the patch, do these steps:
 1. Change `scripts/streaming-diarization.patch`.
 2. Build the AAR with `scripts/setup.sh --from-source`.
 3. Test the app with the new AAR.
-4. Ask the owner to publish the AAR and the patch in a new shared release of the fork (`v1.13.7-cassini-mobile.N`), together with iOS (D53.3).
+4. Ask the owner to publish the AAR and the patch in a new shared release of the fork (`v1.13.7-zirmeto-mobile.N`), together with iOS (D53.3).
 5. Update the `sherpa-onnx-aar` entry with the new URL, SHA-256 and `patchSha256`.
 6. Run `scripts/verify-native-runtime.sh`.
 
@@ -90,23 +90,23 @@ fun restoreStreamingState(values: FloatArray): Boolean
 - `saveStreamingState` returns the speaker cache, the FIFO and the activity probabilities as one float array.
 - `restoreStreamingState` puts a saved array back. It returns `false` if the diarizer cannot use the array. Only the Sortformer implementation supports it.
 
-`io.codemyriad.cassini.engine.speakers.SortformerStream` uses these calls. The checkpoint keeps the saved array (at most 200000 floats) in `diarizer.cache` ([`data-formats.md`](data-formats.md#checkpointjson)).
+`io.codemyriad.zirmeto.engine.speakers.SortformerStream` uses these calls. The checkpoint keeps the saved array (at most 200000 floats) in `diarizer.cache` ([`data-formats.md`](data-formats.md#checkpointjson)).
 
 ## The superseded release .1
 
-The GitHub release `native-sherpa-onnx-1.13.7-nemotron.1` (SHA-256 `d03a06f8…`) holds a build without the streaming patch. It does not have `processStreamingChunk`, `saveStreamingState` or `restoreStreamingState`. The app calls these methods, so it cannot use this build. Do not use it. The releases `native-sherpa-onnx-1.13.7-nemotron.2` and `.3` of cassini-android are superseded too: the pin and `scripts/fetch-native-aar.sh` use the fork's release `v1.13.7-cassini-mobile.1`.
+The GitHub release `native-sherpa-onnx-1.13.7-nemotron.1` (SHA-256 `d03a06f8…`) holds a build without the streaming patch. It does not have `processStreamingChunk`, `saveStreamingState` or `restoreStreamingState`. The app calls these methods, so it cannot use this build. Do not use it. The releases `native-sherpa-onnx-1.13.7-nemotron.2` and `.3` of zirmeto-android are superseded too: the pin and `scripts/fetch-native-aar.sh` use the fork's release `v1.13.7-cassini-mobile.1`.
 
 ## libopus
 
-The same pass that recognizes the words also encodes the Opus audio with libopus 1.5.2. `scripts/fetch-opus-source.sh` downloads the pinned source into `.tools/opus/source`, and `scripts/setup.sh` runs it. The `:engine` module compiles `libcassini_opus.so` from this source for arm64-v8a and x86_64 (`externalNativeBuild`, CMake 3.22.1, NDK 28.2.13676358, `engine/src/main/cpp/CMakeLists.txt`).
+The same pass that recognizes the words also encodes the Opus audio with libopus 1.5.2. `scripts/fetch-opus-source.sh` downloads the pinned source into `.tools/opus/source`, and `scripts/setup.sh` runs it. The `:engine` module compiles `libzirmeto_opus.so` from this source for arm64-v8a and x86_64 (`externalNativeBuild`, CMake 3.22.1, NDK 28.2.13676358, `engine/src/main/cpp/CMakeLists.txt`).
 
 Each variant, debug included, compiles with the CMake Release flags (`-O3 -DNDEBUG`). Thus the encoder gives the same output in each build. If the source is not there, the `checkOpusSource` task stops the build with the message "Missing libopus source … Run scripts/setup.sh."
 
 ## transcribe.cpp (Cohere Transcribe 2 Nano)
 
-The optional Cohere Transcribe 2 Nano model (D-1341) runs on [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0 (commit `fcdf11ce`, MIT, with ggml 1.1.0). `scripts/fetch-transcribe-source.sh` downloads the source that the `transcribe.cpp` entry of `scripts/native-dependencies.json` pins into `.tools/transcribe/source`, and `scripts/setup.sh` runs it. `engine/src/main/cpp/transcribe/` compiles it with a small JNI shim into `libcassini_transcribe.so`, for arm64-v8a only: a static, portable CPU build (no `-march=native`, no OpenMP, no GPU or dynamic backend modules) with Release flags. Without the source, or on x86_64, the library is not built and Settings shows the model as unavailable. The build does not fail.
+The optional Cohere Transcribe 2 Nano model (D-1341) runs on [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0 (commit `fcdf11ce`, MIT, with ggml 1.1.0). `scripts/fetch-transcribe-source.sh` downloads the source that the `transcribe.cpp` entry of `scripts/native-dependencies.json` pins into `.tools/transcribe/source`, and `scripts/setup.sh` runs it. `engine/src/main/cpp/transcribe/` compiles it with a small JNI shim into `libzirmeto_transcribe.so`, for arm64-v8a only: a static, portable CPU build (no `-march=native`, no OpenMP, no GPU or dynamic backend modules) with Release flags. Without the source, or on x86_64, the library is not built and Settings shows the model as unavailable. The build does not fail.
 
-transcribe.cpp names its public headers from `CMAKE_SOURCE_DIR`, so the CMake file adds `include/` to its `transcribe` target when it builds as a subdirectory. The shim follows the C API call order of cassini-ux `docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md`, section 2. It uses the CPU backend and memory-maps the weights. It runs with `n_threads = min(4, physical cores)`, word timestamps and verbatim style. A process-wide lock allows one `transcribe_run` at a time. It treats statuses 18 (truncated) and 19 (repetition) as partial results. Word texts cross JNI as UTF-8 bytes.
+transcribe.cpp names its public headers from `CMAKE_SOURCE_DIR`, so the CMake file adds `include/` to its `transcribe` target when it builds as a subdirectory. The shim follows the C API call order of zirmeto-ux `docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md`, section 2. It uses the CPU backend and memory-maps the weights. It runs with `n_threads = min(4, physical cores)`, word timestamps and verbatim style. A process-wide lock allows one `transcribe_run` at a time. It treats statuses 18 (truncated) and 19 (repetition) as partial results. Word texts cross JNI as UTF-8 bytes.
 
 On the JVM, `CohereDecoder` is a `WordDecoder`. A final transcription follows the D-1352 profiles (`CohereFinalRecognizer`, `CohereFinalPipeline`): desktop SpeechGate spans over Silero VAD v6.3 on the canonical FIR-resampled PCM, and an offline `lid.176.ftz` language label ([transcription-parity.md](transcription-parity.md)). JVM tests use a fake `TranscribeRuntime`, so CI never loads the library or the model.
 
@@ -138,7 +138,7 @@ The longer-term encoder state does not come back. Thus the packets after a resum
 
 ## Source bundle
 
-Each release attaches `cassini-native-sources.tar`. It holds the pinned archives in `sources/`. It also holds these files at their repository paths:
+Each release attaches `zirmeto-native-sources.tar`. It holds the pinned archives in `sources/`. It also holds these files at their repository paths:
 
 - `scripts/native-dependencies.json` and the JNI patch.
 - The AAR and libopus build scripts.

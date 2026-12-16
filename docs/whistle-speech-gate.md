@@ -1,7 +1,7 @@
 # Whistle speech gate
 
 `WhistleSpeechGate` ports the desktop `SpeechGate` decisions from Mac
-`Sources/CassiniTranscription/SpeechPipeline.swift`. It is a separate core stage;
+`Sources/ZirmetoTranscription/SpeechPipeline.swift`. It is a separate core stage;
 the existing Parakeet/sherpa wrapper, job worker and Settings are unchanged.
 Nothing in this increment makes Whistle available or the default.
 

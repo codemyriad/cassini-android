@@ -25,7 +25,7 @@ MARKS = {
 
 def check_mark(root, mark, receipt_path, source_name, template, wanted):
     receipt = json.loads((root / receipt_path).read_text())
-    source = root / f'third_party/cassini-ux/brand/mark/{source_name}.svg'
+    source = root / f'third_party/zirmeto-ux/brand/mark/{source_name}.svg'
     if hashlib.sha256(source.read_bytes()).hexdigest() != receipt['source_sha256']:
         raise ValueError(f'{source_name} SVG changed: regenerate the {mark} Android exports')
     images = receipt['images']

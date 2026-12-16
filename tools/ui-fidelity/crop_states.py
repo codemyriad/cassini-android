@@ -46,7 +46,7 @@ class CropError(Exception):
 
 
 def default_board() -> Path:
-    env = os.environ.get("CASSINI_DESIGN_DIR")
+    env = os.environ.get("ZIRMETO_DESIGN_DIR")
     design = Path(env) if env else REPO_ROOT / "design" / "reference" / "png"
     return design / BOARD_NAME
 
@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         "--board",
         type=Path,
         default=None,
-        help=f"the States board PNG (default: $CASSINI_DESIGN_DIR/{BOARD_NAME}, else design/reference/png/)",
+        help=f"the States board PNG (default: $ZIRMETO_DESIGN_DIR/{BOARD_NAME}, else design/reference/png/)",
     )
     parser.add_argument(
         "--out",

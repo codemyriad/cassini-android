@@ -3,7 +3,7 @@ name: Native runtime
 # Builds the sherpa-onnx AAR from the pinned source and compares it with the pinned release build
 # (docs/native-runtime.md). It takes about 17 minutes, so it runs weekly, by hand, and when a change can affect
 # the native build: the scripts of the native build (setup.sh and every script, pin and patch it uses), the C++
-# sources and CMake setup of libcassini_opus, or gradle/libs.versions.toml (the NDK and sherpa-onnx versions).
+# sources and CMake setup of libzirmeto_opus, or gradle/libs.versions.toml (the NDK and sherpa-onnx versions).
 # scripts/check-native-paths.py (android.yml checks) fails when the scripts listed below are not those setup.sh uses.
 on:
   schedule:
@@ -143,7 +143,7 @@ jobs:
       # records both hashes and a mismatch raises a warning annotation.
       - name: Prefetch checksum-pinned native runtime without forwarding credentials to the build
         env:
-          CASSINI_GITHUB_TOKEN: ${{ github.token }}
+          ZIRMETO_GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/ci-downloads.py native --output .tools/native-build/onnxruntime
       - name: Build the AAR from source
         env:

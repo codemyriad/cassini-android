@@ -39,7 +39,7 @@ def main():
         partial = target.with_suffix(".part")
         try:
             # The model host rejects the default Python-urllib agent.
-            request = urllib.request.Request(URL, headers={"User-Agent": "cassini-android-tools"})
+            request = urllib.request.Request(URL, headers={"User-Agent": "zirmeto-android-tools"})
             with urllib.request.urlopen(request, timeout=30) as source, compressed.open("wb") as output:
                 total = 0
                 while block := source.read(128 * 1024):

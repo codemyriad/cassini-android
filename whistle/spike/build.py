@@ -48,7 +48,7 @@ def main():
         data = args.runtime.read_bytes()
         if len(data) != report["size"] or hashlib.sha256(data).hexdigest() != report["sha256"]:
             raise ValueError("Experimental runtime does not match its report")
-        shutil.copyfile(args.runtime, native / "libcassini_needle.so")
+        shutil.copyfile(args.runtime, native / "libzirmeto_needle.so")
     host = {"Darwin": "darwin-x86_64", "Linux": "linux-x86_64"}[platform.system()]
     tools = ndk / "toolchains/llvm/prebuilt" / host / "bin"
     bootstrap = output / "libwhistle_spike.so"
@@ -80,9 +80,9 @@ def main():
         bootstrap,
         tools / "llvm-readelf",
         exports_expected={
-            "Java_io_codemyriad_cassini_whistlespike_Spike_load",
-            "Java_io_codemyriad_cassini_whistlespike_Spike_transcribe",
-            "Java_io_codemyriad_cassini_whistlespike_Spike_environment",
+            "Java_io_codemyriad_zirmeto_whistlespike_Spike_load",
+            "Java_io_codemyriad_zirmeto_whistlespike_Spike_transcribe",
+            "Java_io_codemyriad_zirmeto_whistlespike_Spike_environment",
         },
         libraries_expected={"libc.so", "libdl.so"},
     )
@@ -115,7 +115,7 @@ def main():
     assets = output / "assets"
     assets.mkdir(exist_ok=True)
     manifest = json.loads((args.fixtures / "manifest.json").read_text())
-    manifest["androidEngineSha256"] = hashlib.sha256((native / "libcassini_needle.so").read_bytes()).hexdigest()
+    manifest["androidEngineSha256"] = hashlib.sha256((native / "libzirmeto_needle.so").read_bytes()).hexdigest()
     for name in ["whistle.cact"] + [fixture["file"] for fixture in manifest["fixtures"]]:
         shutil.copyfile(args.fixtures / name, assets / name)
     (assets / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -138,7 +138,7 @@ def main():
         package.write(output / "classes.dex", "classes.dex")
         for name, path in [
             ("libwhistle_spike.so", bootstrap),
-            ("libcassini_needle.so", native / "libcassini_needle.so"),
+            ("libzirmeto_needle.so", native / "libzirmeto_needle.so"),
         ]:
             package.write(path, "lib/arm64-v8a/" + name)
     aligned = output / "aligned.apk"

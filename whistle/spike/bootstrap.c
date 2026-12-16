@@ -17,7 +17,7 @@ static void fail(JNIEnv *env, const char *message) {
     (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalStateException"), message);
 }
 
-JNIEXPORT void JNICALL Java_io_codemyriad_cassini_whistlespike_Spike_load(
+JNIEXPORT void JNICALL Java_io_codemyriad_zirmeto_whistlespike_Spike_load(
         JNIEnv *env, jclass type, jstring path, jbyteArray model) {
     (void)type;
     const char *names[] = {"NEEDLE_TELEMETRY", "DO_NOT_TRACK", "ORT_DISABLE_TELEMETRY"};
@@ -53,7 +53,7 @@ JNIEXPORT void JNICALL Java_io_codemyriad_cassini_whistlespike_Spike_load(
     }
 }
 
-JNIEXPORT jbyteArray JNICALL Java_io_codemyriad_cassini_whistlespike_Spike_transcribe(
+JNIEXPORT jbyteArray JNICALL Java_io_codemyriad_zirmeto_whistlespike_Spike_transcribe(
         JNIEnv *env, jclass type, jbyteArray pcm) {
     (void)type;
     if (!library) { fail(env, "Model not loaded"); return NULL; }
@@ -77,10 +77,10 @@ JNIEXPORT jbyteArray JNICALL Java_io_codemyriad_cassini_whistlespike_Spike_trans
     return result;
 }
 
-JNIEXPORT jstring JNICALL Java_io_codemyriad_cassini_whistlespike_Spike_environment(
+JNIEXPORT jstring JNICALL Java_io_codemyriad_zirmeto_whistlespike_Spike_environment(
         JNIEnv *env, jclass type) {
     (void)type;
-    const char *(*probe)(void) = library ? dlsym(library, "cassini_whistle_probe") : NULL;
+    const char *(*probe)(void) = library ? dlsym(library, "zirmeto_whistle_probe") : NULL;
     if (probe) return (*env)->NewStringUTF(env, probe());
     char value[256];
     snprintf(value, sizeof(value), "{\"realHwcap\":\"0x%lx\",\"realHwcap2\":\"0x%lx\",\"interposed\":false}",

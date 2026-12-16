@@ -1,4 +1,4 @@
-"""CI-only: prove CASSINI_PERF_GATE is a Test task input across incremental and build-cached runs."""
+"""CI-only: prove ZIRMETO_PERF_GATE is a Test task input across incremental and build-cached runs."""
 
 import os
 import re
@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TEST_CLASS = 'io.codemyriad.cassini.core.export.ExportClockTest'
+TEST_CLASS = 'io.codemyriad.zirmeto.core.export.ExportClockTest'
 INIT_SCRIPT = """\
 settingsEvaluated { settings ->
     settings.buildCache {
@@ -27,7 +27,7 @@ settingsEvaluated { settings ->
 def run_gradle(cache_dir: Path, init_script: Path, *tasks: str, gate: str, push: bool = True) -> str:
     env = dict(
         os.environ,
-        CASSINI_PERF_GATE=gate,
+        ZIRMETO_PERF_GATE=gate,
         PERF_GATE_CACHE_DIR=str(cache_dir),
         PERF_GATE_CACHE_PUSH='true' if push else 'false',
     )
@@ -71,7 +71,7 @@ def main() -> None:
         init_script = tmp_path / 'perf-gate-cache.init.gradle'
         init_script.write_text(INIT_SCRIPT)
 
-        # 1. Populate local build cache with empty CASSINI_PERF_GATE (PR mode).
+        # 1. Populate local build cache with empty ZIRMETO_PERF_GATE (PR mode).
         first = run_gradle(cache_dir, init_script, ':core:cleanTest', ':core:test', '--tests', TEST_CLASS, gate='')
         if test_task_outcomes(first) != ['EXECUTED']:
             print(first, end='')
@@ -79,7 +79,7 @@ def main() -> None:
                 f'Expected initial empty-flag run to execute :core:test, got {test_task_outcomes(first)}',
             )
 
-        # 2. Switching to CASSINI_PERF_GATE=1 immediately must not be UP-TO-DATE or FROM-CACHE.
+        # 2. Switching to ZIRMETO_PERF_GATE=1 immediately must not be UP-TO-DATE or FROM-CACHE.
         second = run_gradle(cache_dir, init_script, ':core:test', '--tests', TEST_CLASS, gate='1', push=False)
         if test_task_outcomes(second) != ['EXECUTED']:
             print(second, end='')
@@ -111,7 +111,7 @@ def main() -> None:
 
         # Clean filtered test outputs before the full :core:test suite runs.
         run_gradle(cache_dir, init_script, ':core:cleanTest', gate='', push=False)
-        print('CASSINI_PERF_GATE task input: incremental and FROM-CACHE invalidation PASS')
+        print('ZIRMETO_PERF_GATE task input: incremental and FROM-CACHE invalidation PASS')
 
 
 if __name__ == '__main__':

@@ -2,8 +2,8 @@
 """Checks the vendored nightly screenshot refresh (D-1138, D-1240) and this repository's wiring of it.
 
 - .github/screenshot-refresh/{refresh_gate.py,apps.json} and .github/workflows/screenshot-refresh.yml are byte for byte
-  the files SHA256SUMS lists, and SHA256SUMS is the one of the pinned cassini-ux commit (UPSTREAM below). Never edit
-  the vendored copies: change them in cassini-ux (tools/screenshot-refresh), copy them again and bump the pin here.
+  the files SHA256SUMS lists, and SHA256SUMS is the one of the pinned zirmeto-ux commit (UPSTREAM below). Never edit
+  the vendored copies: change them in zirmeto-ux (tools/screenshot-refresh), copy them again and bump the pin here.
 - apps.json's entry for this repository refreshes ui/src/test/screenshots (the Roborazzi output folder of :ui) with
   an executable, committed scripts/screenshot-refresh.sh on one literal GitHub-hosted image, and the gate watches the
   script itself.
@@ -31,7 +31,7 @@ VENDORED = {
     'refresh_gate.py': VENDOR / 'refresh_gate.py',
     'screenshot-refresh.yml': Path('.github/workflows/screenshot-refresh.yml'),
 }
-# cassini-ux tools/screenshot-refresh/SHA256SUMS at this commit (D-1242: gate on the rendered commit).
+# zirmeto-ux tools/screenshot-refresh/SHA256SUMS at this commit (D-1242: gate on the rendered commit).
 UPSTREAM = {
     'commit': '37b55f2ea6ee6c31161aed84e4d7b018a7494af1',
     'sha256sums': '2bc2472a4ed42cbc334168849a6d30159a85363bdb4ae7f9f141e5a90cb11ffb',
@@ -62,7 +62,7 @@ def pin_problems(root: Path) -> list[str]:
         return [f'{VENDOR}/SHA256SUMS is missing']
     found = []
     if sha256(sums_path) != UPSTREAM['sha256sums']:
-        found.append(f'{VENDOR}/SHA256SUMS is not the one of cassini-ux {UPSTREAM["commit"][:12]}; '
+        found.append(f'{VENDOR}/SHA256SUMS is not the one of zirmeto-ux {UPSTREAM["commit"][:12]}; '
                      'bump UPSTREAM in scripts/check-screenshot-refresh.py when you vendor a new revision')
     try:
         sums = parse_sums(sums_path.read_text(encoding='utf-8'))
@@ -74,7 +74,7 @@ def pin_problems(root: Path) -> list[str]:
         if not (root / path).is_file():
             found.append(f'{path} is missing')
         elif name in sums and sha256(root / path) != sums[name]:
-            found.append(f'{path} differs from the vendored SHA256SUMS: copy it again from cassini-ux, do not edit it')
+            found.append(f'{path} differs from the vendored SHA256SUMS: copy it again from zirmeto-ux, do not edit it')
     return found
 
 

@@ -7,7 +7,7 @@ search, while the Library loads or once a meeting exists.
 
 ## Backup-gated copy (D98)
 
-The copy follows the automatic channels that can copy the library off the phone (cassini-ux `PARITY.md`, Wave 6
+The copy follows the automatic channels that can copy the library off the phone (zirmeto-ux `PARITY.md`, Wave 6
 contract, Android table). `GraphLibraryPorts.backupReach` derives them from the D97 choices with the same rules
 as the backup agent (`BackupChoices.cloudActive` and `transferActive`):
 
@@ -27,8 +27,8 @@ reads two strings joined in code. The privacy line is one TalkBack stop.
 
 ## Strings and pin
 
-The hero and privacy-line strings come from cassini-ux `31973ff9784fcc66c1c7993b903a336e8f2c1432`, vendored as
-`third_party/cassini-ux/wave5/strings.json` with its own commit in `UPSTREAM.json`. `scripts/check-ux-pin.py`
+The hero and privacy-line strings come from zirmeto-ux `31973ff9784fcc66c1c7993b903a336e8f2c1432`, vendored as
+`third_party/zirmeto-ux/wave5/strings.json` with its own commit in `UPSTREAM.json`. `scripts/check-ux-pin.py`
 accepts separately pinned inputs only when they name their commit. The Phase 1 catalog stays at its bundle
 commit: the later catalog renames the `Received` badge to `Imported`, and phones wait for L-10 (D-997) before
 they do that. `scripts/generate-wave5-strings.py` writes `ui/src/main/res/values*/wave5.xml` in the six app

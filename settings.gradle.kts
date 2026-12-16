@@ -23,7 +23,7 @@ dependencyResolutionManagement {
         mavenCentral()
         // The patched sherpa-onnx AAR. scripts/setup.sh installs it here; native/m2/README.md explains how.
         // exclusiveContent ensures Gradle never queries remote repositories (e.g. mavenCentral) for
-        // org.cassini.native, avoiding transient HTTP 429 failures on local-only artifacts (D-1249).
+        // org.zirmeto.native, avoiding transient HTTP 429 failures on local-only artifacts (D-1249).
         exclusiveContent {
             forRepository {
                 maven {
@@ -31,15 +31,15 @@ dependencyResolutionManagement {
                 }
             }
             filter {
-                includeGroup("org.cassini.native")
+                includeGroup("org.zirmeto.native")
             }
         }
     }
 }
-rootProject.name = "CassiniAndroid"
+rootProject.name = "ZirmetoAndroid"
 // Static checks (:detekt) run on the root project over explicit source paths in build.gradle.kts;
 // skipping subproject inclusion avoids configuring AGP or touching the Android SDK/NDK.
-val staticChecksOnly = providers.gradleProperty("cassiniStaticChecksOnly")
+val staticChecksOnly = providers.gradleProperty("zirmetoStaticChecksOnly")
     .map { it.toBooleanStrict() }
     .getOrElse(false)
 if (!staticChecksOnly) {

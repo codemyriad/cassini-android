@@ -1,10 +1,10 @@
-package io.codemyriad.cassini.data.notes
+package io.codemyriad.zirmeto.data.notes
 
-import io.codemyriad.cassini.core.format.CassiniDocument
-import io.codemyriad.cassini.core.format.OggOpus
-import io.codemyriad.cassini.data.checkpoint.CheckpointRepository
-import io.codemyriad.cassini.data.db.offMain
-import io.codemyriad.cassini.data.voices.VoiceRepository
+import io.codemyriad.zirmeto.core.format.ZirmetoDocument
+import io.codemyriad.zirmeto.core.format.OggOpus
+import io.codemyriad.zirmeto.data.checkpoint.CheckpointRepository
+import io.codemyriad.zirmeto.data.db.offMain
+import io.codemyriad.zirmeto.data.voices.VoiceRepository
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -22,7 +22,7 @@ class GenerateV1TimeFixtureTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun generate() = runBlocking {
-        val output = File(checkNotNull(System.getenv("CASSINI_V1_TIME_FIXTURE_OUT"))).apply { mkdirs() }
+        val output = File(checkNotNull(System.getenv("ZIRMETO_V1_TIME_FIXTURE_OUT"))).apply { mkdirs() }
         val h = NotesHarness(folder)
         val start = Instant.now().minusSeconds(540).toEpochMilli()
         h.now = start

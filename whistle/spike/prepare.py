@@ -100,7 +100,7 @@ def main():
     weights = ctypes.create_string_buffer(model)
     require(engine.needle_load(weights, len(model)) >= 0, engine.needle_last_error())
     # Mac #167's ordered binary64 inner loop; hash source and verify the public output before using it.
-    source = args.mac / "Sources/CassiniVAD/fir.c"
+    source = args.mac / "Sources/ZirmetoVAD/fir.c"
     firlib = out / "fir.dylib"
     subprocess.run(
         [
@@ -110,7 +110,7 @@ def main():
             "-O2",
             "-ffp-contract=off",
             "-I",
-            str(args.mac / "Sources/CassiniVAD/include"),
+            str(args.mac / "Sources/ZirmetoVAD/include"),
             str(source),
             "-o",
             str(firlib),
@@ -118,7 +118,7 @@ def main():
         check=True,
     )
     fir = ctypes.CDLL(str(firlib))
-    fir.cassini_fir_48k_16k.argtypes = [
+    fir.zirmeto_fir_48k_16k.argtypes = [
         ctypes.POINTER(ctypes.c_float),
         ctypes.POINTER(ctypes.c_float),
         ctypes.c_int64,
@@ -127,7 +127,7 @@ def main():
         ctypes.POINTER(ctypes.c_float),
         ctypes.c_size_t,
     ]
-    fir.cassini_fir_48k_16k.restype = None
+    fir.zirmeto_fir_48k_16k.restype = None
     coefficients = json.loads((args.coord / "ux-draft/whistle/fir-48k-16k.json").read_text())["coefficients"]
     taps = (ctypes.c_float * len(coefficients))(*coefficients)
     fixtures = []
@@ -136,7 +136,7 @@ def main():
         inputs = (ctypes.c_float * len(pcm)).from_buffer(pcm)
         count = (len(pcm) + 2) // 3
         result = (ctypes.c_float * count)()
-        fir.cassini_fir_48k_16k(taps, inputs, 0, len(pcm), 0, result, count)
+        fir.zirmeto_fir_48k_16k(taps, inputs, 0, len(pcm), 0, result, count)
         return array.array("f", result)
 
     clean = resample(wav(args.coord / "ux-draft/whistle/pipeline-input-48k.wav", 48000))

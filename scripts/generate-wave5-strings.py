@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = Path('third_party/cassini-ux')
+VENDOR = Path('third_party/zirmeto-ux')
 SOURCE = 'wave5/strings.json'
 LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-es',
            'pt-BR': 'values-pt-rBR', 'pt-PT': 'values-pt-rPT'}
@@ -39,7 +39,7 @@ def generated(root):
     for filename, labels in OUTPUTS.items():
         for locale, qualifier in LOCALES.items():
             lines = ['<?xml version="1.0" encoding="utf-8"?>',
-                     f"<!-- Generated from cassini-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
+                     f"<!-- Generated from zirmeto-ux {entry_pin['commit']}; do not edit. -->", '<resources>']
             for name, identifier in labels.items():
                 entry = entries[identifier]
                 if 'android' not in entry.get('platforms', []):

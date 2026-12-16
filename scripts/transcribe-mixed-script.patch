@@ -1,4 +1,4 @@
-Cassini D-1483: time Han and kana pieces one by one in automatic (and other space-delimited) Cohere v2 runs.
+Zirmeto D-1483: time Han and kana pieces one by one in automatic (and other space-delimited) Cohere v2 runs.
 Applied by scripts/fetch-transcribe-source.sh to transcribe.cpp fcdf11ce (0.6.0), src/arch/cohere_v2/text.cpp.
 
 --- a/src/arch/cohere_v2/text.cpp
@@ -9,7 +9,7 @@ Applied by scripts/fetch-transcribe-source.sh to transcribe.cpp fcdf11ce (0.6.0)
  
 +namespace {
 +
-+// Cassini D-1483: whether a vocabulary piece holds a Han or kana letter, and whether it holds any letter or digit.
++// Zirmeto D-1483: whether a vocabulary piece holds a Han or kana letter, and whether it holds any letter or digit.
 +bool piece_has_cjk_or_kana(const std::string & piece) {
 +    for (size_t i = 0; i < piece.size();) {
 +        if (is_cjk_or_kana(utf8_next(piece.data(), piece.size(), i))) {
@@ -39,7 +39,7 @@ Applied by scripts/fetch-transcribe-source.sh to transcribe.cpp fcdf11ce (0.6.0)
      const std::vector<int32_t>        ids      = encode(text);
      const bool                        no_space = is_no_space_language(language);
 -    // _group_word_pieces
-+    // _group_word_pieces. Cassini D-1483: outside an explicit zh / ja run (automatic detection included) a piece with
++    // _group_word_pieces. Zirmeto D-1483: outside an explicit zh / ja run (automatic detection included) a piece with
 +    // a Han or kana letter starts its own word, and so does a lettered piece after one, so a Mandarin passage inside
 +    // a mixed run is aligned piece by piece instead of as one space-delimited "word". Byte-fallback pieces that spell
 +    // one character are judged by that character. Punctuation stays with the word before it. A run without CJK

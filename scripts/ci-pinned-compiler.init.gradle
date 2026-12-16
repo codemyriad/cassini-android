@@ -23,7 +23,7 @@ settingsEvaluated { settings ->
         exclusiveContent {
             forRepository {
                 maven {
-                    name = 'CassiniPinnedCICompiler'
+                    name = 'ZirmetoPinnedCICompiler'
                     url = repository.toURI()
                     metadataSources { mavenPom() }
                 }

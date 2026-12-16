@@ -13,8 +13,8 @@ import threading
 from concurrent.futures import Future
 from pathlib import Path
 
-PACKAGE = 'io.codemyriad.cassini.talk.debug'
-FIXTURE = 'io.codemyriad.cassini.backup.BackupTransportFixtureTest'
+PACKAGE = 'io.codemyriad.zirmeto.debug'
+FIXTURE = 'io.codemyriad.zirmeto.backup.BackupTransportFixtureTest'
 TRANSPORT = 'com.android.localtransport/.LocalTransport'
 
 
@@ -37,12 +37,12 @@ def main():
     parser.add_argument('--test-apk', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    if os.environ.get('CASSINI_HEAVY_LOCK_HELD') != '1':
+    if os.environ.get('ZIRMETO_HEAVY_LOCK_HELD') != '1':
         raise ValueError('Run through the shared heavy-run wrapper')
     args.output.mkdir(parents=True, exist_ok=True)
     avd_home = args.output.parent / 'avd'
-    owner = avd_home / 'cassini-d97-owner'
-    marker = 'Cassini D97 synthetic backup fixture\n'
+    owner = avd_home / 'zirmeto-d97-owner'
+    marker = 'Zirmeto D97 synthetic backup fixture\n'
     if avd_home.exists() and (not owner.is_file() or owner.read_text() != marker):
         raise ValueError('Refusing an unowned AVD directory')
     avd_home.mkdir(parents=True, exist_ok=True)
@@ -71,7 +71,7 @@ def main():
                    '-e', 'ownedBackupEmulator', 'true', '-e', 'backupStage', stage]
         for key, value in choices.items():
             command += ['-e', key, str(value).lower()]
-        output = adb(*command, PACKAGE + '.test/io.codemyriad.cassini.CassiniTestRunner')
+        output = adb(*command, PACKAGE + '.test/io.codemyriad.zirmeto.ZirmetoTestRunner')
         if 'OK (1 test)' not in output or 'INSTRUMENTATION_CODE: -1' not in output:
             raise ValueError(f'Fixture stage {stage} did not pass: {output}')
 
@@ -105,7 +105,7 @@ def main():
         fixture('verify')
         report['restores'].append({'name': name, 'verified': True})
 
-    name = 'cassini-d97'
+    name = 'zirmeto-d97'
     if not (avd_home / (name + '.avd')).exists():
         run(str(args.sdk / 'cmdline-tools/latest/bin/avdmanager'), 'create', 'avd', '--name', name,
             '--package', 'system-images;android-35;google_apis;arm64-v8a', '--device', 'pixel_8',
@@ -133,7 +133,7 @@ def main():
     })
     # This deliberately unmatched USB serial prevents this task's server from claiming physical devices.
     started = run(str(args.sdk / 'platform-tools/adb'), '-P', str(server_port),
-                  '--one-device', 'cassini-d97-no-usb', 'start-server')
+                  '--one-device', 'zirmeto-d97-no-usb', 'start-server')
     if 'daemon started successfully' not in started:
         raise ValueError('Cannot establish ownership of the dedicated ADB server')
     emulator = subprocess.Popen(

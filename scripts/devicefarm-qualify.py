@@ -2,10 +2,10 @@
 """Build, upload, schedule, and collect D-1126 Android handset qualification runs on AWS Device Farm (D89).
 
 Usage:
-  AWS_PROFILE=cassini-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \\
+  AWS_PROFILE=zirmeto-devicefarm uv run --with boto3 python3 scripts/devicefarm-qualify.py \\
       --device-arn <ARN> --pool-name d1126-pixel8-api35 --name d1126-pixel8-5min \\
       --test-class \\
-      io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest#test02PairedFiveMinuteEquivalenceAndPressure
+      io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest#test02PairedFiveMinuteEquivalenceAndPressure
 
 When AWS credentials live on a separate control host (such as drmeyers) with tight local disk, pass
 `--control-ssh drmeyers`: control-plane API calls run over SSH while APK uploads and log downloads stream
@@ -40,7 +40,7 @@ PROJECT_ARN = "arn:aws:devicefarm:us-west-2:613912634239:project:6c67e094-43ab-4
 RATE_PER_MINUTE = 0.17
 MONTHLY_BUDGET_USD = 200.0
 MONTHLY_DENY_USD = 160.0
-DEFAULT_TEST_CLASS = "io.codemyriad.cassini.qualification.HandsetQualificationDeviceTest"
+DEFAULT_TEST_CLASS = "io.codemyriad.zirmeto.qualification.HandsetQualificationDeviceTest"
 DEFAULT_CORE_METHODS = (
     "qualificationHarnessTelemetryAndPrefixContractSmoke",
     "test01HardwareCaptureLifecycleInterruptionsAndAacControl",
@@ -50,8 +50,8 @@ LONG_METHOD = "test03ThirtyMinuteContinuousQualification"
 DEFAULT_CORE_TIMEOUT_MINUTES = 105
 DEFAULT_COMBINED_LONG_TIMEOUT_MINUTES = 150
 MAX_DEVICE_FARM_TIMEOUT_MINUTES = 150
-DEFAULT_SCHEDULE_LOCK_PATH = Path.home() / ".cache/cassini-devicefarm/schedule.lock"
-APP_PACKAGE = "io.codemyriad.cassini.talk.debug"
+DEFAULT_SCHEDULE_LOCK_PATH = Path.home() / ".cache/zirmeto-devicefarm/schedule.lock"
+APP_PACKAGE = "io.codemyriad.zirmeto.debug"
 
 SAFE_CLASS_RE = re.compile(r"^[A-Za-z0-9_.$#,-]+$")
 SAFE_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -272,8 +272,8 @@ def _schedule_lock(lock_path: Path):
 @contextlib.contextmanager
 def _remote_schedule_lock(control_ssh: str):
     remote_cmd = (
-        "mkdir -p ~/.cache/cassini-devicefarm && "
-        "flock -x ~/.cache/cassini-devicefarm/schedule.lock sh -c 'echo LOCKED; read _'"
+        "mkdir -p ~/.cache/zirmeto-devicefarm && "
+        "flock -x ~/.cache/zirmeto-devicefarm/schedule.lock sh -c 'echo LOCKED; read _'"
     )
     proc = subprocess.Popen(
         ["ssh", control_ssh, remote_cmd],
@@ -422,7 +422,7 @@ def build_test_spec(test_class: str, extra_args: dict[str, str]) -> str:
     """Builds the Amazon Linux 2 Device Farm Instrumentation TestSpec YAML."""
     device_runner_flags = " ".join(shlex.quote(arg) for arg in validate_runner_args(test_class, extra_args))
     host_quoted_flags = shlex.quote(device_runner_flags)
-    banner_text = shlex.quote(f"Running Cassini Android handset qualification ({test_class})")
+    banner_text = shlex.quote(f"Running Zirmeto Android handset qualification ({test_class})")
     explicit, whole_classes = parse_test_selectors(test_class)
     exact_mode = bool(explicit) and not whole_classes
     min_expected = len(explicit) if exact_mode else _min_expected_test_count(explicit, whole_classes)
@@ -619,9 +619,9 @@ def ensure_device_pool(df: Any, name: str, device_arns: list[str], project_arn: 
 
 
 def extract_reports_from_text(body: str) -> list[dict[str, Any]]:
-    """Extracts structured JSON qualification reports framed by CASSINI_HANDSET_QUAL_BEGIN/END markers."""
+    """Extracts structured JSON qualification reports framed by ZIRMETO_HANDSET_QUAL_BEGIN/END markers."""
     reports: list[dict[str, Any]] = []
-    marker = "CASSINI_HANDSET_QUAL_BEGIN:"
+    marker = "ZIRMETO_HANDSET_QUAL_BEGIN:"
     idx = 0
     while True:
         start = body.find(marker, idx)
@@ -631,7 +631,7 @@ def extract_reports_from_text(body: str) -> list[dict[str, Any]]:
         if nl == -1:
             break
         name = body[start + len(marker) : nl].strip()
-        end_marker = f"CASSINI_HANDSET_QUAL_END:{name}"
+        end_marker = f"ZIRMETO_HANDSET_QUAL_END:{name}"
         end = body.find(end_marker, nl)
         if end == -1:
             break
@@ -771,12 +771,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--lock-file",
         type=Path,
-        default=Path(os.environ.get("CASSINI_DEVICEFARM_LOCK_FILE", str(DEFAULT_SCHEDULE_LOCK_PATH))),
+        default=Path(os.environ.get("ZIRMETO_DEVICEFARM_LOCK_FILE", str(DEFAULT_SCHEDULE_LOCK_PATH))),
         help="Exclusive lock file serializing final budget check and schedule_run.",
     )
     parser.add_argument("--out-dir", type=Path, help="Output directory for logs and extracted reports.")
     parser.add_argument("--control-ssh", help="Optional SSH host holding AWS credentials (control-plane only).")
-    parser.add_argument("--aws-profile", default=os.environ.get("AWS_PROFILE", "cassini-devicefarm"))
+    parser.add_argument("--aws-profile", default=os.environ.get("AWS_PROFILE", "zirmeto-devicefarm"))
     parser.add_argument("--app-arn", help="Reuse an already-uploaded ANDROID_APP upload ARN.")
     parser.add_argument("--test-arn", help="Reuse an already-uploaded INSTRUMENTATION_TEST_PACKAGE upload ARN.")
     parser.add_argument("--skip-build", action="store_true")
@@ -861,7 +861,7 @@ def main(argv: list[str] | None = None) -> None:
     app_apk, test_apk = resolve_apks(ROOT) if args.skip_build else build_apks(ROOT)
 
     extra_args: dict[str, str] = {
-        "cassiniHandsetQual": "true",
+        "zirmetoHandsetQual": "true",
         "downloadModels": "true",
         "shortSeconds": str(args.short_seconds),
         "longSeconds": str(args.long_seconds),

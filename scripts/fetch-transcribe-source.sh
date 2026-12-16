@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the pinned transcribe.cpp source (MIT, with ggml) and unpack it into .tools/transcribe/source, where the
-# Gradle externalNativeBuild compiles libcassini_transcribe.so for arm64-v8a: the runtime of the optional Cohere
+# Gradle externalNativeBuild compiles libzirmeto_transcribe.so for arm64-v8a: the runtime of the optional Cohere
 # Transcribe 2 Nano model (D-1341). Without it the build still succeeds and the app offers that model as unavailable.
 # scripts/transcribe-mixed-script.patch is applied to the unpacked source (D-1483): automatic-language runs time Han and
 # kana pieces one by one instead of as one space-delimited word.

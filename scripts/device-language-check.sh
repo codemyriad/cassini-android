@@ -19,7 +19,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-package=io.codemyriad.cassini.talk.debug
+package=io.codemyriad.zirmeto.debug
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -27,10 +27,10 @@ trap 'rm -rf "$work"' EXIT
 dump() {
     local _
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-        if adb shell uiautomator dump /sdcard/cassini-window.xml > /dev/null 2>&1 \
-            && adb exec-out cat /sdcard/cassini-window.xml > "$work/screen.xml" \
+        if adb shell uiautomator dump /sdcard/zirmeto-window.xml > /dev/null 2>&1 \
+            && adb exec-out cat /sdcard/zirmeto-window.xml > "$work/screen.xml" \
             && grep -q '<hierarchy' "$work/screen.xml"; then
-            adb shell rm -f /sdcard/cassini-window.xml
+            adb shell rm -f /sdcard/zirmeto-window.xml
             return 0
         fi
     done
@@ -74,7 +74,7 @@ tap() {
 
 start() {
     local result
-    result=$(adb shell am start -W -n "$package/io.codemyriad.cassini.MainActivity" | tr -d '\r')
+    result=$(adb shell am start -W -n "$package/io.codemyriad.zirmeto.MainActivity" | tr -d '\r')
     if [[ "$result" != *'Status: ok'* ]]; then
         printf '%s\nThe app did not start.\n' "$result" >&2
         exit 1

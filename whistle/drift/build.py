@@ -106,19 +106,19 @@ def main():
         for line in run(tools / "llvm-nm", "--defined-only", "--extern-only", "--format=posix", obj).splitlines():
             names.add(line.split()[0])
     mapping = out / "math-symbols.txt"
-    mapping.write_text("".join(f"{name} cassini_musl_{name}\n" for name in sorted(names)))
+    mapping.write_text("".join(f"{name} zirmeto_musl_{name}\n" for name in sorted(names)))
     private_objects = []
     for filename, obj in sorted(compiled.items()):
         target = out / ("private-" + filename + ".o")
         run(tools / "llvm-objcopy", f"--redefine-syms={mapping}", obj, target)
         private_objects.append(target)
-    musllib = out / "libcassini_musl.a"
+    musllib = out / "libzirmeto_musl.a"
     if musllib.exists():
         musllib.unlink()
     run(tools / "llvm-ar", "rcs", musllib, *private_objects)
     exports = out / "exports.map"
     exports.write_text(
-        (ROOT / "whistle/exports.map").read_text().replace("global:", "global:\n    cassini_whistle_probe;")
+        (ROOT / "whistle/exports.map").read_text().replace("global:", "global:\n    zirmeto_whistle_probe;")
     )
     for dispatch_name, dispatch in [("natural", -1), ("off", 0), ("on", 1)]:
         for math_name, pinned_math in [("system", 0), ("musl", 1)]:
@@ -142,7 +142,7 @@ def main():
                 "-o",
                 wrapper,
             )
-            library = directory / "libcassini_needle.so"
+            library = directory / "libzirmeto_needle.so"
             command = [
                 tools / "aarch64-linux-android26-clang++",
                 "-std=c++17",
@@ -169,7 +169,7 @@ def main():
                 "-Wl,-z,max-page-size=16384",
                 "-Wl,-z,common-page-size=16384",
                 f"-Wl,--version-script={exports}",
-                "-Wl,-soname,libcassini_needle.so",
+                "-Wl,-soname,libzirmeto_needle.so",
                 "-o",
                 library,
             ]
@@ -182,7 +182,7 @@ def main():
             report = native.verify_elf(
                 library,
                 tools / "llvm-readelf",
-                exports_expected=native.EXPORTS | {"cassini_whistle_probe"},
+                exports_expected=native.EXPORTS | {"zirmeto_whistle_probe"},
                 libraries_expected=needed,
             )
             if pinned_math and any(x.split("@")[0] in MATH for x in report["imports"]):

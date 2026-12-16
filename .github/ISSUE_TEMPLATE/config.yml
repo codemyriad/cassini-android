@@ -5,4 +5,4 @@ contact_links:
     about: Report a vulnerability in private. Do not open a public issue for it.
   - name: The portable .opus format
     url: https://github.com/codemyriad/cassini-format/issues
-    about: Questions and proposals about the document format go to the cassini-format repository.
+    about: Questions and proposals about the document format go to the zirmeto-format repository.

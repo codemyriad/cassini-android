@@ -23,7 +23,7 @@ Options:
   --help             Shows this text.
 
 Environment:
-  CASSINI_APK, CASSINI_TEST_APK   Use these debug APKs instead of a build.
+  ZIRMETO_APK, ZIRMETO_TEST_APK   Use these debug APKs instead of a build.
 EOF
 }
 
@@ -48,8 +48,8 @@ done
 case "$part" in models|download|both) ;; *) printf 'Unknown part: %s\n' "$part" >&2; exit 2 ;; esac
 
 export ANDROID_SERIAL=$serial
-package=io.codemyriad.cassini.talk.debug
-test_class=io.codemyriad.cassini.acceptance.AcceptanceWalkTest
+package=io.codemyriad.zirmeto.debug
+test_class=io.codemyriad.zirmeto.acceptance.AcceptanceWalkTest
 run=$(date +%Y%m%d-%H%M%S)
 out=build/acceptance/$run
 mkdir -p "$out"
@@ -108,12 +108,12 @@ restore() {
 trap restore EXIT
 
 # 2. One build of the app and of its tests.
-if [ -z "${CASSINI_APK:-}" ] || [ -z "${CASSINI_TEST_APK:-}" ]; then
+if [ -z "${ZIRMETO_APK:-}" ] || [ -z "${ZIRMETO_TEST_APK:-}" ]; then
     nice -n 10 ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
-    export CASSINI_APK=app/build/outputs/apk/debug/app-debug.apk
-    export CASSINI_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+    export ZIRMETO_APK=app/build/outputs/apk/debug/app-debug.apk
+    export ZIRMETO_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 fi
-export CASSINI_TEST_BUILD_TYPE=debug
+export ZIRMETO_TEST_BUILD_TYPE=debug
 
 expected_models=(00-library 01-recording 02-transcribing 03-read-and-listen 04-name-a-speaker
     06-note-actions-and-export 07-saved-voices 08-settings 09-trash 10-states-not-verified 10-states-paused

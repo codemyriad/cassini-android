@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adaptive launcher icon, monochrome layer (Android 13 themed icons): the launcher tints it, only the alpha counts.
-     D-1175: the flat outline of the cassini.talk Saturn (cassini-ux brand/mark/mark-flat.svg, the site favicon's
+     D-1175: the flat outline of the zirmeto.talk Saturn (zirmeto-ux brand/mark/mark-flat.svg, the site favicon's
      shapes), with the gap between the ring and the planet kept open. Its 184 x 120 box is scaled by 55.356 / 184 and
      placed at (27.33, 36.1) like the foreground: the drawn outline (x 0.1 to 177.2, y 11 to 108) is 53.3 dp wide,
      74% of the visible 72 dp, and centred on the 108 dp canvas, inside the 66 dp safe zone. -->

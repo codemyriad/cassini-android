@@ -15,10 +15,10 @@ Usage: scripts/device-smoke.sh [options]
 Selects tests by annotation, by class, or both (both: the tests that match both), installs the app and its test
 APK, and runs the selection with adb instrumentation. It first makes a dry run (-e log true) of the same selection
 to get the expected count. It fails when a test fails, when a test is skipped or ignored, or when the count of the
-real run differs from the dry run (or from CASSINI_EXPECTED_TESTS, when that is set).
+real run differs from the dry run (or from ZIRMETO_EXPECTED_TESTS, when that is set).
 
 Options:
-  --annotation NAME   A test annotation in io.codemyriad.cassini.test: CiSmoke, NeedsModels, NeedsMicrophone or Manual.
+  --annotation NAME   A test annotation in io.codemyriad.zirmeto.test: CiSmoke, NeedsModels, NeedsMicrophone or Manual.
                       A Manual test skips without its inputs, and a skip fails the run. Thus do not select
                       Manual. Run each Manual test as follows:
                       - AcceptanceWalkTest: use scripts/acceptance-walk.sh.
@@ -26,11 +26,11 @@ Options:
                       - ModelDownloadFlowTest: use --class with --arg emptyModelRoot=true.
                       - The DeviceSmokeTest tests that read the YouTube clip: first get the clip with
                         tools/fetch-youtube-audio.sh (the test APK includes it), then use --class.
-  --class CLASS       A test class or method, for example io.codemyriad.cassini.background.RecordingServiceTest or
-                      io.codemyriad.cassini.DeviceSmokeTest#importsRealItalianAudioAndPreservesItsDuration.
+  --class CLASS       A test class or method, for example io.codemyriad.zirmeto.background.RecordingServiceTest or
+                      io.codemyriad.zirmeto.DeviceSmokeTest#importsRealItalianAudioAndPreservesItsDuration.
                       Repeat it to select more than one.
-  --bench             Run the :bench experiments (io.codemyriad.cassini.bench) instead of the app's device tests. Select them
-                      with --class, for example io.codemyriad.cassini.bench.DiarizationPocTest. Debug builds only. The bench
+  --bench             Run the :bench experiments (io.codemyriad.zirmeto.bench) instead of the app's device tests. Select them
+                      with --class, for example io.codemyriad.zirmeto.bench.DiarizationPocTest. Debug builds only. The bench
                       uses the models the app installed and never downloads one.
   --serial SERIAL     The adb serial of the device (default: $ANDROID_SERIAL, or the only device).
   --sample NAME       The audioSample argument of the 0.1.0 tests (default: fleurs).
@@ -40,10 +40,10 @@ Options:
   --help              Shows this text.
 
 Environment:
-  CASSINI_APK         The APK under test, instead of a build (debug or releaseTest; an R8 build is refused).
-  CASSINI_TEST_APK    The instrumentation APK, instead of a build.
-  CASSINI_TEST_BUILD_TYPE  debug or releaseTest (found from CASSINI_APK when that is set; default debug).
-  CASSINI_EXPECTED_TESTS   Also require this count.
+  ZIRMETO_APK         The APK under test, instead of a build (debug or releaseTest; an R8 build is refused).
+  ZIRMETO_TEST_APK    The instrumentation APK, instead of a build.
+  ZIRMETO_TEST_BUILD_TYPE  debug or releaseTest (found from ZIRMETO_APK when that is set; default debug).
+  ZIRMETO_EXPECTED_TESTS   Also require this count.
 EOF
 }
 
@@ -83,13 +83,13 @@ if [ -z "$annotation" ] && [ "${#classes[@]}" -eq 0 ]; then
     exit 2
 fi
 selection=()
-if [ -n "$annotation" ]; then selection+=(-e annotation "io.codemyriad.cassini.test.$annotation"); fi
+if [ -n "$annotation" ]; then selection+=(-e annotation "io.codemyriad.zirmeto.test.$annotation"); fi
 if [ "${#classes[@]}" -gt 0 ]; then
     joined=$(IFS=,; printf '%s' "${classes[*]}")
     selection+=(-e class "$joined")
 fi
 
-if [ -z "${CASSINI_TEST_APK:-}" ] && [ ! -f fixtures/audio/fleurs-it-short.wav ]; then
+if [ -z "${ZIRMETO_TEST_APK:-}" ] && [ ! -f fixtures/audio/fleurs-it-short.wav ]; then
     printf 'Missing fixtures/audio/fleurs-it-short.wav; it is committed, so check out the full tree.\n' >&2
     exit 1
 fi
@@ -99,54 +99,54 @@ if adb shell dumpsys window policy | python3 -I -c 'import sys; sys.exit(0 if "s
     printf 'Unlock the device before running UI and microphone checks.\n' >&2
     exit 1
 fi
-if [ -n "${CASSINI_APK:-}" ]; then
-    test -f "$CASSINI_APK"
+if [ -n "${ZIRMETO_APK:-}" ]; then
+    test -f "$ZIRMETO_APK"
     # R8 marks the dex it writes with "~~R8{"; D8 (debug and releaseTest) writes "~~D8{".
-    if python3 -I - "$CASSINI_APK" <<'PY'
+    if python3 -I - "$ZIRMETO_APK" <<'PY'
 import re, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as apk:
     dex = [name for name in apk.namelist() if re.fullmatch(r"classes\d*\.dex", name)]
     sys.exit(0 if any(b"~~R8{" in apk.read(name) for name in dex) else 1)
 PY
     then
-        printf '%s is minified by R8 and cannot be instrumented: R8 removed members the tests call.\n' "$CASSINI_APK" >&2
+        printf '%s is minified by R8 and cannot be instrumented: R8 removed members the tests call.\n' "$ZIRMETO_APK" >&2
         printf 'Instrument the releaseTest build instead; scripts/launch-check.sh checks that a release APK launches.\n' >&2
         exit 1
     fi
-    if [ -z "${CASSINI_TEST_BUILD_TYPE:-}" ]; then
+    if [ -z "${ZIRMETO_TEST_BUILD_TYPE:-}" ]; then
         sdk_path=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
         if [ -z "$sdk_path" ]; then
             sdk_path=$(python3 -I -c 'from pathlib import Path; print(next(line.removeprefix("sdk.dir=") for line in Path("local.properties").read_text().splitlines() if line.startswith("sdk.dir=")))')
         fi
-        manifest=$("$sdk_path/build-tools/36.0.0/aapt" dump xmltree "$CASSINI_APK" AndroidManifest.xml)
+        manifest=$("$sdk_path/build-tools/36.0.0/aapt" dump xmltree "$ZIRMETO_APK" AndroidManifest.xml)
         # A non-debuggable APK that R8 did not minify is releaseTest.
         if [[ "$manifest" == *'android:debuggable'*'0xffffffff'* ]]; then
-            CASSINI_TEST_BUILD_TYPE=debug
+            ZIRMETO_TEST_BUILD_TYPE=debug
         else
-            CASSINI_TEST_BUILD_TYPE=releaseTest
+            ZIRMETO_TEST_BUILD_TYPE=releaseTest
         fi
     fi
 else
-    CASSINI_TEST_BUILD_TYPE=${CASSINI_TEST_BUILD_TYPE:-debug}
+    ZIRMETO_TEST_BUILD_TYPE=${ZIRMETO_TEST_BUILD_TYPE:-debug}
 fi
-case "$CASSINI_TEST_BUILD_TYPE" in
+case "$ZIRMETO_TEST_BUILD_TYPE" in
     debug|releaseTest) ;;
-    *) printf 'CASSINI_TEST_BUILD_TYPE must be debug or releaseTest.\n' >&2; exit 1 ;;
+    *) printf 'ZIRMETO_TEST_BUILD_TYPE must be debug or releaseTest.\n' >&2; exit 1 ;;
 esac
-if $bench && [ "$CASSINI_TEST_BUILD_TYPE" != debug ]; then
+if $bench && [ "$ZIRMETO_TEST_BUILD_TYPE" != debug ]; then
     printf 'The bench instruments the debug build only.\n' >&2
     exit 1
 fi
-if [ "$CASSINI_TEST_BUILD_TYPE" = releaseTest ] && [ -z "${CASSINI_RELEASE_KEYSTORE_FILE:-}" ]; then
+if [ "$ZIRMETO_TEST_BUILD_TYPE" = releaseTest ] && [ -z "${ZIRMETO_RELEASE_KEYSTORE_FILE:-}" ]; then
     # Without a supplied key, sign releaseTest with the local debug key for local runs.
-    export CASSINI_RELEASE_KEYSTORE_FILE=$HOME/.android/debug.keystore
-    export CASSINI_RELEASE_STORE_PASSWORD=${CASSINI_RELEASE_STORE_PASSWORD:-android}
-    export CASSINI_RELEASE_KEY_PASSWORD=${CASSINI_RELEASE_KEY_PASSWORD:-android}
-    export CASSINI_RELEASE_KEY_ALIAS=${CASSINI_RELEASE_KEY_ALIAS:-androiddebugkey}
+    export ZIRMETO_RELEASE_KEYSTORE_FILE=$HOME/.android/debug.keystore
+    export ZIRMETO_RELEASE_STORE_PASSWORD=${ZIRMETO_RELEASE_STORE_PASSWORD:-android}
+    export ZIRMETO_RELEASE_KEY_PASSWORD=${ZIRMETO_RELEASE_KEY_PASSWORD:-android}
+    export ZIRMETO_RELEASE_KEY_ALIAS=${ZIRMETO_RELEASE_KEY_ALIAS:-androiddebugkey}
 fi
-build_type=${CASSINI_TEST_BUILD_TYPE^}
-if [ -n "${CASSINI_TEST_APK:-}" ]; then
-    test -f "$CASSINI_TEST_APK"
+build_type=${ZIRMETO_TEST_BUILD_TYPE^}
+if [ -n "${ZIRMETO_TEST_APK:-}" ]; then
+    test -f "$ZIRMETO_TEST_APK"
 else
     # The long clip of the background tests is made on the host and is not committed (fixtures/README.md).
     if ! scripts/make-long-clip.sh; then
@@ -154,20 +154,20 @@ else
     fi
     tasks=(":app:assemble${build_type}AndroidTest")
     if $bench; then tasks=(":bench:assembleDebug"); fi
-    if [ -z "${CASSINI_APK:-}" ]; then tasks+=(":app:assemble${build_type}"); fi
-    ./gradlew --console=plain "-PdeviceTestBuildType=$CASSINI_TEST_BUILD_TYPE" "${tasks[@]}"
+    if [ -z "${ZIRMETO_APK:-}" ]; then tasks+=(":app:assemble${build_type}"); fi
+    ./gradlew --console=plain "-PdeviceTestBuildType=$ZIRMETO_TEST_BUILD_TYPE" "${tasks[@]}"
 fi
-adb install -r "${CASSINI_APK:-app/build/outputs/apk/$CASSINI_TEST_BUILD_TYPE/app-$CASSINI_TEST_BUILD_TYPE.apk}"
+adb install -r "${ZIRMETO_APK:-app/build/outputs/apk/$ZIRMETO_TEST_BUILD_TYPE/app-$ZIRMETO_TEST_BUILD_TYPE.apk}"
 if $bench; then
-    adb install -r "${CASSINI_TEST_APK:-bench/build/outputs/apk/debug/bench-debug.apk}"
+    adb install -r "${ZIRMETO_TEST_APK:-bench/build/outputs/apk/debug/bench-debug.apk}"
     # The bench has no scratch root: it reads the models and files of the installed app.
-    runner=io.codemyriad.cassini.bench/androidx.test.runner.AndroidJUnitRunner
+    runner=io.codemyriad.zirmeto.bench/androidx.test.runner.AndroidJUnitRunner
 else
-    adb install -r "${CASSINI_TEST_APK:-app/build/outputs/apk/androidTest/$CASSINI_TEST_BUILD_TYPE/app-$CASSINI_TEST_BUILD_TYPE-androidTest.apk}"
-    if [ "$CASSINI_TEST_BUILD_TYPE" = debug ]; then
-        runner=io.codemyriad.cassini.talk.debug.test/io.codemyriad.cassini.CassiniTestRunner
+    adb install -r "${ZIRMETO_TEST_APK:-app/build/outputs/apk/androidTest/$ZIRMETO_TEST_BUILD_TYPE/app-$ZIRMETO_TEST_BUILD_TYPE-androidTest.apk}"
+    if [ "$ZIRMETO_TEST_BUILD_TYPE" = debug ]; then
+        runner=io.codemyriad.zirmeto.debug.test/io.codemyriad.zirmeto.ZirmetoTestRunner
     else
-        runner=io.codemyriad.cassini.talk.test/io.codemyriad.cassini.CassiniTestRunner
+        runner=io.codemyriad.zirmeto.test/io.codemyriad.zirmeto.ZirmetoTestRunner
     fi
 fi
 arguments=("${selection[@]}" -e downloadModels true -e audioSample "$sample")
@@ -191,8 +191,8 @@ PY
 )
 # The emulator job of android.yml looks for this line: after it, a failure is a test failure and gets no retry.
 printf 'Selected tests (dry run): %s\n' "$expected"
-if [ -n "${CASSINI_EXPECTED_TESTS:-}" ] && [ "$expected" != "$CASSINI_EXPECTED_TESTS" ]; then
-    printf 'The selection has %s tests, but CASSINI_EXPECTED_TESTS is %s.\n' "$expected" "$CASSINI_EXPECTED_TESTS" >&2
+if [ -n "${ZIRMETO_EXPECTED_TESTS:-}" ] && [ "$expected" != "$ZIRMETO_EXPECTED_TESTS" ]; then
+    printf 'The selection has %s tests, but ZIRMETO_EXPECTED_TESTS is %s.\n' "$expected" "$ZIRMETO_EXPECTED_TESTS" >&2
     exit 1
 fi
 adb shell am instrument -w -r "${arguments[@]}" "$runner" | tee "$report"

@@ -18,7 +18,7 @@ sha256_of() {
 
 # The repo-local Maven repository that settings.gradle.kts reads the AAR from.
 aar_version=$(pin sherpa-onnx-aar version)
-aar_directory=native/m2/org/cassini/native/sherpa-onnx-nemotron/$aar_version
+aar_directory=native/m2/org/zirmeto/native/sherpa-onnx-nemotron/$aar_version
 aar_installed=$aar_directory/sherpa-onnx-nemotron-$aar_version.aar
 
 # install_aar <file>: copy an AAR into native/m2 with a minimal POM. It does not check the pin;
@@ -31,7 +31,7 @@ install_aar() {
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>org.cassini.native</groupId>
+  <groupId>org.zirmeto.native</groupId>
   <artifactId>sherpa-onnx-nemotron</artifactId>
   <version>$aar_version</version>
   <packaging>aar</packaging>

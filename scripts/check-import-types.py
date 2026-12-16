@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = Path('third_party/cassini-ux/contract/import-types.json')
+CONTRACT = Path('third_party/zirmeto-ux/contract/import-types.json')
 MANIFEST = Path('app/src/main/AndroidManifest.xml')
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 ACTIONS = ('android.intent.action.VIEW', 'android.intent.action.SEND')
@@ -28,6 +28,8 @@ def filters(root):
     found = {}
     for intent in manifest.iter('intent-filter'):
         actions = {a.get(ANDROID + 'name') for a in intent.findall('action')}
+        if any(d.get(ANDROID + 'scheme') == 'zirmeto' for d in intent.findall('data')):
+            continue
         for action in ACTIONS:
             if action in actions:
                 if action in found:

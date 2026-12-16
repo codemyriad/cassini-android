@@ -45,7 +45,7 @@ class BackupTransportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'must-not-exist'
             environment = dict(os.environ)
-            environment.pop('CASSINI_HEAVY_LOCK_HELD', None)
+            environment.pop('ZIRMETO_HEAVY_LOCK_HELD', None)
             result = subprocess.run(
                 [sys.executable, BACKUP.__file__, '--sdk', directory, '--app', 'unused.apk',
                  '--test-apk', 'unused-test.apk', '--output', str(output)],

@@ -276,10 +276,10 @@ class DailyReleaseTests(unittest.TestCase):
                 self.assertEqual(SOURCE, build.read_text())
 
     def test_arbitrary_pr_titles_are_not_sent_through_job_outputs(self):
-        value = {'build': True, 'sha': SHA, 'notes': 'A title containing a signing-key alias such as cassini'}
+        value = {'build': True, 'sha': SHA, 'notes': 'A title containing a signing-key alias such as zirmeto'}
         metadata = DAILY.plan_metadata(value)
         self.assertNotIn('notes', metadata)
-        self.assertNotIn('cassini', json.dumps(metadata))
+        self.assertNotIn('zirmeto', json.dumps(metadata))
         self.assertEqual(SHA, metadata['sha'])
 
     def test_plan_artifact_is_bound_to_metadata_and_complete_notes(self):
@@ -381,7 +381,7 @@ class DailyReleaseTests(unittest.TestCase):
         api = object.__new__(DAILY.GitHub)
         api.repo = 'codemyriad/cassini-android'
         for trusted_green in (True, False):
-            for repository in (api.repo, 'attacker/cassini-android'):
+            for repository in (api.repo, 'attacker/zirmeto-android'):
                 api.request = Mock(return_value={'workflow_runs': [
                     workflow_run(repo=repository, event='pull_request',
                                  conclusion='failure' if trusted_green else 'success'),
@@ -410,7 +410,7 @@ class DailyReleaseTests(unittest.TestCase):
         api = object.__new__(DAILY.GitHub)
         api.repo = 'codemyriad/cassini-android'
         for trusted_green in (True, False):
-            for changed in ({'repo': 'attacker/cassini-android'}, {'sha': OLD}, {'branch': 'feature'}):
+            for changed in ({'repo': 'attacker/zirmeto-android'}, {'sha': OLD}, {'branch': 'feature'}):
                 with self.subTest(trusted_green=trusted_green, changed=changed):
                     api.request = Mock(return_value={'workflow_runs': [
                         workflow_run(event='schedule', conclusion='failure' if trusted_green else 'success', **changed),
@@ -422,7 +422,7 @@ class DailyReleaseTests(unittest.TestCase):
         api = object.__new__(DAILY.GitHub)
         api.repo = 'codemyriad/cassini-android'
         api.request = Mock(return_value={'workflow_runs': [
-            workflow_run(repo='attacker/cassini-android'), workflow_run(conclusion='failure'),
+            workflow_run(repo='attacker/zirmeto-android'), workflow_run(conclusion='failure'),
         ]})
         self.assertFalse(api.green(SHA))
 
@@ -431,7 +431,7 @@ class DailyReleaseTests(unittest.TestCase):
         api.repo = 'codemyriad/cassini-android'
         for conclusion in ('success', 'failure'):
             api.request = Mock(side_effect=[
-                {'workflow_runs': [workflow_run(repo='attacker/cassini-android', event='pull_request')] * 100},
+                {'workflow_runs': [workflow_run(repo='attacker/zirmeto-android', event='pull_request')] * 100},
                 {'workflow_runs': [workflow_run(conclusion=conclusion)]},
             ])
             self.assertEqual(conclusion == 'success', api.green(SHA))
@@ -450,7 +450,7 @@ class DailyReleaseTests(unittest.TestCase):
                 return {'workflow_runs': [
                     workflow_run(branch=tag, event='pull_request', identifier=1),
                     workflow_run(branch=tag, event='schedule', identifier=4),
-                    workflow_run(branch=tag, repo='attacker/cassini-android', identifier=2),
+                    workflow_run(branch=tag, repo='attacker/zirmeto-android', identifier=2),
                     workflow_run(branch=tag, identifier=3),
                 ]}
             self.assertEqual('actions/runs/3/jobs?per_page=100', path)

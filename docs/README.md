@@ -21,7 +21,7 @@ The contributor entrypoints at the root of the repository are [`CONTRIBUTING.md`
 - [`data-formats.md`](data-formats.md): storage layout, the portable document, exports and the differences from gocassini.
 - [`backup.md`](backup.md): device-to-device transfer and backup (D97, D98).
 - [`recorded-at.md`](recorded-at.md): the recording time of a note (D95).
-- [`recorder-sync.md`](recorder-sync.md): binding and syncing the Cassini voice recorder over Bluetooth.
+- [`recorder-sync.md`](recorder-sync.md): binding and syncing the Zirmeto voice recorder over Bluetooth.
 - [`transcript-rendering.md`](transcript-rendering.md): how `ReadingTurns` groups the transcript into turns (D84).
 - [`semantic-search.md`](semantic-search.md): local semantic passage search, its index and its model status (D119).
 - [`local-llm.md`](local-llm.md): local LLM tier selection, the `strict-v3` summary prompt and 2-stage titles (D-1461).

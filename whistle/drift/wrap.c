@@ -25,7 +25,7 @@ unsigned long __wrap_getauxval(unsigned long type) {
 }
 
 #if PINNED_MATH
-#define IMPL(name) cassini_musl_##name
+#define IMPL(name) zirmeto_musl_##name
 #else
 #define IMPL(name) __real_##name
 #endif
@@ -60,7 +60,7 @@ void __wrap_sincos(double x, double *s, double *c) {
     IMPL(sincos)(x, s, c);
 }
 
-__attribute__((visibility("default"))) const char *cassini_whistle_probe(void) {
+__attribute__((visibility("default"))) const char *zirmeto_whistle_probe(void) {
     static char json[2048];
     unsigned long hw = __real_getauxval(AT_HWCAP), hw2 = __real_getauxval(AT_HWCAP2);
     uint64_t fpcr;

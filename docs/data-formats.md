@@ -1,11 +1,11 @@
 # Data formats
 
-This file describes the data that Cassini for Android 0.2 keeps and writes. It has two parts:
+This file describes the data that Zirmeto for Android 0.2 keeps and writes. It has two parts:
 
 - The internal data: the files in the private storage of the app, the Room catalogue and the settings. These formats are not a contract. A later version can change them.
-- The output: the portable `.opus` document and the exports. The portable document is a contract with other Cassini software. The exports are copies for people.
+- The output: the portable `.opus` document and the exports. The portable document is a contract with other Zirmeto software. The exports are copies for people.
 
-Only the sealed `.opus` document is a complete portable Cassini artifact. It holds the audio, the timed words, the speakers, the provenance and the integrity data. TXT, Markdown, SRT and VTT exports and the `*.words.json` files of the device tests are word-body derivatives. They hold the words without audio and without integrity data, and Cassini cannot read them back.
+Only the sealed `.opus` document is a complete portable Zirmeto artifact. It holds the audio, the timed words, the speakers, the provenance and the integrity data. TXT, Markdown, SRT and VTT exports and the `*.words.json` files of the device tests are word-body derivatives. They hold the words without audio and without integrity data, and Zirmeto cannot read them back.
 
 0.2 starts with a new storage layout. It does not read the app data of 0.1.x. Exported `.opus` documents of 0.1.x open as before.
 
@@ -16,12 +16,12 @@ Only the sealed `.opus` document is a complete portable Cassini artifact. It hol
 `filesDir` is the private files directory of the app. Android transfer can include the catalogue, canonical note files and committed saved voices according to the choice in Settings. Cloud backup is disabled by its build flag. Models and device-local choices are excluded. See [Transfer and backup](backup.md).
 
 ```
-cassini.db, cassini.db-wal, cassini.db-shm   Room catalogue
+zirmeto.db, zirmeto.db-wal, zirmeto.db-shm   Room catalogue
 settings.preferences_pb                      DataStore settings
 notes/<noteId>/                              one directory for each note; <noteId> is a UUID v4
     capture.opus | capture.m4a               microphone capture
-    source.<ext>                             imported audio that is not a Cassini document
-    document.opus                            the sealed Cassini document; when it exists, it is the audio of the note
+    source.<ext>                             imported audio that is not a Zirmeto document
+    document.opus                            the sealed Zirmeto document; when it exists, it is the audio of the note
     document.opus.tmp, source.tmp            temporary writes
     work/                                    transcription state, only while a job is not finished
         checkpoint.json (+.bak)              the checkpoint, version 2
@@ -65,7 +65,7 @@ These rules apply to a note directory:
 | Voiceprints and matches of a note | `voices/notes/<id>.json`, `voices/pending/<id>.json` | `note_voice_links`, without embeddings |
 | Consent, estimates, notices, queue hold | DataStore | None |
 
-If `cassini.db` is lost, the app makes the catalogue again from the note directories. It gets the transcripts and the titles back from the documents. It loses these data:
+If `zirmeto.db` is lost, the app makes the catalogue again from the note directories. It gets the transcripts and the titles back from the documents. It loses these data:
 
 - The trash state. Notes in the trash come back as live notes.
 - The playback positions and the queue.
@@ -77,7 +77,7 @@ A note with a valid checkpoint comes back paused.
 
 ## Room catalogue
 
-The database is `io.codemyriad.cassini.data.db.CassiniDatabase`, version 6. The schemas are in `data/schemas/`. Room stores the enums as `TEXT` with stable names, never as ordinals.
+The database is `io.codemyriad.zirmeto.data.db.ZirmetoDatabase`, version 6. The schemas are in `data/schemas/`. Room stores the enums as `TEXT` with stable names, never as ordinals.
 
 | Table | Key | Content |
 |---|---|---|
@@ -88,11 +88,11 @@ The database is `io.codemyriad.cassini.data.db.CassiniDatabase`, version 6. The 
 | `note_fts` | | An FTS4 table over `note_text` with `tokenizer = unicode61` and `remove_diacritics=1` |
 | `jobs` | `note_id` | The queue: order, kind, state, pause reason, failure, progress, attempts |
 | `note_voice_links` | `note_id`, `variant_id`, `speaker_id` | A copy of the matches in `voices/notes/<id>.json`: voice ID, state, score, seconds. No embeddings. |
-| `note_stars` | `note_id` | A starred note and when it was starred (L-34). Per-device Library state only: never in a Cassini file, an export or a ZIP archive. |
+| `note_stars` | `note_id` | A starred note and when it was starred (L-34). Per-device Library state only: never in a Zirmeto file, an export or a ZIP archive. |
 
 Schema 2 added recording-time metadata. Schema 3 adds the derived `speakers.colour_index` column. Its explicit migration preserves notes and jobs, invalidating document signatures so startup re-derives the speaker cache from files. Variant-specific display ordinals remain separate from stored colour indices. Schema 4 adds the empty `note_stars` table and changes no existing row. Schema 5 adds two nullable `notes` columns and changes no existing row: `started_at`, the start a person set in "Set date and time" (D112, below), and `source_modified_at`, an import's last-saved time as its provider reported it, which only prefills that sheet. Schema 6 adds the derived `speakers.background` column (background voices, below); its migration starts it false and clears the document signatures, so startup derives the speakers, the searchable body and the preview from the files again.
 
-The tables `variants`, `speakers`, `note_text`, `jobs`, `note_voice_links` and `note_stars` cascade from `notes`. A catalogue rebuilt from the files has no stars. Each later schema version needs a written `Migration` and a `MigrationTestHelper` test. The code does not use `fallbackToDestructiveMigration`. If the database does not open, the app renames it `cassini.db.corrupt-<epoch>` and makes the catalogue again.
+The tables `variants`, `speakers`, `note_text`, `jobs`, `note_voice_links` and `note_stars` cascade from `notes`. A catalogue rebuilt from the files has no stars. Each later schema version needs a written `Migration` and a `MigrationTestHelper` test. The code does not use `fallbackToDestructiveMigration`. If the database does not open, the app renames it `zirmeto.db.corrupt-<epoch>` and makes the catalogue again.
 
 ## Settings
 
@@ -106,7 +106,7 @@ DataStore keeps the settings in `settings.preferences_pb`:
 | `queue.hold` | String | `USER`, `SYSTEM` or no value |
 | `recording.lastFormat` | String | The last capture format |
 | `notices.recoveredAck` | Long | The latest recovered recording that the user saw |
-| `notices.opusNativeAck` | Boolean | The user dismissed "This phone can't create Cassini files" |
+| `notices.opusNativeAck` | Boolean | The user dismissed "This phone can't create Zirmeto files" |
 | `notifications.asked` | Boolean | The app asked for `POST_NOTIFICATIONS` one time |
 | `trash.lastPurgeAt` | Long | The last trash purge |
 
@@ -168,9 +168,9 @@ A voice file can have a `version` that is newer than the codec. The app then rea
 
 ## The portable document
 
-The specification of the format is `SPEC.md` and the `spec/` directory in the `third_party/cassini-format` submodule. The submodule is pinned to the revision that this app conforms to. The [cassini-format repository](https://github.com/codemyriad/cassini-format) and a sibling `../cassini-format` checkout can hold a newer revision.
+The specification of the format is `SPEC.md` and the `spec/` directory in the `third_party/zirmeto-format` submodule. The submodule is pinned to the revision that this app conforms to. The [zirmeto-format repository](https://github.com/codemyriad/cassini-format) and a sibling `../zirmeto-format` checkout can hold a newer revision.
 
-A Cassini document is an Ogg Opus file at 48 kHz. Any audio player plays it. The OpusTags header holds two layers of metadata:
+A Zirmeto document is an Ogg Opus file at 48 kHz. Any audio player plays it. The OpusTags header holds two layers of metadata:
 
 - Plain tags, for example `TITLE`, `CASSINI_SPEAKER_COUNT` and `CASSINI_MEETING_ID`.
 - A JSON manifest (`application/vnd.cassini.portable-meeting+json`) and the transcript bodies (`application/vnd.cassini.transcript-words+json`, format `cassini.words.v1`). They are compressed and split across numbered tags.
@@ -179,23 +179,23 @@ Speaker records can carry the optional `colourIndex` hint (L-41): a zero-based s
 
 ### Background voices
 
-A speaker can be marked as a background voice: a voice the microphone picked up that is not part of the conversation (cassini-ux D112 / L-86, `meeting.schema.json` `speakers[].background`). The flag is `background: true`; absent means not a background voice, and switching it off removes the key, never `false`. The label, `colourIndex`, the merges and the transcript bodies stay as they are, so switching back restores the speaker as it was. The Name a speaker sheet writes the flag, with the names, in one document edit (`CassiniDocument.relabel`); no voiceprint is enrolled for a background voice.
+A speaker can be marked as a background voice: a voice the microphone picked up that is not part of the conversation (zirmeto-ux D112 / L-86, `meeting.schema.json` `speakers[].background`). The flag is `background: true`; absent means not a background voice, and switching it off removes the key, never `false`. The label, `colourIndex`, the merges and the transcript bodies stay as they are, so switching back restores the speaker as it was. The Name a speaker sheet writes the flag, with the names, in one document edit (`ZirmetoDocument.relabel`); no voiceprint is enrolled for a background voice.
 
-Android stores the flag on the manifest speaker record, beside `colourIndex`. This differs from the desktop and the other apps, which read it from `x["codemyriad.io"].meeting.speakers` (`library-v2/MAPPING.md`): Android has no `meeting.json` and never creates `x["codemyriad.io"]`, because the desktop validates that object against `x-schema.json` before an edit and a partial one would break it. When a file already carries `x["codemyriad.io"]` at schema 1 and lists the speaker there, Android writes the flag in both places, and on reading that shared copy wins for every speaker it lists (`SpeakerBackground`). The cassini-ux round-trip vector `background-voice.opus` is in `core/src/test/resources/cross-app/`.
+Android stores the flag on the manifest speaker record, beside `colourIndex`. This differs from the desktop and the other apps, which read it from `x["codemyriad.io"].meeting.speakers` (`library-v2/MAPPING.md`): Android has no `meeting.json` and never creates `x["codemyriad.io"]`, because the desktop validates that object against `x-schema.json` before an edit and a partial one would break it. When a file already carries `x["codemyriad.io"]` at schema 1 and lists the speaker there, Android writes the flag in both places, and on reading that shared copy wins for every speaker it lists (`SpeakerBackground`). The zirmeto-ux round-trip vector `background-voice.opus` is in `core/src/test/resources/cross-app/`.
 
 A background voice stays in the manifest `speakers[]` with its label, and `CASSINI_SPEAKER_COUNT` does not change. Android leaves it out of the names under the meeting title, the speaker count of the Library row, the speaker filter, Library search, find in the transcript, the preview and the TXT, Markdown, SRT and VTT exports. Its turns fold into "{n} background voices hidden" in the transcript. Playback, the timeline, the audio and the `.opus` copy keep everything.
 
 Each transcription adds a transcript version (a variant). The document keeps the earlier versions. "Save a copy" copies the document byte for byte, together with the versions, extensions and attachments that Android does not use.
 
-The version you choose in the Versions sheet, a merge undone included, is written into the document: its descriptor gets `default: true`, the earlier default gets `false`, and `CASSINI_TRANSCRIPT_DEFAULT` names it (`CassiniDocument.setDefault`). The versions keep their order and their bodies, and the manifest is re-encoded with everything else unchanged, `x` included. Every Cassini reader opens the file, and any copy of it, on that version (coordination D53.3; the shared vector `two-versions-default-switched.opus` in `core/src/test/resources/cross-app/`). iOS instead appends the chosen version again as a new last version at export; both follow the selection rule of the format. Two cases keep the choice in Room only, as the version this phone shows: a document that is not OK, which Android never rewrites, and a note with a job row, whose document is the job's audio source (the job's new version becomes the default when it is adopted).
+The version you choose in the Versions sheet, a merge undone included, is written into the document: its descriptor gets `default: true`, the earlier default gets `false`, and `CASSINI_TRANSCRIPT_DEFAULT` names it (`ZirmetoDocument.setDefault`). The versions keep their order and their bodies, and the manifest is re-encoded with everything else unchanged, `x` included. Every Zirmeto reader opens the file, and any copy of it, on that version (coordination D53.3; the shared vector `two-versions-default-switched.opus` in `core/src/test/resources/cross-app/`). iOS instead appends the chosen version again as a new last version at export; both follow the selection rule of the format. Two cases keep the choice in Room only, as the version this phone shows: a document that is not OK, which Android never rewrites, and a note with a job row, whose document is the job's audio source (the job's new version becomes the default when it is adopted).
 
-`core/src/test/resources/cross-app/android-written-v1.opus` is the shared cross-app vector of a note as Android writes it (coordination `ux-draft/cross-app-vectors`, with `expected.json`). The engine test `AndroidWrittenVectorTest` made it once with the app's own writers, over the CC0 conformance audio `002-plain-audio.opus` with its tags removed: a transcription with two diarized speakers labelled "Voce 1" and "Voce 2", a speaker merge as the default version, and a rename to "Anna". It runs again only with `CASSINI_WRITE_VECTOR=<file>`, and each run gives other bytes (a fresh meeting id, version id and times). It carries the deviations the other apps must accept: indented JSON bodies, no DATE tag, `und` on every version, run-scoped speaker ids, and float-widened numbers in the diarization provenance. `core/.../AndroidWrittenVectorTest` pins its SHA-256 and facts, so Android keeps reading what it wrote.
+`core/src/test/resources/cross-app/android-written-v1.opus` is the shared cross-app vector of a note as Android writes it (coordination `ux-draft/cross-app-vectors`, with `expected.json`). The engine test `AndroidWrittenVectorTest` made it once with the app's own writers, over the CC0 conformance audio `002-plain-audio.opus` with its tags removed: a transcription with two diarized speakers labelled "Voce 1" and "Voce 2", a speaker merge as the default version, and a rename to "Anna". It runs again only with `ZIRMETO_WRITE_VECTOR=<file>`, and each run gives other bytes (a fresh meeting id, version id and times). It carries the deviations the other apps must accept: indented JSON bodies, no DATE tag, `und` on every version, run-scoped speaker ids, and float-widened numbers in the diarization provenance. `core/.../AndroidWrittenVectorTest` pins its SHA-256 and facts, so Android keeps reading what it wrote.
 
 Transcribe again on a document with stale audio, invalid metadata or an unreadable file seals a fresh document. The fresh manifest carries the `x` of the old one verbatim when the old manifest can be read, notes from the desktop included (coordination D53.2). The old versions do not carry over, because they belong to other audio.
 
 The recognition step of the provenance names the speech model as `<id> <precision>`. The `model` of a new version is `moondream/parakeet-ultra INT8`. A version of 0.2.0 or earlier (development builds only) has `nvidia/parakeet-tdt-0.6b-v3 INT8`. Document info shows "Parakeet Ultra, INT8" for this build's id and any other id as it is. The `engine` stays `Parakeet TDT` (the architecture of both models). The `version` gives `sherpa-onnx 1.13.7; model revision <revision>`. From the version that downloads its models from `dist.gocassini.com`, the revision is the source SHA-256 of `parakeet-ultra-0.6b-int8-v2` on that host (`50c15b94…`); 0.3.0 wrote the Hugging Face revision of the tpmaerk conversion (`b86784a3…`). The `model` stays `moondream/parakeet-ultra INT8`: it is the same model in another conversion. The format does not restrict these strings. The desktop app writes its own ids, for example `parakeet-tdt-0.6b-v3-int8`.
 
-Parakeet does not identify the language, so the Android producer writes `language: "und"` (BCP 47 "undetermined"), the same in the word body, the descriptor and the provenance, as the other Cassini apps do for a run that does not identify the language (coordination D53.2). Files from earlier versions have `""`, or no `language` key in the body; they still open. Document info and the Versions sheet show no language for `und` or `""`. The Android producer also writes these extension keys in the provenance of a version: `x-inferenceMs`, `x-segmentation`, `x-resumedFromMs`, `x-speakerDiarization`, `x-incrementalDiarization`, `x-speakerMerges`, `x-speakerAssignmentEditedBy` (the value `"user"`, written together with `x-speakerMerges`), `x-speakerIdentification`, `x-derivedFromTranscript` and `x-sourceAttribution`.
+Parakeet does not identify the language, so the Android producer writes `language: "und"` (BCP 47 "undetermined"), the same in the word body, the descriptor and the provenance, as the other Zirmeto apps do for a run that does not identify the language (coordination D53.2). Files from earlier versions have `""`, or no `language` key in the body; they still open. Document info and the Versions sheet show no language for `und` or `""`. The Android producer also writes these extension keys in the provenance of a version: `x-inferenceMs`, `x-segmentation`, `x-resumedFromMs`, `x-speakerDiarization`, `x-incrementalDiarization`, `x-speakerMerges`, `x-speakerAssignmentEditedBy` (the value `"user"`, written together with `x-speakerMerges`), `x-speakerIdentification`, `x-derivedFromTranscript` and `x-sourceAttribution`.
 
 The format code keeps four known differences from the specification, because the pinned vectors and gocassini agree with the current behavior:
 
@@ -206,15 +206,15 @@ The format code keeps four known differences from the specification, because the
 
 ## A start the person set (D112)
 
-"Set date and time" (cassini-ux D112, L-87) gives a meeting the start the person chose, RFC 3339 with their UTC
-offset on that day, seconds floored (`2026-11-23T14:36:00+01:00`). It wins over every other start (cassini-ux
+"Set date and time" (zirmeto-ux D112, L-87) gives a meeting the start the person chose, RFC 3339 with their UTC
+offset on that day, seconds floored (`2026-11-23T14:36:00+01:00`). It wins over every other start (zirmeto-ux
 `LIBRARY-RULES` R6.2): Library day groups and order, the line under the title, Search date filters and the TXT and
 Markdown exports all use it. The import or copy time is never stored as the start; the imported file's last-saved
 time only prefills the sheet.
 
 Room `notes.started_at` holds it at once and orders the note by it (`created_at`). An OK document with no job row
 gets it in the same pass as a rename (`DocumentRepository.writeStart`); otherwise the adopt after the job, the startup
-pass beside `retitleDirty` or "Save a copy" writes it. The write (`CassiniDocument.withStartedAt`) sets these, and
+pass beside `retitleDirty` or "Save a copy" writes it. The write (`ZirmetoDocument.withStartedAt`) sets these, and
 keeps `createdAtUtc`, the meeting id, the title, the audio and every transcript body:
 
 - manifest `meeting.startedAt` (format amendment A4) and the `DATE` tag: the start with its offset;
@@ -229,7 +229,7 @@ The file is never renamed. A document that is not OK keeps the start in Room onl
 takes a user `startedAt` in `x["codemyriad.io"]` first, then `meeting.startedAt`, then the D95 order
 ([`recorded-at.md`](recorded-at.md)); a file whose `x["codemyriad.io"].namePrefixSource` is `import-time` has no
 known start unless the person set one, so its legacy publish-time `DATE`, `meeting.startedAt` and `recordedAtLocal`
-are ignored. `third_party/cassini-ux/vectors/library-vectors/round-trip/` pins the shared vectors of D-1171.
+are ignored. `third_party/zirmeto-ux/vectors/library-vectors/round-trip/` pins the shared vectors of D-1171.
 
 ## Exports
 
@@ -237,13 +237,13 @@ The Note actions sheet has three export rows. Each export uses the selected vers
 
 | Export | Extension and type | Content |
 |---|---|---|
-| Cassini document | `.opus`, `audio/ogg` | The sealed document, byte for byte |
+| Zirmeto document | `.opus`, `audio/ogg` | The sealed document, byte for byte |
 | Audio file | `.opus`, `.m4a` or the import extension | The audio of a note without a transcript, byte for byte |
 | Transcript as text | `.txt`, `text/plain` | The title, a subtitle and the turns |
 | Markdown | `.md`, `text/markdown` | S-5 localized headings/date, D84 reading turns and D13 personal notes |
 | Subtitles | `.srt` (`application/x-subrip`) or `.vtt` (`text/vtt`) | Timed cues |
 
-The `:core` package `io.codemyriad.cassini.core.export` writes the text exports. [`design/features.md`](design/features.md), section 9, gives all the rules.
+The `:core` package `io.codemyriad.zirmeto.core.export` writes the text exports. [`design/features.md`](design/features.md), section 9, gives all the rules.
 
 ### ZIP transfer
 
@@ -292,7 +292,7 @@ A cue lasts at least 1000 ms, but not into the next cue of the same speaker. A l
 
 ### File names
 
-`ExportNames.file` makes the file name from the title. It replaces `/ \ : * ? " < > |` and control characters with `_`, and it joins runs of white space. Then it removes dots and spaces at the ends and cuts the name at 100 UTF-16 units. If the result is empty, the name is "Cassini note".
+`ExportNames.file` makes the file name from the title. It replaces `/ \ : * ? " < > |` and control characters with `_`, and it joins runs of white space. Then it removes dots and spaces at the ends and cuts the name at 100 UTF-16 units. If the result is empty, the name is "Zirmeto note".
 
 ## Differences from gocassini
 
@@ -307,3 +307,12 @@ A cue lasts at least 1000 ms, but not into the next cue of the same speaker. A l
 | SRT | No SRT writer | SRT with `Label: ` at a speaker change |
 
 Both programs read and write the same portable document. A word-body export of either program cannot replace the document.
+
+## Recording identity (D124)
+
+For verified imports, try the Zirmeto family first and fall back to the legacy family
+as a unit. Never borrow chunks from another family. The v1 schema, MIME identifiers,
+hash domain and extension namespaces stay fixed. Edits discard unknown reserved tags
+and competing families while retaining ordinary comments and referenced transcript data.
+Keep the legacy write prefix until Chris confirms that all readers and writers pass
+the shared recordings. The three identity fixtures exercise this transition.

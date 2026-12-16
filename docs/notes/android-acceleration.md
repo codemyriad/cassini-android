@@ -4,7 +4,7 @@
 
 **GPU execution is possible on the connected Pixel 8, also with a quantized Parakeet TDT 0.6B v3 model.** An isolated LiteRT experiment compiled all three subgraphs of the model for OpenCL and transcribed the supplied Italian recording. This needs a model conversion and a runtime that are different from the current sherpa AAR. In this experiment, the full GPU execution was slower than the LiteRT CPU. A GPU encoder with a CPU decoder was a little faster after the load.
 
-The production app continues to use the sherpa CPU and to record CPU in the Cassini provenance. The app does not select an experimental backend automatically.
+The production app continues to use the sherpa CPU and to record CPU in the Zirmeto provenance. The app does not select an experimental backend automatically.
 
 ## Existing work and branches
 
@@ -30,7 +30,7 @@ INT8 is not CPU-only by nature. Our successful LiteRT run used quantized weights
 
 ## Pixel experiment and evidence
 
-Device: Pixel 8 / Tensor G3 / Android 17. Runtime: LiteRT 2.2.0, in a separate `org.cassini.probe` APK. Model: `parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite`, 614,261,072 bytes, revision `50dae0cb8c7b39dda477966eff7150cd7fe206ae`, SHA-256 `334745b8bc7fd372b1c213516f0b6338bb827b1a2abb3e77ad35fe6fea5cd16b`.
+Device: Pixel 8 / Tensor G3 / Android 17. Runtime: LiteRT 2.2.0, in a separate `org.zirmeto.probe` APK. Model: `parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite`, 614,261,072 bytes, revision `50dae0cb8c7b39dda477966eff7150cd7fe206ae`, SHA-256 `334745b8bc7fd372b1c213516f0b6338bb827b1a2abb3e77ad35fe6fea5cd16b`.
 
 The device logs of LiteRT report:
 
@@ -42,7 +42,7 @@ The GPU mode asks only for the GPU. It does not ask for a CPU fallback. The full
 
 The input is the YouTube clip of the user, seconds 28–58, split into six **five-second windows that do not overlap**. The host calculates the features with the preemphasis of the sample, a 512-point STFT and a normalization for each feature, with librosa 1.0.0 / NumPy 2.5.3. Two complete inference passes come after the compilation.
 
-The time includes the reads of the feature file on the device, and the buffer writes and transfers. It also includes the execution of the encoder and the greedy decoder, the extraction of the tokens and the diagnostic log. It does not include the feature generation, the audio decode, the load and the compilation, and the Cassini packaging. The CPU mode uses the LiteRT defaults, not the two-thread configuration of sherpa.
+The time includes the reads of the feature file on the device, and the buffer writes and transfers. It also includes the execution of the encoder and the greedy decoder, the extraction of the tokens and the diagnostic log. It does not include the feature generation, the audio decode, the load and the compilation, and the Zirmeto packaging. The CPU mode uses the LiteRT defaults, not the two-thread configuration of sherpa.
 
 First paired measurements:
 
@@ -62,7 +62,7 @@ The compile times were 1.21 / 5.55 / 6.42 seconds. The token IDs again agree wit
 
 The hybrid probe makes two compiled instances and copies the encoded features back to the CPU one time for each window. This duplicates the runtime and model allocations, and it is not yet a memory design for production. The timings of each GPU stage are not a reliable benchmark of isolated kernels. Use the timings of complete passes, which include the synchronization and the transfers.
 
-All 181 token IDs agree with the CPU in the two GPU modes on this clip. Five token timestamps are different by one encoder frame (80 ms), and the others agree. The full GPU output is the same in its two passes. This is agreement on one clip. It is **not** an Italian WER evaluation, and it is not parity with NeMo or with the repaired frontend of Cassini.
+All 181 token IDs agree with the CPU in the two GPU modes on this clip. Five token timestamps are different by one encoder frame (80 ms), and the others agree. The full GPU output is the same in its two passes. This is agreement on one clip. It is **not** an Italian WER evaluation, and it is not parity with NeMo or with the repaired frontend of Zirmeto.
 
 Another author reproduced a related [Mali INT8 rank-3 broadcast issue](https://github.com/google-ai-edge/LiteRT/issues/9277) with the **Japanese** hybrid Parakeet model. It is still there in their LiteRT 2.2.0 retest, and [#10445](https://github.com/google-ai-edge/LiteRT/issues/10445) tracks it at this time. Layouts of a lower rank need a rank-4 reshape as a workaround. Our v3 conversion compiles and runs correctly. Thus that report does not show that all quantized Parakeet models fail on Mali. It is still a reason to validate the outputs, not only the compilation.
 
@@ -72,6 +72,6 @@ An integration in production needs windows that overlap, a reliable word alignme
 
 ## Reproduction and integration decision
 
-The isolated probe is not in the tree at this time. Its last version is in commit `0ebea43` on `main` (`git show 0ebea43:experiments/litert-gpu-probe/README.md`). The tag `archive/litert-gpu-probe` also marks this commit after the owner pushes it. The probe pins and examines the runtime and model downloads, runs CPU/GPU/hybrid, keeps local reports and delegate logs, and compares the token IDs and timestamps. Then it removes only the disposable probe APK and its weights. The downloads and documents of Cassini do not change.
+The isolated probe is not in the tree at this time. Its last version is in commit `0ebea43` on `main` (`git show 0ebea43:experiments/litert-gpu-probe/README.md`). The tag `archive/litert-gpu-probe` also marks this commit after the owner pushes it. The probe pins and examines the runtime and model downloads, runs CPU/GPU/hybrid, keeps local reports and delegate logs, and compares the token IDs and timestamps. Then it removes only the disposable probe APK and its weights. The downloads and documents of Zirmeto do not change.
 
-**Decision:** keep the current sherpa CPU backend stable. The next useful prototype is a LiteRT adapter behind the existing `PcmAudio → Transcript → CassiniDocument` pipeline. It needs separate encoder and decoder artifacts, or an explicit signature placement, to prevent duplicate model allocations. Select its backend from the measured latency, memory and Italian quality. The Mali Vulkan path of QVAC is a credible second experiment if the decoder and transfer overhead of LiteRT stays a limit. Neither experiment needs a change of the document or viewer format of Cassini.
+**Decision:** keep the current sherpa CPU backend stable. The next useful prototype is a LiteRT adapter behind the existing `PcmAudio → Transcript → ZirmetoDocument` pipeline. It needs separate encoder and decoder artifacts, or an explicit signature placement, to prevent duplicate model allocations. Select its backend from the measured latency, memory and Italian quality. The Mali Vulkan path of QVAC is a credible second experiment if the decoder and transfer overhead of LiteRT stays a limit. Neither experiment needs a change of the document or viewer format of Zirmeto.

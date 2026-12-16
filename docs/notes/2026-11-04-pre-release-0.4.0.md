@@ -1,6 +1,6 @@
 # Pre-release gate for 0.4.0 (2026-11-04)
 
-This file records the [pre-release gate](../development.md#pre-release-gate) for Cassini talk for Android 0.4.0, the first release of `io.codemyriad.cassini`. We did steps 3 to 9 on an emulator on 2026-11-04. Steps 1 and 2 need a Pixel 8. On 2026-11-05 the project made them a check after the release, so they do not block the tag.
+This file records the [pre-release gate](../development.md#pre-release-gate) for Zirmeto for Android 0.4.0, the first release of `io.codemyriad.zirmeto`. We did steps 3 to 9 on an emulator on 2026-11-04. Steps 1 and 2 need a Pixel 8. On 2026-11-05 the project made them a check after the release, so they do not block the tag.
 
 ## Result
 
@@ -12,10 +12,10 @@ Steps 3 and 5 to 9 passed. Step 4 passed with one finding: after a call, the fir
 | --- | --- |
 | File | `app-release.apk`, built from `release-0.4.0` at 3bd7772 (#69) |
 | SHA-256 | `b61b3ea513a8dc48734b7d4eb38b39c35698557b5c2ab4533272ddd773cd24e0` |
-| Version | `versionName` 0.4.0, `versionCode` 14, `io.codemyriad.cassini` |
+| Version | `versionName` 0.4.0, `versionCode` 14, `io.codemyriad.zirmeto` |
 | Build | R8 minified. The package flags do not include `DEBUGGABLE`, and `run-as` refuses the package. |
-| Signature | Certificate SHA-256 `06b2a95b3a6e6e7cdef618999d37631a18216307def007102980db71cf2387ec` (the local debug keystore, through the four `CASSINI_RELEASE_*` variables). The tag build signs with the release key instead. |
-| Native libraries | `libsherpa-onnx-jni.so`, `libsherpa-onnx-c-api.so`, `libsherpa-onnx-cxx-api.so`, `libonnxruntime.so`, `libcassini_opus.so`, `libzstd-jni-1.5.7-25.so`, `libdatastore_shared_counter.so` and `libandroidx.graphics.path.so`, for `arm64-v8a` and `x86_64` |
+| Signature | Certificate SHA-256 `06b2a95b3a6e6e7cdef618999d37631a18216307def007102980db71cf2387ec` (the local debug keystore, through the four `ZIRMETO_RELEASE_*` variables). The tag build signs with the release key instead. |
+| Native libraries | `libsherpa-onnx-jni.so`, `libsherpa-onnx-c-api.so`, `libsherpa-onnx-cxx-api.so`, `libonnxruntime.so`, `libzirmeto_opus.so`, `libzstd-jni-1.5.7-25.so`, `libdatastore_shared_counter.so` and `libandroidx.graphics.path.so`, for `arm64-v8a` and `x86_64` |
 
 The RC is not debuggable, so we drove the UI with `adb`: `uiautomator dump`, `input tap` and `screencap`. The evidence comes from `dumpsys` and logcat.
 
@@ -23,7 +23,7 @@ The RC is not debuggable, so we drove the UI with `adb`: `uiautomator dump`, `in
 
 | Device | Android | Before the gate | App language |
 | --- | --- | --- | --- |
-| Emulator `emulator-5554`, AVD `cassini-api35` (Google APIs, `arm64-v8a`, Pixel 5 profile, 4 GB) on drmeyers | 15, API 35 | 0.4.0 debug build (#69), with the models from `scripts/push-models.sh` | Not set (English UI) |
+| Emulator `emulator-5554`, AVD `zirmeto-api35` (Google APIs, `arm64-v8a`, Pixel 5 profile, 4 GB) on drmeyers | 15, API 35 | 0.4.0 debug build (#69), with the models from `scripts/push-models.sh` | Not set (English UI) |
 
 We installed the RC over the debug build with `adb install -r`. The models stayed.
 
@@ -56,15 +56,15 @@ We started a recording. Then we sent `emu gsm call 5551234` and `emu gsm accept 
 
 1. We imported `gate-long-16min.wav` (`fleurs-it-x20.wav` of `scripts/make-long-clip.sh` three times, 15:50) with **Import audio** and the system picker. 5 min of audio is not enough: the emulator transcribes at about 14× real time.
 2. We set the limit with `device_config put activity_manager media_processing_fgs_timeout_duration 60000`. The value before the change was `null`.
-3. We started the transcription at 14:49:50. `dumpsys activity services io.codemyriad.cassini` showed `ProcessingService` with `isForeground=true` and `types=0x00002000` (`mediaProcessing`). Then we went to the home screen.
-4. At 14:50:51, logcat showed `FGS (mediaProcessing) timed out: ServiceRecord{... io.codemyriad.cassini/.processing.ProcessingService ...}`. Cassini posted the notification "Transcription paused by Android", "Paused at 14:46 of 15:50. Android limits background work to about 6 hours a day. Open Cassini to resume." The notification has `io.codemyriad.cassini.pausedByAndroid=true`. After the timeout, the service was not in the list.
+3. We started the transcription at 14:49:50. `dumpsys activity services io.codemyriad.zirmeto` showed `ProcessingService` with `isForeground=true` and `types=0x00002000` (`mediaProcessing`). Then we went to the home screen.
+4. At 14:50:51, logcat showed `FGS (mediaProcessing) timed out: ServiceRecord{... io.codemyriad.zirmeto/.processing.ProcessingService ...}`. Zirmeto posted the notification "Transcription paused by Android", "Paused at 14:46 of 15:50. Android limits background work to about 6 hours a day. Open Zirmeto to resume." The notification has `io.codemyriad.zirmeto.pausedByAndroid=true`. After the timeout, the service was not in the list.
 5. The Note screen showed the banner "Paused at 14:46 of 15:50" with **Resume** and **Start over**, and the draft transcript up to 14:32. It showed no error.
 6. We reset the limit with `device_config delete activity_manager media_processing_fgs_timeout_duration`. The value is `null` again.
 7. We pushed **Resume**. The transcription continued as `mediaProcessing` and finished with "Verified". Document info shows "Transcribed on this phone in 38 s · 25× realtime" and "Resumed from 14:46". The manifest has `x-resumedFromMs` 886000.
 
 ### Step 9: portable file checks
 
-We saved the note of steps 5 to 8 with **Save a copy** › **Cassini document** in Download and copied `gate-long-16min.opus` to the host. Its SHA-256 is `79ec8f898fa95f393bbb46f804d4f431f439daab10eefd65b40c693ec161d8ec`.
+We saved the note of steps 5 to 8 with **Save a copy** › **Zirmeto document** in Download and copied `gate-long-16min.opus` to the host. Its SHA-256 is `79ec8f898fa95f393bbb46f804d4f431f439daab10eefd65b40c693ec161d8ec`.
 
 | Tool | Result |
 | --- | --- |
@@ -88,6 +88,6 @@ The manifest gives Parakeet TDT (`moondream/parakeet-ultra INT8`), sherpa-onnx 1
 - `media_processing_fgs_timeout_duration` is `null` again.
 - The emulated cutout `com.android.internal.display.cutout.emulation.hole` stays on, for the screenshots of the acceptance walk.
 - `gate-long-16min.wav`, `fleurs-it-x20.wav` and `gate-long-16min.opus` stay in Download on the AVD.
-- We stopped the emulator. It ran only under `~/.cassini-heavy.lock`, from 14:23 to 14:56.
+- We stopped the emulator. It ran only under `~/.zirmeto-heavy.lock`, from 14:23 to 14:56.
 
 The `dumpsys` files, the screenshots and the export are in the scratch directory of the agent on drmeyers. They are not in the repository.

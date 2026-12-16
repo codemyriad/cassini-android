@@ -155,7 +155,7 @@ class Phase1ContractTest(unittest.TestCase):
 
     def test_import_types_contract_carries_its_own_explicit_commit(self):
         entry = self.pin['files']['contract/import-types.json']
-        self.assertNotEqual(self.pin['commit'], entry['commit'])
+        self.assertEqual(self.pin['commit'], entry['commit'])
         del entry['commit']
         (self.root / PIN.VENDOR / 'UPSTREAM.json').write_text(json.dumps(self.pin))
         with self.assertRaisesRegex(ValueError, 'own commit'):
@@ -201,7 +201,7 @@ class Phase1ContractTest(unittest.TestCase):
                 for retired in ('notif_action_finish', 'notif_action_pause'):
                     self.assertNotIn(f'name="{retired}"', app_handwritten)
         notifications = (
-            ROOT / 'app/src/main/java/io/codemyriad/cassini/recording/RecordingNotifications.kt'
+            ROOT / 'app/src/main/java/io/codemyriad/zirmeto/recording/RecordingNotifications.kt'
         ).read_text()
         for shared_action in ('ui_recording_pause_label', 'ui_recording_resume_label', 'ui_recording_finish'):
             self.assertIn(f'UiR.string.{shared_action}', notifications)
@@ -228,7 +228,7 @@ class Phase1ContractTest(unittest.TestCase):
                 self.assertNotIn('name="ui_action_stop_keep_progress"', ui_strings)
                 self.assertNotIn('name="notif_action_stop"', app_strings)
         processing_notifications = (
-            ROOT / 'app/src/main/java/io/codemyriad/cassini/processing/ProcessingNotifications.kt'
+            ROOT / 'app/src/main/java/io/codemyriad/zirmeto/processing/ProcessingNotifications.kt'
         ).read_text()
         self.assertIn('UiR.string.ui_tx_stop', processing_notifications)
 

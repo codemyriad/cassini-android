@@ -7,7 +7,7 @@ body:
       value: |
         **Do not attach private recordings, transcripts or voiceprints.** An issue is public.
 
-        Cassini keeps all audio, transcripts and voiceprints on the phone. It uses the network only to download the models. Tell us if your request changes this.
+        Zirmeto keeps all audio, transcripts and voiceprints on the phone. It uses the network only to download the models. Tell us if your request changes this.
   - type: textarea
     id: problem
     attributes:

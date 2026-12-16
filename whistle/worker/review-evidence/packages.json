@@ -60,27 +60,27 @@
           "bytes": 10096,
           "zipBytes": 10096
         },
-        "lib/arm64-v8a/libcassini_capability.so": {
+        "lib/arm64-v8a/libzirmeto_capability.so": {
           "bytes": 4136,
           "zipBytes": 4136
         },
-        "lib/arm64-v8a/libcassini_needle.so": {
+        "lib/arm64-v8a/libzirmeto_needle.so": {
           "bytes": 1856488,
           "zipBytes": 1856488
         },
-        "lib/arm64-v8a/libcassini_opus.so": {
+        "lib/arm64-v8a/libzirmeto_opus.so": {
           "bytes": 311392,
           "zipBytes": 311392
         },
-        "lib/arm64-v8a/libcassini_whistle_jni.so": {
+        "lib/arm64-v8a/libzirmeto_whistle_jni.so": {
           "bytes": 10336,
           "zipBytes": 10336
         },
-        "lib/arm64-v8a/libcassini_whistle_ort.so": {
+        "lib/arm64-v8a/libzirmeto_whistle_ort.so": {
           "bytes": 19347616,
           "zipBytes": 19347616
         },
-        "lib/arm64-v8a/libcassini_whistle_weights.so": {
+        "lib/arm64-v8a/libzirmeto_whistle_weights.so": {
           "bytes": 19268580,
           "zipBytes": 19268580
         },
@@ -112,15 +112,15 @@
           "bytes": 10760,
           "zipBytes": 10760
         },
-        "lib/x86_64/libcassini_capability.so": {
+        "lib/x86_64/libzirmeto_capability.so": {
           "bytes": 3912,
           "zipBytes": 3912
         },
-        "lib/x86_64/libcassini_opus.so": {
+        "lib/x86_64/libzirmeto_opus.so": {
           "bytes": 373672,
           "zipBytes": 373672
         },
-        "lib/x86_64/libcassini_whistle_jni.so": {
+        "lib/x86_64/libzirmeto_whistle_jni.so": {
           "bytes": 5240,
           "zipBytes": 5240
         },
@@ -160,15 +160,15 @@
           "bytes": 10760,
           "zipBytes": 10760
         },
-        "lib/x86_64/libcassini_capability.so": {
+        "lib/x86_64/libzirmeto_capability.so": {
           "bytes": 3912,
           "zipBytes": 3912
         },
-        "lib/x86_64/libcassini_opus.so": {
+        "lib/x86_64/libzirmeto_opus.so": {
           "bytes": 373672,
           "zipBytes": 373672
         },
-        "lib/x86_64/libcassini_whistle_jni.so": {
+        "lib/x86_64/libzirmeto_whistle_jni.so": {
           "bytes": 5240,
           "zipBytes": 5240
         },
@@ -208,27 +208,27 @@
           "bytes": 10096,
           "zipBytes": 10096
         },
-        "lib/arm64-v8a/libcassini_capability.so": {
+        "lib/arm64-v8a/libzirmeto_capability.so": {
           "bytes": 4136,
           "zipBytes": 4136
         },
-        "lib/arm64-v8a/libcassini_needle.so": {
+        "lib/arm64-v8a/libzirmeto_needle.so": {
           "bytes": 1856488,
           "zipBytes": 1856488
         },
-        "lib/arm64-v8a/libcassini_opus.so": {
+        "lib/arm64-v8a/libzirmeto_opus.so": {
           "bytes": 311392,
           "zipBytes": 311392
         },
-        "lib/arm64-v8a/libcassini_whistle_jni.so": {
+        "lib/arm64-v8a/libzirmeto_whistle_jni.so": {
           "bytes": 10336,
           "zipBytes": 10336
         },
-        "lib/arm64-v8a/libcassini_whistle_ort.so": {
+        "lib/arm64-v8a/libzirmeto_whistle_ort.so": {
           "bytes": 19347616,
           "zipBytes": 19347616
         },
-        "lib/arm64-v8a/libcassini_whistle_weights.so": {
+        "lib/arm64-v8a/libzirmeto_whistle_weights.so": {
           "bytes": 19268580,
           "zipBytes": 19268580
         },
@@ -268,27 +268,27 @@
           "bytes": 10096,
           "zipBytes": 4386
         },
-        "base/lib/arm64-v8a/libcassini_capability.so": {
+        "base/lib/arm64-v8a/libzirmeto_capability.so": {
           "bytes": 4136,
           "zipBytes": 1463
         },
-        "base/lib/arm64-v8a/libcassini_needle.so": {
+        "base/lib/arm64-v8a/libzirmeto_needle.so": {
           "bytes": 1856488,
           "zipBytes": 785167
         },
-        "base/lib/arm64-v8a/libcassini_opus.so": {
+        "base/lib/arm64-v8a/libzirmeto_opus.so": {
           "bytes": 311392,
           "zipBytes": 198813
         },
-        "base/lib/arm64-v8a/libcassini_whistle_jni.so": {
+        "base/lib/arm64-v8a/libzirmeto_whistle_jni.so": {
           "bytes": 10336,
           "zipBytes": 4358
         },
-        "base/lib/arm64-v8a/libcassini_whistle_ort.so": {
+        "base/lib/arm64-v8a/libzirmeto_whistle_ort.so": {
           "bytes": 19347616,
           "zipBytes": 6974611
         },
-        "base/lib/arm64-v8a/libcassini_whistle_weights.so": {
+        "base/lib/arm64-v8a/libzirmeto_whistle_weights.so": {
           "bytes": 19268580,
           "zipBytes": 17892054
         },
@@ -320,15 +320,15 @@
           "bytes": 10760,
           "zipBytes": 4614
         },
-        "base/lib/x86_64/libcassini_capability.so": {
+        "base/lib/x86_64/libzirmeto_capability.so": {
           "bytes": 3912,
           "zipBytes": 1349
         },
-        "base/lib/x86_64/libcassini_opus.so": {
+        "base/lib/x86_64/libzirmeto_opus.so": {
           "bytes": 373672,
           "zipBytes": 211438
         },
-        "base/lib/x86_64/libcassini_whistle_jni.so": {
+        "base/lib/x86_64/libzirmeto_whistle_jni.so": {
           "bytes": 5240,
           "zipBytes": 2032
         },

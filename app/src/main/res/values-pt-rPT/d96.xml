@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from cassini-ux 692d5b63d3d0b105f27ead6674ea200f6835f216; do not edit. -->
+<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
 <resources>
     <string name="common_cancel">Cancelar</string>
     <string name="common_done">Concluído</string>
-    <string name="import_filter_cassini_and_zip">Ficheiros Cassini e ficheiros ZIP</string>
+    <string name="import_filter_zirmeto_and_zip">Ficheiros Zirmeto e ficheiros ZIP</string>
     <string name="import_progress">A importar %1$d de %2$d…</string>
     <string name="import_cancelled">Importação cancelada</string>
     <plurals name="import_summary_imported">
@@ -27,10 +27,10 @@
         <item quantity="other">Não foi possível importar %1$d ficheiros</item>
     </plurals>
     <string name="import_zip_failed_damaged">Este ficheiro ZIP está danificado e não pode ser aberto.</string>
-    <string name="import_zip_failed_encrypted">Este ficheiro ZIP está protegido por palavra-passe. O Cassini não pode abrir ficheiros ZIP protegidos por palavra-passe.</string>
+    <string name="import_zip_failed_encrypted">Este ficheiro ZIP está protegido por palavra-passe. O Zirmeto não pode abrir ficheiros ZIP protegidos por palavra-passe.</string>
     <string name="import_zip_failed_unsafe_paths">Este ficheiro ZIP contém caminhos de ficheiro não seguros. Nada foi importado.</string>
     <string name="import_zip_failed_too_large">Este ficheiro ZIP é demasiado grande para ser importado.</string>
-    <string name="import_zip_failed_empty">Este ficheiro ZIP não contém nada que o Cassini possa importar.</string>
+    <string name="import_zip_failed_empty">Este ficheiro ZIP não contém nada que o Zirmeto possa importar.</string>
     <string name="export_zip_all">Exportar tudo como ZIP…</string>
     <string name="export_zip_selected">Exportar a seleção como ZIP…</string>
     <string name="export_zip_progress">A exportar %1$d de %2$d…</string>

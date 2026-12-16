@@ -1,6 +1,6 @@
-# Cassini for Android: architecture (0.2)
+# Zirmeto for Android: architecture (0.2)
 
-This document describes the rebuilt Cassini Android app. It gives the modules, the storage, the background work, the UI system, and the rules that keep the portable format and the privacy promises. Its readers are the contributors and the coding agents that work from the phased plan.
+This document describes the rebuilt Zirmeto Android app. It gives the modules, the storage, the background work, the UI system, and the rules that keep the portable format and the privacy promises. Its readers are the contributors and the coding agents that work from the phased plan.
 
 Two companion documents are binding for the parts that they cover:
 
@@ -13,7 +13,7 @@ If the three documents do not agree, `features.md` has priority for the behavior
 
 The owner made two decisions on 2026-10-09 that give the shape of this version:
 
-1. Greenfield. Cassini Android has no installations at this time. We build nothing whose only purpose is to read or keep the app data of 0.0.x or 0.1.0. Thus there is no migrator, no legacy reader, no frozen `library.json` or `session.json`, no tombstone and no upgrade check. The on-disk layout is new. Two things stay external contracts: the portable `.opus` document format (with its conformance vectors) and the privacy rules.
+1. Greenfield. Zirmeto Android has no installations at this time. We build nothing whose only purpose is to read or keep the app data of 0.0.x or 0.1.0. Thus there is no migrator, no legacy reader, no frozen `library.json` or `session.json`, no tombstone and no upgrade check. The on-disk layout is new. Two things stay external contracts: the portable `.opus` document format (with its conformance vectors) and the privacy rules.
 2. New visual design. The UI follows the boards in `design/reference/` (11 boards at 390 x 844 dp, PNG renders and the source markup). The fonts are the Android system sans.
 
 The work came in phases. Each phase operated in one git worktree. Phases that operated at the same time used separate worktrees and changed different files. All phases are done.
@@ -42,16 +42,16 @@ Disk space: on 2026-10-09, the root file system had 12 GB of free space. Each ph
 
 ## 1. Scope and constraints
 
-Cassini records audio and makes the transcript on the phone with Included Whistle on verified eligible devices, or optional sherpa-onnx and Parakeet Ultra INT8 (a post-train of Parakeet TDT 0.6B v3 by Moondream). It labels the speakers with Nemotron-3 Sortformer streaming diarization (diarization finds who speaks when). It recognizes named voices with CAM++ voiceprints. It saves all of this as one portable `.opus` document. The engine is good and has tests. Version 0.2 keeps the engine and replaces the app around it.
+Zirmeto records audio and makes the transcript on the phone with Included Whistle on verified eligible devices, or optional sherpa-onnx and Parakeet Ultra INT8 (a post-train of Parakeet TDT 0.6B v3 by Moondream). It labels the speakers with Nemotron-3 Sortformer streaming diarization (diarization finds who speaks when). It recognizes named voices with CAM++ voiceprints. It saves all of this as one portable `.opus` document. The engine is good and has tests. Version 0.2 keeps the engine and replaces the app around it.
 
 These constraints are mandatory:
 
-- The portable document format stays byte-compatible with `../cassini-format` and gocassini. Each build runs all conformance vectors at the pinned revision of `third_party/cassini-format`. The tests read the number of vectors from the vector index. The code never contains this number (26 at the current pin).
+- The portable document format stays byte-compatible with `../zirmeto-format` and gocassini. Each build runs all conformance vectors at the pinned revision of `third_party/zirmeto-format`. The tests read the number of vectors from the vector index. The code never contains this number (26 at the current pin).
 - The privacy rules apply. The list that follows gives them.
-- Native runtime: `minSdk 26`. The ABIs are `arm64-v8a` and `x86_64` (16 KB aligned). The app uses `libcassini_opus.so` and the custom sherpa-onnx AAR. We build this AAR from the pinned fork and `scripts/streaming-diarization.patch`.
+- Native runtime: `minSdk 26`. The ABIs are `arm64-v8a` and `x86_64` (16 KB aligned). The app uses `libzirmeto_opus.so` and the custom sherpa-onnx AAR. We build this AAR from the pinned fork and `scripts/streaming-diarization.patch`.
 - Android stays native Kotlin. The iOS app is separate Swift code. The two apps share only the portable format.
-- `applicationId io.codemyriad.cassini.talk`, the package name of the Play app "Cassini talk" (debug builds add `applicationIdSuffix = ".debug"` and launcher label "Cassini debug" so they install beside the Play app). The code namespace stays `io.codemyriad.cassini`. 0.4.0 to 0.4.2-beta.1 were `io.codemyriad.cassini` (coordination D62), and 0.3.0 and earlier were `org.cassini.android`. There is no data migration between these apps (D51). The JNI class is `io.codemyriad.cassini.NativeOpus`, and the native symbols use this name. The old plan kept a launcher alias for the library activity of 0.1.0. The app does not need this alias, because no installed shortcuts exist.
-- UI stack: Jetpack Compose, with Material 3 components under the Cassini tokens. The tokens give all of the style: there is no stock Material look and no dynamic color. The app uses ViewModels, `StateFlow`, a unidirectional data flow, coroutines and manual dependency injection (`AppGraph`).
+- `applicationId io.codemyriad.zirmeto`, the package name of the Play app "Zirmeto" (debug builds add `applicationIdSuffix = ".debug"` and launcher label "Zirmeto debug" so they install beside the Play app). The code namespace stays `io.codemyriad.zirmeto`. 0.4.0 to 0.4.2-beta.1 were `io.codemyriad.zirmeto` (coordination D62), and 0.3.0 and earlier were `org.zirmeto.android`. There is no data migration between these apps (D51). The JNI class is `io.codemyriad.zirmeto.NativeOpus`, and the native symbols use this name. The old plan kept a launcher alias for the library activity of 0.1.0. The app does not need this alias, because no installed shortcuts exist.
+- UI stack: Jetpack Compose, with Material 3 components under the Zirmeto tokens. The tokens give all of the style: there is no stock Material look and no dynamic color. The app uses ViewModels, `StateFlow`, a unidirectional data flow, coroutines and manual dependency injection (`AppGraph`).
 - Languages and accessibility: English, Italian, French, Spanish, and Brazilian and European Portuguese (coordination decisions D50 and D50.1), TalkBack support and 48 dp touch targets. The app never shows a state by color alone. It has the light theme of the boards and a dark theme that we made from it. It is edge-to-edge and has predictive back with targetSdk 36 (from P10).
 
 The privacy rules are:
@@ -60,7 +60,7 @@ The privacy rules are:
 - Android can back up the catalogue, notes and saved voices to the encrypted cloud backup and transfer them to a new phone, according to the device-local choices in Settings (both on by default, D97 and D98). `BuildConfig.CLOUD_BACKUP_ENABLED` is the kill switch of the cloud channel. Downloaded models are excluded. See [Transfer and backup](backup.md).
 - The app downloads no model before the user agrees.
 - The app uses the network only for model downloads. It connects only to the model host `dist.gocassini.com`: first its manifest, then the pinned files (D53.1). `DistManifest` refuses a file URL on any other host, and `ArtifactFetcher` compares each redirect host with the same allow-list (section 5.6). `PRIVACY.md` lists the host and the allow-list.
-- Data leaves the app in one more way only: to the user's own bound Cassini recorder, over a Bluetooth SPP link, after the user binds it: in the sync that follows the binding, when the user pushes "Sync now", and while "Auto sync" is on. The app sends the transcripts of the recordings that it copied from that recorder (CWX sidecars), and it sets the clock of the recorder. It sends no voiceprints and no other notes. [`recorder-sync.md`](recorder-sync.md) gives the details.
+- Data leaves the app in one more way only: to the user's own bound Zirmeto recorder, over a Bluetooth SPP link, after the user binds it: in the sync that follows the binding, when the user pushes "Sync now", and while "Auto sync" is on. The app sends the transcripts of the recordings that it copied from that recorder (CWX sidecars), and it sets the clock of the recorder. It sends no voiceprints and no other notes. [`recorder-sync.md`](recorder-sync.md) gives the details.
 
 ## 2. Modules
 
@@ -74,7 +74,7 @@ The build modules are:
 :app-logic Pure Kotlin/JVM app policies, leaf state and model-install ownership/sequencing; depends on core and coroutines.
          Android/UI/repository adapters stay in app.
 :data    Android library. Room catalogue, DataStore settings, file repositories.
-:engine  Android library. Native wrappers (sherpa-onnx, Whistle, libcassini_opus), MediaCodec
+:engine  Android library. Native wrappers (sherpa-onnx, Whistle, libzirmeto_opus), MediaCodec
          decoder, microphone capture, TranscriptionJob, ProgressTracker.
 :ui      Android library. Compose design system and stateless screens rendered from
          UiState. Depends only on Compose and kotlinx-collections-immutable.
@@ -101,17 +101,17 @@ bench, baselineprofile -(instrument)-> app
 
 `:ui` does not depend on `:core`, `:data` or `:engine`. Its screens take semantic `UiState` values (enums, numbers, user text). They format these values with their own string resources. The ViewModels in `:app` change the domain state into these values. Each resource name of `:ui` starts with `ui_` (`resourcePrefix = "ui_"`). Thus a resource of `:app` cannot replace a `:ui` resource without notice. In CI, `scripts/check-resource-collisions.py` also makes sure of this.
 
-`./gradlew --configure-on-demand :core:test` needs a JDK and the `third_party/cassini-format` submodule. It needs nothing else: no NDK, no AAR and no device.
+`./gradlew --configure-on-demand :core:test` needs a JDK and the `third_party/zirmeto-format` submodule. It needs nothing else: no NDK, no AAR and no device.
 
-Native seams: `:core` has the interfaces that the verbatim engine already uses: `WordDecoder` (`asr/DecodeSession.kt`), `SpeechFeed.Stream` and `PcmSource`. The other native parts are concrete classes in `:engine`: `SortformerStream`, the `VoiceprintExtractor` object, `AudioDecoder` and `StreamingOpusEncoder`. P5 added interfaces in `io.codemyriad.cassini.engine.job` that the engine owns: `Recognizer`, `StreamingDiarizer`, `PrintExtractor`, `AudioSource` and `OpusSink`. Thin adapters connect these interfaces to the native classes. Thus the JVM tests of `TranscriptionJob` can use fakes.
+Native seams: `:core` has the interfaces that the verbatim engine already uses: `WordDecoder` (`asr/DecodeSession.kt`), `SpeechFeed.Stream` and `PcmSource`. The other native parts are concrete classes in `:engine`: `SortformerStream`, the `VoiceprintExtractor` object, `AudioDecoder` and `StreamingOpusEncoder`. P5 added interfaces in `io.codemyriad.zirmeto.engine.job` that the engine owns: `Recognizer`, `StreamingDiarizer`, `PrintExtractor`, `AudioSource` and `OpusSink`. Thin adapters connect these interfaces to the native classes. Thus the JVM tests of `TranscriptionJob` can use fakes.
 
-### 2.1 `:core` (package `io.codemyriad.cassini.core`)
+### 2.1 `:core` (package `io.codemyriad.zirmeto.core`)
 
 The P1 move kept the bodies of the files, except for the listed edits. `scripts/check-verbatim.sh` compares each verbatim file with its 0.1.0 origin. It ignores the package and import lines, and it reports only the listed edits.
 
 | Package | Files | Notes |
 |---|---|---|
-| `format` | `OggOpus`, `CassiniPayload`, `CassiniDocument`, `Transcript`, `OggRepair`, `SpeakerAttribution`, `SpeakerMerges` | Verbatim. `WordBodyBudget` is new: it counts the bytes of a word body without the body (section 3.7). `CassiniDocument` has a typed `DocumentState` (`PLAIN_AUDIO`, `UNKNOWN_FORMAT`, `INVALID_METADATA`, `UNVERIFIED`, `STALE_AUDIO`, `OK`, `UNREADABLE`). `UNREADABLE` means an I/O error. A note in this state stays openable, and you can transcribe it again. `seal` with an `existing` document uses its manifest again. Thus Transcribe again ignores the `title` argument. A new seal adds a `TITLE` tag only when the source has none. P3 added `CassiniDocument.retitle` next to the verbatim `relabel`. It has the same shape and requires `OK`. It sets `meeting.title` and replaces or adds the `TITLE` tag. It changes nothing else. |
+| `format` | `OggOpus`, `ZirmetoPayload`, `ZirmetoDocument`, `Transcript`, `OggRepair`, `SpeakerAttribution`, `SpeakerMerges` | Verbatim. `WordBodyBudget` is new: it counts the bytes of a word body without the body (section 3.7). `ZirmetoDocument` has a typed `DocumentState` (`PLAIN_AUDIO`, `UNKNOWN_FORMAT`, `INVALID_METADATA`, `UNVERIFIED`, `STALE_AUDIO`, `OK`, `UNREADABLE`). `UNREADABLE` means an I/O error. A note in this state stays openable, and you can transcribe it again. `seal` with an `existing` document uses its manifest again. Thus Transcribe again ignores the `title` argument. A new seal adds a `TITLE` tag only when the source has none. P3 added `ZirmetoDocument.retitle` next to the verbatim `relabel`. It has the same shape and requires `OK`. It sets `meeting.title` and replaces or adds the `TITLE` tag. It changes nothing else. |
 | `audio` | `Resampler`, `PcmSource`, `AudioLimits`, `PcmBuilder`, `WavDecoder` | P3 added `RecordingSpace` and `RecordingPolicy`. On 2026-10-11, `Limits.MAX_RECORDING_MS` (2 h) became `MAX_TRANSCRIBE_MS` (36 h), and `MAX_IMPORT_BYTES` became 4 GiB. We removed `RECORDING_WARNING_MS` (section 3.7). |
 | `asr` | `SpeechWindows`, `SeamMerge`, `WordGate`, `IncrementalTranscript`, `SpeechFeed`, `DecodeSession`, `TokenWords`, `TranscriptionProgress`, `ProcessingSpeed`, `BatteryProjection` | The algorithms did not change. Later work added `SileroInputFilter` (D26.1), the Cohere helpers (`CohereFinal`, `CohereLanguage`, `CohereSegmentCache`, `CohereWords`), `TranscriptionMode`, `TrackPlacement`, `ProgressPace` and `whistle/WhistleSpeechGate` ([`whistle-speech-gate.md`](whistle-speech-gate.md)). |
 | `speakers` | `SpeakerAssignment`, `TurnHistory`, `VoiceMatcher`, `VoiceprintSelection`, `VoiceClipCache`, `SpeakerBudget`, `VoiceCodec`, `NoteVoiceCodec`, `DefaultLabels` | `DefaultLabels.PREFIXES` = the placeholder label of each shipped language (`Speaker `, `Voce `, `Intervenant `, `Hablante `, `Locutor `, `Orador `). It decides only the presentation of an unnamed speaker (amber, offered for naming); the text shown is the stored label (`DefaultLabels.stored`, D47). P3 added `SpeakerStats`, `SpeakerTint`, `NameMatch`, `VoiceStaleness`, and an `excluded` parameter on `VoiceMatcher.match`. |
@@ -122,10 +122,10 @@ The P1 move kept the bodies of the files, except for the listed edits. `scripts/
 | `search` | New (D119) | `PassageChunker`, `EmbeddingRecipe`, `HybridSearch` and `LibraryRelevance`: the platform-free semantic passage search recipe ([`semantic-search.md`](semantic-search.md)). |
 | `llm` | New (D-1461) | `LocalLlmTiers`, `SummaryPrompt`, `SummaryVerifier`, `SummaryHarness`, `MeetingTitles` and their helpers: tier selection, the `strict-v3` summary and 2-stage titles, behind the `LlmBackend` port. No runtime implements it yet ([`local-llm.md`](local-llm.md)). |
 | `backup` | New (D97, D98) | `BackupChoices` and `BackupManifest` ([`backup.md`](backup.md)). |
-| `recorder` | New | The Cassini voice recorder protocol: `XrecClient`, `XrecProtocol`, `XrecAuth`, `XrecZCodec`, `CwxEncoder` and `Crc16CcittFalse` ([`recorder-sync.md`](recorder-sync.md)). |
+| `recorder` | New | The Zirmeto voice recorder protocol: `XrecClient`, `XrecProtocol`, `XrecAuth`, `XrecZCodec`, `CwxEncoder` and `Crc16CcittFalse` ([`recorder-sync.md`](recorder-sync.md)). |
 | (root) | `Failure` | Failure codes without string resources. `FailureMessages` in `:app` is the only place where a failure gets a string. |
 
-### 2.2 `:engine` (package `io.codemyriad.cassini.engine`, and `io.codemyriad.cassini.NativeOpus`)
+### 2.2 `:engine` (package `io.codemyriad.zirmeto.engine`, and `io.codemyriad.zirmeto.NativeOpus`)
 
 | Package | Content |
 |---|---|
@@ -136,13 +136,13 @@ The P1 move kept the bodies of the files, except for the listed edits. `scripts/
 | `speakers` | `SortformerStream`, `VoiceprintExtractor`. |
 | `job` | `InferenceDispatcher` (one thread) and `NativeBudget` (the `Mutex` for model loads). From P5, also these items: the seams of section 2, `TranscriptionJob`, `ProgressTracker`, the ports (`JobStorage`, `JobVoices`, `ModelAccess`, `BatterySource`), `JobEngines` (the factories of the seams), `JobEnvironment` (dispatchers, clock, logger, placeholder label), `DraftSources` and the job state types (section 5). A JVM test makes sure that `ModelCatalog.VOICEPRINT_DIM` is the print length that the voiceprint adapter accepts. The adapter refuses a print of a different length. No test operates the real CAM++ model. |
 
-The sherpa-onnx AAR is the Maven coordinate `org.cassini.native:sherpa-onnx-nemotron:1.13.7-0c2ee3f3` in the repository `native/m2/`, which git ignores (section 8).
+The sherpa-onnx AAR is the Maven coordinate `org.zirmeto.native:sherpa-onnx-nemotron:1.13.7-0c2ee3f3` in the repository `native/m2/`, which git ignores (section 8).
 
-### 2.3 `:data` (package `io.codemyriad.cassini.data`)
+### 2.3 `:data` (package `io.codemyriad.zirmeto.data`)
 
-This module holds Room, DataStore and the file repositories of section 4. Each repository takes `AppPaths`, `CassiniDispatchers` and the shared `NoteLocks`. The repositories give `suspend` functions and cold `Flow`s. Functions with the name `…Blocking` are only for the inference thread.
+This module holds Room, DataStore and the file repositories of section 4. Each repository takes `AppPaths`, `ZirmetoDispatchers` and the shared `NoteLocks`. The repositories give `suspend` functions and cold `Flow`s. Functions with the name `…Blocking` are only for the inference thread.
 
-### 2.4 `:ui` (package `io.codemyriad.cassini.ui`)
+### 2.4 `:ui` (package `io.codemyriad.zirmeto.ui`)
 
 This module holds these parts:
 
@@ -154,14 +154,14 @@ This module holds these parts:
 - The bundled fonts, the drawables of the logo and the launcher icon, and the color resources for the window background.
 - The Roborazzi screenshot tests.
 
-`:ui` has no XML theme. `Theme.Cassini` is in `:app`, because it needs AppCompat. `ui.md` is the specification of `:ui`.
+`:ui` has no XML theme. `Theme.Zirmeto` is in `:app`, because it needs AppCompat. `ui.md` is the specification of `:ui`.
 
-### 2.5 `:app` (package `io.codemyriad.cassini`)
+### 2.5 `:app` (package `io.codemyriad.zirmeto`)
 
-- `CassiniApplication` makes `AppGraph`. The graph holds the paths, dispatchers, locks, repositories, engine wrappers, port adapters, `ProcessingCoordinator`, `ModelInstallOwner`, `RecordingController`, `PlaybackController` and `NoticeCenter`. `AppGraph` is constructor wiring (about 550 lines).
+- `ZirmetoApplication` makes `AppGraph`. The graph holds the paths, dispatchers, locks, repositories, engine wrappers, port adapters, `ProcessingCoordinator`, `ModelInstallOwner`, `RecordingController`, `PlaybackController` and `NoticeCenter`. `AppGraph` is constructor wiring (about 550 lines).
 - `AppGraph.ready: Deferred<Unit>` completes after the startup work of section 4.8. The start of a job, an import or a recording waits for it.
 - There is no DI framework. A small number of ViewModels and about twelve singletons do not need an annotation processor. The instrumentation runner replaces the graph with a graph on a scratch root. In debug builds only, a file `files/debug-root.txt` can name a scratch root that stays after process death. The kill-and-resume device check uses it (section 9).
-- The root package has `FailureMessages` and `BatteryReader`. `res/values{,-night}/themes.xml` holds `Theme.Cassini`. The debug source set has `DebugCommandActivity` and `DebugStatus` (section 9).
+- The root package has `FailureMessages` and `BatteryReader`. `res/values{,-night}/themes.xml` holds `Theme.Zirmeto`. The debug source set has `DebugCommandActivity` and `DebugStatus` (section 9).
 
 The packages of `:app` are:
 
@@ -171,14 +171,14 @@ The packages of `:app` are:
 - One package for each other screen, with its ViewModel and its `XxxRoute` composable: `library/`, `note/`, `models/`, `settings/`, `voices/`, `trash/` and `licenses/`.
 - `adapters/`: the adapters of the `:engine` ports over the `:data` repositories.
 - `recorder/`: the recorder binding and sync, its foreground service, and the ViewModel and route of the Recorder screen ([`recorder-sync.md`](recorder-sync.md)). The protocol layer is in `:core` (`core.recorder`), the sync plan in `:app-logic`, and the sync state store in `:data` (`data.recorder`).
-- `nav/`: the keys, `CassiniApp`, the deep links and the system bars.
+- `nav/`: the keys, `ZirmetoApp`, the deep links and the system bars.
 - `notices/`: `NoticeCenter`.
 
 ## 3. Storage (greenfield)
 
 ### 3.1 What is authoritative where
 
-| Data | Authoritative | Cache or index | Lost if `cassini.db` is made again |
+| Data | Authoritative | Cache or index | Lost if `zirmeto.db` is made again |
 |---|---|---|---|
 | Audio of a note | The file in `notes/<id>/` | `notes.audio_file`, `duration_ms` | – |
 | Transcript variants, speaker labels, meeting ID, created time, provenance | The sealed `notes/<id>/document.opus` | `variants`, `speakers`, `note_text`, `notes.*` | – |
@@ -205,12 +205,12 @@ These rules apply:
 The backup XML files set a ceiling for the catalogue, note files and saved voices. The backup agent applies the device-local transport choices and a file allowlist. Restore finalization commits a received pointer. Startup validates the staged inventory, repairs a separate catalogue and recovers journaled promotion before Room opens. See [Transfer and backup](backup.md).
 
 ```
-cassini.db, cassini.db-wal, cassini.db-shm   Room catalogue (opened by absolute path under AppPaths.root)
+zirmeto.db, zirmeto.db-wal, zirmeto.db-shm   Room catalogue (opened by absolute path under AppPaths.root)
 settings.preferences_pb                      DataStore Preferences
 notes/<noteId>/                              one directory for each note; <noteId> = UUID v4 string
     capture.opus | capture.m4a               microphone capture (live while audio_kind = LIVE_CAPTURE)
-    source.<ext>                             imported non-Cassini audio; ext limited to [a-z0-9]{1,5}, "bin" if unknown
-    document.opus                            sealed Cassini document; when it exists, it is the audio of the note
+    source.<ext>                             imported non-Zirmeto audio; ext limited to [a-z0-9]{1,5}, "bin" if unknown
+    document.opus                            sealed Zirmeto document; when it exists, it is the audio of the note
     document.opus.tmp, source.tmp            temporary writes (fsync, then rename into place)
     work/                                    transcription state, only while a job is not finished
         checkpoint.json (+.bak)              CheckpointState version 2
@@ -252,7 +252,7 @@ Each model has its own directory `models/<id>/<sourceSha256>/` under the model r
 
 On emulator-5554, the files of the old app (for example `documents/`, `library.json` and `voices.json`) stay where they are. The new app does not read them and does not delete them.
 
-### 3.3 Room schema (`io.codemyriad.cassini.data.db.CassiniDatabase`, version 2)
+### 3.3 Room schema (`io.codemyriad.zirmeto.data.db.ZirmetoDatabase`, version 2)
 
 `exportSchema = true`, and the schemas are in `data/schemas/`. `TypeConverter`s store the enums as `TEXT` with stable names, never as ordinals. The enums are in the `library/` package of `:core`, so that `:data` and `:engine` share them.
 
@@ -337,9 +337,9 @@ These queries are necessary:
 
 The standalone model download (from Settings or from a banner, with no note) is not a `jobs` row. It is a state in the memory of `ModelInstallOwner`. The `.part` files keep what is necessary to continue it.
 
-Schema migrations: the app ships version 1. Each later version needs a written `Migration` with a `MigrationTestHelper` test. The code must not use `fallbackToDestructiveMigration`. If the database does not open or the migration fails, the app renames it `cassini.db.corrupt-<epoch>` and rebuilds the catalogue (section 4.9).
+Schema migrations: the app ships version 1. Each later version needs a written `Migration` with a `MigrationTestHelper` test. The code must not use `fallbackToDestructiveMigration`. If the database does not open or the migration fails, the app renames it `zirmeto.db.corrupt-<epoch>` and rebuilds the catalogue (section 4.9).
 
-Some errors do not show a damaged file: a full disk, an I/O error, a locked database, a file that does not open, a permission error, no memory, or a read-only database. For these errors, `CassiniDatabaseOpener` does not rename the file. It throws the error, and the file stays. The startup work (P5) then shows an error and does not rebuild the catalogue. The next start tries to open the file again.
+Some errors do not show a damaged file: a full disk, an I/O error, a locked database, a file that does not open, a permission error, no memory, or a read-only database. For these errors, `ZirmetoDatabaseOpener` does not rename the file. It throws the error, and the file stays. The startup work (P5) then shows an error and does not rebuild the catalogue. The next start tries to open the file again.
 
 The code writes an FTS prefix query with the star inside the quotes (`"deliver*"`). This is the phrase-prefix syntax of FTS3/4. A star after a closing quote is FTS5 syntax, and the code never makes it.
 
@@ -347,7 +347,7 @@ The unicode61 tokenizer must operate on API 26. `NoteFtsDeviceTest` is a `:data`
 
 1. Build it with `./gradlew :data:assembleDebugAndroidTest`.
 2. Install `data/build/outputs/apk/androidTest/debug/data-debug-androidTest.apk` with `adb install -r`.
-3. Start `adb shell am instrument -w io.codemyriad.cassini.data.test/androidx.test.runner.AndroidJUnitRunner`.
+3. Start `adb shell am instrument -w io.codemyriad.zirmeto.data.test/androidx.test.runner.AndroidJUnitRunner`.
 
 The test APK instruments itself and does not touch the data of the app. If the SQLite of a device has no unicode61, the database does not open. The app logs this as a bug and does not use a different tokenizer. If the SQLite of Robolectric has no such tokenizer, the DAO tests fail. They never skip. The device test is the authority.
 
@@ -369,7 +369,7 @@ The test APK instruments itself and does not touch the data of the app. If the S
 | `queue.hold` | String | `USER`, `SYSTEM`, or no key (section 5.2). |
 | `recording.lastFormat` | String | The last capture format. The format chip shows it before the encoder probe gives its result. |
 | `notices.recoveredAck` | Long | The time of the latest recovered recording that the user saw or dismissed. |
-| `notices.opusNativeAck` | Boolean | The user dismissed "This phone can't create Cassini files". |
+| `notices.opusNativeAck` | Boolean | The user dismissed "This phone can't create Zirmeto files". |
 | `notifications.asked` | Boolean | The app asked for `POST_NOTIFICATIONS` one time. |
 | `trash.lastPurgeAt` | Long | The time of the last purge (only for diagnostics). |
 
@@ -421,12 +421,12 @@ A recording has no time limit. It continues until the user stops it, or until th
 | Storage floor of a recording | `Limits.MIN_RECORDING_FREE_BYTES` | 200 MiB | Policy | Kept. At the floor, the controller stops the capture, saves the file and shows REC_STOPPED_STORAGE. The space is for the end of the file, the database and the rest of the phone. |
 | Wake lock of a recording | `RecordingController.WAKE_LOCK_TIMEOUT_MS` | 2 h 10 min | Policy | Changed to a 10 min timeout. The policy loop renews the lock each minute. Thus the lock lasts as long as the recording, and a dead process cannot keep it. |
 | Opus capture file (API 29+) | `OggOpus.LiveMuxer`, `OpusCapture` | 2^63 samples, 2^32 pages | Real, not reachable | No change. The granule and the sample counts are `Long`. One page holds one 20 ms packet, so the 32-bit page sequence lasts 994 days. |
-| AAC capture file (API 26-28, and phones without an Opus encoder) | MediaRecorder MP4 (AOSP `MPEG4Writer`) | 4 GiB (about 298 h at 32 kb/s) | Real (calculation) | The MP4 file has 32-bit chunk offsets. MediaRecorder also keeps the index of the file in memory until the stop: 4 bytes for each 21.3 ms frame. We selected a lower limit, `RecordingPolicy.AAC_MAX_FILE_BYTES` (1 GiB, about 74 h). 15 min before it, the storage banner shows the file copy ("Recording file almost full"). At the limit, the policy loop stops the capture and saves it (REC_STOPPED_FILE_LIMIT). The copy says that Cassini ends M4A recordings at 1 GB. The space hint counts the room left in the file. We did not measure this limit on a device. |
+| AAC capture file (API 26-28, and phones without an Opus encoder) | MediaRecorder MP4 (AOSP `MPEG4Writer`) | 4 GiB (about 298 h at 32 kb/s) | Real (calculation) | The MP4 file has 32-bit chunk offsets. MediaRecorder also keeps the index of the file in memory until the stop: 4 bytes for each 21.3 ms frame. We selected a lower limit, `RecordingPolicy.AAC_MAX_FILE_BYTES` (1 GiB, about 74 h). 15 min before it, the storage banner shows the file copy ("Recording file almost full"). At the limit, the policy loop stops the capture and saves it (REC_STOPPED_FILE_LIMIT). The copy says that Zirmeto ends M4A recordings at 1 GB. The space hint counts the room left in the file. We did not measure this limit on a device. |
 | Import size | `Limits.MAX_IMPORT_BYTES` | 2 GiB | Policy | Changed to 4 GiB. The copy, the hash and the WAV reader use `Long` sizes. A WAV file cannot be larger than 4 GiB (32-bit sizes). At a speech bitrate, 4 GiB of compressed audio is more than 36 h. |
 | Free space for an import, a cache copy and the job | `Limits.MIN_FREE_BYTES` | 64 MiB | Policy | Kept. |
 | Duration of one transcription | `Limits.MAX_TRANSCRIBE_MS` (was `MAX_RECORDING_MS`) | 2 h | Real at 37.28 h | Changed to 36 h. Two 16 kHz sample counts of the verbatim engine are 32-bit: the constant `Limits.MAX_SAMPLES`, and the sample count of `PcmFile`. 2^31 samples are 37.28 h. Other code (`IncrementalTranscript`, `StreamingOpusEncoder`, `AudioDecoder`) uses `Long` positions and compares them with `MAX_SAMPLES`. The job refuses longer audio before the download and the model load (`Failure.LONG`). A recording that is longer does not go into the queue, and its Note screen tells why. |
 | Frame positions of the decoder | `AudioDecoder`, `WavDecoder.framePosition` | 2^31 frames at the source rate | Real | Changed to `Long` (a permitted verbatim edit). Before, an `Int` overflowed after 12.4 h of 48 kHz audio and after 6.2 h of 96 kHz audio. |
-| Word body of one transcript | `CassiniPayload.MAX_RAW` (verbatim format code) | 16 MiB of JSON | Real | Kept. The body is pretty-printed JSON of about 151 bytes for each word (measured, with the speaker IDs of the job). 16 MiB holds about 111,000 words: 11.6 h at 9,500 words an hour. The job counts the body after each window (`WordBodyBudget`). When the words do not fit, it stops with `Failure.LONG` at that window, not at the seal. `Failure.LONG` is a final failure: the banner has no Try again and no Start over, because each new try fails at the same point. When the user dismisses it, the app removes the job and its work directory. The message tells the user that the audio stays and that Save a copy exports it. |
+| Word body of one transcript | `ZirmetoPayload.MAX_RAW` (verbatim format code) | 16 MiB of JSON | Real | Kept. The body is pretty-printed JSON of about 151 bytes for each word (measured, with the speaker IDs of the job). 16 MiB holds about 111,000 words: 11.6 h at 9,500 words an hour. The job counts the body after each window (`WordBodyBudget`). When the words do not fit, it stops with `Failure.LONG` at that window, not at the seal. `Failure.LONG` is a final failure: the banner has no Try again and no Start over, because each new try fails at the same point. When the user dismisses it, the app removes the job and its work directory. The message tells the user that the audio stays and that Save a copy exports it. |
 | Header of the document | `OggOpus.MAX_HEADER_BYTES`, the chunk count, the comment count | 8 MiB, 4,096 chunks of each body, 20,000 comments | Real | Kept. A body at its limit is about 1.1 MiB after gzip and 384 chunks (measured). Thus about five long versions fit in one document. |
 | `checkpoint.json` | `CheckpointState` version 1 | Grew with the recording | Real (time and wear) | Changed to version 2 with `work/words.log` (section 3.5). The measurements follow this table. |
 | Sortformer state | `SpeakerBudget.DIARIZER_STATE_FLOATS` | 200,000 floats | Real, fixed size | No change. The saved state has a fixed size: 7 + 188 x 512 + 188 x 4 + 188 x 512 = 193,271 floats for the pinned model. It does not grow with the recording. |
@@ -467,14 +467,14 @@ These changes can make the transcription limit longer. They are open decisions f
 
 - A body in compact JSON, as the specification requires (section 12). This gives space for about two times more words.
 - Shorter speaker IDs. The ID of the job (`diar_<UUID>_N`) is 43 of the 151 bytes of each word.
-- The 64 MiB limit of the specification for a body. Other Cassini readers accept it, but the Android reader keeps the parsed words in memory.
+- The 64 MiB limit of the specification for a body. Other Zirmeto readers accept it, but the Android reader keeps the parsed words in memory.
 - More than one note for a very long recording.
 
 ## 4. Repositories (`:data`)
 
 ```kotlin
 class AppPaths(val root: File, val cache: File, val modelRoot: File = root) {
-    val database = File(root, "cassini.db"); val settings = File(root, "settings.preferences_pb")
+    val database = File(root, "zirmeto.db"); val settings = File(root, "settings.preferences_pb")
     val notes = File(root, "notes"); fun note(id: String) = File(notes, id); fun work(id: String) = File(note(id), "work")
     val voices = File(root, "voices"); val people = File(voices, "people.json"); val generation = File(voices, "generation")
     fun notePrints(id: String) = File(File(voices, "notes"), "$id.json")
@@ -509,7 +509,7 @@ These rules apply to all repositories:
 
 `deleteAdoptedWork(id)` is the last step of an adopt. It deletes `work/`, and the last file that it deletes is the marker. `SealedAdopter.of` does `adoptSealed`, `VoiceRepository.adoptPending` and `deleteAdoptedWork` in this sequence. Then it releases the draft names in memory, so that the next job of the note starts with no names.
 
-If a crash or an I/O error occurs before the end, the marker stays, and the next start does the adopt again. If `adoptPending` cannot read a voice file at that time (`Kept(UNREADABLE)`), the marker also stays. A voice file from a newer Cassini (`Kept(NEWER)`) does not stop the adopt. The pending file stays until the next job of the note writes a new one. `JobRepository.enqueue` also finishes such an adopt before it adds a job (section 4.7).
+If a crash or an I/O error occurs before the end, the marker stays, and the next start does the adopt again. If `adoptPending` cannot read a voice file at that time (`Kept(UNREADABLE)`), the marker also stays. A voice file from a newer Zirmeto (`Kept(NEWER)`) does not stop the adopt. The pending file stays until the next job of the note writes a new one. `JobRepository.enqueue` also finishes such an adopt before it adds a job (section 4.7).
 
 ### 4.2 `ImportRepository`
 
@@ -525,7 +525,7 @@ If a crash or an I/O error occurs before the end, the marker stays, and the next
 
 The classes of step 5 are:
 
-- Ogg Opus with Cassini metadata becomes `document.opus`, with `readChecked` and the origin `IMPORTED_DOCUMENT`.
+- Ogg Opus with Zirmeto metadata becomes `document.opus`, with `readChecked` and the origin `IMPORTED_DOCUMENT`.
 - Other Ogg Opus becomes `source.opus`.
 - For RIFF/WAVE, `WavDecoder` examines the header. Each format except 16-bit PCM gives `Rejected(WAV)`.
 - Each other file needs an audio track in `MediaExtractor` (behind an `AudioProbe` interface for the tests). Without a track, the result is `Rejected(OPEN)`.
@@ -536,7 +536,7 @@ An import can operate while a job runs.
 
 ### 4.3 `DocumentRepository`
 
-- `sealBlocking(noteId, audio, transcript, title, processing, existing, labels)` writes `work/sealed.opus` with `CassiniDocument.create` and does an fsync. It reads the file again and makes sure that it is correct. Then it writes the marker `work/sealed`. It never touches `document.opus`. `TranscriptionJob` does not use `sealBlocking`, because the job must write the pending prints before the marker (section 5.4).
+- `sealBlocking(noteId, audio, transcript, title, processing, existing, labels)` writes `work/sealed.opus` with `ZirmetoDocument.create` and does an fsync. It reads the file again and makes sure that it is correct. Then it writes the marker `work/sealed`. It never touches `document.opus`. `TranscriptionJob` does not use `sealBlocking`, because the job must write the pending prints before the marker (section 5.4).
 - `markSealedBlocking(noteId, document)` writes only the marker and does an fsync of the marker and the directory. It puts the checked `document` in the LRU cache, with its signature as the key. Thus adopt does not read and hash the sealed file again (amendment FAST NOTE OPENING, item 1). The `:app` adapter of `JobStorage.markSealedBlocking` calls it.
 - `read(noteId)`: `readChecked`, with a check of the digest. An LRU cache in memory holds 4 entries, with the signature as the key.
 - `relabel(noteId, labels)`.
@@ -612,7 +612,7 @@ A voice file whose `version` is newer than the codec stays in place, read-only, 
 
 ### 4.8 Startup work
 
-`CassiniApplication` does these steps on IO, in the application scope. It does them one time for each process, also when only a service starts the process. Then it completes the single library gate shared by `AppGraph.ready`, `catalogue` and `awaitCatalogue()`.
+`ZirmetoApplication` does these steps on IO, in the application scope. It does them one time for each process, also when only a service starts the process. Then it completes the single library gate shared by `AppGraph.ready`, `catalogue` and `awaitCatalogue()`.
 The startup task keeps the catalogue private until then. Library reads and writes wait for this gate; database-open alone does not grant access.
 A database-open failure fails the gate. Other steps keep their best-effort reporting in `startupReport`, which is published before access is granted.
 
@@ -630,7 +630,7 @@ The step `models` (between steps 1 and 2) reads the readiness of the models.
 
 `CatalogueRepository.rebuild()` is idempotent and never deletes audio. It adds only the notes that have no row. Thus a second run finishes a rebuild that stopped. An I/O or SQLite error in one directory does not stop the other directories. The function logs the error (`RebuildReport.failed`). For each `notes/<id>/`, it does these steps:
 
-- `document.opus`: `readChecked`, then a row and the cache rows. The origin is `RECORDED` if the vendor is cassini-android, else `IMPORTED_DOCUMENT`. The title comes from `meeting.title`.
+- `document.opus`: `readChecked`, then a row and the cache rows. The origin is `RECORDED` if the vendor is zirmeto-android, else `IMPORTED_DOCUMENT`. The title comes from `meeting.title`.
 - `capture.*` or `source.*`: it repairs a `capture.opus` that does not end correctly. The row gets `PLAIN` (`UNPLAYABLE` for an m4a file that does not open), `title = "Recovered recording <d MMM>"` and `origin = RECOVERED`.
 - A `work/checkpoint.json` that decodes: a PAUSED job with `pause_reason = INTERRUPTED`. The rebuild reads the checkpoint before it writes the row. It writes the row and the job in one Room transaction. Thus a crash or an SQLite error cannot leave a row without its job. Without this rule, the next rebuild does not see the note, and `reconcileOnStart` deletes the checkpoint as orphaned work.
 - A `work/sealed` marker: after the row, the rebuild finishes the adopt (`SealedAdopter.of`). The adopt removes the job row. If the rebuild cannot read the sealed output, the PAUSED job stays.
@@ -658,7 +658,7 @@ The purge does not use WorkManager, for these reasons:
 - Each start of the app or of a service runs the purge.
 - WorkManager adds a scheduler and a database for one idempotent query.
 
-`PRIVACY.md` says: "Cassini deletes a note in Trash the first time that Cassini starts on or after the 30th day."
+`PRIVACY.md` says: "Zirmeto deletes a note in Trash the first time that Zirmeto starts on or after the 30th day."
 
 ## 5. Background work
 
@@ -671,7 +671,7 @@ The purge does not use WorkManager, for these reasons:
 | `ModelInstaller` | `:engine` | The installation sequence: Parakeet, then the VAD, the diarizer and the voiceprint model (each as best effort). |
 | `ModelInstallOwner` | `:app` | The only caller of `ModelInstaller`. It does one installation at a time. The jobs and the standalone download share it. |
 | `ProgressTracker` | `:engine` | It changes the job events into `RunningProgress` and `DraftState`, at 1 Hz. It owns `TranscriptionProgress` and `BatteryProjection`. |
-| `InferenceDispatcher`, `NativeBudget` | `:engine` | One `cassini-inference` thread, and the `Mutex` for model loads. |
+| `InferenceDispatcher`, `NativeBudget` | `:engine` | One `zirmeto-inference` thread, and the `Mutex` for model loads. |
 | `ProcessingCoordinator` | `:app` | The queue logic, the drain loop, `StateFlow<ProcessingState>`, the draft actions and the holds. |
 | `ProcessingService` | `:app` | Only the foreground lifetime: the type, the wake lock, the notification and `onTimeout`. |
 | `RecordingController` | `:app` | `MicrophoneCapture`, `StateFlow<RecordingState>`, the levels, the policy loop and `activeNoteId`. |
@@ -721,7 +721,7 @@ Then the queue starts in one of two ways:
 | Reboot | Nothing runs until the user opens the app. Then the work in the queue continues as this section describes. |
 | Java `OutOfMemoryError` | The job boundary catches it. The job becomes PAUSED(MEMORY), and the checkpoint stays. The checkpoint and the redelivery cover the native out-of-memory kills. |
 
-`adb shell am kill` does not kill a process that runs a foreground service. Thus the device checks use `adb shell run-as io.codemyriad.cassini.talk.debug kill -9 <pid>` (section 9).
+`adb shell am kill` does not kill a process that runs a foreground service. Thus the device checks use `adb shell run-as io.codemyriad.zirmeto.debug kill -9 <pid>` (section 9).
 
 ### 5.4 `TranscriptionJob` and its ports
 
@@ -729,13 +729,13 @@ Then the queue starts in one of two ways:
 
 The ports are interfaces in the `job/` package of `:engine`. `:app` implements them over `:data`. `JobPorts.kt` is the contract. The KDoc of each port function gives its thread.
 
-- `JobStorage`: `loadCheckpoint`, `saveCheckpoint`, `names` (the `AtomicReference` of the `DraftNames` of the note), `mutateNames(reducer)`, `openNames`, `closeNames`, `audioFile`, `knownDurationMs` (`notes.duration_ms`, the first total of the progress), `workFiles` (`audio.opus.part` and `clips.pcm`), `sealTarget` (`work/sealed.opus`), `withNoteLockBlocking`, `existingDocumentBlocking`, `titleBlocking`, `markSealedBlocking(noteId, document)` (with the checked document that `CassiniDocument.create` returned, for the LRU cache), `discardSealedBlocking` (it deletes the marker and `work/sealed.opus`) and `adopt(noteId, Adoption)` (a suspend function that runs in `NonCancellable`).
+- `JobStorage`: `loadCheckpoint`, `saveCheckpoint`, `names` (the `AtomicReference` of the `DraftNames` of the note), `mutateNames(reducer)`, `openNames`, `closeNames`, `audioFile`, `knownDurationMs` (`notes.duration_ms`, the first total of the progress), `workFiles` (`audio.opus.part` and `clips.pcm`), `sealTarget` (`work/sealed.opus`), `withNoteLockBlocking`, `existingDocumentBlocking`, `titleBlocking`, `markSealedBlocking(noteId, document)` (with the checked document that `ZirmetoDocument.create` returned, for the LRU cache), `discardSealedBlocking` (it deletes the marker and `work/sealed.opus`) and `adopt(noteId, Adoption)` (a suspend function that runs in `NonCancellable`).
 - `JobVoices`: `peopleBlocking`, `generationBlocking`, `noteVoicesBlocking`, `savePendingBlocking` and `discardPendingBlocking`. The port has no `enrol`, because adopt enrols the draft "Yes, Luca" choices from `Adoption.remembered`.
 - `ModelAccess`: `consented`, `ready(part)`, `detectorReady` (the VAD), `plan`, `hasValidatedNetwork` and `install(parts, onProgress)` (it delegates to `ModelInstallOwner`). If Parakeet is ready but the VAD is not, and the network is validated, the job asks for SPEECH again. Then the installer gets only the VAD, as best effort.
 
-The job seals the document itself. Under `withNoteLockBlocking`, it reads the existing document and the title. It writes `sealTarget` with `CassiniDocument.create`, which makes sure that the file is correct. Then it does an fsync of the file, writes or discards the pending prints, and calls `markSealedBlocking`. `:app` does not implement a `sealBlocking` for the job (section 4.3).
+The job seals the document itself. Under `withNoteLockBlocking`, it reads the existing document and the title. It writes `sealTarget` with `ZirmetoDocument.create`, which makes sure that the file is correct. Then it does an fsync of the file, writes or discards the pending prints, and calls `markSealedBlocking`. `:app` does not implement a `sealBlocking` for the job (section 4.3).
 
-`existingDocumentBlocking` gives the document in its current state. The job adds a variant only to an `OK` document. For a STALE_AUDIO, INVALID_METADATA or UNREADABLE document (the list of features.md section 6), the job seals a new document over the same audio. First, it copies the audio, packet for packet, into `work/audio.opus.part` without the `CASSINI_*` tags, so that no old transcript body stays. The names of such a document do not go into the new document.
+`existingDocumentBlocking` gives the document in its current state. The job adds a variant only to an `OK` document. For a STALE_AUDIO, INVALID_METADATA or UNREADABLE document (the list of features.md section 6), the job seals a new document over the same audio. First, it copies the audio, packet for packet, into `work/audio.opus.part` without the `ZIRMETO_*` tags, so that no old transcript body stays. The names of such a document do not go into the new document.
 
 The job refuses an UNVERIFIED or UNKNOWN_FORMAT document with `JobFailure.DocumentRefused` (code `DOCUMENT_UNVERIFIED` or `DOCUMENT_UNKNOWN_FORMAT`). It does this at step 1, and again under the lock at step 9. Such a document cannot take a new variant. A new document does not keep the earlier versions, and features.md permits this only after a confirmation of the user. 0.1.0 refused each state except `ok`. The owner can add UNVERIFIED to the list of features.md, with the same confirmation. Then the job must permit it.
 
@@ -845,7 +845,7 @@ The app never shows a timeout as an error. After a timeout, Resume operates only
 
 The service stops only after the drain job of the coordinator completed its `join()`. Thus a native call that finishes never runs outside a foreground service.
 
-The wake lock is `PARTIAL_WAKE_LOCK "Cassini:processing"`, without reference counts. The service acquires it with a 10 min timeout when the inference starts, and acquires it again at each window. It releases it at Paused, Failed and Done, during idle download waits and when the service stops. Downloads hold no wake lock.
+The wake lock is `PARTIAL_WAKE_LOCK "Zirmeto:processing"`, without reference counts. The service acquires it with a 10 min timeout when the inference starts, and acquires it again at each window. It releases it at Paused, Failed and Done, during idle download waits and when the service stops. Downloads hold no wake lock.
 
 Memory check before the start: `ActivityManager.MemoryInfo.lowMemory`, `isLowRamDevice` or `!Limits.memoryAllows` sets a low-memory hint on the progress card. The job continues. `largeHeap` stays until we measure its effect.
 
@@ -920,16 +920,16 @@ The text comes from `inAppLanguage()` (`AppLanguage.kt`). Below API 33, this fun
 ## 6. UI architecture
 
 - The app has one `MainActivity : AppCompatActivity`. It uses AppCompat only for `AppCompatDelegate.setApplicationLocales`. On API levels less than 33, `AppLocalesMetadataHolderService` has `autoStoreLocales`.
-- The theme `Theme.Cassini` is in `app/src/main/res/values{,-night}/themes.xml`. Its parent is `Theme.AppCompat.DayNight.NoActionBar`, and its `android:windowBackground` is `@color/ui_window_bg` of `:ui`.
-- The activity calls `enableEdgeToEdge()`. It has `android:enableOnBackInvokedCallback="true"`, `launchMode="singleTop"` and no `configChanges`. The exported ACTION_VIEW filter takes the content scheme only and the types that the Library's picker imports, `audio/*` and `application/ogg`, so "Open with" offers Cassini for an MP3, an M4A or a WAV as for a Cassini document. An ACTION_SEND filter with the same types takes an audio file from another app's share sheet; its `EXTRA_STREAM` imports as ACTION_VIEW's data does (`DeepLinks.parse`). The activity is exported and Cassini reads the file with its own permissions, so `DeepLinks.external` lets only another app's `content://` uri through: a `file://` path, Cassini's own providers, and a path with a traversal component (`..` or `.`, as a segment or as a component of a segment once its percent-encoding is decoded, where an encoded slash separates components; also double-encoded) or a malformed escape start nothing. An encoded slash alone is fine, as in the Files app's document ids (`primary%3AMusic%2Fvoice.wav`). A uri sent without a read grant makes Android refuse to pass the grant on; the Library then shows "Can't open this file" (`ImportTracker.refuse`) and nothing is imported. The read grant of such a uri belongs to the receiving activity and ends with it, while the import runs on the app's scope; the activity passes it to `ImportGrantService` (not exported, `FLAG_GRANT_READ_URI_PERMISSION`), which runs the import through `ViewedImports` and stops when the last import it holds a grant for has ended. targetSdk is 36 from P10.
-- Navigation 3: `navigation3-runtime` and `navigation3-ui` 1.2.0, and `lifecycle-viewmodel-navigation3` 2.11.0. The `@Serializable` keys are `LibraryKey`, `NoteKey(noteId, query?)`, `RecordingKey`, `ModelDownloadKey(noteId?)`, `SettingsKey`, `SavedVoicesKey`, `TrashKey` and `LicensesKey`. `NavDisplay` has `rememberSaveableStateHolderNavEntryDecorator()` and `rememberViewModelStoreNavEntryDecorator()`.
+- The theme `Theme.Zirmeto` is in `app/src/main/res/values{,-night}/themes.xml`. Its parent is `Theme.AppCompat.DayNight.NoActionBar`, and its `android:windowBackground` is `@color/ui_window_bg` of `:ui`.
+- The activity calls `enableEdgeToEdge()`. It has `android:enableOnBackInvokedCallback="true"`, `launchMode="singleTop"` and no `configChanges`. The exported ACTION_VIEW filter takes the content scheme only and the types that the Library's picker imports, `audio/*` and `application/ogg`, so "Open with" offers Zirmeto for an MP3, an M4A or a WAV as for a Zirmeto document. An ACTION_SEND filter with the same types takes an audio file from another app's share sheet; its `EXTRA_STREAM` imports as ACTION_VIEW's data does (`DeepLinks.parse`). The activity is exported and Zirmeto reads the file with its own permissions, so `DeepLinks.external` lets only another app's `content://` uri through: a `file://` path, Zirmeto's own providers, and a path with a traversal component (`..` or `.`, as a segment or as a component of a segment once its percent-encoding is decoded, where an encoded slash separates components; also double-encoded) or a malformed escape start nothing. An encoded slash alone is fine, as in the Files app's document ids (`primary%3AMusic%2Fvoice.wav`). A uri sent without a read grant makes Android refuse to pass the grant on; the Library then shows "Can't open this file" (`ImportTracker.refuse`) and nothing is imported. The read grant of such a uri belongs to the receiving activity and ends with it, while the import runs on the app's scope; the activity passes it to `ImportGrantService` (not exported, `FLAG_GRANT_READ_URI_PERMISSION`), which runs the import through `ViewedImports` and stops when the last import it holds a grant for has ended. targetSdk is 36 from P10.
+- Navigation 3: `navigation3-runtime` and `navigation3-ui` 1.2.0, and `lifecycle-viewmodel-navigation3` 2.11.0. The `@Serializable` keys are `LibraryKey`, `NoteKey(noteId, query?)`, `RecordingKey(returnOnly)`, `ModelDownloadKey(noteId?)`, `SettingsKey`, `SavedVoicesKey`, `TrashKey` and `LicensesKey`. `NavDisplay` has `rememberSaveableStateHolderNavEntryDecorator()` and `rememberViewModelStoreNavEntryDecorator()`.
 - A note opened from the Library (a stack that ends in `LibraryKey`, `NoteKey`) is one scene, `LibraryNoteScene` (`nav/LibraryNoteScene.kt`), that holds the Library under the note; the other stacks use the single-pane scene. Navigation 3 renders each entry through one `movableContentOf`, and in a transition it renders an entry that two scenes share in the target scene only, in the composition that adds that target. So the Library's composition moves into the note's scene on open and back into its own scene as the close starts (a cancelled predictive back moves it back again): closing a note does not compose the Library from scratch. Under the note the Library is capped at `CREATED` (no state collection; its search back handler is off), and while the note covers it, it is not placed: it draws nothing, takes no touch and has no semantics. The note animates alone over it: the container morph from its row (`NoteTransitions.kt`), or, when the row bounds are unknown, the slide and fade of the other pushes. `AppShellTest` checks that the Library's layout nodes survive a close and a predictive back.
-- On a wide window (at least 600 dp wide and 480 dp tall: an unfolded foldable in portrait or landscape, a tablet), `ListDetailSceneStrategy` (`nav/ListDetailSceneStrategy.kt`) comes first and shows the Library and what it opens side by side, as on iPad (QA 25 Nov): the Library on the left (40 % of the width, 280 to 400 dp) and the top entry in the right pane: the Note screen with Transcribing, Find, Document info and the exports, and also Settings, Trash, Saved voices and the screens they open. Recording stays full screen (its entry's metadata is `LibraryNoteScenes.fullScreen()`), so a stack that ends in it gets the other strategies. It is one scene for every stack it takes, so moving between screens in the right pane runs no screen transition and the Library is not composed again. The Library's navigator opens a screen in place of what is above the Library (on a phone only the Library is in the stack while it shows), so a second meeting replaces the first instead of stacking on it. `LocalDetailPane` gives the right pane's place to `:ui`: `CassiniSheet` rises from the bottom of the right pane at its width (the actions sheet, Name a speaker) and `CassiniDialog` centres its card over it (Document info, Rename). The import and export progress dialog is drawn once for the app (`TransferResultHost`). `AppShellTest` checks the two panes at 841 x 701 dp.
+- On a wide window (at least 600 dp wide and 480 dp tall: an unfolded foldable in portrait or landscape, a tablet), `ListDetailSceneStrategy` (`nav/ListDetailSceneStrategy.kt`) comes first and shows the Library and what it opens side by side, as on iPad (QA 25 Nov): the Library on the left (40 % of the width, 280 to 400 dp) and the top entry in the right pane: the Note screen with Transcribing, Find, Document info and the exports, and also Settings, Trash, Saved voices and the screens they open. Recording stays full screen (its entry's metadata is `LibraryNoteScenes.fullScreen()`), so a stack that ends in it gets the other strategies. It is one scene for every stack it takes, so moving between screens in the right pane runs no screen transition and the Library is not composed again. The Library's navigator opens a screen in place of what is above the Library (on a phone only the Library is in the stack while it shows), so a second meeting replaces the first instead of stacking on it. `LocalDetailPane` gives the right pane's place to `:ui`: `ZirmetoSheet` rises from the bottom of the right pane at its width (the actions sheet, Name a speaker) and `ZirmetoDialog` centres its card over it (Document info, Rename). The import and export progress dialog is drawn once for the app (`TransferResultHost`). `AppShellTest` checks the two panes at 841 x 701 dp.
 - Sheets and dialogs are ViewModel state (in `SavedStateHandle`), not destinations. "Transcribing" is a mode of the Note screen.
 - State holders: each destination has one ViewModel, made in a `viewModel { }` factory from `AppGraph`. Each screen has one immutable `UiState` as a `StateFlow` (`combine` + `stateIn(WhileSubscribed(5_000))`). The events of each screen are a sealed interface, and the screen gives them to `onEvent`. `XxxRoute(viewModel)` in `:app` collects the state with `collectAsStateWithLifecycle()` and calls the stateless `XxxScreen(state, onEvent)` in `:ui`.
 - Exception: the Recorder screen (`recorder/RecorderRoute.kt`) is a plain Compose screen in `:app`, with English-only strings in `app/src/main/res/values/recorder.xml` (`TODO(i18n)`), and its Settings row is localized text in the optional `extraRow` slot of `SettingsScreen`. Thus it has no `:ui` screen, no translations and no screenshot goldens. This is temporary, for the first version of the recorder sync ([`recorder-sync.md`](recorder-sync.md)). Before the feature leaves English-only testing, move it to a stateless `RecorderScreen(state, onEvent)` in `:ui` with `ui_` strings, translations and goldens, and give the Settings row a semantic value.
 - The ViewModels give semantic values: enums, durations in milliseconds, `LocalDate`/`LocalTime`, counts and user text. `:ui` changes them into localized text. Thus the ViewModels do not need `Resources`, and the Italian and font-scale screenshot tests can use the same fixtures.
-- The state machine for speaker naming is a pure reducer in `:app`: `note/SpeakerNaming.kt` (package `io.codemyriad.cassini.note`), with unit tests. It covers rename, the selection of a saved person, the same-person prompt, the rename of the saved voice, the merge with a confirmation, Remember and "Not X".
+- The state machine for speaker naming is a pure reducer in `:app`: `note/SpeakerNaming.kt` (package `io.codemyriad.zirmeto.note`), with unit tests. It covers rename, the selection of a saved person, the same-person prompt, the rename of the saved voice, the merge with a confirmation, Remember and "Not X".
 - Back: an open sheet, a dialog, the search mode or a rename uses back first. On Recording, back minimises the screen, and the recording continues. Library is the root. On Library, back leaves the app with the predictive back-to-home of the system.
 - Deep links go through `MainActivity` (`onCreate` with no saved state, and `onNewIntent`). The activity marks a handled intent, so that a new activity after a configuration change does not handle it again. ACTION_VIEW imports the file on IO and pushes `NoteKey(id)` on top of the existing stack. If the stack was empty, Library is under the Note screen. Notification intents have `open = recording | note` and `noteId`.
 - `ModelDownloadKey` when no model is missing: the entry points do not open it then. If it opens (for example from an old back stack), the route removes itself from the stack. If it has a note, it first puts the note into the queue.
@@ -943,12 +943,12 @@ The text comes from `inAppLanguage()` (`AppLanguage.kt`). Below API 33, this fun
 | Thread or dispatcher | Runs | Never |
 |---|---|---|
 | Main | Compose, `StateFlow` collection, ExoPlayer and MediaSession control, `startForeground`/`stopSelf`, notification posts | File I/O (StrictMode logs it), sherpa, `capture.stop()` |
-| `cassini-inference` (`InferenceDispatcher`, one thread) | Each sherpa call, `StreamingOpusEncoder`, decoder callbacks, the checkpoint and `names.json` writes of the job, the seal | `runBlocking`, suspension inside the native loop |
+| `zirmeto-inference` (`InferenceDispatcher`, one thread) | Each sherpa call, `StreamingOpusEncoder`, decoder callbacks, the checkpoint and `names.json` writes of the job, the seal | `runBlocking`, suspension inside the native loop |
 | IO | Room, DataStore, each repository call, `ModelInstaller` (`runInterruptible(IO)`), adopt, recovery, imports, exports | sherpa |
 | `ProgressTracker` (`Default.limitedParallelism(1)`) | `TranscriptionProgress`, `BatteryProjection`, battery reads, the construction of `RunningProgress`/`DraftState` | Blocking I/O |
 | Coordinator (`appScope`, Default) | Queue transitions (each one a Room transaction on IO), the drain loop, the holds | Native calls |
 | Recording controller (one thread) | Capture start and stop, the policy loop, the recording callback | – |
-| `cassini-recording` capture thread (MAX_PRIORITY) | `AudioRecord.read` → MediaCodec → `LiveMuxer` | – |
+| `zirmeto-recording` capture thread (MAX_PRIORITY) | `AudioRecord.read` → MediaCodec → `LiveMuxer` | – |
 
 The app uses these locks:
 
@@ -962,7 +962,7 @@ The draft names have one owner, `DraftNames` (section 3.6). The UI and the job c
 
 ## 8. Native runtime and build
 
-AAR: `scripts/build-native-aar.sh` builds the pinned fork and the patch with ONNX Runtime 1.27.1. It installs the AAR and a generated POM into `native/m2/org/cassini/native/sherpa-onnx-nemotron/1.13.7-0c2ee3f3/`. Git ignores this directory, but `native/m2/README.md` is committed. `scripts/fetch-native-aar.sh` downloads the AAR from the shared release `v1.13.7-cassini-mobile.1` of the codemyriad/sherpa-onnx fork (D53.3). The `sherpa-onnx-aar` entry of `scripts/native-dependencies.json` pins its SHA-256 and the hash of the patch. The release `.2` is a build of the fork without the frontend of upstream pull request #4024. Do not use it with Parakeet Ultra. The older release `.1` is a build without the patch (SHA-256 `d03a06f8…`, without `processStreamingChunk`, `saveStreamingState` and `restoreStreamingState`). Never use it.
+AAR: `scripts/build-native-aar.sh` builds the pinned fork and the patch with ONNX Runtime 1.27.1. It installs the AAR and a generated POM into `native/m2/org/zirmeto/native/sherpa-onnx-nemotron/1.13.7-0c2ee3f3/`. Git ignores this directory, but `native/m2/README.md` is committed. `scripts/fetch-native-aar.sh` downloads the AAR from the shared release `v1.13.7-cassini-mobile.1` of the codemyriad/sherpa-onnx fork (D53.3). The `sherpa-onnx-aar` entry of `scripts/native-dependencies.json` pins its SHA-256 and the hash of the patch. The release `.2` is a build of the fork without the frontend of upstream pull request #4024. Do not use it with Parakeet Ultra. The older release `.1` is a build without the patch (SHA-256 `d03a06f8…`, without `processStreamingChunk`, `saveStreamingState` and `restoreStreamingState`). Never use it.
 
 `scripts/setup.sh` gets the libopus source. Then it gets the AAR from the first of these sources that operates:
 
@@ -975,7 +975,7 @@ AAR: `scripts/build-native-aar.sh` builds the pinned fork and the patch with ONN
 
 The other rules of the build are:
 
-- `libcassini_opus.so`: AGP `externalNativeBuild` in `:engine` (CMake 3.22.1, NDK 28.2.13676358, `-DOPUS_SOURCE=<root>/.tools/opus/source` from `scripts/fetch-opus-source.sh`, `-DANDROID_STL=c++_static`). Each variant uses `-DCMAKE_BUILD_TYPE=Release`, so the debug builds encode exactly as the release builds do. If the source is missing, `checkOpusSource` stops `preBuild` with "run scripts/setup.sh". It also refuses an old `app/src/main/jniLibs`.
+- `libzirmeto_opus.so`: AGP `externalNativeBuild` in `:engine` (CMake 3.22.1, NDK 28.2.13676358, `-DOPUS_SOURCE=<root>/.tools/opus/source` from `scripts/fetch-opus-source.sh`, `-DANDROID_STL=c++_static`). Each variant uses `-DCMAKE_BUILD_TYPE=Release`, so the debug builds encode exactly as the release builds do. If the source is missing, `checkOpusSource` stops `preBuild` with "run scripts/setup.sh". It also refuses an old `app/src/main/jniLibs`.
 - ABIs: `ndk { abiFilters += listOf("arm64-v8a", "x86_64") }` stays in the `defaultConfig` of `:app`, because the `abiFilters` of a library do not filter the packaged ABIs. `scripts/apk_compatibility.py` (64-bit ABIs only, 16 KB ELF and ZIP alignment) must pass on the debug APK in each phase.
 - Toolchain (we tested these versions together with JDK 17): Gradle 9.9.1 (wrapper with `distributionSha256Sum`), AGP 9.5.1 with `android.builtInKotlin=false` and `android.newDsl=false`, KGP 2.4.21, KSP 2.3.14, Room 2.8.5, Compose BOM 2026.09.00 (Compose 1.12.1), Navigation 3 1.2.0, compileSdk 37, build-tools 36.0.0, CMake 3.22.1, NDK 28.2.13676358, minSdk 26 and Java 17.
 - The two AGP flags are deprecated, and AGP 10 removes them. They are a temporary opt-out. The next step is to replace these opt-outs with built-in Kotlin. Always run Gradle with `JAVA_HOME` set to JDK 17.
@@ -985,12 +985,12 @@ The other rules of the build are:
 - Accessibility checks: `androidx.compose.ui:ui-test-junit4-accessibility` (the BOM manages it, and it includes the Accessibility Test Framework). P2 found that `enableAccessibilityChecks()` does not operate under Robolectric 4.17/SDK 35. Thus the checks are in device tests on an emulator: `flows/ScreenAccessibilityTest` and `flows/AppAccessibilityTest` (features.md section 14, `docs/development.md`).
 - JVM tests: `src/test/resources/robolectric.properties` pins Robolectric 4.17 to SDK 35 in each module that uses it. One test in each such module asserts `Build.VERSION.SDK_INT == 35`. SDK 36 and later need a JDK 21 runtime. The tests use `--add-opens` jvmArgs and `isIncludeAndroidResources = true`.
 - `ciTest` (a root task) runs `:core:test`. For each Android module, it runs `verifyRoborazziDebug` if the module has the Roborazzi plugin, else `testDebugUnitTest`. CI and the green check of each phase run it.
-- Release: R8 (`isMinifyEnabled`, `isShrinkResources`, `proguard-android-optimize.txt`). The keep rules keep the members of `com.k2fsa.sherpa.onnx.** { *; }`, `com.github.luben.zstd.** { *; }`, `io.codemyriad.cassini.NativeOpus { *; }`, the classes with `native` methods, and kotlinx-serialization for the navigation keys. `scripts/package-apk.py` copies the R8 mapping into `dist/`.
+- Release: R8 (`isMinifyEnabled`, `isShrinkResources`, `proguard-android-optimize.txt`). The keep rules keep the members of `com.k2fsa.sherpa.onnx.** { *; }`, `com.github.luben.zstd.** { *; }`, `io.codemyriad.zirmeto.NativeOpus { *; }`, the classes with `native` methods, and kotlinx-serialization for the navigation keys. `scripts/package-apk.py` copies the R8 mapping into `dist/`.
 - `releaseTest` is a build type: the release build without R8, with the same signing. The device tests of a tag build use it. `scripts/launch-check.sh` makes sure that the minified release APK starts.
 - zstd-jni 1.5.7-26: the `@aar` in the Android modules, and the plain jar in the JVM tests.
 - Lint: `warningsAsErrors`, `abortOnError` and `checkDependencies`. `MissingTranslation` is an error. Lint ignores `OldTargetApi`, the version checks that need a network, and `UsableSpace`, on purpose. Each Android module has an explicit lint block. The adaptive icons are in `mipmap-anydpi/`, not in `-v26`, because `-v26` causes ObsoleteSdkInt at minSdk 26. After P10, the lint baseline is empty. The attributes on `<application>` that are newer than minSdk have `tools:targetApi`.
 - Style: detekt 1.23.8 with `detekt-formatting`. Autocorrect is off, because it changes the verbatim code. Also `.editorconfig` (4 spaces, 140 columns), ruff for Python, shellcheck and actionlint. detekt reads the code with a Kotlin 2.0 parser. Thus the code does not use `when` guards, non-local `break`/`continue`, context parameters or explicit backing fields.
-- Signing: the build makes the release signing configuration only when `CASSINI_RELEASE_KEYSTORE_FILE` is set. It reads `CASSINI_RELEASE_STORE_PASSWORD`, `CASSINI_RELEASE_KEY_PASSWORD` and `CASSINI_RELEASE_KEY_ALIAS` from the environment. The Gradle files have no literals, and CI has no fallbacks ([`release.md`](release.md#signing)).
+- Signing: the build makes the release signing configuration only when `ZIRMETO_RELEASE_KEYSTORE_FILE` is set. It reads `ZIRMETO_RELEASE_STORE_PASSWORD`, `ZIRMETO_RELEASE_KEY_PASSWORD` and `ZIRMETO_RELEASE_KEY_ALIAS` from the environment. The Gradle files have no literals, and CI has no fallbacks ([`release.md`](release.md#signing)).
 - Dependabot watches Gradle, GitHub Actions and the submodule.
 
 CI has three workflows in `.github/workflows/`. `docs/development.md` ("Continuous integration") gives the details.
@@ -1011,7 +1011,7 @@ CI has three workflows in `.github/workflows/`. `docs/development.md` ("Continuo
 4. Device tests (`scripts/device-smoke.sh --annotation <name> [--class <c>] [--serial <s>]`). The paragraphs after this list describe them.
 5. Process-death and persistence checks with host scripts. The paragraphs after this list describe them.
 6. Acceptance (P12): `scripts/acceptance-walk.sh`, an instrumented walk through each board on emulator-5554 with device screenshots. A reviewer compared the screenshots with the design (`docs/ui-fidelity.md`).
-7. Device safety: never run the Gradle `connected*` or managed-device tasks. They uninstall the app and erase about 770 MB of models on emulator-5554. Install with `adb install -r`. Run the instrumentation with `adb shell am instrument` or `scripts/device-smoke.sh`. Never use `adb uninstall io.codemyriad.cassini.talk` or `pm clear`. Before a test that `CassiniTestRunner` or a debug root does not isolate, make a backup of the `files/` metadata (not the models) with `run-as` and `tar`.
+7. Device safety: never run the Gradle `connected*` or managed-device tasks. They uninstall the app and erase about 770 MB of models on emulator-5554. Install with `adb install -r`. Run the instrumentation with `adb shell am instrument` or `scripts/device-smoke.sh`. Never use `adb uninstall io.codemyriad.zirmeto` or `pm clear`. Before a test that `ZirmetoTestRunner` or a debug root does not isolate, make a backup of the `files/` metadata (not the models) with `run-as` and `tar`.
 8. Pre-release gate (by hand, `docs/development.md`): an end-to-end run on a Pixel 8 (API 37). Music that plays during a recording does not pause the recording. An incoming call pauses the capture. An API 35/36 AVD for `mediaProcessing` and `onTimeout`. `node scripts/check-portable-document.mjs` and `cassini-extract.py --check` accept a document that the new engine sealed.
 
 `TranscriptionJobTest` covers these items:
@@ -1026,7 +1026,7 @@ CI has three workflows in `.github/workflows/`. `docs/development.md` ("Continuo
 - The length limits of section 3.7: audio longer than the limit fails before any work, and words that outgrow the word body fail at that window.
  `ModelInstallOwnerTest` makes sure that each artifact has one fetch when a standalone download and a job overlap. `DraftNamesTest` makes sure that UI and job reducers that operate at the same time lose nothing.
 
-Device tests: a `CassiniTestRunner` sets `AppPaths.root` to `filesDir/androidTest-<run>`. It keeps `modelRoot = filesDir`, or it gives an empty scratch model root to the tests of the download screens. Thus the tests never touch the data of the user, and they still use the installed models. The committed CC-BY-4.0 FLEURS clip is the audio input. The flow tests in `flows/` start the real `MainActivity` over the graph of the runner (`docs/development.md`, "Device flow tests").
+Device tests: a `ZirmetoTestRunner` sets `AppPaths.root` to `filesDir/androidTest-<run>`. It keeps `modelRoot = filesDir`, or it gives an empty scratch model root to the tests of the download screens. Thus the tests never touch the data of the user, and they still use the installed models. The committed CC-BY-4.0 FLEURS clip is the audio input. The flow tests in `flows/` start the real `MainActivity` over the graph of the runner (`docs/development.md`, "Device flow tests").
 
 The annotations are:
 
@@ -1043,8 +1043,8 @@ Process-death and persistence checks are host scripts, not instrumentation. The 
 
 1. It writes `files/debug-root.txt`. Debug builds read this file. The models stay at `filesDir`.
 2. It copies the long clip into the cache of the scratch root.
-3. It starts a job through the debug-only `DebugCommandActivity` (`adb shell am start -n io.codemyriad.cassini.talk.debug/io.codemyriad.cassini.debug.DebugCommandActivity --es cmd import --es file …`).
-4. It kills the process with `adb shell run-as io.codemyriad.cassini.talk.debug kill -9 $(pidof io.codemyriad.cassini.talk.debug)`.
+3. It starts a job through the debug-only `DebugCommandActivity` (`adb shell am start -n io.codemyriad.zirmeto.debug/io.codemyriad.zirmeto.debug.DebugCommandActivity --es cmd import --es file …`).
+4. It kills the process with `adb shell run-as io.codemyriad.zirmeto.debug kill -9 $(pidof io.codemyriad.zirmeto.debug)`.
 5. It waits for the redelivery, or it opens the app again with `--es cmd open`.
 6. It reads the status file `<root>/debug-status.json` with `run-as cat`.
 7. It makes sure that the sealed document passes the format tools.
@@ -1066,7 +1066,7 @@ The repository has these documents:
 - The issue and PR templates, `CODEOWNERS` and the fastlane texts in `metadata/en-US/`.
 - In `docs/`: this file, `docs/design/`, `docs/development.md`, `docs/native-runtime.md`, `docs/data-formats.md` (storage tables, exports, differences from gocassini), `docs/release.md`, `docs/ui-fidelity.md` and `docs/notes/` (dated logs with a historical note at the top).
 - `THIRD_PARTY_NOTICES.md` and its copy in the APK: the origin of the AAR, AndroidX, Room, kotlinx and Compose (Apache-2.0), and the fonts (SIL OFL 1.1).
-- `tools/model-host/`: a README that says where the notices of the model host come from. The APK keeps a pinned copy of the host's `NOTICE.txt` in `app/src/main/assets/licenses/dist.gocassini.com/`.
+- `tools/model-host/`: a README that says where the notices of the model host come from. The APK keeps a pinned copy of the host's `NOTICE.txt` in `app/src/main/assets/licenses/model-distribution/`.
 
 F-Droid: the app has no proprietary SDKs. `docs/release.md` gives the open problems: the prebuilt ONNX Runtime in the build scripts of sherpa-onnx, and the bundled `.so` files of zstd-jni.
 
@@ -1095,13 +1095,13 @@ F-Droid: the app has no proprietary SDKs. `docs/release.md` gives the open probl
 ## 12. Deviations that we keep on purpose
 
 - The verbatim format code keeps four known deviations from the specification. A warning makes a document unverified. The bodies are pretty-printed JSON. There is no DATE tag. The signature of a URI that is not a file is `null:null`. We keep them because the pinned conformance vectors and gocassini agree with the current behavior. Each deviation is a tracked issue.
-- The TXT, SRT and VTT exports are word-body derivatives without integrity data. Only the sealed `.opus` is a portable Cassini artifact. The VTT of Android uses cues with word times and `<v Label>` spans. The `WriteCaptionsVTT` of gocassini writes one cue for each segment as `<Label> text`. `docs/data-formats.md` records the two forms.
+- The TXT, SRT and VTT exports are word-body derivatives without integrity data. Only the sealed `.opus` is a portable Zirmeto artifact. The VTT of Android uses cues with word times and `<v Label>` spans. The `WriteCaptionsVTT` of gocassini writes one cue for each segment as `<Label> text`. `docs/data-formats.md` records the two forms.
 - ui.md section 11 lists the visual deviations from the boards.
 - Checkpoint cadence: 0.1.0 saved a checkpoint at the first sample block. The job saves no checkpoint before the first window is done. Thus a stop before that leaves no checkpoint ("Paused before any words", features.md TX_PAUSED_EARLY).
 - The job refuses Transcribe again over an UNVERIFIED or UNKNOWN_FORMAT document (`DOCUMENT_<state>`), as 0.1.0 refused each state except `ok` (section 5.4). The UI does not give this action. The actions sheet shows Transcribe again as disabled ("This file can't take a new version here."), and no banner gives it. A `DOCUMENT_<state>` failure shows its message with no Try again. When the user dismisses the message, the app removes its job row.
 - A diarizer failure after the first window keeps the earlier speakers and the diarization record, as 0.1.0 did. The plan says "Failure.SPEAKERS degrades to speakersSeparated = false" (section 5.4).
 - The model installer examines the free space for each part, not one time for the whole plan (section 5.6).
-- features.md section 13 has no banner for a database that does not open (section 4.8, step 1). The app adds LIB_UNAVAILABLE (an error, not on the board): "Your notes can't be opened" — "Your files are kept. Free some storage, then open Cassini again." The Library shows it in place of LIB_EMPTY.
+- features.md section 13 has no banner for a database that does not open (section 4.8, step 1). The app adds LIB_UNAVAILABLE (an error, not on the board): "Your notes can't be opened" — "Your files are kept. Free some storage, then open Zirmeto again." The Library shows it in place of LIB_EMPTY.
 
 ### JVM model-install ownership
 

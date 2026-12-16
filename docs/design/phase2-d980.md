@@ -1,8 +1,8 @@
 # Wave 6 Moving and backup on Android (D-980)
 
-Android slice of D-957 / D-1012, built to cassini-ux `PARITY.md` (Wave 6 contract §§1–4), `contract/HARMONY.md` §12
-and `decisions/DECISIONS-UX.md` D98. Strings come from cassini-ux `31973ff9784fcc66c1c7993b903a336e8f2c1432`, the
-catalog already pinned for D-975 (`third_party/cassini-ux/wave5/strings.json`); `scripts/generate-wave5-strings.py`
+Android slice of D-957 / D-1012, built to zirmeto-ux `PARITY.md` (Wave 6 contract §§1–4), `contract/HARMONY.md` §12
+and `decisions/DECISIONS-UX.md` D98. Strings come from zirmeto-ux `31973ff9784fcc66c1c7993b903a336e8f2c1432`, the
+catalog already pinned for D-975 (`third_party/zirmeto-ux/wave5/strings.json`); `scripts/generate-wave5-strings.py`
 writes them to `ui/src/main/res/values*/wave6.xml` in the six app languages. The data path is in `docs/backup.md`.
 
 ## What changes for a person

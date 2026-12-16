@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = {
-    'ui/src/main/kotlin/io/codemyriad/cassini/ui/theme/BrandTokenValues.kt',
+    'ui/src/main/kotlin/io/codemyriad/zirmeto/ui/theme/BrandTokenValues.kt',
     'ui/src/main/res/values/colors.xml',
     'ui/src/main/res/values-night/colors.xml',
 }
