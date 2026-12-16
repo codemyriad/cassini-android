@@ -140,7 +140,7 @@ class MeetingSummariesTest {
         }
         val document = CassiniDocument.create(
             audio,
-            Transcript(words),
+            Transcript(words, language = "en"),
             "Meeting",
             JSONObject().put("engine", "test"),
             null,
