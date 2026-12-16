@@ -27,7 +27,11 @@ internal class SummaryPipeline(
 
     fun refineDraft(id: String, input: SummaryInput, tier: TierSelection.Local, backend: LlmBackend) {
         if (input.userTitle) return
-        val title = TitleRefinement.refine(backend, input.text, tier.ctxSize) ?: return
+        val title = try {
+            TitleRefinement.refine(backend, input.text, tier.ctxSize)
+        } catch (_: ContextBudgetException) {
+            null
+        } ?: return
         checkpoint()
         dao.publish(NoteSummary(id, digest = input.digest), title, label, clock())
     }

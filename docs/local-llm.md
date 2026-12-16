@@ -7,9 +7,19 @@ in `codemyriad/cassini-summary-llm` (`bin/summary_harness.py`, `bin/fast_title.p
 `9243820`). Android runs the harness in process through the CPU-only llama.cpp JNI library.
 The separate `:llama` CMake project isolates its ggml symbols from transcribe.cpp. Run `scripts/setup.sh` first.
 
-## Title model in normal builds
+## Automatic draft titles
 
-Every build offers one optional download in Settings › Transcription: `qwen3.5-0.8b-q4_k_m` (D-1535), pinned as
+Every build names newly transcribed meetings locally during adoption, including crash recovery.
+This step needs no model, summary, network or library history. Android counts adjacent pairs of audible
+words in the selected transcript, ignoring background voices. Speaker changes, punctuation and English
+and Italian conversational fillers break a pair. The two most frequent recurring pairs with no shared
+words win, with ties in transcript order and the original spelling preserved (D-1527 and D-1528).
+With no repeated pair, the app uses the room name when available and the ISO recording day.
+If both are unknown, the existing name stays. Packaging time never supplies a recording date.
+
+## Optional title model in normal builds
+
+A normal build offers one optional download in Settings › Transcription: `qwen3.5-0.8b-q4_k_m` (D-1535), pinned as
 `ModelCatalog.TITLE_REFINEMENT`. It is in no `ModelPart`, so no consent, plan or transcription ever fetches it. Only
 its own Download button does, through the verified and resumable `ModelRepository` install that Semantic search uses
 (D119.1). The row shows the download size (520 MB) and the installed size (533 MB), and Remove deletes the files.
@@ -17,7 +27,8 @@ its own Download button does, through the verified and resumable `ModelRepositor
 After a transcription, `TitleRefinement` (`:core`) sends one `title-v2-hybrid` request with the opening and closing of
 the transcript. There is no summary, no projector (`mmproj`) and no thinking. A candidate passes only if it meets the
 title rules and each of its specific words and numbers occurs in the transcript (an inflection of a word also counts).
-If no candidate passes, the note keeps its title. Titles that a user set, imported or restored never reach the model.
+If no candidate passes, or the prompt does not fit the context, the note keeps its draft title. A missing model or an
+interruption also leaves the draft in place. Titles that a user set, imported or restored never reach the model.
 
 `TitleRefinement.TIER` holds the floors: 1.5 GiB of available RAM before the download and again before each run, and
 free space for the installed file, the compressed file and the download slack before the download, less the bytes that
@@ -35,13 +46,14 @@ are pinned in MODELS.md, and portable title ownership survives a round trip.
 The shared D123 actions and resource warnings come from the pinned cassini-ux catalog.
 Other preview messages are provisional.
 
-## Install a model
+### Install a summary model
 
-Open Settings, then Transcription. The summary section lists the two phone files and their sizes.
-Installation opts in to automatic summaries and titles. Use the model menu to remove the weights.
-A saved summary stays readable after removal.
+In the preview, Settings › Transcription lists the two Gemma phone files and their sizes instead of the title model.
+An installed model enables automatic summaries and the additional title pass after each summary. Use the model menu
+to remove the weights. A saved summary stays readable after removal. A normal build does not offer these files. It
+lists one only if its files are already on the phone, and only to remove them.
 
-The Cassini dist manifest has no compressed pins for these models as of 15 December 2026.
+The Cassini dist manifest has no compressed pins for the Gemma models as of 15 December 2026.
 Until publication, use Import with the exact GGUF from the reference harness.
 The app checks the decoded length and SHA-256 from the upstream Git LFS object before installation.
 
@@ -89,7 +101,7 @@ The input repeats the speaker label at sentence boundaries and every 40 words so
 does not protect a whole lecture from compression.
 Migration protects all existing titles because earlier
 versions did not track ownership. A purge deletes the summary with the note.
-In the preview, the portable document rewrite still projects a generated title as a user title.
+The portable document rewrite still projects a generated title as a user title.
 Other apps and catalogue rebuilds cannot recover its ownership. Summaries are local to the catalogue.
 Neither the complete portable Opus artifact nor the word-body JSON export carries the summary.
 

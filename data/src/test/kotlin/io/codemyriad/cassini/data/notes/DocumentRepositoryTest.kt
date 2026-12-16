@@ -284,7 +284,7 @@ class DocumentRepositoryTest {
         assertEquals("words", row.selectedVariant)
         assertFalse(row.titleDirty)
         assertEquals(first.words.size, h.notes.words("a", "words").size)
-        assertEquals(0, h.reader.reads.get()) // The seal's verified read is reused: the adopt reads nothing.
+        assertEquals(row.recordingTime()?.day(java.time.ZoneOffset.UTC).toString(), row.title)
         assertEquals(RefreshOutcome.Fresh, h.notes.refreshIfStale("a"))
 
         h.documents.deleteAdoptedWork("a")
@@ -295,6 +295,7 @@ class DocumentRepositoryTest {
     @Test fun theFirstAdoptWritesTheNoteTitleIntoTheTitleTag() = runTest {
         // A plain Ogg Opus import keeps its own TITLE tag in source.opus; the note is named by the display name.
         h.plainNote("a", title = "registrazione", audioFile = "source.opus")
+        offMain { h.db.summaries().protectImportedTitle("a") }
         val source = File(h.dir("a"), "source.opus")
         val stream = OggOpus.read(source.readBytes())
         source.writeBytes(OggOpus.mux(stream, CassiniDocument.tagsPacket(listOf("TITLE=Altro titolo"))))

@@ -5,9 +5,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.codemyriad.cassini.ui.R
 import io.codemyriad.cassini.ui.note.SummaryDialog
 import io.codemyriad.cassini.ui.note.SummaryStatus
 import io.codemyriad.cassini.ui.theme.CassiniTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +21,13 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
 class SummaryContentTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun titleModelLimitsDescribeImportAndMemory() {
+        assertEquals(R.string.ui_banner_import_no_space_title, modelLimitMessage(preview = false, disk = true))
+        assertEquals(R.string.ui_banner_tx_memory_title, modelLimitMessage(preview = false, disk = false))
+        assertEquals(R.string.ui_summary_disk, modelLimitMessage(preview = true, disk = true))
+        assertEquals(R.string.ui_summary_limited, modelLimitMessage(preview = true, disk = false))
+    }
 
     @Test fun generateCancelAndRegenerateKeepThePreviousAnswerAvailable() {
         val status = mutableStateOf<SummaryStatus?>(SummaryStatus.MISSING)

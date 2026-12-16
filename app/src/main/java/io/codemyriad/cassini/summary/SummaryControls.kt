@@ -82,14 +82,14 @@ internal fun SummarySettings(models: SummaryModels, preview: Boolean) {
     LaunchedEffect(models) { models.refresh() }
     Column(Modifier.padding(20.dp)) {
         Text(stringResource(if (preview) R.string.ui_summary_heading else R.string.ui_title_label))
-        Text(stringResource(if (preview) R.string.ui_summary_automatic else R.string.ui_title_model_description))
+        Text(stringResource(if (preview) R.string.ui_summary_automatic else R.string.ui_title_refinement))
         files.error?.let { Text(stringResource(it)) }
-        models.offered(files).forEach { model -> ModelRow(model, files, models) }
+        models.offered(files).forEach { model -> ModelRow(model, files, models, preview) }
     }
 }
 
 @Composable
-private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels) {
+private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels, preview: Boolean) {
     val context = LocalContext.current
     val artifact = model.artifacts.single()
     val name = if (model == titleModel) TITLE_MODEL_NAME else artifact.name
@@ -112,19 +112,19 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
         TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
     } else if (files.operation == null && files.eligible != null && model in models.installable) {
         if (model.id !in files.eligible) {
-            Text(stringResource(limit(model, files)))
+            Text(stringResource(limit(model, files, preview)))
         } else if (model.id !in files.installed) {
             InstallAction(model, models)
         }
     }
 }
 
-private fun limit(model: ModelDescriptor, files: ModelFiles): Int {
+private fun limit(model: ModelDescriptor, files: ModelFiles, preview: Boolean): Int {
     val disk = model.id in files.diskLimited
-    return if (model == titleModel) {
-        if (disk) R.string.ui_title_model_disk else R.string.ui_title_model_limited
-    } else {
-        if (disk) R.string.ui_summary_disk else R.string.ui_summary_limited
+    return when {
+        model != titleModel -> modelLimitMessage(preview, disk)
+        disk -> R.string.ui_title_model_disk
+        else -> R.string.ui_title_model_limited
     }
 }
 
@@ -148,3 +148,10 @@ private fun InstallAction(model: ModelDescriptor, models: SummaryModels) {
 
 /** A product name, the same in every language. */
 private const val TITLE_MODEL_NAME = "Qwen3.5 0.8B"
+
+internal fun modelLimitMessage(preview: Boolean, disk: Boolean): Int = when {
+    preview && disk -> R.string.ui_summary_disk
+    preview -> R.string.ui_summary_limited
+    disk -> R.string.ui_banner_import_no_space_title
+    else -> R.string.ui_banner_tx_memory_title
+}

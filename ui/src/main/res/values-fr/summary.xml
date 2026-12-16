@@ -6,4 +6,5 @@
     <string name="ui_summary_automatic">Installez un modèle pour générer des résumés et des titres sur cet appareil après la transcription. Vos titres sont conservés.</string>
     <string name="ui_summary_import">Téléchargement indisponible. Importez le fichier GGUF exact indiqué ci-dessus.</string>
     <string name="ui_summary_stale">La transcription ou les noms des intervenants ont changé depuis la création de ce résumé.</string>
+    <string name="ui_title_refinement">Les titres provisoires fonctionnent hors ligne sans téléchargement. Installez un modèle local facultatif pour améliorer les prochains titres. Vos titres sont conservés.</string>
 </resources>

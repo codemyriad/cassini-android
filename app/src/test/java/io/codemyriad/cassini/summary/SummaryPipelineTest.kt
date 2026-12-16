@@ -83,6 +83,18 @@ class SummaryPipelineTest {
         pipeline.run("id", input, tier, "weights", backend)
     }
 
+    @Test fun oversizedTitlePromptKeepsDraft() {
+        assertTrue(dao.claimDraft("id"))
+        val draft = dao.saved("id")
+        val backend = object : LlmBackend {
+            override fun countTokens(text: String) = tier.ctxSize
+            override fun complete(request: LlmRequest): LlmCompletion = error("No room for inference")
+        }
+        pipeline.refineDraft("id", requireNotNull(pipeline.prepare("id")), tier, backend)
+        assertEquals("Original", db.notes().noteBlocking("id")?.title)
+        assertEquals(draft, dao.saved("id"))
+    }
+
     @Test fun installedTitleOnlyUsesOneRequestAndLeavesSummaryEmpty() {
         var requests = 0
         val backend = object : LlmBackend {

@@ -109,6 +109,23 @@ class MeetingSummariesTest {
     @After fun close() = graph.close()
 
     @Test fun startupAdoptsSealedTranscriptAndQueuesSummaryBeforeReady() = runBlocking(Dispatchers.IO) {
+        reopenWithSealedTranscript(preview = true)
+        Unit
+    }
+
+    @Test fun installedModelRefinesAutomaticallyWithPreviewOff() = runBlocking(Dispatchers.IO) {
+        val id = reopenWithSealedTranscript(preview = false)
+        val db = graph.ready.await().database
+        assertEquals("Orion billing", db.notes().noteBlocking(id)?.title)
+        session.reply = "Orion billing migration"
+        visibility.visible.value = true
+        withTimeout(TIMEOUT) { db.summaries().pendingIds().first { it.isEmpty() } }
+        assertEquals(1, session.opens.get())
+        assertEquals("Orion billing migration", db.notes().noteBlocking(id)?.title)
+        assertNull(db.summaries().saved(id)?.body)
+    }
+
+    private suspend fun reopenWithSealedTranscript(preview: Boolean): String {
         val catalogue = graph.ready.await()
         val id = catalogue.notes.createRecording("Meeting", 1_000, "opus")
         val audio = File(graph.paths.note(id), "capture.opus")
@@ -118,9 +135,12 @@ class MeetingSummariesTest {
         catalogue.jobs.claimNext()
         val storage = catalogue.jobStorage
         storage.workFiles(id)
+        val words = "Orion billing. Orion billing migration.".split(' ').mapIndexed { index, text ->
+            Word("S1", index * 300L, index * 300L + 240L, text)
+        }
         val document = CassiniDocument.create(
             audio,
-            Transcript(listOf(Word("S1", 0, 400, "hello"))),
+            Transcript(words, language = "en"),
             "Meeting",
             JSONObject().put("engine", "test"),
             null,
@@ -129,7 +149,10 @@ class MeetingSummariesTest {
         )
         storage.markSealedBlocking(id, document)
         val installed = CountDownLatch(1)
-        val config = graph.config.copy(onStartupStep = { if (it == AppGraph.STEP_DATABASE) installed.await() })
+        val config = graph.config.copy(
+            summaryPreview = preview,
+            onStartupStep = { if (it == AppGraph.STEP_DATABASE) installed.await() },
+        )
         graph.close()
         graph = AppGraph(ApplicationProvider.getApplicationContext(), config)
         summaries.runtime = session
@@ -137,6 +160,7 @@ class MeetingSummariesTest {
         val reopened = withTimeout(TIMEOUT) { graph.ready.await() }
         assertEquals(listOf(id), graph.startupReport.value?.reconcile?.adopted)
         assertEquals(listOf(id), reopened.database.summaries().pending())
+        return id
     }
 
     @Test fun speakerRenameKeepsThePreviousSummaryWithAWarning() = runBlocking(Dispatchers.IO) {
@@ -521,6 +545,7 @@ class MeetingSummariesTest {
         var available = true
         var supported = true
         override suspend fun hasSupportedModel() = supported
+        var reply: String? = null
         var installed = true
         override fun installed() = installed
         override fun session(model: String) = apply { opens.incrementAndGet() }
@@ -545,6 +570,7 @@ class MeetingSummariesTest {
         }
 
         override fun complete(request: LlmRequest): LlmCompletion {
+            reply?.let { return LlmCompletion(it) }
             failure?.let { throw it }
             block()
             error("Native decode aborted")

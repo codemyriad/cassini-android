@@ -107,6 +107,15 @@ abstract class SummaryDao {
     @Query("INSERT OR IGNORE INTO note_summaries(note_id, titleSource) VALUES (:id, 'user')")
     abstract fun protectImportedTitle(id: String)
 
+    /** Called inside the cache replacement transaction, after re-reading the note. */
+    @Transaction
+    open fun claimDraft(id: String): Boolean {
+        val old = saved(id) ?: NoteSummary(id)
+        if (old.titleSource == "user") return false
+        save(old.copy(titleSource = "auto"))
+        return true
+    }
+
     @Upsert
     protected abstract fun save(summary: NoteSummary)
 

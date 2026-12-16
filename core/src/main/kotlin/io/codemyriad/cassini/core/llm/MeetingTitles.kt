@@ -134,19 +134,26 @@ object MeetingTitles {
      * Stage 1: one short request at temperature 0 with reasoning off. Null when the reply was truncated, empty or held
      * no acceptable title; raw JSON is never promoted to a title.
      */
-    fun instant(backend: LlmBackend, compiled: CompiledTranscript, ctxSize: Int): String? {
+    fun instant(backend: LlmBackend, compiled: CompiledTranscript, ctxSize: Int): String? =
+        sketchTitle(backend, compiled.text, compiled.language, compiled.speakers, ctxSize)
+
+    /** Refine a local recurring-topic draft without compiling a summary prompt or tokenizing the full meeting. */
+    fun titleOnly(backend: LlmBackend, text: String, ctxSize: Int): String? =
+        sketchTitle(backend, text, TranscriptText.detectLanguage(text), TranscriptText.speakers(text), ctxSize)
+
+    private fun sketchTitle(backend: LlmBackend, text: String, language: String?, speakers: List<String>, ctxSize: Int): String? {
         val counter = TokenCounter.of(backend)
         val output = INSTANT_MAX_TOKENS + backend.effectiveThinkingBudget(0).coerceAtLeast(0)
-        val fixed = instantMessages("", compiled.language).sumOf { counter.count(it.content) } + SummaryPrompt.FRAMING_TOKENS
+        val fixed = instantMessages("", language).sumOf { counter.count(it.content) } + SummaryPrompt.FRAMING_TOKENS
         val available = ctxSize - output - fixed
         if (available <= 0) {
             throw ContextBudgetException(
                 "Insufficient context budget for instant title: ctx_size=$ctxSize, output=$output, fixed=$fixed"
             )
         }
-        val sketch = TranscriptCompressor.trimToBudget(TitleSketch.build(compiled.text), available, counter)
-        val reply = backend.complete(LlmRequest(instantMessages(sketch, compiled.language), output, 0.0, 0))
-        return if (reply.truncated) null else instantTitle(reply.content, compiled.speakers)
+        val sketch = TranscriptCompressor.trimToBudget(TitleSketch.build(text), available, counter)
+        val reply = backend.complete(LlmRequest(instantMessages(sketch, language), output, 0.0, 0))
+        return if (reply.truncated) null else instantTitle(reply.content, speakers)
     }
 
     /** The Stage 1 title in a reply: the validated JSON pick, else the best candidate, else a bare plain-text title. */

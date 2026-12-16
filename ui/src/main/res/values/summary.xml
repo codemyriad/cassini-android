@@ -6,4 +6,5 @@
     <string name="ui_summary_automatic">Install a model to generate summaries and titles on this device after transcription. Titles you set are kept.</string>
     <string name="ui_summary_import">Download unavailable. Import the exact GGUF file shown above.</string>
     <string name="ui_summary_stale">The transcript or speaker labels have changed since this summary was generated.</string>
+    <string name="ui_title_refinement">Draft titles work offline without a download. Install an optional local model to refine future titles. Titles you set are kept.</string>
 </resources>
