@@ -77,6 +77,28 @@ class ModelCatalogTest {
         assertTrue(nano !in ModelCatalog.consented)
     }
 
+    @Test fun theTitleModelIsTheLiveDistPinAndInNoAutomaticDownload() {
+        val model = ModelCatalog.TITLE_REFINEMENT
+        val source = "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+        val compressed = "9f4064917fca2efcf8741db875a9c0ff0920264200dbd8dbd27e3ff63df79a28"
+        val url = "https://dist.gocassini.com/models/files/$compressed/qwen3.5-0.8b-q4_k_m.gguf.zst"
+        assertEquals("qwen3.5-0.8b-q4_k_m", model.id)
+        assertEquals(source, model.sourceSha256)
+        val name = "qwen3.5-0.8b-q4_k_m.gguf"
+        val download = Artifact("$name.zst", 519806807L, compressed, url)
+        assertEquals(listOf(Artifact(name, 532517120L, source, download = download)), model.artifacts)
+        assertTrue(model !in ModelCatalog.consented)
+        assertTrue(ModelPart.entries.none { model in it.models })
+        // The entry that https://dist.gocassini.com/manifest.json served on 2026-12-15.
+        val manifest = """
+            {"schema_version": 2, "models": [{"id": "${model.id}", "source_sha256": "$source", "files": [
+              {"path": "$name", "artifact": "models/files/$compressed/$name.zst", "required": true}]}],
+             "artifacts": [{"id": "$compressed", "url": "$url", "size": 519806807, "sha256": "$compressed",
+              "uncompressed_size": 532517120, "uncompressed_sha256": "$source"}]}
+        """
+        assertEquals(mapOf(name to url), DistManifest.parse(manifest).urls(model))
+    }
+
     @Test fun theDetectorAndSpeakerModelsLiveInTheirOwnDirectories() {
         // Silero VAD v6.3 (D-1226): the desktop's bundled file, under its own id beside the retired v4 `silero-vad`.
         assertEquals("models/silero-vad-6.3/${ModelCatalog.sileroVad.sha256}", ModelCatalog.VAD.directory)

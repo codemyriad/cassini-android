@@ -14,7 +14,7 @@ Cassini keeps your data in its private app storage (the `filesDir` directory of 
 - Voiceprints: a voiceprint is a list of numbers that Cassini calculates from the voice of one speaker. Cassini uses voiceprints to recognize the people that you name. Location: `voices/` only. The section "Voiceprints" gives the details.
 - Settings and state: your selected speech model, the pinned model of each queued transcription, your model download decisions and their times, the queue of transcriptions, the trash state of notes, the playback position, and some one-time notices. Location: `settings.preferences_pb` and `cassini.db`. On Android 13 and later, Android keeps the app language. On earlier versions, Cassini keeps the app language in a small file in its private storage.
 - Your Cassini recorder: the Bluetooth name and address of the bound recorder, its binding key in encrypted form, the "Auto sync" choice, the names and sizes of the recordings that Cassini copied from it with their notes and a hash of their first 4 KiB, and the result of the last sync. Location: `recorder/recorder.json` (if this file cannot be read, Cassini keeps it as `recorder/recorder.json.bad` and starts a new one). A download that stopped is in the cache (`recorder/`) until the next sync finishes it. The section "Your Cassini recorder" gives the details.
-- Models: the downloaded speech, speaker and semantic search models. They contain no personal data. Location: `models/`. Cassini 0.3.0 kept them in `parakeet-ultra/`, `vad/` and `speaker-models/`. Later versions do not read these directories and do not delete them.
+- Models: the downloaded speech, speaker, semantic search and title models. They contain no personal data. Location: `models/`. Cassini 0.3.0 kept them in `parakeet-ultra/`, `vad/` and `speaker-models/`. Later versions do not read these directories and do not delete them.
 
 When you import a file, or open a file with Cassini from a different app, Cassini copies the file into its storage. The original file stays where it is.
 
@@ -60,6 +60,7 @@ Cassini downloads all models from one host, `dist.gocassini.com`, the model host
 - Telling speakers apart (NVIDIA Nemotron-3-Diarization, INT8)
 - Recognising saved voices (3D-Speaker CAM++)
 - Optional speech recognition (Cohere Transcribe 2 Nano, Q4_K_M), only when you push "Download" on its row in Settings › Transcription
+- Optional meeting titles (Qwen3.5 0.8B, Q4_K_M), only when you push "Download" on its row in Settings › Transcription
 
 Before a download, Cassini reads the list of models on this host (`https://dist.gocassini.com/manifest.json`). Cassini uses this list only to find the files. The app contains the exact version of each model and the hash of each file. If the list does not give these versions and these files, Cassini downloads nothing. Cassini never downloads a newer version of a model that it does not know.
 

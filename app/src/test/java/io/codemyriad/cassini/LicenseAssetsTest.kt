@@ -43,11 +43,11 @@ class LicenseAssetsTest {
         }
     }
 
-    /** The model host's notices, as https://dist.gocassini.com/NOTICE.txt served them on 2026-12-01, byte for byte. */
+    /** The model host's notices, as https://dist.gocassini.com/NOTICE.txt served them on 2026-12-15, byte for byte. */
     @Test fun theModelHostNoticeIsThePinnedCopy() {
         val notice = File(root, "app/src/main/assets/licenses/dist.gocassini.com/NOTICE.txt").readBytes()
         val sha256 = MessageDigest.getInstance("SHA-256").digest(notice).joinToString("") { "%02x".format(it) }
-        assertEquals("f3c79518fef43f93aab9c7e93dc4913b08555f6a4045b1d85b7c0c8f68c0ce7e", sha256)
+        assertEquals("54bf0360027692d0787887d18b192b9b00d3a518bdc5cf1d661808301a3b22e3", sha256)
     }
 
     @Test fun nativeDependenciesMatchTheBuildManifest() = same("scripts/native-dependencies.json", "native-dependencies.json")

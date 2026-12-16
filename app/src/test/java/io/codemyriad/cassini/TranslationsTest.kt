@@ -145,7 +145,8 @@ class TranslationsTest {
 
         fun read(dir: String): Map<String, Entry> = cache.getOrPut(dir) {
             val directory = File(res, dir)
-            val files = listOf("strings.xml", "phase2.xml").map { File(directory, it) }.filter { it.isFile }
+            val names = listOf("strings.xml", "phase2.xml", "title_model.xml")
+            val files = names.map { File(directory, it) }.filter { it.isFile }
             assertTrue("$directory has no resources", files.isNotEmpty())
             files.flatMap { entries(parse(it)).entries }.associate { it.toPair() }
         }

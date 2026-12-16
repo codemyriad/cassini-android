@@ -207,6 +207,31 @@ https://huggingface.co/Cactus-Compute/needle3
 Cassini distributes the original files with lossless seekable Zstandard
 compression. Cassini Live selects the Linux runtime wheel for its architecture.
 
+Qwen3.5 0.8B
+------------
+Qwen3.5-0.8B by the Qwen team, Alibaba Cloud.
+https://huggingface.co/Qwen/Qwen3.5-0.8B
+GGUF conversion and Q4_K_M quantization by Unsloth:
+https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/tree/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0
+Redistributed under Apache License, Version 2.0 (full text below).
+Cassini renames and compresses the file losslessly.
+
+Cohere Transcribe 2 Nano
+========================
+Cohere Transcribe 2 Nano (450M) speech recognition weights by Cohere
+(CohereLabs/cohere-transcribe-2.0-nano, revision 5c711e69110b7a9759876fe2e1ad4d831ab7bdc8),
+converted to 4-bit Q4_K GGUF in cstr/cohere-transcribe-2.0-nano-GGUF (revision
+9a191d6b52e9f34aeb69411cb801c0ec4931f857) and to 4-bit Q4_K_M GGUF in
+handy-computer/cohere-transcribe-2.0-nano-gguf (revision
+e964315c3683c5c767418452ccce0819f455ac11), licensed under the Apache License,
+Version 2.0 (full text below).
+https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF
+https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
+
+Cassini distributes the unmodified GGUF files with lossless seekable Zstandard
+compression.
+
 Apache License, Version 2.0
 ===========================
                                  Apache License

@@ -3,6 +3,8 @@ package io.codemyriad.cassini.summary
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import io.codemyriad.cassini.AppGraph
+import io.codemyriad.cassini.core.Failure
+import io.codemyriad.cassini.core.UserFacingException
 import io.codemyriad.cassini.core.llm.TierSelection
 import io.codemyriad.cassini.data.db.SummaryDao
 import io.codemyriad.cassini.engine.llm.LlamaSession
@@ -277,7 +279,7 @@ internal class MeetingSummaries(private val graph: AppGraph) {
             context.ensureActive()
             graph.yieldEmbeddingSession()
             status.update { it + (id to SummaryStatus.RUNNING) }
-            val model = phoneModels.single { it.id == tier.tier.model.id }
+            val model = localModels.single { it.id == tier.tier.model.id }
             val root = graph.paths.modelRoot
             context.ensureActive()
             val dao = catalogue.database.summaries()
@@ -341,14 +343,20 @@ internal interface SummaryRuntime {
 
 internal class PhoneRuntime(private val graph: AppGraph) : SummaryRuntime {
 
-    override fun installed() = phoneModels.any { it.ready(graph.paths.modelRoot) }
+    override fun installed() = graph.summaries.models.usable.any { it.ready(graph.paths.modelRoot) }
 
     override fun session(model: String) = LlamaSession(model)
 
     override suspend fun verifiedTier(): TierSelection.Local? {
         val tier = select()?.takeIf { graph.maySummarize() } ?: return null
-        val model = phoneModels.single { it.id == tier.tier.model.id }
-        runInterruptible { graph.modelCheck.require(model, graph.paths.modelRoot) }
+        val model = localModels.single { it.id == tier.tier.model.id }
+        try {
+            runInterruptible { graph.modelCheck.require(model, graph.paths.modelRoot) }
+        } catch (error: UserFacingException) {
+            // The check deleted the damaged weights: Settings must offer the download again.
+            if (error.failure == Failure.VERIFY) graph.summaries.models.refresh()
+            throw error
+        }
         return tier.takeIf { graph.maySummarize() && select()?.tier == tier.tier }
     }
 

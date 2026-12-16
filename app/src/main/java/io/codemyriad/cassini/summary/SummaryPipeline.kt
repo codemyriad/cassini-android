@@ -7,6 +7,7 @@ import io.codemyriad.cassini.core.llm.MeetingTitles
 import io.codemyriad.cassini.core.llm.SummaryHarness
 import io.codemyriad.cassini.core.llm.SummaryPrompt
 import io.codemyriad.cassini.core.llm.TierSelection
+import io.codemyriad.cassini.core.llm.TitleRefinement
 import io.codemyriad.cassini.core.llm.TokenCounter
 import io.codemyriad.cassini.data.db.NoteSummary
 import io.codemyriad.cassini.data.db.SummaryDao
@@ -27,7 +28,7 @@ internal class SummaryPipeline(
     fun refineDraft(id: String, input: SummaryInput, tier: TierSelection.Local, backend: LlmBackend) {
         if (input.userTitle) return
         val title = try {
-            MeetingTitles.titleOnly(backend, input.text, tier.ctxSize)
+            TitleRefinement.refine(backend, input.text, tier.ctxSize)
         } catch (_: ContextBudgetException) {
             null
         } ?: return

@@ -67,6 +67,9 @@ object TitleRules {
     private val INFLECTIONS = listOf("es", "en", "er", "em", "e", "s", "n")
     private val CJK = Regex("[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af]")
     private val SPACES = Regex("\\s+")
+
+    /** The combining dakuten and handakuten. */
+    private const val KANA_VOICING = "\u3099\u309a"
     private val GENERIC_CJK = setOf(
         "会議", "ミーティング", "議事録", "要約", "会議要約", "定例会議", "定例", "打ち合わせ", "会议", "会议纪要", "会议总结", "总结",
         "例会", "회의", "회의록", "요약",
@@ -75,11 +78,16 @@ object TitleRules {
     private val GENERIC_WORDS: Set<String> = Stopwords.GENERIC_TEXT_WORDS.map(::fold).toSet()
     private val STOP_FOLDED: Set<String> = (Stopwords.EVERY + Stopwords.EXTRA_TITLE_STOPWORDS).map(::fold).toSet()
 
-    /** Casefolded and accent-free, for vocabulary lookups. */
-    fun fold(text: String): String =
-        Normalizer.normalize(TextRules.fold(text), Normalizer.Form.NFKD).filter {
-            Character.getType(it) != Character.NON_SPACING_MARK.toInt()
+    /**
+     * Casefolded and accent-free, for vocabulary lookups. Kana voicing marks are letters, not accents, so they stay.
+     * The result is composed again: Hangul syllables and voiced kana are single characters, as in ordinary text.
+     */
+    fun fold(text: String): String {
+        val bare = Normalizer.normalize(TextRules.fold(text), Normalizer.Form.NFKD).filter {
+            Character.getType(it) != Character.NON_SPACING_MARK.toInt() || it in KANA_VOICING
         }
+        return Normalizer.normalize(bare, Normalizer.Form.NFC)
+    }
 
     /**
      * Cleans a model-written title: markdown, quotes, `Title:` prefixes, dates and weekdays, emoji and the characters
