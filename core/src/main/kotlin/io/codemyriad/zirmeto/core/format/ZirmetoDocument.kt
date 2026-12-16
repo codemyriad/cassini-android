@@ -206,7 +206,7 @@ data class ZirmetoDocument(
             "sha256" to "SHA256", "rawBytes" to "RAW_BYTES", "gzipBytes" to "GZIP_BYTES")
         fun read(bytes: ByteArray) = read { ByteArrayInputStream(bytes) }
 
-        /** Streams [file]; without [verify] legacy-only files use the header fast path. */
+        /** Streams [file]; without [verify] single-family files use the header fast path. */
         fun read(file: File, verify: Boolean = true) = read(verify) { file.inputStream().buffered() }
 
         /**
@@ -224,7 +224,7 @@ data class ZirmetoDocument(
             return read(file, verify)
         }
 
-        /** Returns metadata without bodies. Legacy-only files need just the header pages. */
+        /** Returns metadata without bodies. Single-family files need just the header pages. */
         fun readMetadata(file: File): ZirmetoDocument = read(verify = false, metadataOnly = true) {
             file.inputStream().buffered()
         }
@@ -235,13 +235,11 @@ data class ZirmetoDocument(
             val comments = try { readComments(tagPacket) } catch (_: Exception) { return ZirmetoDocument("invalid-cassini-metadata") }
             val present = families.filter { family -> comments.any { it.startsWith(family, true) } }
             if (present.isEmpty()) return ZirmetoDocument("plain-audio", comments = comments)
-            // Single legacy archives retain v1 diagnostics (including unavailable individual variants).
-            // A new family or competing families require full verification even for a metadata request.
-            val strict = families.first() in present
             val reader = FamilyReader(comments, head, open)
+            if (present.size == 1) return reader.read(present.single(), verify, metadataOnly)
+            // Only competing families require full verification even for a metadata request.
             for (family in present) {
-                val candidate = reader.read(family, verify || strict, metadataOnly && !strict)
-                if (!strict) return candidate
+                val candidate = reader.read(family, verify = true, metadataOnly = false)
                 if (candidate.state == "ok" && candidate.variants.all { it.error == null }) {
                     if (!metadataOnly) return candidate
                     return candidate.copy(variants = candidate.variants.map { it.copy(body = null, transcript = null) })
@@ -428,7 +426,7 @@ data class ZirmetoDocument(
             manifest.optJSONObject("x")?.optJSONObject(MeetingTime.UX_NAMESPACE)?.optJSONObject("meeting")
                 ?.put(MeetingTime.STARTED, value)?.put("startedAtSource", "user")
             val timeTags = listOf("RECORDED_AT_UTC", "RECORDED_AT_LOCAL", "STARTED_AT").map { WRITE_PREFIX + it } + "DATE"
-            val kept = existing.writeComments().filterNot {
+            val kept = existing.writeComments(manifest).filterNot {
                 isManifestComment(it) || it.substringBefore('=').uppercase(Locale.ROOT) in timeTags
             }
             val tags = kept + listOf("DATE=$value", "${WRITE_PREFIX}RECORDED_AT_UTC=$utc", "${WRITE_PREFIX}RECORDED_AT_LOCAL=$local")
@@ -464,7 +462,7 @@ data class ZirmetoDocument(
             val manifest = existing.writeManifest()
             MarkedMoments.apply(manifest, moments, newId)
             val digest = manifest.getJSONObject("integrity").getString("opusAudioSha256")
-            val kept = existing.writeComments().filterNot(::isManifestComment)
+            val kept = existing.writeComments(manifest).filterNot(::isManifestComment)
             val comments = kept + ZirmetoPayload.encode(MANIFEST_PREFIX, ZirmetoPayload.MIME, manifest.toString()).second
             var written = false
             try {
@@ -487,7 +485,7 @@ data class ZirmetoDocument(
             utc: String?,
         ): ZirmetoDocument {
             val date = utc ?: manifest.getJSONObject("meeting").getString("createdAtUtc")
-            val comments = existing.writeComments().filterNot {
+            val comments = existing.writeComments(manifest).filterNot {
                 val name = it.substringBefore('=').uppercase(Locale.ROOT)
                 isManifestComment(it) || name in setOf("DATE", "${WRITE_PREFIX}RECORDED_AT_UTC", "${WRITE_PREFIX}RECORDED_AT_LOCAL")
             } + listOfNotNull("DATE=$date", utc?.let { "${WRITE_PREFIX}RECORDED_AT_UTC=$it" },
@@ -548,7 +546,7 @@ data class ZirmetoDocument(
             background.keys.forEach { id -> require(id in byId) { "Unknown speaker $id" } }
             SpeakerBackground.apply(manifest, background)
             val digest = manifest.getJSONObject("integrity").getString("opusAudioSha256")
-            val comments = existing.writeComments().filterNot { isManifestTag(it.substringBefore('=').uppercase(Locale.ROOT)) } +
+            val comments = existing.writeComments(manifest).filterNot(::isManifestComment) +
                 ZirmetoPayload.encode(MANIFEST_PREFIX, ZirmetoPayload.MIME, manifest.toString()).second
             try {
                 writeWithTags(source, comments, digest, target)
@@ -583,7 +581,7 @@ data class ZirmetoDocument(
             val digest = manifest.getJSONObject("integrity").getString("opusAudioSha256")
             val tag = "${WRITE_PREFIX}TRANSCRIPT_DEFAULT"
             fun isDefaultTag(comment: String) = comment.substringBefore('=').uppercase(Locale.ROOT) == tag
-            val kept = existing.writeComments().filterNot(::isManifestComment)
+            val kept = existing.writeComments(manifest).filterNot(::isManifestComment)
             val tagged = if (kept.any(::isDefaultTag)) {
                 kept.map { if (isDefaultTag(it)) "$tag=$variantId" else it }
             } else {
@@ -623,7 +621,7 @@ data class ZirmetoDocument(
             val manifest = existing.writeManifest()
             manifest.getJSONObject("meeting").put("title", clean)
             val digest = manifest.getJSONObject("integrity").getString("opusAudioSha256")
-            val titled = withTitle(existing.writeComments().filterNot(::isManifestComment), clean)
+            val titled = withTitle(existing.writeComments(manifest).filterNot(::isManifestComment), clean)
             val manifestTags = ZirmetoPayload.encode(MANIFEST_PREFIX, ZirmetoPayload.MIME, manifest.toString()).second
             val comments = titled + manifestTags
             var written = false
@@ -651,27 +649,48 @@ data class ZirmetoDocument(
 
         private fun ZirmetoDocument.writeManifest(): JSONObject {
             val copy = JSONObject(manifest.toString())
-            val entries = copy.getJSONArray("transcripts")
-            for (index in 0 until entries.length()) {
-                val ref = entries.getJSONObject(index).getJSONObject("payloadRef")
-                ref.put("prefix", WRITE_PREFIX + ref.getString("prefix").substringAfter('_'))
+            val display = copy.optJSONArray("readableTranscripts")
+            if (display != null) {
+                val keys = comments.mapTo(mutableSetOf()) { it.substringBefore('=').uppercase(Locale.ROOT) }
+                for (index in display.length() - 1 downTo 0) {
+                    val ref = display.optJSONObject(index)?.optJSONObject("payloadRef")
+                    if (ref == null || !hasDisplayChunks(ref, keys)) display.remove(index)
+                }
+                if (display.length() == 0) copy.remove("readableTranscripts")
+            }
+            for (ref in copy.payloadRefs()) {
+                ref.put("prefix", WRITE_PREFIX + ref.getString("prefix").substringAfter('_').uppercase(Locale.ROOT))
             }
             return copy
         }
 
+        private fun JSONObject.payloadRefs() = listOf("transcripts", "readableTranscripts").flatMap { key ->
+            val entries = optJSONArray(key) ?: return@flatMap emptyList()
+            (0 until entries.length()).map { entries.getJSONObject(it).getJSONObject("payloadRef") }
+        }
+
+        private fun ZirmetoDocument.sourceFamily() =
+            variants.first().descriptor.getJSONObject("payloadRef").getString("prefix").substringBefore('_').uppercase(Locale.ROOT) + "_"
+
+        private fun ZirmetoDocument.hasDisplayChunks(ref: JSONObject, keys: Set<String>): Boolean {
+            val prefix = ref.optString("prefix").uppercase(Locale.ROOT)
+            val count = ref.optInt("chunkCount")
+            return count in 1..4096 && prefix.matches(Regex("${sourceFamily()}TX_[A-Z0-9_]+_PAYLOAD_")) &&
+                (0 until count).all { prefix + it.toString().padStart(3, '0') in keys }
+        }
+
         // Rebuild only the selected family's defined mirrors and referenced transcript chunks.
         // Never carry private, unreferenced or competing tags across a metadata edit.
-        private fun ZirmetoDocument.writeComments(): List<String> {
-            val refs = variants.map { it.descriptor.getJSONObject("payloadRef") }
-            val family = refs.first().getString("prefix").substringBefore('_').uppercase(Locale.ROOT) + "_"
+        private fun ZirmetoDocument.writeComments(output: JSONObject): List<String> {
+            val family = sourceFamily()
             val allowed = mutableSetOf(
                 "FORMAT", "PROFILE", "PAYLOAD_SCHEMA", "TRANSCRIPT_IDS", "TRANSCRIPT_DEFAULT",
                 "DECODE_HINT", "SPEAKER_COUNT", "MEETING_ID", "CREATED_AT", "RECORDED_AT_UTC",
                 "RECORDED_AT_LOCAL", "AUDIO_SAMPLE_RATE", "AUDIO_CHANNELS", "AUDIO_SAMPLE_COUNT",
                 "AUDIO_DURATION_MS", "AUDIO_MATCH_POLICY", "AUDIO_OPUS_SHA256",
             )
-            for (ref in refs) {
-                val prefix = ref.getString("prefix").uppercase(Locale.ROOT).removePrefix(family)
+            for (ref in output.payloadRefs()) {
+                val prefix = ref.getString("prefix").removePrefix(WRITE_PREFIX)
                 fields.values.forEach { allowed += prefix + it }
                 repeat(ref.getInt("chunkCount")) { allowed += prefix + it.toString().padStart(3, '0') }
             }
@@ -733,6 +752,10 @@ data class ZirmetoDocument(
             if (recordedAtUtc != null && keptStart != MeetingTime.UTC && keptStart != MeetingTime.STARTED) {
                 manifest.getJSONObject("meeting").put("recordedAtUtc", recordedAtUtc.toString())
             }
+            val comments = (existing?.writeComments(manifest) ?: readComments(stream.tags).filterNot(::isPortableTag)).filterNot {
+                val name = it.substringBefore('=').uppercase(Locale.ROOT)
+                name == "DATE" || (isPortableTag(name) && !name.startsWith("${WRITE_PREFIX}TX_"))
+            }.toMutableList()
             val descriptors = manifest.getJSONArray("transcripts")
             val id = if (descriptors.length() == 0) "words" else "words-${UUID.randomUUID().toString().take(8)}"
             for (i in 0 until descriptors.length()) descriptors.getJSONObject(i).put("default", false)
@@ -764,10 +787,6 @@ data class ZirmetoDocument(
             if (existing == null) provenance.put("attribution", JSONObject().put("ran", false).put("mode", "single-source")
                 .put("reason", "Single mixed recording; no separate speaker tracks")
                 .put("wordsMeasured", 0).put("wordsFlagged", 0).put("wordsDropped", 0))
-            val comments = (existing?.writeComments() ?: readComments(stream.tags).filterNot(::isPortableTag)).filterNot {
-                val name = it.substringBefore('=').uppercase(Locale.ROOT)
-                name == "DATE" || (isPortableTag(name) && !name.startsWith("${WRITE_PREFIX}TX_"))
-            }.toMutableList()
             val ids = (0 until descriptors.length()).map { descriptors.getJSONObject(it).getString("id") }.sorted()
             val meeting = manifest.getJSONObject("meeting")
             val hint = "Concatenate ${WRITE_PREFIX}PAYLOAD_000..N for the manifest; " +
