@@ -8,7 +8,7 @@ Upload files 1–5 in order from each folder in `metadata/<locale>/images`. They
 
 | Play field | Directory | Captured pixels |
 | --- | --- | --- |
-| Phone | phoneScreenshots | 1080 × 1920 |
+| Phone | phoneScreenshots | 1404 × 2496 |
 | 7-inch tablet | sevenInchScreenshots | 1206 × 2144 |
 | 10-inch tablet | tenInchScreenshots | 2880 × 1620 |
 | Foldable | foldableScreenshots | Square inner 1600 × 1600, cover 1200 × 1920, wide inner 1920 × 1440 |
