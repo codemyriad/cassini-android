@@ -1,0 +1,21 @@
+Graba una reunión, una entrevista o una clase con Zirmeto. Lee la transcripción para saber quién dijo qué. Toca una palabra para volver a escuchar ese fragmento.
+
+Encuentra el momento que buscas
+• Busca en todas tus grabaciones o dentro de una transcripción.
+• Pon nombre a cada participante. Si guardas su voz, Zirmeto podrá sugerirte su nombre la próxima vez.
+• Usa el título que te propone Zirmeto o escribe el tuyo.
+
+Graba y comparte
+• Sigue grabando con la pantalla apagada o mientras usas otra aplicación.
+• Importa archivos de audio WAV, MP3, M4A u Ogg Opus.
+• Exporta la transcripción como texto, como subtítulos SRT o WebVTT o junto con el audio en un único archivo Opus.
+
+Transcribe sin conexión
+En dispositivos compatibles puedes empezar a transcribir sin descargar ningún modelo. Para transcribir en 25 idiomas europeos, descarga el modelo opcional Parakeet Ultra una sola vez y úsalo sin conexión.
+Para distinguir las voces y sugerir los nombres de los participantes hacen falta dos modelos adicionales. La descarga de los tres modelos ocupa unos 530 MB en total.
+
+Tus grabaciones y tu privacidad
+Zirmeto transcribe en tu móvil, sin cuentas, publicidad ni análisis de uso. Android puede incluir las grabaciones, las transcripciones y las voces guardadas en copias de seguridad cifradas y transferirlas a un móvil nuevo. Puedes cambiar estas opciones en los ajustes.
+
+Zirmeto es una aplicación gratuita y de código abierto desarrollada por Codemyriad OÜ.
+Política de privacidad https://zirmeto.talk/privacy/android/

@@ -1,6 +1,6 @@
 # Google Play artwork
 
-The default listing uses British English. Use the shared icon and feature graphic in `metadata/en-US/images` for all languages. Store copy is available for en-GB, en-US, fr-FR and pt-BR. The gallery also covers es-ES, it-IT and pt-PT. Screens use localized controls and a synthetic conversation in the listing language. No customer data is included.
+The default listing uses British English. Use the shared icon and feature graphic in `metadata/en-US/images` for all languages. Store copy and screenshots are available for en-GB, en-US, es-ES, fr-FR, it-IT, pt-BR and pt-PT. Screens use localized controls and a synthetic conversation in the listing language. No customer data is included.
 
 ## Screenshots
 
