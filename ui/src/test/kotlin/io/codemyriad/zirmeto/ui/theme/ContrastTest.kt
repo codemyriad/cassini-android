@@ -119,6 +119,11 @@ class ContrastTest {
         }
     }
 
+    @Test fun librarySearchPlaceholderKeepsTextAA() {
+        assertTrue(contrast(LightColors.text2, LightColors.neutralTint) >= TEXT)
+        assertTrue(contrast(DarkColors.text2, DarkColors.raised) >= TEXT)
+    }
+
     @Test fun lightScrimUsesTheVendoredAlpha() {
         assertEquals(BrandTokenValues.light.getValue("scrim"), LightColors.scrim)
     }

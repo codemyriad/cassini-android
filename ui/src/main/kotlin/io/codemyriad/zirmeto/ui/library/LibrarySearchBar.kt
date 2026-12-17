@@ -58,6 +58,7 @@ internal fun LibrarySearchBar(
     onSettings: () -> Unit,
 ) {
     val c = ZirmetoTheme.colors
+    val background = if (c.isDark) c.raised else c.neutralTint
     val text = rememberSyncedText(query)
     var focused by remember { mutableStateOf(false) }
     val active = focused || text.value.text.isNotEmpty() || query.isNotEmpty() || hasResults
@@ -77,7 +78,7 @@ internal fun LibrarySearchBar(
         Surface(
             modifier = Modifier.fillMaxWidth().testTag("library-search-bar"),
             shape = SearchBarDefaults.inputFieldShape,
-            color = c.neutralTint,
+            color = background,
         ) {
             SearchBarDefaults.InputField(
                 query = text.value.text,
@@ -135,8 +136,8 @@ internal fun LibrarySearchBar(
                     cursorColor = c.accent,
                     focusedPlaceholderColor = c.text2,
                     unfocusedPlaceholderColor = c.text2,
-                    focusedContainerColor = c.neutralTint,
-                    unfocusedContainerColor = c.neutralTint,
+                    focusedContainerColor = background,
+                    unfocusedContainerColor = background,
                 ),
             )
         }

@@ -69,6 +69,15 @@ class TranscribingPresentationTest {
         rule.runOnIdle { assertEquals(emptyList<NoteEvent>(), events) }
     }
 
+    @Test fun finishingTranscriptionRemovesTheDetailsSheet() {
+        show()
+        rule.onNodeWithTag("transcribing-details").performClick()
+        rule.onNodeWithTag("transcribing-details-content").assertIsDisplayed()
+        rule.runOnIdle { state = BoardFixtures.readAndListen.copy(noteId = state.noteId) }
+        rule.onNodeWithTag("transcribing-details-content").assertDoesNotExist()
+        rule.onNodeWithTag("transcribing-status").assertDoesNotExist()
+    }
+
     @Test fun leavingProcessingClosesTheSheetAndResumingDoesNotReopenIt() {
         show()
         rule.onNodeWithTag("transcribing-details").performClick()
