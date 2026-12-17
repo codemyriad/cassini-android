@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -253,6 +254,7 @@ private fun PinEntry(wrong: Boolean, actions: RecorderActions) {
     var pin by rememberSaveable { mutableStateOf("") }
     Body(stringResource(if (wrong) R.string.recorder_bind_pin_wrong else R.string.recorder_bind_pin), error = wrong)
     OutlinedTextField(
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ZirmetoTheme.colors.focusRing),
         value = pin,
         onValueChange = { typed -> pin = typed.filter(Char::isDigit).take(PIN_DIGITS) },
         label = { Text(stringResource(R.string.recorder_bind_pin_label)) },

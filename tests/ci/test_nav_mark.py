@@ -1,4 +1,4 @@
-"""Android's SVG exports (nav, mid, launcher foreground) stay byte-pinned with no renderer in CI."""
+"""Android's launcher foreground exports stay byte-pinned with no renderer in CI."""
 import importlib.util
 import json
 import tempfile
@@ -16,17 +16,9 @@ class NavMarkTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.receipt = json.loads((ROOT / 'scripts/nav-mark.json').read_text())
-        mid = json.loads((ROOT / 'scripts/mid-mark.json').read_text())
-        launcher = json.loads((ROOT / 'scripts/launcher-mark.json').read_text())
-        self.receipts = ['scripts/nav-mark.json', 'scripts/mid-mark.json', 'scripts/launcher-mark.json']
-        self.paths = [*self.receipts,
-                      'third_party/zirmeto-ux/brand/mark/saturn-nav.svg',
-                      'third_party/zirmeto-ux/brand/mark/saturn-mid.svg',
-                      'scripts/launcher-mark.svg',
-                      *[row['path'] for row in self.receipt['images']],
-                      *[row['path'] for row in mid['images']],
-                      *[row['path'] for row in launcher['images']]]
+        self.receipts = ['scripts/launcher-mark.json']
+        launcher = json.loads((ROOT / self.receipts[0]).read_text())
+        self.paths = [*self.receipts, 'scripts/launcher-mark.svg', *[row['path'] for row in launcher['images']]]
         for name in self.paths:
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -44,19 +36,6 @@ class NavMarkTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     MARK.check(self.root)
                 target.write_bytes(original)
-
-    def test_omitting_a_density_does_not_hide_it(self):
-        self.receipt['images'].pop()
-        (self.root / 'scripts/nav-mark.json').write_text(json.dumps(self.receipt))
-        with self.assertRaisesRegex(ValueError, 'density'):
-            MARK.check(self.root)
-
-    def test_omitting_a_mid_mark_density_does_not_hide_it(self):
-        mid = json.loads((self.root / 'scripts/mid-mark.json').read_text())
-        mid['images'].pop(0)
-        (self.root / 'scripts/mid-mark.json').write_text(json.dumps(mid))
-        with self.assertRaisesRegex(ValueError, 'saturn-mid.*density'):
-            MARK.check(self.root)
 
     def test_omitting_a_launcher_density_does_not_hide_it(self):
         launcher = json.loads((self.root / 'scripts/launcher-mark.json').read_text())

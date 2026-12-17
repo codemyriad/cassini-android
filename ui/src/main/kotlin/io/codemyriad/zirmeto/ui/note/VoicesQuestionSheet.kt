@@ -96,7 +96,7 @@ fun VoicesQuestionContent(
             color = c.text2,
         )
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
-            ZirmetoIcon(Glyph.Shield, 15.dp, 2f, c.teal, null, Modifier.padding(top = 2.dp))
+            ZirmetoIcon(Glyph.Shield, 15.dp, 2f, c.ink, null, Modifier.padding(top = 2.dp))
             Spacer(Modifier.width(6.dp))
             Text(text = stringResource(R.string.ui_voices_setup_privacy), style = t.snippet, color = c.text2)
         }

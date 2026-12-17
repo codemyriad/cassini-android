@@ -142,7 +142,7 @@ class Phase1ContractTest(unittest.TestCase):
                 target.write_bytes(original)
 
     def test_missing_required_asset_cannot_be_hidden_by_removing_its_pin(self):
-        del self.pin['files']['brand/mark/saturn-nav.svg']
+        del self.pin['files']['brand/tokens.json']
         (self.root / PIN.VENDOR / 'UPSTREAM.json').write_text(json.dumps(self.pin))
         with self.assertRaisesRegex(ValueError, 'Required'):
             PIN.check(self.root)

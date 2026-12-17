@@ -4,6 +4,7 @@
 package io.codemyriad.zirmeto.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +61,8 @@ fun ProgressBannerCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(ZirmetoTheme.shapes.card)
-            .background(c.accentTint)
+            .background(c.surface)
+            .border(1.dp, c.line, ZirmetoTheme.shapes.card)
             .clickable(
                 onClickLabel = onClickLabel,
                 role = Role.Button,

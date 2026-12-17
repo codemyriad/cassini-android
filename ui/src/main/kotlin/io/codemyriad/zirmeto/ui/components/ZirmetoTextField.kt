@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /**
- * The app's text field (board 04): [label] in `fieldLabel` text3 6 dp above a 52 dp box (radius 14, surface) with the
+ * The app's text field (board 04): [label] in `fieldLabel` text3 6 dp above a 52 dp box (radius 14, field) with the
  * text in `field` ink, 16 dp from the box's edge (the board's 14 dp padding inside its 2 dp border). The border is
- * 2 dp accent when focused, 2 dp redInk with an [error] (shown below in `caption` redInk), else 1 dp line2.
+ * 2 dp ink at 40% when focused, 2 dp redInk with an [error] (shown below in `caption` redInk), else 1 dp line2.
  *
  * [showFocus] = true draws the focused border without focusing the field, so no caret blinks (screenshot fixtures);
  * null (the app) follows the real focus. The label and the error belong to the field's accessibility node.
@@ -58,7 +58,7 @@ fun ZirmetoTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLength: Int = Int.MAX_VALUE,
-    containerColor: Color = ZirmetoTheme.colors.surface,
+    containerColor: Color = ZirmetoTheme.colors.field,
     placeholder: String? = null,
 ) {
     val c = ZirmetoTheme.colors
@@ -69,7 +69,7 @@ fun ZirmetoTextField(
     val looksFocused = showFocus ?: focused
     val (width, color) = when {
         error != null -> 2.dp to c.redInk
-        looksFocused -> 2.dp to c.accent
+        looksFocused -> 2.dp to c.focusRing
         else -> 1.dp to c.line2
     }
     val text = rememberSyncedText(value)

@@ -64,12 +64,7 @@ object ZirmetoTheme {
         get() = ZirmetoSpacing
 }
 
-/**
- * The Material roles of docs/design/ui.md section 4.2, the same mapping for both sets. In light, the on-colours of
- * teal, amber and redInk are white as written there. In dark those fills are light colours, so their on-colour is
- * [ZirmetoColors.bg]: white on them would fail contrast. The inverse roles follow the snackbar tokens, which give
- * the values of ui.md (#9DB4FF, #14171A on #F2F3F5 in light; #ECEEF1 and #14171A in dark).
- */
+/** Neutral controls use ink. Status colours are reserved for status content. */
 internal fun ZirmetoColors.toColorScheme(): ColorScheme {
     val onStrong = if (isDark) bg else onAccentFill
     val base = if (isDark) darkColorScheme() else lightColorScheme()
@@ -79,10 +74,10 @@ internal fun ZirmetoColors.toColorScheme(): ColorScheme {
         primaryContainer = accentTint,
         onPrimaryContainer = accentInk,
         inversePrimary = snackbarAction,
-        secondary = teal,
-        onSecondary = onStrong,
-        secondaryContainer = tealTint,
-        onSecondaryContainer = tealInk,
+        secondary = ink,
+        onSecondary = onAccentFill,
+        secondaryContainer = accentTint,
+        onSecondaryContainer = ink,
         tertiary = amber,
         onTertiary = onStrong,
         tertiaryContainer = amberTint,
@@ -103,8 +98,8 @@ internal fun ZirmetoColors.toColorScheme(): ColorScheme {
         surfaceContainerLowest = surface,
         surfaceContainerLow = surface,
         surfaceContainer = surface,
-        surfaceContainerHigh = surface,
-        surfaceContainerHighest = surface,
+        surfaceContainerHigh = raised,
+        surfaceContainerHighest = field,
         inverseSurface = snackbarBg,
         inverseOnSurface = snackbarText,
         outline = line2,

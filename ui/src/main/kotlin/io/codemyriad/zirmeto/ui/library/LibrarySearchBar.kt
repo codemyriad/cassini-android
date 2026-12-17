@@ -4,7 +4,6 @@ package io.codemyriad.zirmeto.ui.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,7 +29,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -107,10 +105,13 @@ internal fun LibrarySearchBar(
                                 if (searching) {
                                     SearchIcon(Glyph.Back, stringResource(R.string.ui_search_close), close)
                                 } else {
-                                    Image(
-                                        painterResource(R.drawable.ui_saturn_nav),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(37.dp, 24.dp).testTag("saturn-nav"),
+                                    ZirmetoIcon(
+                                        Glyph.Search,
+                                        24.dp,
+                                        1.8f,
+                                        c.text2,
+                                        null,
+                                        Modifier.testTag("library-search-icon"),
                                     )
                                 }
                             }

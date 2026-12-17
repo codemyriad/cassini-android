@@ -54,7 +54,7 @@ enum class SheetRowStyle { Plain, Featured, Destructive }
 data class RowShare(val label: String, val onClick: () -> Unit)
 
 /**
- * An action row of a sheet. [SheetRowStyle.Featured]: surfaceWash, radius 14, padding 12, gap 14, top-aligned; the
+ * An action row of a sheet. [SheetRowStyle.Featured]: sheetWash, radius 14, padding 12, gap 14, top-aligned; the
  * [glyph] (24/1.7) in accent; [label] in `rowTitle`; [subtitle] in `caption` (line height 1.4 in a 19.5 dp line box) followed by the mono
  * [extension] (".opus"). [SheetRowStyle.Plain] and [SheetRowStyle.Destructive]: min height 52, padding 0/12, gap 14,
  * centred; the glyph in the label colour; [label] in `body16` followed by the mono [extension] (13 sp, text2); an
@@ -87,7 +87,7 @@ fun SheetActionRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .clip(ZirmetoTheme.shapes.row)
-            .then(if (featured) Modifier.background(c.surfaceWash) else Modifier)
+            .then(if (featured) Modifier.sheetWell() else Modifier)
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .then(if (busy) Modifier.semantics { stateDescription = saving } else Modifier)
             .then(if (topAligned) Modifier else Modifier.heightIn(min = 52.dp))

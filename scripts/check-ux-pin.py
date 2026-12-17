@@ -16,6 +16,7 @@ VENDOR = Path('third_party/zirmeto-ux')
 # d112/strings.json (D-1168) carries the D112 Background voices and speaker row copy (zirmeto-ux D-1171).
 # cohere/strings.json (D-1341) carries the draft Cohere Transcribe 2 Nano model row copy (zirmeto-ux D-1287, D-1338).
 OWN_COMMIT = {
+    'brand/tokens.json',  # D-1551 warm neutrals
     'strings/strings.json',  # D123 local summaries (D-1491)
     'd112/strings.json',
     'cohere/strings.json',
@@ -57,8 +58,7 @@ def check(root):
     pin = json.loads((root / VENDOR / 'UPSTREAM.json').read_text())
     if not re.fullmatch(r'[0-9a-f]{40}', pin['commit']):
         raise ValueError('Invalid UX commit')
-    required = {"brand/tokens.json", "brand/mark/saturn-nav.svg", "brand/mark/saturn-mid.svg",
-                "strings.json",
+    required = {"brand/tokens.json", "strings.json",
                 "vectors/states/states-vectors.json", "contract/STATUS-BADGES.md", "contract/HARMONY.md"}
     if not required <= pin["files"].keys():
         raise ValueError("Required Phase 1 pin missing")
