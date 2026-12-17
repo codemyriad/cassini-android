@@ -101,7 +101,10 @@ class ZirmetoColors(
     val focusRing: Color get() = ink.copy(alpha = 0.40f)
     val overlayEdge: Color get() = ink.copy(alpha = 0.14f)
     val sheetLine: Color get() = if (isDark) line else lineSoft
-    val sheetWash: Color get() = if (isDark) this.field else surfaceWash
+    val sheetBackground: Color get() = if (isDark) BrandTokenValues.darkSheet else raised
+    val sheetField: Color get() = if (isDark) raised else this.field
+    val sheetWash: Color get() = if (isDark) raised else surfaceWash
+    val meetingSurface: Color get() = if (isDark) bg else surface
     val highlight: Color get() = brand?.getValue("highlight") ?: accentTint
     val highlightInk: Color get() = brand?.getValue("highlight-ink") ?: ink
     val record: Color get() = brand?.getValue("record") ?: red

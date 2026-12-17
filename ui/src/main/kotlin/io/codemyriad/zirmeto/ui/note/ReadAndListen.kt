@@ -229,7 +229,7 @@ internal fun TranscriptPane(
         modifier = modifier
             .fillMaxSize()
             .testTag("transcript-list")
-            .background(c.surface)
+            .background(c.meetingSurface)
             .drawBehind { if (header == null) drawRect(c.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
             .onGloballyPositioned {
                 active.list = it

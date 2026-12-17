@@ -54,6 +54,9 @@ def generated(root):
             argb = rgba[-2:] + rgba[:6] if len(rgba) == 8 else 'FF' + rgba
             lines.append(f'        "{name}" to Color(0x{argb}),')
         lines.append('    )')
+    lines.append('')
+    lines.append('    // Android only (D-1563) until the shared palette defines a sheet background.')
+    lines.append('    val darkSheet = Color(0xFF1B1612)')
     lines.append('    val iconMask: Color = light.getValue("ink")')
     lines.append('}')
     lines += ['', 'internal fun canvasValue(dark: Boolean, role: String): Color =',

@@ -51,7 +51,6 @@ fun VoicesQuestionSheet(
 ) {
     ZirmetoSheet(
         onDismissRequest = onDismiss,
-        containerColor = ZirmetoTheme.colors.raised,
         confirmDismiss = {
             onDismiss()
             false

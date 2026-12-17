@@ -73,6 +73,10 @@ class DarkStateVariantsTest : VariantBoardTest() {
 
     @Test fun readNotVerified() = read("read-not-verified")
 
+    @Test fun readVersions() = noteSheet("read-versions")
+
+    @Test fun readMerge() = noteSheet("read-merge")
+
     @Test fun modelsNoSpace() = models("models-no-space")
 
     @Test fun actionsPlain() = actions("actions-plain")

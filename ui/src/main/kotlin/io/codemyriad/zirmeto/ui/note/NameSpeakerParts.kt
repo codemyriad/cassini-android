@@ -106,7 +106,7 @@ internal fun RememberVoiceCard(ui: NameSheetUi, subtitle: AnnotatedString, onEve
     val c = ZirmetoTheme.colors
     Row(
         Modifier.fillMaxWidth().clip(ZirmetoTheme.shapes.row)
-            .background(c.field).border(1.dp, c.sheetLine, ZirmetoTheme.shapes.row)
+            .background(c.sheetField).border(1.dp, c.sheetLine, ZirmetoTheme.shapes.row)
             .heightIn(min = 48.dp).testTag("remember-voice")
             .toggleable(
                 value = ui.remember,
@@ -248,7 +248,7 @@ internal fun BackgroundVoiceCard(ui: NameSheetUi, onEvent: (NameSheetEvent) -> U
     val shape = ZirmetoTheme.shapes.row
     Row(
         Modifier.fillMaxWidth().clip(shape)
-            .background(c.field)
+            .background(c.sheetField)
             .border(if (ui.background) 2.dp else 1.dp, if (ui.background) c.accent else c.sheetLine, shape)
             .heightIn(min = 48.dp).testTag("background-voice")
             .toggleable(
