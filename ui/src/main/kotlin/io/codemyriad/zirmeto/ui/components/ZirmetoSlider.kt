@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,7 +51,6 @@ const val SLIDER_STEP_MS = 10_000L
  * [SLIDER_STEP_MS] (the reported steps), while touch stays continuous.
  */
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongParameterList") // The position, its callbacks and the enabled state.
 fun ZirmetoSlider(
     positionMs: Long,
@@ -83,13 +82,15 @@ fun ZirmetoSlider(
                 }
             },
     ) {
+        // Playback owns the position. Recreate the state only when the track range changes.
+        val slider = remember(max) { SliderState(value, trackRange = 0f..max) }
+        slider.value = value
         Slider(
-            value = value,
+            state = slider,
             onValueChange = { onSeek(it.toLong()) },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             onValueChangeFinished = onSeekFinished,
-            valueRange = 0f..max,
             thumb = {
                 Box(
                     Modifier
@@ -108,7 +109,6 @@ fun ZirmetoSlider(
  * span the slider's full width, as the board's range input does.
  */
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 private fun SliderTrack(state: SliderState) {
     val c = ZirmetoTheme.colors
     Canvas(
@@ -116,7 +116,7 @@ private fun SliderTrack(state: SliderState) {
             .fillMaxWidth()
             .height(TrackThickness),
     ) {
-        val range = state.valueRange
+        val range = state.trackRange
         val span = range.endInclusive - range.start
         val fraction = if (span > 0f) ((state.value - range.start) / span).coerceIn(0f, 1f) else 0f
         val inset = ThumbSize.toPx() / 2f

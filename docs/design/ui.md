@@ -23,7 +23,7 @@ src/test/screenshots/{light,dark,it,fontscale,variants,components,states}/*.png 
 
 `ui/build.gradle.kts` sets `resourcePrefix = "ui_"`. With this setting, each resource name of `:ui` starts with `ui_`: the strings, plurals, fonts, drawables, mipmaps and colors. Thus the resources of `:app` cannot replace them. `:ui` has no XML theme. `Theme.Zirmeto` is in `:app` (architecture section 6), and it uses `@color/ui_window_bg`.
 
-`:ui` depends on Compose (BOM 2026.09.00: ui, foundation, material3, ui-tooling-preview), on `activity-compose` (only for previews) and on `kotlinx-collections-immutable` 0.5.2. It never depends on `:core`, `:data`, `:engine` or `:app`.
+`:ui` depends on Compose (BOM 2026.12.00: ui, foundation, material3, ui-tooling-preview), on `activity-compose` (only for previews) and on `kotlinx-collections-immutable` 0.5.2. It never depends on `:core`, `:data`, `:engine` or `:app`.
 
 ## 2. Principles
 
@@ -679,11 +679,11 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 ### 10.1 Tool and setup
 
-The tool is Roborazzi 1.79.0 with the native graphics of Robolectric 4.18 (SDK 35). A spike with this toolchain in an application module showed that it operates. `@Config(qualifiers = "w390dp-h844dp-xhdpi")` + `@GraphicsMode(NATIVE)` gives 780 x 1688 px, the size of the boards. In the spike, 4.9 % of the pixels of Library and 4.6 % of the pixels of Read & listen had a difference of more than 32 levels. Almost all of these pixels were text anti-aliasing.
+The tool is Roborazzi 1.81.0 with the native graphics of Robolectric 4.18.1 (SDK 35). A spike with this toolchain in an application module showed that it operates. `@Config(qualifiers = "w390dp-h844dp-xhdpi")` + `@GraphicsMode(NATIVE)` gives 780 x 1688 px, the size of the boards. In the spike, 4.9 % of the pixels of Library and 4.6 % of the pixels of Read & listen had a difference of more than 32 levels. Almost all of these pixels were text anti-aliasing.
 
 The P2 scaffold test in `:ui` shows that the tool operates in an AGP 9 library module with `android.newDsl=false`. It also draws a `LinkAnnotation` paragraph with a drawn rect for the active word (`getPathForRange`). P2 found that `enableAccessibilityChecks()` does not operate under Robolectric. Thus the scaffold has no accessibility test, and the checks are in the device tests (features.md section 14). We rejected Paparazzi (alpha, bound to layoutlib) and Compose Preview Screenshot Testing (alpha, previews only).
 
-- Catalog: `roborazzi = "1.79.0"`, with `roborazzi`, `roborazzi-compose` and `roborazzi-junit-rule` (group `io.github.takahirom.roborazzi`) and the plugin `io.github.takahirom.roborazzi`. The BOM manages `compose-ui-test-junit4` and `compose-ui-test-junit4-accessibility`.
+- Catalog: `roborazzi = "1.81.0"`, with `roborazzi`, `roborazzi-compose` and `roborazzi-junit-rule` (group `io.github.takahirom.roborazzi`) and the plugin `io.github.takahirom.roborazzi`. The BOM manages `compose-ui-test-junit4` and `compose-ui-test-junit4-accessibility`.
 - `ui/build.gradle.kts`: the plugin, `roborazzi { outputDir.set(file("src/test/screenshots")) }`, `isIncludeAndroidResources = true`, `src/test/screenshots` as a test input, `resourcePrefix = "ui_"`, and a lint block as in `:data`.
 - The base class is in the code block that follows.
 
