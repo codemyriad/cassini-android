@@ -14,7 +14,11 @@ val abiApks = !providers.gradleProperty("zirmetoBundle").map { it.toBooleanStric
 
 android {
     namespace = "io.codemyriad.zirmeto"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileMinor.get().toInt()
+        }
+    }
     buildToolsVersion = libs.versions.buildTools.get()
     // libzirmeto_opus is built in :engine; the app's NDK strips the packaged native libraries.
     ndkVersion = libs.versions.ndk.get()

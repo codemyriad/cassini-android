@@ -35,7 +35,11 @@ val designMarkupDir = rootProject.layout.projectDirectory.dir("design/reference/
 
 android {
     namespace = "io.codemyriad.zirmeto.ui"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileMinor.get().toInt()
+        }
+    }
     buildToolsVersion = libs.versions.buildTools.get()
     // Every :ui resource name starts with ui_, so :app resources can never silently override them.
     resourcePrefix = "ui_"

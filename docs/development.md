@@ -14,7 +14,7 @@ Do these steps one time for each clone:
 
 2. If the clone has no submodules, run `git submodule update --init`.
 3. Install JDK 17. Set `JAVA_HOME` to it before you run `./gradlew`.
-4. Install the Android SDK packages: platform `android-37.0`, build tools 36.0.0, CMake 3.22.1 and NDK 28.2.13676358.
+4. Install the Android SDK packages: platform `android-37.1`, build tools 36.0.0, CMake 3.22.1 and NDK 28.2.13676358.
 5. Set `ANDROID_HOME`, or write `sdk.dir` in `local.properties`.
 6. Get the native inputs with `./scripts/setup.sh`.
 7. Build the debug APK with `./gradlew :app:assembleDebug`.

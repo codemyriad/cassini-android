@@ -7,10 +7,11 @@ ksp = "2.3.15"
 room = "2.8.5"
 detekt = "1.23.8"
 
-# Android SDK. compileSdk 37 is required by the AndroidX versions below (AGP 8.13 cannot compile against 37).
+# Android SDK. Compose BOM 2026.12.00 requires compileSdk 37.1.
 # targetSdk 36 with the Compose UI (edge to edge and predictive back). Not 37: the Android 17 behaviour changes are
 # not reviewed yet (docs/architecture.md section 8).
 compileSdk = "37"
+compileMinor = "1"
 targetSdk = "36"
 minSdk = "26"
 buildTools = "36.0.0"

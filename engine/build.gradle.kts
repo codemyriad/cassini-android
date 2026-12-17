@@ -12,7 +12,11 @@ val opusSource: File = rootDir.resolve(".tools/opus/source")
 
 android {
     namespace = "io.codemyriad.zirmeto.engine"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileMinor.get().toInt()
+        }
+    }
     buildToolsVersion = libs.versions.buildTools.get()
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {
