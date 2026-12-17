@@ -136,7 +136,13 @@ class BrandTokenSyncTest {
             assertEquals(colors.ink.copy(alpha = 0.14f), colors.overlayEdge)
             assertTrue(colors.progress != scheme.primary)
         }
-        assertEquals(DarkColors.field, DarkColors.sheetWash)
+        assertEquals(Color(0xFF1B1612), DarkColors.sheetBackground)
+        assertEquals(DarkColors.raised, DarkColors.sheetField)
+        assertEquals(DarkColors.raised, DarkColors.sheetWash)
+        assertEquals(DarkColors.bg, DarkColors.meetingSurface)
+        assertEquals(LightColors.raised, LightColors.sheetBackground)
+        assertEquals(LightColors.field, LightColors.sheetField)
+        assertEquals(LightColors.surface, LightColors.meetingSurface)
         assertEquals(DarkColors.line, DarkColors.sheetLine)
         assertEquals(LightColors.surfaceWash, LightColors.sheetWash)
     }

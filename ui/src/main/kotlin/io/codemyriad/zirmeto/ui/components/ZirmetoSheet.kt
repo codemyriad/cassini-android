@@ -31,7 +31,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,7 +60,6 @@ import kotlinx.coroutines.launch
 fun ZirmetoSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = ZirmetoTheme.colors.raised,
     confirmDismiss: () -> Boolean = { true },
     content: @Composable ColumnScope.(SheetHider) -> Unit,
 ) {
@@ -88,7 +86,7 @@ fun ZirmetoSheet(
         sheetState = state,
         sheetMaxWidth = if (pane != null) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,
         shape = ZirmetoTheme.shapes.sheet,
-        containerColor = containerColor,
+        containerColor = c.sheetBackground,
         contentColor = c.ink,
         tonalElevation = 0.dp,
         scrimColor = c.scrim,

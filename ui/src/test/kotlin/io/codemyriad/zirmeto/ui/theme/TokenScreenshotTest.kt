@@ -46,9 +46,10 @@ class TokenScreenshotTest : BoardTest() {
         val colorGetters = ZirmetoColors::class.java.declaredMethods.filter {
             it.name.startsWith("get") && it.returnType == Long::class.javaPrimitiveType
         }.map { tokenName(it.name) }.toSet()
-        // The question wash is covered by Name a speaker/Meeting goldens and SpeakerPaletteTest. Adding a
-        // swatch would change the token strip during W1.0a, which must preserve every existing golden.
-        val coveredColors = palette(LightColors).map { it.first }.toSet() + "speakerQuestionWash"
+        // SpeakerPaletteTest covers the question wash. BrandTokenSyncTest and the sheet and meeting
+        // screenshots cover the screen-specific aliases in both themes.
+        val coveredColors = palette(LightColors).map { it.first }.toSet() +
+            setOf("speakerQuestionWash", "sheetBackground", "sheetField", "meetingSurface")
         assertEquals(colorGetters, coveredColors)
         val speakerGetters = ZirmetoColors::class.java.declaredMethods.filter {
             it.name.startsWith("get") && it.returnType == SpeakerColors::class.java

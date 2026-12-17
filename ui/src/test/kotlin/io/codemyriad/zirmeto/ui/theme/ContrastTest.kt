@@ -101,7 +101,9 @@ class ContrastTest {
 
     @Test fun neutralInkOverlayKeepsTextAAOnBothPhoneBackdrops() {
         for (colors in listOf(LightColors, DarkColors)) {
-            for (backdrop in listOf(colors.bg, colors.surface)) {
+            for (backdrop in listOf(colors.bg, colors.surface, colors.sheetBackground, colors.sheetField)) {
+                assertTrue(contrast(colors.ink, backdrop) >= TEXT)
+                assertTrue(contrast(colors.text2, backdrop) >= TEXT)
                 val fill = colors.ink.copy(alpha = 0.1f).compositeOver(backdrop)
                 assertTrue(contrast(colors.ink, fill) >= TEXT)
                 assertTrue(contrast(colors.neutralInk, fill) >= TEXT)
@@ -110,7 +112,7 @@ class ContrastTest {
             assertTrue(contrast(colors.text2, colors.field) >= TEXT)
             assertTrue(contrast(colors.accentInk, colors.field) >= TEXT)
             assertTrue(contrast(colors.ink, colors.surfaceWash) >= TEXT)
-            val likelyFill = colors.ink.copy(alpha = 0.12f).compositeOver(colors.field)
+            val likelyFill = colors.ink.copy(alpha = 0.12f).compositeOver(colors.sheetField)
             assertTrue(contrast(colors.ink, likelyFill) >= TEXT)
             val secondaryNoticeFill = colors.ink.copy(alpha = 0.10f).compositeOver(colors.surfaceWash)
             assertTrue(contrast(colors.ink, secondaryNoticeFill) >= TEXT)

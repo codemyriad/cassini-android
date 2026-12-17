@@ -91,7 +91,7 @@ fun PlaybackBar(
 ) {
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val fixedWidth = compactFixedWidth(durationMs, speed, onMarkMoment != null)
-    Surface(modifier = modifier, color = ZirmetoTheme.colors.surface) {
+    Surface(modifier = modifier, color = ZirmetoTheme.colors.meetingSurface) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (windowHeight < COMPACT_HEIGHT && maxWidth - fixedWidth >= COMPACT_MIN_SLIDER) {
                 CompactPlaybackBar(
@@ -144,7 +144,7 @@ private fun TwoRowPlaybackBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.surface)
+            .background(c.meetingSurface)
             .drawBehind { drawRect(c.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
             .semantics {
                 isTraversalGroup = true
@@ -314,7 +314,7 @@ private fun CompactPlaybackBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.surface)
+            .background(c.meetingSurface)
             .drawBehind { drawRect(c.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
             .semantics {
                 isTraversalGroup = true
