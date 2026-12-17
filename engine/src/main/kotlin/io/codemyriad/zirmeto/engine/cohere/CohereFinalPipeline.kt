@@ -13,6 +13,9 @@ import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.engine.job.RecognitionCheckpointMismatch
 
+/** Partial words can be published, but only complete runs can replace later inference. */
+data class CohereDecode<T>(val words: List<T>, val complete: Boolean)
+
 /** Result of finalizing one track through [CohereFinalPipeline]. */
 data class CohereFinalResult(
     val transcript: Transcript,
@@ -58,7 +61,7 @@ object CohereFinalPipeline {
     fun finalizeTrack(
         originalSpans: List<CohereSpan>,
         readSlice: (startSample: Long, endSample: Long) -> FloatArray,
-        decodeRaw: (FloatArray) -> List<Word>,
+        decodeRaw: (FloatArray) -> CohereDecode<Word>,
         modelIdentity: String = SpeechModel.COHERE_NANO.identity,
         trackContext: CohereTrackContext = CohereTrackContext(),
         cache: CohereRawCache = CohereRawCache.Empty,
@@ -90,7 +93,9 @@ object CohereFinalPipeline {
                 cached
             } else {
                 decodedSegments++
-                decodeRaw(pcm).also { cache.put(modelIdentity, pcmHash, pcm.size, it) }
+                val decoded = decodeRaw(pcm)
+                if (decoded.complete) cache.put(modelIdentity, pcmHash, pcm.size, decoded.words)
+                decoded.words
             }
             val placed = TrackPlacement.placeWords(
                 rawWords = rawWords,
@@ -139,7 +144,7 @@ object CohereFinalPipeline {
     fun run(
         samples: FloatArray,
         vad: FrameProbabilityVad,
-        decodeRaw: (FloatArray) -> List<Word>,
+        decodeRaw: (FloatArray) -> CohereDecode<Word>,
         modelIdentity: String = SpeechModel.COHERE_NANO.identity,
         trackContext: CohereTrackContext = CohereTrackContext(),
         cache: CohereRawCache = CohereRawCache.Empty,

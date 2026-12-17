@@ -71,10 +71,11 @@ class CohereFinalPipelineTest {
             readSlice = ::slice,
             decodeRaw = { samples ->
                 decodedLengths += samples.size
-                when (samples.size) {
+                val words = when (samples.size) {
                     16_000 -> if (samples.contentEquals(slice(0, 16_000))) italianA else italianB
                     else -> error("cohere-vad-final-v1 must never join spans")
                 }
+                CohereDecode(words, complete = true)
             },
         )
         assertEquals(listOf(spanA, spanB), result.segments)
@@ -93,7 +94,10 @@ class CohereFinalPipelineTest {
         val shortResult = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA),
             readSlice = ::slice,
-            decodeRaw = { listOf(Word("source", 0, 400, "Grazie"), Word("source", 400, 800, "mille")) },
+            decodeRaw = {
+                val words = listOf(Word("source", 0, 400, "Grazie"), Word("source", 400, 800, "mille"))
+                CohereDecode(words, complete = true)
+            },
         )
         assertEquals(Transcript.UNDETERMINED, shortResult.transcript.language)
 
@@ -104,7 +108,8 @@ class CohereFinalPipelineTest {
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = { samples ->
-                if (samples.contentEquals(slice(0, 16_000))) italianBlock else englishBlock
+                val words = if (samples.contentEquals(slice(0, 16_000))) italianBlock else englishBlock
+                CohereDecode(words, complete = true)
             },
         )
         assertEquals(Transcript.UNDETERMINED, mixedResult.transcript.language)
@@ -114,8 +119,8 @@ class CohereFinalPipelineTest {
     @Test
     fun identicalFinalsAcrossEmptyPartialWarmAndStaleCaches() {
         val modelId = SpeechModel.COHERE_NANO.identity
-        val decode: (FloatArray) -> List<Word> = { samples ->
-            if (samples.contentEquals(slice(0, 16_000))) italianA else italianB
+        val decode: (FloatArray) -> CohereDecode<Word> = { samples ->
+            CohereDecode(if (samples.contentEquals(slice(0, 16_000))) italianA else italianB, complete = true)
         }
 
         // 1. Cold (empty cache): authoritative output.
@@ -165,30 +170,28 @@ class CohereFinalPipelineTest {
         assertEquals(2, warm.cacheHits)
         assertEquals(0, warm.decodedSegments)
 
-        // 4. Stale/corrupt file cache (wrong model identity, then corrupt JSON): ignored, matches cold output.
-        val cacheFile = folder.newFile("cohere-segments.json")
-        FileCohereRawCache(cacheFile, "stale-model-id").save(
-            mapOf(
-                (CohereSegmentKey.pcmSha256(slice(0, 16_000)) to 16_000) to listOf(Word("source", 0, 100, "STALE")),
-            ),
-        )
+        // 4. Stale model and corrupted span files both miss.
+        val directory = folder.newFolder("cohere-segments")
+        val key = CohereSegmentKey.pcmSha256(slice(0, 16_000))
+        val writer = FileCohereRawCache(directory, recording = true)
+        writer.put("stale-model-id", key, 16_000, listOf(Word("source", 0, 100, "STALE")))
         val stale = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
             modelIdentity = modelId,
-            cache = FileCohereRawCache(cacheFile, modelId),
+            cache = FileCohereRawCache(directory),
         )
         assertEquals(cold.transcript, stale.transcript)
         assertEquals(0, stale.cacheHits)
 
-        cacheFile.writeText("{corrupt json")
+        directory.listFiles()!!.single().writeText("truncated")
         val corrupt = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
             modelIdentity = modelId,
-            cache = FileCohereRawCache(cacheFile, modelId),
+            cache = FileCohereRawCache(directory),
         )
         assertEquals(cold.transcript, corrupt.transcript)
         assertEquals(0, corrupt.cacheHits)
@@ -428,8 +431,8 @@ class CohereFinalPipelineTest {
         }
         val span1 = CohereSpan(0L, 16_000L, "speech")
         val span2 = CohereSpan(64_000L, 80_000L, "speech")
-        val decode: (FloatArray) -> List<Word> = { pcm ->
-            if (pcm.contentEquals(slice(0L, 16_000L))) group1 else group2
+        val decode: (FloatArray) -> CohereDecode<Word> = { pcm ->
+            CohereDecode(if (pcm.contentEquals(slice(0L, 16_000L))) group1 else group2, complete = true)
         }
 
         val referenceEvidence = io.codemyriad.zirmeto.core.asr.CohereLanguage.Evidence().apply {

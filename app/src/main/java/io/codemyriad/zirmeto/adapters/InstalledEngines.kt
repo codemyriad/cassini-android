@@ -6,6 +6,8 @@ import android.os.Process
 import android.util.Log
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.UserFacingException
+import io.codemyriad.zirmeto.core.asr.CohereRawCache
+import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.audio.Limits
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelDescriptor
@@ -74,6 +76,9 @@ object InstalledEngines {
         },
         detector = { detector(modelRoot, check) },
         warn = { message -> Log.w(TAG, message) },
+        cache = { recording ->
+            scratchDir?.let { FileCohereRawCache(File(it, "cohere-segments"), recording) } ?: CohereRawCache.Empty
+        },
         replay = replay,
         scratchDir = scratchDir,
     )

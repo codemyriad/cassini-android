@@ -3,7 +3,6 @@ package io.codemyriad.zirmeto.engine.job
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.ProcessingPaused
 import io.codemyriad.zirmeto.core.UserFacingException
-import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.audio.PcmAudio
 import io.codemyriad.zirmeto.core.audio.PcmFile
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
@@ -22,9 +21,11 @@ import io.codemyriad.zirmeto.core.speakers.VoiceClipCache
 import io.codemyriad.zirmeto.engine.decode.CommittedOggOpusDecoder
 import io.codemyriad.zirmeto.engine.decode.CommittedPrefixDecoder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -83,6 +84,7 @@ class RecordingPrecomputer(
     private val shouldContinue: () -> Boolean = { true },
     private val waitForMoreBytes: suspend () -> Boolean = { false },
     private val onCheckpointed: (Long) -> Unit = {},
+    private val cohereReady: () -> Boolean = { false },
     private val inference: () -> RecordingInference = { RecordingInference.DIARIZATION },
     private val autoName: Boolean = true,
     private val onWords: (doneMs: Long, words: List<Word>, labels: Map<String, String>) -> Unit = { _, _, _ -> },
@@ -96,10 +98,8 @@ class RecordingPrecomputer(
      * or a resource/error boundary yields cleanly. Never throws non-fatal errors to the recorder.
      */
     suspend fun run(): PrecomputeStopReason {
-        val preflightFailure = preflight()
-        if (preflightFailure != null) return preflightFailure
         return try {
-            NativeBudget.withBudget { runUnderBudget() }
+            preflight() ?: NativeBudget.withBudget { runUnderBudget() }
         } catch (_: OutOfMemoryError) {
             PrecomputeStopReason.OUT_OF_MEMORY
         } catch (_: CancellationException) {
@@ -120,8 +120,11 @@ class RecordingPrecomputer(
     private suspend fun preflight(): PrecomputeStopReason? {
         val modelReady = if (shouldContinue() && !env.lowMemory(null)) {
             withContext(env.io) {
-                // Cohere Transcribe 2 Nano (D-1341) has no recording-time head start yet: it transcribes after Stop.
-                speechModel == SpeechModel.INCLUDED || (speechModel.needsParakeet && models.ready(ModelPart.SPEECH))
+                when (speechModel) {
+                    SpeechModel.COHERE_NANO -> cohereReady()
+                    SpeechModel.INCLUDED -> true
+                    SpeechModel.PARAKEET -> models.ready(ModelPart.SPEECH)
+                }
             }
         } else {
             false
@@ -144,11 +147,13 @@ class RecordingPrecomputer(
 
     private suspend fun runUnderBudget(): PrecomputeStopReason {
         if (!shouldContinue()) return PrecomputeStopReason.YIELDED
-        val resumed = loadResumableCheckpoint()
+        // Cohere replays the gate from sample zero. Only raw span inference crosses this boundary.
+        val resumed = if (speechModel == SpeechModel.COHERE_NANO) null else loadResumableCheckpoint()
         val generation = withContext(env.io) { voices.generationBlocking() }
         val owned = AtomicReference<Session?>(null)
         return try {
-            val session = onBackgroundInference { openSession(resumed, generation, owned) }
+            val worker = currentCoroutineContext().job
+            val session = onBackgroundInference { openSession(resumed, generation, owned, worker) }
             driveLoop(session)
         } finally {
             owned.getAndSet(null)?.let { closeSession(it) }
@@ -188,9 +193,7 @@ class RecordingPrecomputer(
 
     private suspend fun loadResumableCheckpoint(): CheckpointState? = when (val load = storage.loadCheckpoint(noteId)) {
         is CheckpointLoad.Valid -> load.state.takeIf { state ->
-            // D-1394: progress of the retired `cohere-final-v1` profile cannot continue; start over instead.
-            val cohereProfileKnown = state.recognition.cohere?.let { CohereFinalProfile.of(it.profile) != null } ?: true
-            state.model == speechModel.identity && cohereProfileKnown && isPrecomputeModelStateCompatible(state)
+            state.model == speechModel.identity && state.recognition.cohere == null && isPrecomputeModelStateCompatible(state)
         }
         CheckpointLoad.Missing, is CheckpointLoad.Mismatch -> null
     }
@@ -208,6 +211,7 @@ class RecordingPrecomputer(
         resumed: CheckpointState?,
         generation: Long,
         owned: AtomicReference<Session?>,
+        worker: Job,
     ): Session {
         val files = storage.workFiles(noteId)
         if (resumed == null) {
@@ -223,12 +227,12 @@ class RecordingPrecomputer(
             if (resumed == null) {
                 storage.mutateNames(noteId) { CheckpointNames(emptyMap(), emptyMap(), generation = generation) }
             }
-            decoder = openDecoder(audioFile, speechModel == SpeechModel.INCLUDED, resumed?.positionSamples ?: 0L)
+            decoder = openDecoder(audioFile, !speechModel.needsParakeet, resumed?.positionSamples ?: 0L)
             diarizer = resumed?.diarizer?.takeIf { inference() >= RecordingInference.DIARIZATION }?.let(engines.diarizers::open)
             val state = buildSession(resumed, files, clips, decoder, diarizer)
             state.diarizationShed = resumed?.diarizer != null && diarizer == null
             state.speakerFailure = state.speakerFailure || state.diarizationShed
-            state.recognizer = engines.recognizers.open(resumed?.recognition, callbacks(state))
+            state.recognizer = engines.recognizers.open(resumed?.recognition, callbacks(state, worker))
             owned.set(state)
             session = state
             return state
@@ -256,7 +260,8 @@ class RecordingPrecomputer(
         began = env.nanoTime() - (resumed?.elapsedMs ?: 0L) * NANOS_PER_MS,
     )
 
-    private fun callbacks(state: Session) = Recognizer.Callbacks(
+    private fun callbacks(state: Session, worker: Job) = Recognizer.Callbacks(
+        recordingJob = worker,
         checkReplayActive = { checkPrecomputeActive() },
         onChunk = { chunk, startMs, words -> onWindow(state, chunk, startMs, words) },
         onStage = { _, _, _ -> checkPrecomputeActive() },
@@ -288,7 +293,8 @@ class RecordingPrecomputer(
         val packets = session.decoder.poll { samples, count ->
             checkPrecomputeActive()
             recognizer.accept(samples, count)
-            if (!session.diarizationShed && recognizer.doneMs > maxOf(session.previousSaved, 0L) && session.decoder.committedBytes > 0L) {
+            val checkpointable = speechModel != SpeechModel.COHERE_NANO && !session.diarizationShed
+            if (checkpointable && recognizer.doneMs > maxOf(session.previousSaved, 0L) && session.decoder.committedBytes > 0L) {
                 saveCheckpoint(session, recognizer)
             }
         }

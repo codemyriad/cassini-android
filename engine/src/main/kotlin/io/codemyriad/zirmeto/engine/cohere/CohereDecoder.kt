@@ -8,6 +8,7 @@ import io.codemyriad.zirmeto.core.format.TimedWord
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.engine.asr.NativeWordDecoder
+import kotlinx.coroutines.Job
 import java.io.File
 
 /**
@@ -20,6 +21,7 @@ import java.io.File
  * time reaches the library. [language] is passed as the hint when known; null lets the model detect it.
  * [expectedSha256] verifies the GGUF weight hash before loading (D-1352).
  */
+@Suppress("LongParameterList")
 class CohereDecoder(
     model: String,
     private val runtime: TranscribeRuntime = TranscribeNative,
@@ -27,6 +29,7 @@ class CohereDecoder(
     private val language: String? = null,
     private val warn: (String) -> Unit = {},
     expectedSha256: String? = ModelCatalog.COHERE_NANO_REVISION,
+    recordingJob: Job? = null,
 ) : NativeWordDecoder {
     private val session: TranscribeSession
 
@@ -48,6 +51,14 @@ class CohereDecoder(
 
     private var closed = false
 
+    // A child with no work observes cancellation even while the parent is blocked in JNI.
+    // Complete it on normal teardown so it never holds up the recording worker.
+    private val cancellation = recordingJob?.let { parent ->
+        Job(parent).also { signal ->
+            signal.invokeOnCompletion { cause -> if (cause != null) abort() }
+        }
+    }
+
     override fun decode(audio: PcmAudio, start: Int, length: Int, headPad: Int, tailPad: Int): List<TimedWord> {
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         val whole = headPad == 0 && tailPad == 0 && start == 0 && length == audio.samples.size
@@ -56,9 +67,14 @@ class CohereDecoder(
         } else {
             FloatArray(headPad + length + tailPad).also { audio.samples.copyInto(it, headPad, start, start + length) }
         }
-        if (pcm.isEmpty()) return emptyList()
-        val status = session.run(pcm, pcm.size, language)
+        return decodeSpan(pcm).words
+    }
+
+    internal fun decodeSpan(pcm: FloatArray): CohereDecode<TimedWord> {
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
+        if (pcm.isEmpty()) return CohereDecode(emptyList(), complete = true)
+        val status = session.run(pcm, pcm.size, language)
+        requireUser(cancellation?.isCancelled != true && !Thread.currentThread().isInterrupted, Failure.CANCELLED)
         if (!CohereWords.resultBearing(status)) {
             throw UserFacingException(Failure.UNKNOWN, "transcribe_run: ${session.describe(status)} ($status)")
         }
@@ -66,15 +82,23 @@ class CohereDecoder(
             warn("transcribe_run kept a partial transcript: ${session.describe(status)}")
         }
         val words = session.words()
-        return CohereWords.fromRun(words.texts, words.startsMs, words.endsMs)
+        return CohereDecode(
+            CohereWords.fromRun(words.texts, words.startsMs, words.endsMs),
+            complete = status == CohereWords.STATUS_OK,
+        )
     }
 
     /** Stops a run in flight on the inference thread (a cancelled job); the next [decode] fails as CANCELLED. */
-    fun abort() = session.abort()
+    @Synchronized
+    fun abort() {
+        if (!closed) session.abort()
+    }
 
+    @Synchronized
     override fun close() {
         if (closed) return
         closed = true
+        cancellation?.complete()
         session.close()
     }
 

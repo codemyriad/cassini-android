@@ -1,6 +1,9 @@
 package io.codemyriad.zirmeto.engine.cohere
 
+import io.codemyriad.zirmeto.core.UserFacingException
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
+import io.codemyriad.zirmeto.core.asr.CohereWords
+import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.asr.IncrementalState
 import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
 import io.codemyriad.zirmeto.core.checkpoint.WhistleResume
@@ -10,6 +13,7 @@ import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.engine.job.CohereRecognizers
 import io.codemyriad.zirmeto.engine.job.JobProvenance
 import io.codemyriad.zirmeto.engine.job.Recognizer
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -35,6 +39,13 @@ class CohereRecognizersTest {
         },
         { _, _, _ -> },
         { },
+    )
+
+    private fun preview(worker: Job) = Recognizer.Callbacks(
+        callbacks.onChunk,
+        callbacks.onStage,
+        callbacks.onProgress,
+        recordingJob = worker,
     )
 
     private fun voiced(seconds: Int) = FloatArray(seconds * RATE) { (0.3 * sin(2 * PI * 220 * it / RATE)).toFloat() }
@@ -77,6 +88,72 @@ class CohereRecognizersTest {
         assertTrue("words reach past the first 15 s span: ${starts.last()}", starts.last() > 15_000)
         assertTrue(starts.last() < 40_000)
         assertEquals(Transcript.UNDETERMINED, transcript.language)
+    }
+
+    @Test fun truncatedSpanDoesNotBlockLaterSpans() = checkPartialSpan(CohereWords.STATUS_OUTPUT_TRUNCATED)
+
+    @Test fun repeatingSpanDoesNotBlockLaterSpans() = checkPartialSpan(CohereWords.STATUS_OUTPUT_REPETITION)
+
+    private fun checkPartialSpan(status: Int) {
+        val runtime = FakeTranscribe(statusForPcm = { if (it.first() == 0f) status else CohereWords.STATUS_OK })
+        val model = folder.newFile("live.gguf").absolutePath
+        val dir = folder.newFolder("segments")
+        val factory = CohereRecognizers(
+            model = { model },
+            detector = { "fake-vad" },
+            runtime = runtime,
+            expectedModelSha256 = null,
+            cache = { recording -> FileCohereRawCache(dir, recording) },
+            openVad = { alwaysSpeechVad() },
+        )
+        val preview = preview(Job())
+        val audio = FloatArray(31 * RATE) { (it % 397) / 512f }
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals(2, runtime.runs.size)
+        val span = runtime.runs.first().size
+        assertTrue(audio.copyOfRange(0, span).contentEquals(runtime.runs.first()))
+        assertTrue(audio.copyOfRange(span, span * 2).contentEquals(runtime.runs.last()))
+        assertEquals(2, chunks.size)
+        assertTrue(chunks.last() > chunks.first())
+        assertEquals(1, dir.list()!!.size)
+
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals("Only the persistent partial span misses", 3, runtime.runs.size)
+        assertTrue(runtime.runs.first().contentEquals(runtime.runs.last()))
+        assertEquals(4, chunks.size)
+        audio[0] = 0.9f
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals("Only the changed PCM misses", 4, runtime.runs.size)
+        assertTrue(audio.copyOfRange(0, span).contentEquals(runtime.runs.last()))
+        dir.listFiles()!!.forEach { file ->
+            val bytes = file.readBytes()
+            bytes[bytes.lastIndex] = (bytes.last() + 1).toByte()
+            file.writeBytes(bytes)
+        }
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals("Corrupt records miss independently", 6, runtime.runs.size)
+    }
+
+    @Test fun preemptionAbortsNativeInferenceAndDropsItsResult() {
+        val worker = Job()
+        val runtime = FakeTranscribe(onRun = { worker.cancel() })
+        val dir = folder.newFolder("cancelled")
+        val factory = CohereRecognizers(
+            model = { folder.newFile().absolutePath },
+            detector = { "fake-vad" },
+            runtime = runtime,
+            expectedModelSha256 = null,
+            cache = { recording -> FileCohereRawCache(dir, recording) },
+            openVad = { alwaysSpeechVad() },
+        )
+        val preview = preview(worker)
+        assertThrows(UserFacingException::class.java) {
+            factory.open(null, preview).use { it.accept(voiced(16), 16 * RATE) }
+        }
+        assertEquals(1, runtime.aborts)
+        assertEquals(1, runtime.closes)
+        assertTrue(chunks.isEmpty())
+        assertTrue(dir.list()!!.isEmpty())
     }
 
     @Test fun whistleProgressNeverResumesThroughCohere() {
