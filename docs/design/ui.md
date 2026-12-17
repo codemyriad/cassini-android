@@ -14,7 +14,7 @@ banner/      BannerKind.kt (catalogue with tone, title, body and action resource
 library/ recording/ note/ models/ settings/ voices/ trash/ licenses/
              XxxScreen.kt (stateless), XxxUiState.kt, XxxEvent.kt
 res/         values/strings.xml, values-{it,fr,es,pt-rBR,pt-rPT}/strings.xml, values/colors.xml + values-night/colors.xml (ui_window_bg),
-             font/ui_*.ttf, drawable-*dpi/ui_saturn_{nav,mid}.png, drawable/ui_ic_stat_logo.xml,
+             font/ui_*.ttf, drawable/ui_ic_stat_logo.xml,
              drawable/ui_ic_launcher_{background,monochrome}.xml, mipmap-*dpi/ui_ic_launcher_foreground.png,
              mipmap-anydpi/ui_ic_launcher.xml (+ _round)
 src/test/    fixtures (BoardFixtures.kt, VariantFixtures.kt), BoardTest base, frames, screenshot tests, ContrastTest, FormatTest, FontAssetsTest
@@ -23,7 +23,7 @@ src/test/screenshots/{light,dark,it,fontscale,variants,components,states}/*.png 
 
 `ui/build.gradle.kts` sets `resourcePrefix = "ui_"`. With this setting, each resource name of `:ui` starts with `ui_`: the strings, plurals, fonts, drawables, mipmaps and colors. Thus the resources of `:app` cannot replace them. `:ui` has no XML theme. `Theme.Zirmeto` is in `:app` (architecture section 6), and it uses `@color/ui_window_bg`.
 
-`:ui` depends on Compose (BOM 2026.09.00: ui, foundation, material3, ui-tooling-preview), on `activity-compose` (only for previews) and on `kotlinx-collections-immutable` 0.5.2. It never depends on `:core`, `:data`, `:engine` or `:app`.
+`:ui` depends on Compose (BOM 2026.12.00: ui, foundation, material3, ui-tooling-preview), on `activity-compose` (only for previews) and on `kotlinx-collections-immutable` 0.5.2. It never depends on `:core`, `:data`, `:engine` or `:app`.
 
 ## 2. Principles
 
@@ -231,7 +231,7 @@ The code has `enum class Glyph(paths, filled, viewport)` and `ZirmetoIcon(glyph,
 | Info | circle(12,12,9) + `M12 11v6M12 7.5v.5` | 24/1.7 |
 | Warn | `M12 4 3 20h18z` + `M12 10v4M12 17v.5` | 14/2 (trust chips) |
 
-The boards' line-art logo (a circle and an ellipse rotated −20°) is retired (L-04). The app draws the `zirmeto.talk` Saturn instead: the vendored zirmeto-ux `saturn-nav.svg` (37 x 24 dp, Library search field) and `saturn-mid.svg` (86 x 56 dp, Model download), rasterized per density and pinned by `scripts/check-nav-mark.py`. The line-art shape is still the small notification icon `ui_ic_stat_logo`. The launcher icon (D-1556, the same mark as the other Zirmeto apps) is the Pinecone in birch on the warm dark `#110C08` (`ui_launcher_background`): its drawn outline is 58% of the height of the visible 72 dp, centred on its visual weight on the 108 dp canvas. The foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, made from `scripts/launcher-mark.svg` and pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the same drawing.
+The Library uses a magnifier. About and notifications use the Pinecone vector `ui_ic_stat_logo` (D-1560). The launcher icon (D-1556, the same mark as the other Zirmeto apps) is the Pinecone in birch on the warm dark `#110C08` (`ui_launcher_background`): its drawn outline is 58% of the height of the visible 72 dp, centred on its visual weight on the 108 dp canvas. The foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, made from `scripts/launcher-mark.svg` and pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the same drawing.
 
 ## 5. Touch targets
 
@@ -363,7 +363,7 @@ All buttons are pills, with no elevation, a clipped ripple and `Role.Button`. A 
 ### `ZirmetoSheet`
 
 - `ModalBottomSheet(skipPartiallyExpanded = true, shape top 28, containerColor surface, scrimColor scrim, dragHandle = DragHandle (36 x 4, radius 2, line2, 10 dp above), contentWindowInsets = navigationBars)`.
-- IME padding.
+- Apply `imePadding()` outside the sheet border. With Material 3 1.5 the custom navigation-bar content insets leave keyboard handling to the caller.
 - For the screenshots, `SheetBoardFrame` draws the content of the sheet over the scrim.
 
 ### `SheetActionRow`
@@ -612,7 +612,7 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 - A `Column(bg)` with padding 16/20/24.
 - Close (start offset −12, with a 48 layout).
-- The content: weight 1, gap 20, top 24. It has the Saturn mark `saturn-mid` (86 x 56 dp, L-04), `hero`, `heroBody` text3 with the size in bold, and a `GroupCard` with a 1 dp line. The rows of the card are 14/16, with the label in `body15` and the value in `monoSize` text2.
+- The content: weight 1, gap 20, top 24. It has `hero`, `heroBody` text3 with the size in bold, and a `GroupCard` with a 1 dp line. The rows of the card are 14/16, with the label in `body15` and the value in `monoSize` text2.
 - Then the footnote in `body14` text2, exactly as on the board, and the added `TextButton` row "Where the models come from · Privacy" (48 dp).
 - At the bottom, a Column with gap 10: the large primary button and the `TextButton` "Not now — keep the audio".
 
@@ -679,11 +679,11 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 ### 10.1 Tool and setup
 
-The tool is Roborazzi 1.79.0 with the native graphics of Robolectric 4.18 (SDK 35). A spike with this toolchain in an application module showed that it operates. `@Config(qualifiers = "w390dp-h844dp-xhdpi")` + `@GraphicsMode(NATIVE)` gives 780 x 1688 px, the size of the boards. In the spike, 4.9 % of the pixels of Library and 4.6 % of the pixels of Read & listen had a difference of more than 32 levels. Almost all of these pixels were text anti-aliasing.
+The tool is Roborazzi 1.81.0 with the native graphics of Robolectric 4.18.1 (SDK 35). A spike with this toolchain in an application module showed that it operates. `@Config(qualifiers = "w390dp-h844dp-xhdpi")` + `@GraphicsMode(NATIVE)` gives 780 x 1688 px, the size of the boards. In the spike, 4.9 % of the pixels of Library and 4.6 % of the pixels of Read & listen had a difference of more than 32 levels. Almost all of these pixels were text anti-aliasing.
 
 The P2 scaffold test in `:ui` shows that the tool operates in an AGP 9 library module with `android.newDsl=false`. It also draws a `LinkAnnotation` paragraph with a drawn rect for the active word (`getPathForRange`). P2 found that `enableAccessibilityChecks()` does not operate under Robolectric. Thus the scaffold has no accessibility test, and the checks are in the device tests (features.md section 14). We rejected Paparazzi (alpha, bound to layoutlib) and Compose Preview Screenshot Testing (alpha, previews only).
 
-- Catalog: `roborazzi = "1.79.0"`, with `roborazzi`, `roborazzi-compose` and `roborazzi-junit-rule` (group `io.github.takahirom.roborazzi`) and the plugin `io.github.takahirom.roborazzi`. The BOM manages `compose-ui-test-junit4` and `compose-ui-test-junit4-accessibility`.
+- Catalog: `roborazzi = "1.81.0"`, with `roborazzi`, `roborazzi-compose` and `roborazzi-junit-rule` (group `io.github.takahirom.roborazzi`) and the plugin `io.github.takahirom.roborazzi`. The BOM manages `compose-ui-test-junit4` and `compose-ui-test-junit4-accessibility`.
 - `ui/build.gradle.kts`: the plugin, `roborazzi { outputDir.set(file("src/test/screenshots")) }`, `isIncludeAndroidResources = true`, `src/test/screenshots` as a test input, `resourcePrefix = "ui_"`, and a lint block as in `:data`.
 - The base class is in the code block that follows.
 
@@ -811,7 +811,7 @@ Accepted deviations from the boards. The reviewer examines each one, and the tol
 13. The Library row suffixes keep their board size. Their 48 dp touch area comes from extended hit testing (section 5). ATF can report them, and the tests permit this.
 14. The UI without a board (the "no board" items of section 8, the dark theme, and the extra banners marked "not on the board" in features.md section 13) follows this document and waits for the review of the owner.
 15. Board 10: IMPORT_TOO_LARGE says "Choose a file under 4 GB." The board says 2 GB. The import limit changed on 2026-10-11 (architecture.md section 3.7).
-16. Boards 00 and 05: the line-art logo is the `zirmeto.talk` Saturn image (L-04): saturn-nav in the Library search field, saturn-mid (86 x 56 dp, 30 dp wider than the 56 dp board logo, same height) on Model download.
+16. Boards 00 and 05 use a magnifier in Library search and start Model download with the title (D-1560).
 
 Mapping to features.md section 14 (the acceptance list):
 

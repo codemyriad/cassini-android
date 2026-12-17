@@ -269,11 +269,18 @@ class RecorderAutoSyncTest {
         radio.device.files["REC_0001.wav"] = recording(4_000, seed = 1)
         val firstGets = CountDownLatch(1)
         val releaseFirst = CountDownLatch(1)
+        // A queued wake can reconnect before activeFull.await() resumes. Arm the fault
+        // on the second file's actual connection, before it sends its first frame.
         radio.device.beforeGets = { name ->
-            if (name == "REC_0001.wav") {
-                radio.device.beforeGets = null
-                firstGets.countDown()
-                releaseFirst.await(5, TimeUnit.SECONDS)
+            when (name) {
+                "REC_0001.wav" -> {
+                    firstGets.countDown()
+                    releaseFirst.await(5, TimeUnit.SECONDS)
+                }
+                "REC_0002.wav" -> {
+                    radio.device.beforeGets = null
+                    radio.device.disconnectAtFrame = 3_840L
+                }
             }
         }
         val (sync, store) = recorderSync(folder.root, radio, library)
@@ -292,8 +299,6 @@ class RecorderAutoSyncTest {
         releaseFirst.countDown()
         assertEquals(1, (withTimeout(TIMEOUT_MS) { activeFull.await() } as SyncOutcome.Done).downloaded)
 
-        // Note 1 finished importing & triggered active transcription before REC_0002 disconnected during wakeAttempt.
-        radio.device.disconnectAtFrame = 3_840L
         withTimeout(TIMEOUT_MS) {
             while (!runner.serviceActive.value || library.imported.isEmpty() || radio.opens < 2) delay(10)
         }

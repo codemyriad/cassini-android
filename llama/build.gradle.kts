@@ -3,7 +3,11 @@ plugins { alias(libs.plugins.android.library) }
 
 android {
     namespace = "io.codemyriad.zirmeto.llama"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileMinor.get().toInt()
+        }
+    }
     buildToolsVersion = libs.versions.buildTools.get()
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {

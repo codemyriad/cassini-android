@@ -14,7 +14,11 @@ val readingVectors: String = rootProject.file("core/src/test/resources/interject
 
 android {
     namespace = "io.codemyriad.zirmeto.data"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileMinor.get().toInt()
+        }
+    }
     buildToolsVersion = libs.versions.buildTools.get()
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()

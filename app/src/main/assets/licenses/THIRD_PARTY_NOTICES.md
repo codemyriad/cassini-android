@@ -46,7 +46,7 @@ The APK contains these libraries from Maven Central and the Google Maven reposit
 | [Navigation 3](https://developer.android.com/jetpack/androidx/releases/navigation3) | 1.2.0 |
 | [Media3](https://developer.android.com/jetpack/androidx/releases/media3) ExoPlayer and Session (with Common, Container, Database, DataSource, Decoder and Extractor), the player and its lock-screen controls | 1.11.1 |
 | [AndroidX Media](https://developer.android.com/jetpack/androidx/releases/media), a dependency of Media3 Session | 1.7.0 |
-| [Jetpack Compose](https://developer.android.com/jetpack/androidx/releases/compose) UI, Foundation and Material 3 | Compose BOM 2026.09.00 |
+| [Jetpack Compose](https://developer.android.com/jetpack/androidx/releases/compose) UI, Foundation and Material 3 | Compose BOM 2026.12.00 |
 | [Kotlin standard library](https://github.com/JetBrains/kotlin) | 2.4.21 |
 | [kotlinx-coroutines](https://github.com/Kotlin/kotlinx.coroutines) | 1.11.0 |
 | [kotlinx-serialization](https://github.com/Kotlin/kotlinx.serialization) | 1.13.0 |
