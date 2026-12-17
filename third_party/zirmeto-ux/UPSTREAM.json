@@ -51,14 +51,6 @@
       "source": "vectors/states/verify.py",
       "sha256": "bf55ef8a05793d638e6a25f195b4e0167ced73bbb330636811008650e44b481a"
     },
-    "brand/mark/saturn-nav.svg": {
-      "source": "brand/mark/saturn-nav.svg",
-      "sha256": "38b639fe49123ee236239a523183815505c33b826b135f63b65d691df7caf61e"
-    },
-    "brand/mark/saturn-mid.svg": {
-      "source": "brand/mark/saturn-mid.svg",
-      "sha256": "2ed4f1ad9769916fcb0e65ffd51ee755202c8fab4f28e1101b5e02022c4ca5aa"
-    },
     "contract/HARMONY.md": {
       "source": "contract/HARMONY.md",
       "sha256": "4c29cff345bdfa164d246d999ad5fa86fcda1ba2a1eea56fdb9188fb7786000c"

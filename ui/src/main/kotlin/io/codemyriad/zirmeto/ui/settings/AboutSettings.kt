@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -37,7 +39,12 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun AboutSettings(state: SettingsUiState, onEvent: (SettingsEvent) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.ui_saturn_mid), null, Modifier.size(80.dp, 56.dp))
+        Image(
+            painterResource(R.drawable.ui_ic_stat_logo),
+            contentDescription = null,
+            modifier = Modifier.size(80.dp, 56.dp).testTag("about-mark"),
+            colorFilter = ColorFilter.tint(ZirmetoTheme.colors.ink),
+        )
         Text(stringResource(R.string.ui_brand), Modifier.padding(top = 16.dp), style = ZirmetoTheme.type.sheetTitle)
         VersionLine(state, onEvent)
         Text(

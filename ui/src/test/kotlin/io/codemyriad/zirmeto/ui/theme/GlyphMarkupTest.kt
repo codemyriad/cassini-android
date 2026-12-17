@@ -8,8 +8,8 @@ import java.io.File
 /**
  * Checks [Glyph] against the authoritative SVG elements in design/reference/markup: every icon of every board is a
  * glyph with the same elements and geometry, drawn at a size and stroke of [GlyphUses]; every on-board use appears
- * on a board. The boards' line-art logo (a circle and a rotated ellipse) is retired: L-04 replaces it with the
- * zirmeto.talk Saturn image (saturn-nav in the Library search field, saturn-mid on Model download), so it is no glyph.
+ * on a board. The boards' line-art logo (a circle and a rotated ellipse) is retired.
+ * The current Pinecone is a vector drawable outside the glyph set.
  */
 class GlyphMarkupTest {
     private val markupDir = File(checkNotNull(System.getProperty("zirmeto.repoRoot")), "design/reference/markup")
