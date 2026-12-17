@@ -115,7 +115,8 @@ fun BannerCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(colors.bg)
+            .background(if (tone == Tone.Info) c.surface else colors.bg)
+            .then(if (tone == Tone.Info) Modifier.border(1.dp, c.line, shape) else Modifier)
             .then(
                 if (tone == Tone.Plain && border != null) {
                     Modifier

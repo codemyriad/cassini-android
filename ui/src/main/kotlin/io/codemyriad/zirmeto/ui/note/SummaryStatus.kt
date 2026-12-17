@@ -76,7 +76,7 @@ private fun SummaryContent(
         when (status) {
             SummaryStatus.PREPARING, SummaryStatus.RUNNING -> {
                 Text(stringResource(status.progressText()))
-                LinearProgressIndicator()
+                LinearProgressIndicator(color = ZirmetoTheme.colors.progress, trackColor = ZirmetoTheme.colors.line)
             }
             SummaryStatus.DISK -> Text(stringResource(R.string.ui_summary_disk))
             SummaryStatus.LIMITED -> Text(stringResource(R.string.ui_summary_limited))

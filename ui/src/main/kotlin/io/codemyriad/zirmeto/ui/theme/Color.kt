@@ -20,7 +20,7 @@ class ZirmetoColors(
     val ink: Color,
     /** Screen background; also the window background `ui_window_bg`. */
     val bg: Color,
-    /** Cards, sheets, the transcript pane and the player. */
+    /** Cards, the transcript pane and the player. */
     val surface: Color,
     /** Highlighted sheet rows ("Zirmeto document", "Likely"). */
     val surfaceWash: Color,
@@ -38,19 +38,19 @@ class ZirmetoColors(
     val line2: Color,
     /** The dashed "Words may still change" tag and the plain-banner dot. */
     val line3: Color,
-    /** Progress fill, slider, focused border, dots, checkbox. */
+    /** Slider, cursor, dots, checkbox. */
     val accent: Color,
-    /** Primary buttons and the active word. */
+    /** Primary buttons and switch tracks. */
     val accentFill: Color,
     /** Text and icons on [accentFill]. */
     val onAccentFill: Color,
-    /** Text on [accentTint], blue text buttons. */
+    /** Text on [accentTint], text buttons. */
     val accentInk: Color,
-    /** Info chip and banner background. */
+    /** Neutral control tint. */
     val accentTint: Color,
-    /** The Library banner's track. */
-    val accentTrack: Color,
-    /** Ok tone and privacy shield. */
+    /** Linear progress fills only. */
+    val progress: Color,
+    /** Success status. */
     val teal: Color,
     val tealInk: Color,
     val tealTint: Color,
@@ -98,6 +98,10 @@ class ZirmetoColors(
     val avatar5: Color = canvasValue(isDark, "avatar-5"),
     val avatar6: Color = canvasValue(isDark, "avatar-6"),
 ) {
+    val focusRing: Color get() = ink.copy(alpha = 0.40f)
+    val overlayEdge: Color get() = ink.copy(alpha = 0.14f)
+    val sheetLine: Color get() = if (isDark) line else lineSoft
+    val sheetWash: Color get() = if (isDark) this.field else surfaceWash
     val highlight: Color get() = brand?.getValue("highlight") ?: accentTint
     val highlightInk: Color get() = brand?.getValue("highlight-ink") ?: ink
     val record: Color get() = brand?.getValue("record") ?: red
@@ -114,7 +118,7 @@ class ZirmetoColors(
 
 // W1 preview activates Alex’s decided palette; values come only from the pinned source.
 
-// Source: codemyriad/cassini-ux@b4dec4160a04a5e9995ce0a74d0215aa24a3da9c, brand/tokens.json.
+// Source: codemyriad/cassini-ux@ccae1d24579680fada07497f77f8017c1a8d01f0, brand/tokens.json.
 // Android-only secondary roles alias published tokens; speaker/avatar pairs have their own roles.
 internal val CanvasRoleTokens = mapOf(
     "speakerQuestionWash" to "avatar-0",
@@ -150,7 +154,7 @@ internal val CanvasRoleTokens = mapOf(
     "onAccentFill" to "on-accent",
     "accentInk" to "accent-ink",
     "accentTint" to "accent-tint",
-    "accentTrack" to "accent-tint",
+    "progress" to "progress",
     "teal" to "success",
     "tealInk" to "success",
     "tealTint" to "success-tint",
@@ -193,7 +197,7 @@ internal fun canvasColors(dark: Boolean): ZirmetoColors {
         onAccentFill = role("onAccentFill"),
         accentInk = role("accentInk"),
         accentTint = role("accentTint"),
-        accentTrack = role("accentTrack"),
+        progress = role("progress"),
         teal = role("teal"),
         tealInk = role("tealInk"),
         tealTint = role("tealTint"),

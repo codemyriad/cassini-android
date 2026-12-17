@@ -4,6 +4,7 @@ package io.codemyriad.zirmeto.transfer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.codemyriad.zirmeto.R
 import io.codemyriad.zirmeto.data.notes.ArchiveFailure
 import io.codemyriad.zirmeto.data.notes.ImportSummary
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import io.codemyriad.zirmeto.ui.R as UiR
 
 /**
@@ -70,6 +73,8 @@ fun BulkTransferControls(
     }
     if (choosing) {
         AlertDialog(
+            modifier = Modifier.border(1.dp, ZirmetoTheme.colors.overlayEdge, AlertDialogDefaults.shape),
+            containerColor = ZirmetoTheme.colors.raised,
             onDismissRequest = { choosing = false },
             title = { Text(stringResource(R.string.export_zip_all)) },
             text = {
@@ -146,6 +151,8 @@ private fun TransferResult(state: BulkTransfers.TransferState, transfers: BulkTr
         null
     }
     AlertDialog(
+        modifier = Modifier.border(1.dp, ZirmetoTheme.colors.overlayEdge, AlertDialogDefaults.shape),
+        containerColor = ZirmetoTheme.colors.raised,
         onDismissRequest = { transfers.dismiss() },
         title = heading,
         text = {

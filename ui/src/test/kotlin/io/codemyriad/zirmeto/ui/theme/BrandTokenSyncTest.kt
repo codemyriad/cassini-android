@@ -24,14 +24,14 @@ class BrandTokenSyncTest {
         assertEquals("https://github.com/codemyriad/cassini-ux", upstream.getString("repository"))
         val pin = upstream.getJSONObject("files").getJSONObject("brand/tokens.json")
         assertEquals("brand/tokens.json", pin.getString("source"))
-        val commit = upstream.getString("commit")
+        val commit = pin.getString("commit")
         assertEquals(40, commit.length)
-        assertEquals(commit, pin.optString("commit", commit))
+        assertTrue(commit.matches(Regex("[0-9a-f]{40}")))
         val sheet = JSONObject(bytes.toString(Charsets.UTF_8))
         assertEquals("cassini-ux/brand-tokens@1", sheet.getString("schema"))
         val accepted = checkedActiveRoles(sheet)
-        assertEquals(53, sheet.getJSONObject("tokens").length())
-        assertEquals(54, accepted.size) // Includes derived card-rest.
+        assertEquals(54, sheet.getJSONObject("tokens").length())
+        assertEquals(55, accepted.size) // Includes derived card-rest.
         for ((mode, values) in listOf("light" to BrandTokenValues.light, "dark" to BrandTokenValues.dark)) {
             assertEquals("No proposed/pending roles may be read", accepted, values.keys)
             for (name in accepted) {
@@ -47,6 +47,7 @@ class BrandTokenSyncTest {
 
     // Keep these explicit: promoting or adding a role must require an Android wiring decision.
     private val additionalCanvasRoles = setOf(
+        "field",
         "raised",
         "highlight",
         "highlight-ink",
@@ -56,7 +57,7 @@ class BrandTokenSyncTest {
         "record-tint",
         "line-soft",
     )
-    private val unusedCanvasRoles = setOf("shadow", "card-rest", "sidebar", "sidebar-mac", "field", "field-line")
+    private val unusedCanvasRoles = setOf("shadow", "card-rest", "sidebar", "sidebar-mac", "field-line")
 
     private fun checkedActiveRoles(sheet: JSONObject): Set<String> {
         val active = buildSet {
@@ -124,11 +125,28 @@ class BrandTokenSyncTest {
         }
     }
 
+    @Test fun controlsAndOverlayEdgesUseInkInBothModes() {
+        for (colors in listOf(LightColors, DarkColors)) {
+            val scheme = colors.toColorScheme()
+            assertEquals(colors.ink, scheme.primary)
+            assertEquals(colors.bg, scheme.onPrimary)
+            assertEquals(colors.ink, scheme.secondary)
+            assertEquals(colors.accentTint, scheme.secondaryContainer)
+            assertEquals(colors.ink.copy(alpha = 0.40f), colors.focusRing)
+            assertEquals(colors.ink.copy(alpha = 0.14f), colors.overlayEdge)
+            assertTrue(colors.progress != scheme.primary)
+        }
+        assertEquals(DarkColors.field, DarkColors.sheetWash)
+        assertEquals(DarkColors.line, DarkColors.sheetLine)
+        assertEquals(LightColors.surfaceWash, LightColors.sheetWash)
+    }
+
     @Test fun previewUsesTheCheckedCanvasPalette() {
         assertEquals(BrandTokenValues.light, LightColors.brand)
         assertEquals(BrandTokenValues.dark, DarkColors.brand)
         for (colors in listOf(LightColors, DarkColors)) {
             val additional = mapOf(
+                "field" to colors.field,
                 "raised" to colors.raised,
                 "highlight" to colors.highlight,
                 "highlight-ink" to colors.highlightInk,

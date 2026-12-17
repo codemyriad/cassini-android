@@ -101,7 +101,6 @@ internal fun TranscribingDetailsContent(
         LinearTrack(
             progress.percent / 100f,
             height = TrackHeight.Thick,
-            trackColor = c.neutralTint,
             moving = true,
             anchor = progress.anchor,
         )
@@ -109,7 +108,7 @@ internal fun TranscribingDetailsContent(
             Text(Progress.headline(progress.headline), style = ZirmetoTheme.type.caption, color = c.text2)
         }
         ProcessingStages(progress)
-        HorizontalDivider(color = c.lineSoft)
+        HorizontalDivider(color = c.sheetLine)
         StatGrid(detailStats(progress))
         progress.download?.let { Banner(it.banner(), onAction = onDownloadAction) }
         if (progress.lowMemory) {

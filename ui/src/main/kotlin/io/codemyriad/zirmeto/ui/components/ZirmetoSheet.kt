@@ -4,6 +4,7 @@
 package io.codemyriad.zirmeto.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -60,7 +61,7 @@ import kotlinx.coroutines.launch
 fun ZirmetoSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = ZirmetoTheme.colors.surface,
+    containerColor: Color = ZirmetoTheme.colors.raised,
     confirmDismiss: () -> Boolean = { true },
     content: @Composable ColumnScope.(SheetHider) -> Unit,
 ) {
@@ -82,7 +83,8 @@ fun ZirmetoSheet(
         onDismissRequest = onDismissRequest,
         // Outside the sheet's own measurement: the space for the sheet starts below the status bar, and beside the
         // Library it is the detail pane's width.
-        modifier = modifier.windowInsetsPadding(SheetTopInsets).then(pane?.let { Modifier.padding(it) } ?: Modifier),
+        modifier = modifier.windowInsetsPadding(SheetTopInsets).then(pane?.let { Modifier.padding(it) } ?: Modifier)
+            .border(1.dp, c.overlayEdge, ZirmetoTheme.shapes.sheet),
         sheetState = state,
         sheetMaxWidth = if (pane != null) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,
         shape = ZirmetoTheme.shapes.sheet,
@@ -122,6 +124,14 @@ fun DragHandle(modifier: Modifier = Modifier) {
                 .background(ZirmetoTheme.colors.line2),
         )
     }
+}
+
+/** Raised inset for highlighted sheet content. Light sheets retain their original wash. */
+@Composable
+internal fun Modifier.sheetWell(): Modifier {
+    val c = ZirmetoTheme.colors
+    val well = background(c.sheetWash)
+    return if (c.isDark) well.border(1.dp, c.line, ZirmetoTheme.shapes.row) else well
 }
 
 @Preview

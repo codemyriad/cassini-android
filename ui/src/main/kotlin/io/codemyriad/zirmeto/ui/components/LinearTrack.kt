@@ -41,8 +41,8 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 /**
- * The two progress tracks: [Thin] 4 dp (radius 2; accentTrack under accent: the Library banner) and [Thick] 6 dp
- * (radius 3; line under accent, the fill rounded too: the progress card).
+ * The two progress tracks: [Thin] 4 dp (radius 2; line under progress: the Library banner) and [Thick] 6 dp
+ * (radius 3; line under progress, the fill rounded too: the progress card).
  */
 enum class TrackHeight(val height: Dp) { Thin(4.dp), Thick(6.dp) }
 
@@ -68,8 +68,8 @@ fun LinearTrack(
     val c = ZirmetoTheme.colors
     val thin = height == TrackHeight.Thin
     val shape = if (thin) ZirmetoTheme.shapes.track4 else ZirmetoTheme.shapes.track6
-    val track = if (trackColor != Color.Unspecified) trackColor else if (thin) c.accentTrack else c.line
-    val fill = if (fillColor != Color.Unspecified) fillColor else c.accent
+    val track = if (trackColor != Color.Unspecified) trackColor else c.line
+    val fill = if (fillColor != Color.Unspecified) fillColor else c.progress
     if (moving) {
         Box(
             modifier = modifier

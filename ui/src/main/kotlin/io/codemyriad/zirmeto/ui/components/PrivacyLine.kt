@@ -46,7 +46,7 @@ fun PrivacyLine(text: String, modifier: Modifier = Modifier, style: PrivacyLineS
             modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            ZirmetoIcon(Glyph.Shield, 18.dp, 2f, c.teal, null, Modifier.padding(top = 2.dp))
+            ZirmetoIcon(Glyph.Shield, 18.dp, 2f, c.ink, null, Modifier.padding(top = 2.dp))
             Spacer(Modifier.width(10.dp))
             Text(text = text, style = ZirmetoTheme.type.about, color = c.text3)
         }

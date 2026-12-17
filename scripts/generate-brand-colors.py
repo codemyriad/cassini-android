@@ -20,9 +20,7 @@ STATUSES = {'decided', 'placeholder', 'proposed', 'pending'}
 def tokens(root):
     pin = json.loads((root / VENDOR / 'UPSTREAM.json').read_text())
     record = pin['files']['brand/tokens.json']
-    commit = pin['commit']
-    if record.get('commit', commit) != commit:
-        raise ValueError('Brand and catalog must share one UX commit')
+    commit = record.get('commit', '')
     if record['source'] != 'brand/tokens.json' or not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Invalid brand source or commit pin')
     raw = (root / VENDOR / 'brand/tokens.json').read_bytes()

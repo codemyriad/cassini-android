@@ -3,6 +3,7 @@
 
 package io.codemyriad.zirmeto.ui.note
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,12 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -206,7 +212,20 @@ internal fun StartDatePicker(date: LocalDate, onPick: (LocalDate) -> Unit, onDis
     val state = rememberDatePickerState(
         initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
+    val c = ZirmetoTheme.colors
+    val colors = DatePickerDefaults.colors(
+        containerColor = c.raised,
+        dividerColor = c.line,
+        dateTextFieldColors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = c.focusRing,
+            unfocusedBorderColor = c.line,
+            focusedContainerColor = c.field,
+            unfocusedContainerColor = c.field,
+        ),
+    )
     DatePickerDialog(
+        modifier = Modifier.border(1.dp, c.overlayEdge, DatePickerDefaults.shape),
+        colors = colors,
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
@@ -219,7 +238,7 @@ internal fun StartDatePicker(date: LocalDate, onPick: (LocalDate) -> Unit, onDis
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_action_cancel)) } },
     ) {
         AppScrim()
-        DatePicker(state = state)
+        DatePicker(state = state, colors = colors)
     }
 }
 
@@ -232,18 +251,33 @@ internal fun StartTimePicker(time: LocalTime, onPick: (LocalTime) -> Unit, onDis
         initialMinute = time.minute,
         is24Hour = LocalFormat.current.is24Hour,
     )
-    TimePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) {
-                Text(stringResource(android.R.string.ok))
-            }
-        },
-        title = { Text(stringResource(R.string.ui_meeting_set_date_time_time)) },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_action_cancel)) } },
-    ) {
-        AppScrim()
-        TimePicker(state = state)
+    val c = ZirmetoTheme.colors
+    // Material 3 draws a tonally elevated Surface over the requested container colour.
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(surface = c.raised, surfaceTint = c.raised)) {
+        TimePickerDialog(
+            modifier = Modifier.border(1.dp, c.overlayEdge, TimePickerDialogDefaults.shape),
+            containerColor = c.raised,
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            title = { Text(stringResource(R.string.ui_meeting_set_date_time_time)) },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_action_cancel)) } },
+        ) {
+            AppScrim()
+            TimePicker(
+                state = state,
+                colors = TimePickerDefaults.colors(
+                    containerColor = c.raised,
+                    clockDialColor = c.field,
+                    periodSelectorBorderColor = c.line,
+                    periodSelectorUnselectedContainerColor = c.field,
+                    timeSelectorUnselectedContainerColor = c.field,
+                ),
+            )
+        }
     }
 }
 

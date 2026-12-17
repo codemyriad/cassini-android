@@ -1,7 +1,8 @@
 # Shared UX inputs
 
 The upstream repository, revision and byte digests are recorded in [UPSTREAM.json](UPSTREAM.json).
-D-1317 pins the D124 catalog, brand tokens, mobile checkpoints, identity recordings
+D-1551 pins the brand tokens to `ccae1d24579680fada07497f77f8017c1a8d01f0`.
+D-1317 pins the D124 catalog, mobile checkpoints, identity recordings
 and shared contracts to `aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7`. All seven catalog
 paths contain the same v5 bytes for the individual generators. Keep upstream keys
 stable and translate resource identifiers in the generators. Run

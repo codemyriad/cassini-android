@@ -82,7 +82,7 @@ internal val LocalTurnParagraphProbe = staticCompositionLocalOf<(() -> Unit)?> {
  * The paragraph that holds the active word has [ActiveWordStart] in its semantics: that word's start (ms), for tests.
  * It is not given to accessibility services.
  *
- * [matches] are search hits on the amberTint background; the current one is also set in weight 600.
+ * [matches] are search hits on the highlight wash; the current one is also set in weight 600.
  * [onPlayFromStart] adds the "Play from start of turn" accessibility action. [onActiveLine] receives the top of the
  * active word's line (px, in this paragraph's coordinates) on every text layout and when the active word changes.
  * The Note screen passes it only to the turn that holds the active word, to follow playback.
@@ -161,7 +161,10 @@ fun TurnParagraph(
             .fillMaxWidth()
             .then(taps)
             .drawWithContent {
-                with(highlights) { draw(active, style.fontSize.toPx() * SANS_NORMAL_LINE_HEIGHT, c) }
+                with(highlights) {
+                    val current = matches.current?.let(matches.ranges::getOrNull)
+                    draw(active, current, style.fontSize.toPx() * SANS_NORMAL_LINE_HEIGHT, c)
+                }
             }
             .paragraphSemantics(
                 activeWord?.takeIf { active != null },
@@ -187,13 +190,14 @@ private class Highlights {
     var glyphLayout: TextLayoutResult? = null
     var chips: List<Pair<Path, Color>> = emptyList()
     private val activeRects = WordRects()
+    private val matchRects = WordRects()
     private val pressedRects = WordRects()
 
     /**
      * Draws the paragraph with the pressed word on accentTint and the [active] word on highlight in highlightInk.
      * [height] is the height of the word rectangles.
      */
-    fun ContentDrawScope.draw(active: IntRange?, height: Float, c: ZirmetoColors) {
+    fun ContentDrawScope.draw(active: IntRange?, current: IntRange?, height: Float, c: ZirmetoColors) {
         val result = layout
         if (result == null) {
             drawContent()
@@ -205,6 +209,12 @@ private class Highlights {
         drawWord(rects, c.highlight)
         drawContent()
         drawActiveGlyphs(glyphLayout ?: result, rects, c.highlight, c.highlightInk)
+        if (current != null) {
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+            for (rect in matchRects.of(this, result, current, height)) {
+                drawRoundRect(c.ink, rect.topLeft, rect.size, CornerRadius(4.dp.toPx()), style = stroke)
+            }
+        }
     }
 
     /** Draws [rects] in [color] with 4 dp corners. */
@@ -443,7 +453,7 @@ private class WordRects {
 
     private fun measure(density: Density, layout: TextLayoutResult, range: IntRange, height: Float): List<Rect> {
         val end = range.last + 1
-        if (range.isEmpty() || end > layout.layoutInput.text.length) return emptyList()
+        if (range.isEmpty() || range.first < 0 || end > layout.layoutInput.text.length) return emptyList()
         val outset = with(density) { 3.dp.toPx() }
         return (layout.getLineForOffset(range.first)..layout.getLineForOffset(range.last)).mapNotNull { line ->
             val start = maxOf(range.first, layout.getLineStart(line))

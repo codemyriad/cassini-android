@@ -248,7 +248,7 @@ class TokenScreenshotTest : BoardTest() {
             "onAccentFill" to c.onAccentFill,
             "accentInk" to c.accentInk,
             "accentTint" to c.accentTint,
-            "accentTrack" to c.accentTrack,
+            "progress" to c.progress,
             "teal" to c.teal,
             "tealInk" to c.tealInk,
             "tealTint" to c.tealTint,
@@ -279,6 +279,10 @@ class TokenScreenshotTest : BoardTest() {
             "neutralInk" to c.neutralInk,
             "neutralTint" to c.neutralTint,
             "raised" to c.raised,
+            "focusRing" to c.focusRing,
+            "overlayEdge" to c.overlayEdge,
+            "sheetLine" to c.sheetLine,
+            "sheetWash" to c.sheetWash,
 
         )
 

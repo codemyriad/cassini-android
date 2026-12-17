@@ -172,10 +172,10 @@ private fun CompactSuggestionAction(label: String, spoken: String, accent: Boole
         Text(
             label,
             Modifier.clearAndSetSemantics {}.clip(RoundedCornerShape(13.dp))
-                .then(if (accent) Modifier.background(c.accent) else Modifier)
+                .then(if (accent) Modifier.border(1.dp, c.ink, RoundedCornerShape(13.dp)) else Modifier)
                 .padding(horizontal = 11.dp, vertical = 3.dp),
             style = ZirmetoTheme.type.label14,
-            color = if (accent) c.onAccentFill else c.text2,
+            color = if (accent) c.ink else c.text2,
         )
     }
 }
