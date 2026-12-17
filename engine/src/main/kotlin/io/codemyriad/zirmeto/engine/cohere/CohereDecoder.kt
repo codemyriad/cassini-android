@@ -67,17 +67,25 @@ class CohereDecoder(
         } else {
             FloatArray(headPad + length + tailPad).also { audio.samples.copyInto(it, headPad, start, start + length) }
         }
-        if (pcm.isEmpty()) return emptyList()
+        return decodeSpan(pcm).words
+    }
+
+    internal fun decodeSpan(pcm: FloatArray): CohereDecode<TimedWord> {
+        requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
+        if (pcm.isEmpty()) return CohereDecode(emptyList(), complete = true)
         val status = session.run(pcm, pcm.size, language)
         requireUser(cancellation?.isCancelled != true && !Thread.currentThread().isInterrupted, Failure.CANCELLED)
-        if (!CohereWords.resultBearing(status) || (cancellation != null && status != CohereWords.STATUS_OK)) {
+        if (!CohereWords.resultBearing(status)) {
             throw UserFacingException(Failure.UNKNOWN, "transcribe_run: ${session.describe(status)} ($status)")
         }
         if (status != CohereWords.STATUS_OK) {
             warn("transcribe_run kept a partial transcript: ${session.describe(status)}")
         }
         val words = session.words()
-        return CohereWords.fromRun(words.texts, words.startsMs, words.endsMs)
+        return CohereDecode(
+            CohereWords.fromRun(words.texts, words.startsMs, words.endsMs),
+            complete = status == CohereWords.STATUS_OK,
+        )
     }
 
     /** Stops a run in flight on the inference thread (a cancelled job); the next [decode] fails as CANCELLED. */

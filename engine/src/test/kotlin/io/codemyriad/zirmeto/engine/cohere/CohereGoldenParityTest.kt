@@ -76,13 +76,14 @@ class CohereGoldenParityTest {
             originalSpans = listOf(span1, span2),
             readSlice = { start, end -> pcm.samples.copyOfRange(start.toInt(), end.toInt()) },
             decodeRaw = { samples ->
-                when (samples.size) {
+                val words = when (samples.size) {
                     28_672 -> expectedWords.take(3)
                     else -> expectedWords.drop(3).map { w ->
                         val offsetMs = TrackPlacement.wordMs(0.0, span2.startSample)
                         w.copy(startMs = maxOf(0L, w.startMs - offsetMs), endMs = maxOf(0L, w.endMs - offsetMs))
                     }
                 }
+                CohereDecode(words, complete = true)
             },
             speaker = "source",
         )

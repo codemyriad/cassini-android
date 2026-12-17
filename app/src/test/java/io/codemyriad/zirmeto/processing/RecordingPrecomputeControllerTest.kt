@@ -279,6 +279,29 @@ class RecordingPrecomputeControllerTest {
         h.controller.close()
     }
 
+    @Test fun cohereDecodeErrorSuppressesTicksOnlyForThatModelAndNote() = runTest(UnconfinedTestDispatcher()) {
+        val starts = mutableListOf<String>()
+        val h = Harness(backgroundScope) { noteId, _ ->
+            starts += noteId
+            PrecomputeStopReason.DECODE_ERROR
+        }
+        h.speech.value = SpeechModel.COHERE_NANO
+        repeat(5) { tick ->
+            h.recording.value = active(noteId = "first", elapsedMs = (tick + 1) * 1_000L)
+            runCurrent()
+        }
+        assertEquals(listOf("first"), starts)
+        h.speech.value = SpeechModel.PARAKEET
+        runCurrent()
+        h.speech.value = SpeechModel.COHERE_NANO
+        runCurrent()
+        assertEquals(listOf("first", "first"), starts)
+        h.recording.value = active(noteId = "next")
+        runCurrent()
+        assertEquals(listOf("first", "first", "next"), starts)
+        h.controller.close()
+    }
+
     @Test fun lowMemorySuppressesRestartForSameRecordingButThermalAllowsResume() = runTest(UnconfinedTestDispatcher()) {
         val starts = AtomicInteger()
         val h = Harness(backgroundScope) { noteId, shouldContinue ->

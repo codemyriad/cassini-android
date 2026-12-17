@@ -90,8 +90,12 @@ class CohereRecognizersTest {
         assertEquals(Transcript.UNDETERMINED, transcript.language)
     }
 
-    @Test fun liveRingWrapsAndPartialInferenceIsRetriedAfterRecreation() {
-        val runtime = FakeTranscribe(runStatus = CohereWords.STATUS_OUTPUT_TRUNCATED)
+    @Test fun truncatedSpanDoesNotBlockLaterSpans() = checkPartialSpan(CohereWords.STATUS_OUTPUT_TRUNCATED)
+
+    @Test fun repeatingSpanDoesNotBlockLaterSpans() = checkPartialSpan(CohereWords.STATUS_OUTPUT_REPETITION)
+
+    private fun checkPartialSpan(status: Int) {
+        val runtime = FakeTranscribe(statusForPcm = { if (it.first() == 0f) status else CohereWords.STATUS_OK })
         val model = folder.newFile("live.gguf").absolutePath
         val dir = folder.newFolder("segments")
         val factory = CohereRecognizers(
@@ -104,16 +108,19 @@ class CohereRecognizersTest {
         )
         val preview = preview(Job())
         val audio = FloatArray(31 * RATE) { (it % 397) / 512f }
-        assertThrows(UserFacingException::class.java) {
-            factory.open(null, preview).use { it.accept(audio, audio.size) }
-        }
-        assertTrue(dir.list()!!.isEmpty())
-        runtime.runStatus = CohereWords.STATUS_OK
         factory.open(null, preview).use { it.accept(audio, audio.size) }
-        assertEquals(3, runtime.runs.size)
-        val span = runtime.runs[1].size
-        assertTrue(audio.copyOfRange(span, span * 2).contentEquals(runtime.runs[2]))
+        assertEquals(2, runtime.runs.size)
+        val span = runtime.runs.first().size
+        assertTrue(audio.copyOfRange(0, span).contentEquals(runtime.runs.first()))
+        assertTrue(audio.copyOfRange(span, span * 2).contentEquals(runtime.runs.last()))
         assertEquals(2, chunks.size)
+        assertTrue(chunks.last() > chunks.first())
+        assertEquals(1, dir.list()!!.size)
+
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals("Only the persistent partial span misses", 3, runtime.runs.size)
+        assertTrue(runtime.runs.first().contentEquals(runtime.runs.last()))
+        assertEquals(4, chunks.size)
         audio[0] = 0.9f
         factory.open(null, preview).use { it.accept(audio, audio.size) }
         assertEquals("Only the changed PCM misses", 4, runtime.runs.size)

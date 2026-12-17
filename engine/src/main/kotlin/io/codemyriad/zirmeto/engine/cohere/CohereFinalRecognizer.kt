@@ -212,13 +212,17 @@ class CohereFinalRecognizer(
         return transcript
     }
 
-    private fun decodeSpanPcm(pcm: FloatArray): List<Word> {
+    private fun decodeSpanPcm(pcm: FloatArray): CohereDecode<Word> {
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         val recognizer = decoder ?: openDecoder().also { decoder = it }
         val started = System.nanoTime()
-        val timed = recognizer.decode(PcmAudio(pcm, CohereFinal.RATE), 0, pcm.size, 0, 0)
+        val timed = if (recognizer is CohereDecoder) {
+            recognizer.decodeSpan(pcm)
+        } else {
+            CohereDecode(recognizer.decode(PcmAudio(pcm, CohereFinal.RATE), 0, pcm.size, 0, 0), complete = true)
+        }
         inferenceMs += (System.nanoTime() - started) / NANOS_PER_MS
-        return timed.map { it.word }
+        return CohereDecode(timed.words.map { it.word }, timed.complete)
     }
 
     private fun emitSegment(

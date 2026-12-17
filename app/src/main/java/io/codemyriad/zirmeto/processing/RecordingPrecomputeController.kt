@@ -79,6 +79,8 @@ class RecordingPrecomputeController(
 
     @Volatile private var suppressedNoteId: String? = null
 
+    @Volatile private var failedCohereNoteId: String? = null
+
     @Volatile private var cooldownNoteId: String? = null
 
     private val watcher: Job = parts.scope.launch {
@@ -158,6 +160,7 @@ class RecordingPrecomputeController(
     private fun updateLifecycleState(snap: Snapshot, active: RecordingState.Active?) {
         if (active == null) {
             suppressedNoteId = null
+            failedCohereNoteId = null
             clearCooldown()
             if (snap.recording is RecordingState.Idle || snap.recording is RecordingState.Ended) {
                 parts.onRecordingEnded()
@@ -181,6 +184,9 @@ class RecordingPrecomputeController(
                 }
                 if (reason == PrecomputeStopReason.OUT_OF_MEMORY || reason == PrecomputeStopReason.LOW_MEMORY) {
                     suppressedNoteId = targetNote
+                } else if (reason == PrecomputeStopReason.DECODE_ERROR && targetModel == SpeechModel.COHERE_NANO) {
+                    // Cohere replays from zero. Retrying on every elapsed-time tick repeats the same failing span.
+                    failedCohereNoteId = targetNote
                 } else if (reason == PrecomputeStopReason.YIELDED && parts.resourceConstrained.value) {
                     startResourceCooldown(targetNote)
                 }
@@ -234,6 +240,7 @@ class RecordingPrecomputeController(
         val inCooldown = cooldownNoteId == active.noteId && (snap.cooldownActive || cooldownActive.value)
         return active.pause == null &&
             suppressedNoteId != active.noteId &&
+            (snap.speechModel != SpeechModel.COHERE_NANO || failedCohereNoteId != active.noteId) &&
             snap.visible &&
             !snap.throttled &&
             !snap.resourceConstrained &&
