@@ -46,12 +46,12 @@ class CohereFinalRecognizer(
     restored: RecognitionState? = null,
     replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
 ) : Recognizer {
-    private val pcmFile = if (callbacks.recording) {
+    private val pcmFile = if (callbacks.recordingJob != null) {
         null
     } else {
         PcmFile(pcmScratch ?: File.createTempFile("zirmeto-cohere-pcm-", ".f32"), deleteOnClose = true)
     }
-    private val live = if (callbacks.recording) LiveFrames() else null
+    private val live = if (callbacks.recordingJob != null) LiveFrames() else null
     private val filter = SileroInputFilter()
     private val spans = ArrayList<CohereSpan>()
     private var vad: FrameProbabilityVad? = null

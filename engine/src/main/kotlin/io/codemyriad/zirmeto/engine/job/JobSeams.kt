@@ -9,6 +9,7 @@ import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.speakers.PrintWindow
 import io.codemyriad.zirmeto.core.speakers.SpeakerTurn
 import io.codemyriad.zirmeto.engine.asr.Parakeet
+import kotlinx.coroutines.Job
 import java.io.File
 
 // The native seams of TranscriptionJob (architecture section 2). Each interface covers what the job uses of one
@@ -62,7 +63,7 @@ interface Recognizer : AutoCloseable {
         val onProgress: (Parakeet.Progress) -> Unit,
         val checkReplayActive: () -> Unit = {},
         val onCheckpoint: () -> Unit = {},
-        val recording: Boolean = false,
+        val recordingJob: Job? = null,
     )
 }
 

@@ -21,9 +21,11 @@ import io.codemyriad.zirmeto.core.speakers.VoiceClipCache
 import io.codemyriad.zirmeto.engine.decode.CommittedOggOpusDecoder
 import io.codemyriad.zirmeto.engine.decode.CommittedPrefixDecoder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -150,7 +152,8 @@ class RecordingPrecomputer(
         val generation = withContext(env.io) { voices.generationBlocking() }
         val owned = AtomicReference<Session?>(null)
         return try {
-            val session = onBackgroundInference { openSession(resumed, generation, owned) }
+            val worker = currentCoroutineContext().job
+            val session = onBackgroundInference { openSession(resumed, generation, owned, worker) }
             driveLoop(session)
         } finally {
             owned.getAndSet(null)?.let { closeSession(it) }
@@ -208,6 +211,7 @@ class RecordingPrecomputer(
         resumed: CheckpointState?,
         generation: Long,
         owned: AtomicReference<Session?>,
+        worker: Job,
     ): Session {
         val files = storage.workFiles(noteId)
         if (resumed == null) {
@@ -228,7 +232,7 @@ class RecordingPrecomputer(
             val state = buildSession(resumed, files, clips, decoder, diarizer)
             state.diarizationShed = resumed?.diarizer != null && diarizer == null
             state.speakerFailure = state.speakerFailure || state.diarizationShed
-            state.recognizer = engines.recognizers.open(resumed?.recognition, callbacks(state))
+            state.recognizer = engines.recognizers.open(resumed?.recognition, callbacks(state, worker))
             owned.set(state)
             session = state
             return state
@@ -256,8 +260,8 @@ class RecordingPrecomputer(
         began = env.nanoTime() - (resumed?.elapsedMs ?: 0L) * NANOS_PER_MS,
     )
 
-    private fun callbacks(state: Session) = Recognizer.Callbacks(
-        recording = true,
+    private fun callbacks(state: Session, worker: Job) = Recognizer.Callbacks(
+        recordingJob = worker,
         checkReplayActive = { checkPrecomputeActive() },
         onChunk = { chunk, startMs, words -> onWindow(state, chunk, startMs, words) },
         onStage = { _, _, _ -> checkPrecomputeActive() },

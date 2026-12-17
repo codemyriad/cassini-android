@@ -8,6 +8,7 @@ class FakeTranscribe(
     override val available: Boolean = true,
     private val loadStatus: Int = 0,
     var runStatus: Int = 0,
+    private val onRun: () -> Unit = {},
 ) : TranscribeRuntime {
     val runs = mutableListOf<FloatArray>()
     val languages = mutableListOf<String?>()
@@ -24,6 +25,7 @@ class FakeTranscribe(
             override fun run(pcm: FloatArray, count: Int, language: String?): Int {
                 runs += pcm.copyOf(count)
                 languages += language
+                onRun()
                 last = count
                 return runStatus
             }

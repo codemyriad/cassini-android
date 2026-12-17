@@ -81,7 +81,7 @@ class CohereRecognizers(
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
         val detectorModel = detector()
         val path = model()
-        val scratch = scratchDir?.takeUnless { callbacks.recording }?.let { dir ->
+        val scratch = scratchDir?.takeUnless { callbacks.recordingJob != null }?.let { dir ->
             File.createTempFile("zirmeto-cohere-pcm-", ".f32", dir)
         }
         return CohereFinalRecognizer(
@@ -91,12 +91,12 @@ class CohereRecognizers(
                     runtime,
                     warn = warn,
                     expectedSha256 = expectedModelSha256,
-                    requireComplete = callbacks.recording,
+                    recordingJob = callbacks.recordingJob,
                 )
             },
             openVad = { openVad(detectorModel) },
             callbacks = callbacks,
-            cache = cache(callbacks.recording),
+            cache = cache(callbacks.recordingJob != null),
             pcmScratch = scratch,
             restored = restored,
             replay = replay,

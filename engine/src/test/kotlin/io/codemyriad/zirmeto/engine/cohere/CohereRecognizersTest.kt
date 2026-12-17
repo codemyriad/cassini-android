@@ -13,6 +13,7 @@ import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.engine.job.CohereRecognizers
 import io.codemyriad.zirmeto.engine.job.JobProvenance
 import io.codemyriad.zirmeto.engine.job.Recognizer
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -38,6 +39,13 @@ class CohereRecognizersTest {
         },
         { _, _, _ -> },
         { },
+    )
+
+    private fun preview(worker: Job) = Recognizer.Callbacks(
+        callbacks.onChunk,
+        callbacks.onStage,
+        callbacks.onProgress,
+        recordingJob = worker,
     )
 
     private fun voiced(seconds: Int) = FloatArray(seconds * RATE) { (0.3 * sin(2 * PI * 220 * it / RATE)).toFloat() }
@@ -94,7 +102,7 @@ class CohereRecognizersTest {
             cache = { recording -> FileCohereRawCache(dir, recording) },
             openVad = { alwaysSpeechVad() },
         )
-        val preview = Recognizer.Callbacks(callbacks.onChunk, callbacks.onStage, callbacks.onProgress, recording = true)
+        val preview = preview(Job())
         val audio = FloatArray(31 * RATE) { (it % 397) / 512f }
         assertThrows(UserFacingException::class.java) {
             factory.open(null, preview).use { it.accept(audio, audio.size) }
@@ -117,6 +125,28 @@ class CohereRecognizersTest {
         }
         factory.open(null, preview).use { it.accept(audio, audio.size) }
         assertEquals("Corrupt records miss independently", 6, runtime.runs.size)
+    }
+
+    @Test fun preemptionAbortsNativeInferenceAndDropsItsResult() {
+        val worker = Job()
+        val runtime = FakeTranscribe(onRun = { worker.cancel() })
+        val dir = folder.newFolder("cancelled")
+        val factory = CohereRecognizers(
+            model = { folder.newFile().absolutePath },
+            detector = { "fake-vad" },
+            runtime = runtime,
+            expectedModelSha256 = null,
+            cache = { recording -> FileCohereRawCache(dir, recording) },
+            openVad = { alwaysSpeechVad() },
+        )
+        val preview = preview(worker)
+        assertThrows(UserFacingException::class.java) {
+            factory.open(null, preview).use { it.accept(voiced(16), 16 * RATE) }
+        }
+        assertEquals(1, runtime.aborts)
+        assertEquals(1, runtime.closes)
+        assertTrue(chunks.isEmpty())
+        assertTrue(dir.list()!!.isEmpty())
     }
 
     @Test fun whistleProgressNeverResumesThroughCohere() {
