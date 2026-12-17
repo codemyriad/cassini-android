@@ -100,7 +100,6 @@ class ZirmetoColors(
 ) {
     val focusRing: Color get() = ink.copy(alpha = 0.40f)
     val overlayEdge: Color get() = ink.copy(alpha = 0.14f)
-    val librarySearchBackground: Color get() = if (isDark) raised else neutralTint
     val sheetLine: Color get() = if (isDark) line else lineSoft
     val sheetBackground: Color get() = if (isDark) BrandTokenValues.darkSheet else raised
     val sheetField: Color get() = if (isDark) raised else this.field

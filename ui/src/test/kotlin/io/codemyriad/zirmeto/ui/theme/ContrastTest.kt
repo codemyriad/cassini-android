@@ -120,9 +120,8 @@ class ContrastTest {
     }
 
     @Test fun librarySearchPlaceholderKeepsTextAA() {
-        for (colors in listOf(LightColors, DarkColors)) {
-            assertTrue(contrast(colors.text2, colors.librarySearchBackground) >= TEXT)
-        }
+        assertTrue(contrast(LightColors.text2, LightColors.neutralTint) >= TEXT)
+        assertTrue(contrast(DarkColors.text2, DarkColors.raised) >= TEXT)
     }
 
     @Test fun lightScrimUsesTheVendoredAlpha() {
