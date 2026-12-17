@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -43,7 +44,7 @@ import kotlinx.coroutines.launch
  * colour, the scrim token, no tonal elevation, the [DragHandle] and the navigation-bar insets. Screens give the content
  * its own padding (board 06: 10/12/20; board 04: 10/20/24 with a 16 dp gap); the handle already holds the top 10 dp.
  *
- * The keyboard: `ModalBottomSheet` puts the whole sheet above the IME, so a focused field stays above the keyboard.
+ * The keyboard: `imePadding` on the outer modifier puts the whole sheet above the IME, so a focused field stays above the keyboard.
  * The top of the sheet stays below the status bar and the display cutout ([SheetTopInsets]): when the open keyboard
  * leaves less space than the content needs, the sheet stops there and its content scrolls (each long sheet content
  * is a `verticalScroll` column). Without that limit, the Name a speaker sheet went up under the status bar.
@@ -83,7 +84,8 @@ fun ZirmetoSheet(
         onDismissRequest = onDismissRequest,
         // Outside the sheet's own measurement: the space for the sheet starts below the status bar, and beside the
         // Library it is the detail pane's width.
-        modifier = modifier.windowInsetsPadding(SheetTopInsets).then(pane?.let { Modifier.padding(it) } ?: Modifier)
+        modifier = modifier.windowInsetsPadding(SheetTopInsets).imePadding()
+            .then(pane?.let { Modifier.padding(it) } ?: Modifier)
             .border(1.dp, c.overlayEdge, ZirmetoTheme.shapes.sheet),
         sheetState = state,
         sheetMaxWidth = if (pane != null) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,

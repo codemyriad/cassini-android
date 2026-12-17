@@ -14,7 +14,7 @@ banner/      BannerKind.kt (catalogue with tone, title, body and action resource
 library/ recording/ note/ models/ settings/ voices/ trash/ licenses/
              XxxScreen.kt (stateless), XxxUiState.kt, XxxEvent.kt
 res/         values/strings.xml, values-{it,fr,es,pt-rBR,pt-rPT}/strings.xml, values/colors.xml + values-night/colors.xml (ui_window_bg),
-             font/ui_*.ttf, drawable-*dpi/ui_saturn_{nav,mid}.png, drawable/ui_ic_stat_logo.xml,
+             font/ui_*.ttf, drawable/ui_ic_stat_logo.xml,
              drawable/ui_ic_launcher_{background,monochrome}.xml, mipmap-*dpi/ui_ic_launcher_foreground.png,
              mipmap-anydpi/ui_ic_launcher.xml (+ _round)
 src/test/    fixtures (BoardFixtures.kt, VariantFixtures.kt), BoardTest base, frames, screenshot tests, ContrastTest, FormatTest, FontAssetsTest
@@ -231,7 +231,7 @@ The code has `enum class Glyph(paths, filled, viewport)` and `ZirmetoIcon(glyph,
 | Info | circle(12,12,9) + `M12 11v6M12 7.5v.5` | 24/1.7 |
 | Warn | `M12 4 3 20h18z` + `M12 10v4M12 17v.5` | 14/2 (trust chips) |
 
-The boards' line-art logo (a circle and an ellipse rotated −20°) is retired (L-04). The app draws the `zirmeto.talk` Saturn instead: the vendored zirmeto-ux `saturn-nav.svg` (37 x 24 dp, Library search field) and `saturn-mid.svg` (86 x 56 dp, Model download), rasterized per density and pinned by `scripts/check-nav-mark.py`. The line-art shape is still the small notification icon `ui_ic_stat_logo`. The launcher icon (D-1556, the same mark as the other Zirmeto apps) is the Pinecone in birch on the warm dark `#110C08` (`ui_launcher_background`): its drawn outline is 58% of the height of the visible 72 dp, centred on its visual weight on the 108 dp canvas. The foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, made from `scripts/launcher-mark.svg` and pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the same drawing.
+The Library uses a magnifier. About and notifications use the Pinecone vector `ui_ic_stat_logo` (D-1560). The launcher icon (D-1556, the same mark as the other Zirmeto apps) is the Pinecone in birch on the warm dark `#110C08` (`ui_launcher_background`): its drawn outline is 58% of the height of the visible 72 dp, centred on its visual weight on the 108 dp canvas. The foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, made from `scripts/launcher-mark.svg` and pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the same drawing.
 
 ## 5. Touch targets
 
@@ -363,7 +363,7 @@ All buttons are pills, with no elevation, a clipped ripple and `Role.Button`. A 
 ### `ZirmetoSheet`
 
 - `ModalBottomSheet(skipPartiallyExpanded = true, shape top 28, containerColor surface, scrimColor scrim, dragHandle = DragHandle (36 x 4, radius 2, line2, 10 dp above), contentWindowInsets = navigationBars)`.
-- IME padding.
+- Apply `imePadding()` outside the sheet border. With Material 3 1.5 the custom navigation-bar content insets leave keyboard handling to the caller.
 - For the screenshots, `SheetBoardFrame` draws the content of the sheet over the scrim.
 
 ### `SheetActionRow`
@@ -612,7 +612,7 @@ Phase 1 sheet layout, ink heading, speaker quote, inline duplicate notice, group
 
 - A `Column(bg)` with padding 16/20/24.
 - Close (start offset −12, with a 48 layout).
-- The content: weight 1, gap 20, top 24. It has the Saturn mark `saturn-mid` (86 x 56 dp, L-04), `hero`, `heroBody` text3 with the size in bold, and a `GroupCard` with a 1 dp line. The rows of the card are 14/16, with the label in `body15` and the value in `monoSize` text2.
+- The content: weight 1, gap 20, top 24. It has `hero`, `heroBody` text3 with the size in bold, and a `GroupCard` with a 1 dp line. The rows of the card are 14/16, with the label in `body15` and the value in `monoSize` text2.
 - Then the footnote in `body14` text2, exactly as on the board, and the added `TextButton` row "Where the models come from · Privacy" (48 dp).
 - At the bottom, a Column with gap 10: the large primary button and the `TextButton` "Not now — keep the audio".
 
@@ -811,7 +811,7 @@ Accepted deviations from the boards. The reviewer examines each one, and the tol
 13. The Library row suffixes keep their board size. Their 48 dp touch area comes from extended hit testing (section 5). ATF can report them, and the tests permit this.
 14. The UI without a board (the "no board" items of section 8, the dark theme, and the extra banners marked "not on the board" in features.md section 13) follows this document and waits for the review of the owner.
 15. Board 10: IMPORT_TOO_LARGE says "Choose a file under 4 GB." The board says 2 GB. The import limit changed on 2026-10-11 (architecture.md section 3.7).
-16. Boards 00 and 05: the line-art logo is the `zirmeto.talk` Saturn image (L-04): saturn-nav in the Library search field, saturn-mid (86 x 56 dp, 30 dp wider than the 56 dp board logo, same height) on Model download.
+16. Boards 00 and 05 use a magnifier in Library search and start Model download with the title (D-1560).
 
 Mapping to features.md section 14 (the acceptance list):
 

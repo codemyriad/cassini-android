@@ -13,10 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -72,77 +71,75 @@ internal fun LibrarySearchBar(
     }
     BackHandler(enabled = active, onBack = close)
     val description = stringResource(R.string.ui_library_search_description)
-    val colors = SearchBarDefaults.colors(containerColor = c.neutralTint)
     CompositionLocalProvider(LocalTextStyle provides ZirmetoTheme.type.body16) {
-        SearchBar(
-            state = rememberSearchBarState(),
+        // A collapsed Material 3 SearchBar suppresses the keyboard pending an expanded overlay.
+        // Our results stay in the Library, so the input must accept typing in this surface.
+        Surface(
             modifier = Modifier.fillMaxWidth().testTag("library-search-bar"),
-            colors = colors,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            inputField = {
-                SearchBarDefaults.InputField(
-                    query = text.value.text,
-                    onQueryChange = {
-                        // M3 owns caret/composition; retain the existing delayed StateFlow acknowledgement policy.
-                        text.edit(TextFieldValue(it, TextRange(it.length)), send = onQuery)
-                    },
-                    onSearch = { onSearch() },
-                    expanded = active,
-                    onExpandedChange = {}, // Actual input focus owns empty-search activation, including navigation focus loss.
-                    modifier = Modifier.onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = description },
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.ui_library_search_placeholder),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = {
-                        Crossfade(active, label = "Library search leading icon") { searching ->
-                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                if (searching) {
-                                    SearchIcon(Glyph.Back, stringResource(R.string.ui_search_close), close)
-                                } else {
-                                    ZirmetoIcon(
-                                        Glyph.Search,
-                                        24.dp,
-                                        1.8f,
-                                        c.text2,
-                                        null,
-                                        Modifier.testTag("library-search-icon"),
-                                    )
-                                }
+            shape = SearchBarDefaults.inputFieldShape,
+            color = c.neutralTint,
+        ) {
+            SearchBarDefaults.InputField(
+                query = text.value.text,
+                onQueryChange = {
+                    // M3 owns caret/composition; retain the existing delayed StateFlow acknowledgement policy.
+                    text.edit(TextFieldValue(it, TextRange(it.length)), send = onQuery)
+                },
+                onSearch = { onSearch() },
+                expanded = active,
+                onExpandedChange = {}, // Actual input focus owns empty-search activation, including navigation focus loss.
+                modifier = Modifier.onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = description },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.ui_library_search_placeholder),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = {
+                    Crossfade(active, label = "Library search leading icon") { searching ->
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            if (searching) {
+                                SearchIcon(Glyph.Back, stringResource(R.string.ui_search_close), close)
+                            } else {
+                                ZirmetoIcon(
+                                    Glyph.Search,
+                                    24.dp,
+                                    1.8f,
+                                    c.text2,
+                                    null,
+                                    Modifier.testTag("library-search-icon"),
+                                )
                             }
                         }
-                    },
-                    trailingIcon = {
-                        Crossfade(active, label = "Library search trailing icons") { searching ->
-                            Box(Modifier.size(48.dp)) {
-                                if (searching) {
-                                    SearchIcon(Glyph.Close, stringResource(R.string.ui_search_clear)) {
-                                        text.set("")
-                                        onClear()
-                                    }
-                                } else {
-                                    SearchIcon(Glyph.Settings, stringResource(R.string.ui_library_settings), onSettings)
+                    }
+                },
+                trailingIcon = {
+                    Crossfade(active, label = "Library search trailing icons") { searching ->
+                        Box(Modifier.size(48.dp)) {
+                            if (searching) {
+                                SearchIcon(Glyph.Close, stringResource(R.string.ui_search_clear)) {
+                                    text.set("")
+                                    onClear()
                                 }
+                            } else {
+                                SearchIcon(Glyph.Settings, stringResource(R.string.ui_library_settings), onSettings)
                             }
                         }
-                    },
-                    colors = SearchBarDefaults.inputFieldColors(
-                        focusedTextColor = c.ink,
-                        unfocusedTextColor = c.ink,
-                        cursorColor = c.accent,
-                        focusedPlaceholderColor = c.text2,
-                        unfocusedPlaceholderColor = c.text2,
-                        focusedContainerColor = c.neutralTint,
-                        unfocusedContainerColor = c.neutralTint,
-                    ),
-                )
-            },
-        )
+                    }
+                },
+                colors = SearchBarDefaults.inputFieldColors(
+                    focusedTextColor = c.ink,
+                    unfocusedTextColor = c.ink,
+                    cursorColor = c.accent,
+                    focusedPlaceholderColor = c.text2,
+                    unfocusedPlaceholderColor = c.text2,
+                    focusedContainerColor = c.neutralTint,
+                    unfocusedContainerColor = c.neutralTint,
+                ),
+            )
+        }
     }
 }
 
