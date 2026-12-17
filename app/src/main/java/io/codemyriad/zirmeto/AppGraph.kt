@@ -913,7 +913,7 @@ class AppGraph(context: Context, val config: Config) {
         ready.await()
         val parsedMode = settings.transcriptionModeResolution.first()
         val model = speech.selected()
-        // Cohere Transcribe 2 Nano (D-1341) has no recording-time head start yet: it transcribes after Stop.
+        // Cohere recording-time recognition is limited to phone Opus capture.
         val ramOk = model != SpeechModel.COHERE_NANO && (
             model != SpeechModel.PARAKEET ||
                 !parsedMode.fellBackToDefault ||
@@ -1138,7 +1138,8 @@ class AppGraph(context: Context, val config: Config) {
         catalogue: Catalogue,
         shouldContinue: () -> Boolean,
     ): PrecomputeStopReason {
-        val model = speech.selected()
+        // Do not fall back to another engine if the selected GGUF, VAD or runtime disappeared.
+        val model = settings.speechModel.first()?.takeIf { it == SpeechModel.COHERE_NANO } ?: speech.selected()
         val engines = jobEngines(
             model,
             audioFile,
@@ -1153,6 +1154,7 @@ class AppGraph(context: Context, val config: Config) {
                 noteId = noteId,
                 audioFile = audioFile,
                 speechModel = model,
+                cohereReady = cohere::readyBlocking,
                 storage = catalogue.jobStorage,
                 voices = catalogue.jobVoices,
                 models = SelectedModelAccess(modelAccess, choices),

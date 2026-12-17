@@ -1,5 +1,6 @@
 package io.codemyriad.zirmeto.engine.job
 
+import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.audio.Limits
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointOrigin
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointState
@@ -13,6 +14,8 @@ import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.engine.cohere.FakeTranscribe
+import io.codemyriad.zirmeto.engine.cohere.FrameProbabilityVad
 import io.codemyriad.zirmeto.engine.decode.CommittedPrefixDecoder
 import io.codemyriad.zirmeto.engine.whistle.FileWhistleSegmentStore
 import io.codemyriad.zirmeto.engine.whistle.WhistleRecognizer
@@ -52,6 +55,7 @@ import java.util.concurrent.atomic.AtomicReference
  * Parakeet and Whistle (with `SortformerStream` + `VoiceClipCache` + voiceprint matching), plus resource
  * yielding and prefix-validation fallback (D-1124).
  */
+@Suppress("LargeClass") // Shared growing Opus fixture and final document assertions for all three engines.
 class RecordingPrecomputerEquivalenceTest {
     @get:Rule val temp = TemporaryFolder()
 
@@ -314,6 +318,7 @@ class RecordingPrecomputerEquivalenceTest {
     private fun assertEquivalentSealedOutputs(batch: Lane, pre: Lane) {
         val preDoc = ZirmetoDocument.read(pre.storage.sealTarget(pre.noteId))
         val batchDoc = ZirmetoDocument.read(batch.storage.sealTarget(batch.noteId))
+        assertEquals(batchDoc.selected(null)!!.transcript!!.language, preDoc.selected(null)!!.transcript!!.language)
         assertEquals(batchDoc.selected(null)!!.transcript!!.words, preDoc.selected(null)!!.transcript!!.words)
         assertEquals(diarizationCounts(batchDoc), diarizationCounts(preDoc))
         assertEquals(batch.script.diarizers.last().turns, pre.script.diarizers.last().turns)
@@ -322,6 +327,155 @@ class RecordingPrecomputerEquivalenceTest {
         batch.voices.pendingFile!!.prints.forEach { (speaker, expectedPrint) ->
             assertEquals(expectedPrint.match, pre.voices.pendingFile!!.prints[speaker]!!.match)
         }
+    }
+
+    private fun cohereEngines(lane: Lane, track: FloatArray, runtime: FakeTranscribe): JobEngines {
+        val base = parakeetEngines(lane.script, track, 21)
+        return JobEngines(
+            recognizers = CohereRecognizers(
+                model = { temp.newFile().absolutePath },
+                detector = { "fake" },
+                runtime = runtime,
+                expectedModelSha256 = null,
+                cache = { recording -> FileCohereRawCache(File(lane.storage.work, "cohere-segments"), recording) },
+                openVad = {
+                    object : FrameProbabilityVad {
+                        var frame = 0
+                        override fun probability(frame512: FloatArray) = if (frame++ in 250..310) 0f else 1f
+                        override fun reset() = Unit
+                        override fun close() = Unit
+                    }
+                },
+            ),
+            diarizers = base.diarizers,
+            prints = base.prints,
+            audio = base.audio,
+            encoders = base.encoders,
+        )
+    }
+
+    @Test fun cohereReplaysOnlyGateAfterPauseAndReusesClosedPhraseAtStop() = runBlocking {
+        val model = SpeechModel.COHERE_NANO
+        val (audio, out, muxer) = openLiveOpus("cohere.opus", 200)
+        val track = FloatArray(21 * Limits.ASR_RATE) { (it % 401) / 512f }
+        val pre = newLane("warm", "note", audio, model, "diar_pair_")
+        val live = FakeTranscribe()
+        val started = System.nanoTime()
+        var firstWord = 0L
+        var packets = 200
+        suspend fun follow(ready: Boolean) = RecordingPrecomputer(
+            pre.noteId,
+            audio,
+            model,
+            pre.storage,
+            pre.voices,
+            pre.precomputeModels,
+            cohereEngines(pre, track, live),
+            pre.env,
+            cohereReady = { ready },
+            openDecoder = { file, included, start ->
+                assertTrue(included)
+                assertEquals(0L, start)
+                ScriptedOggPrefixDecoder(file, track, start)
+            },
+            waitForMoreBytes = {
+                if (packets == 200) {
+                    assertTrue(live.runs.isEmpty())
+                    while (packets < 900) muxer.add(fakeOpusPacket(packets++))
+                    out.flush()
+                    true
+                } else {
+                    false
+                }
+            },
+            onWords = { _, words, _ ->
+                if (words.isNotEmpty() && firstWord == 0L) firstWord = System.nanoTime()
+            },
+        ).run()
+
+        assertEquals(PrecomputeStopReason.MODEL_NOT_READY, follow(false))
+        assertEquals(PrecomputeStopReason.YIELDED, follow(true))
+        assertTrue(firstWord != 0L)
+        assertEquals(1, live.runs.size)
+        assertEquals(PrecomputeStopReason.YIELDED, follow(true))
+        assertEquals(1, live.runs.size)
+        assertTrue(pre.storage.saved.isEmpty())
+        assertTrue(pre.precomputeModels.installs.isEmpty())
+
+        val stop = System.nanoTime()
+        while (packets < 1051) muxer.add(fakeOpusPacket(packets++))
+        muxer.finish(312L + 21 * 48_000L)
+        out.close()
+        assertEquals(track.size.toLong() * 3, OggOpus.scan(audio).sampleCount)
+        val warm = FakeTranscribe()
+        assertEquals(JobOutcome.Done, runBatchJob(pre, model, cohereEngines(pre, track, warm)))
+        val elapsed = System.nanoTime() - stop
+        println("Cohere JVM simulation first word ns=${firstWord - started}, Stop to final ns=$elapsed")
+        val batch = newLane("cold", "note", audio, model, "diar_pair_")
+        val cold = FakeTranscribe()
+        assertEquals(JobOutcome.Done, runBatchJob(batch, model, cohereEngines(batch, track, cold)))
+        assertEquals(2, cold.runs.size)
+        assertTrue(live.runs.single().contentEquals(cold.runs.first()))
+        assertTrue(warm.runs.single().contentEquals(cold.runs.last()))
+        assertEquivalentSealedOutputs(batch, pre)
+        for (lane in listOf(pre, batch)) {
+            val doc = ZirmetoDocument.read(lane.storage.sealTarget(lane.noteId))
+            val speech = doc.manifest!!.getJSONObject("provenance").getJSONObject("speechToText")
+            assertEquals("cohere-vad-final-v1", speech.getJSONObject(doc.defaultId!!).getString("x-recognitionProfile"))
+        }
+    }
+
+    @Test fun cohereWaitsAtBadCrcAndCaptureCanSealWhilePreviewIsStalled() = runBlocking {
+        val model = SpeechModel.COHERE_NANO
+        val (audio, out, muxer) = openLiveOpus("stalled.opus", 200)
+        val good = audio.readBytes()
+        val damaged = good.copyOf()
+        damaged[damaged.lastIndex] = (damaged.last() + 1).toByte()
+        audio.writeBytes(damaged)
+        for (i in 200 until 600) muxer.add(fakeOpusPacket(i))
+        out.flush()
+        val lane = newLane("blocked", "note", audio, model, "diar_pair_")
+        val track = FloatArray(21 * Limits.ASR_RATE) { 0.1f }
+        val runtime = FakeTranscribe()
+        val stalled = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        var repaired = false
+        val worker = launch {
+            val reason = RecordingPrecomputer(
+                lane.noteId,
+                audio,
+                model,
+                lane.storage,
+                lane.voices,
+                lane.precomputeModels,
+                cohereEngines(lane, track, runtime),
+                lane.env,
+                cohereReady = { true },
+                openDecoder = { file, _, start -> ScriptedOggPrefixDecoder(file, track, start) },
+                waitForMoreBytes = {
+                    check(!repaired && runtime.runs.isEmpty())
+                    java.io.RandomAccessFile(audio, "rw").use { it.write(good) }
+                    repaired = true
+                    true
+                },
+                onWords = { _, _, _ ->
+                    stalled.complete(Unit)
+                    release.await()
+                },
+            ).run()
+            assertEquals(PrecomputeStopReason.EOS_REACHED, reason)
+        }
+        worker.invokeOnCompletion { stalled.completeExceptionally(AssertionError("No preview")) }
+        stalled.await()
+        try {
+            assertTrue(repaired)
+            finishLiveOpus(out, muxer, 600, 1050)
+            assertTrue(OggOpus.scan(audio).validFraming)
+        } finally {
+            release.countDown()
+        }
+        worker.join()
+        assertEquals(1, runtime.runs.size)
     }
 
     private fun savedVoices() = listOf(

@@ -42,21 +42,30 @@ class CohereFinalRecognizer(
     private val cache: CohereRawCache = CohereRawCache.Empty,
     private val modelIdentity: String = SpeechModel.COHERE_NANO.identity,
     private val languageProvider: () -> CohereLanguage.Classifier? = CohereLanguage::defaultClassifier,
-    private val pcmScratch: File = File.createTempFile("zirmeto-cohere-pcm-", ".f32"),
+    pcmScratch: File? = null,
     restored: RecognitionState? = null,
     replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
 ) : Recognizer {
-    private val pcmFile = PcmFile(pcmScratch, deleteOnClose = true)
+    private val pcmFile = if (callbacks.recording) {
+        null
+    } else {
+        PcmFile(pcmScratch ?: File.createTempFile("zirmeto-cohere-pcm-", ".f32"), deleteOnClose = true)
+    }
+    private val live = if (callbacks.recording) LiveFrames() else null
     private val filter = SileroInputFilter()
     private val spans = ArrayList<CohereSpan>()
     private var vad: FrameProbabilityVad? = null
     private var decoder: NativeWordDecoder? = null
     private val gate = WhistleSpeechGate(
         probability = { frame ->
+            live?.append(frame)
             val detector = vad ?: openVad().also { vad = it }
             detector.probability(filter.process(frame))
         },
-        onSegment = { seg -> spans += CohereSpan(seg.startSample, seg.endSample, seg.reason) },
+        onSegment = { seg ->
+            val span = CohereSpan(seg.startSample, seg.endSample, seg.reason)
+            if (live == null) spans += span else publishClosedSpan(span, live)
+        },
     )
     private val began = System.nanoTime()
     private var position = 0L
@@ -118,7 +127,7 @@ class CohereFinalRecognizer(
             requireMatch(replay != null, "Cohere resume requires audio replay")
             checkNotNull(replay).invoke(position) { samples, count ->
                 callbacks.checkReplayActive()
-                pcmFile.append(samples, count)
+                checkNotNull(pcmFile).append(samples, count)
                 gate.accept(samples, count)
             }
         }
@@ -133,12 +142,27 @@ class CohereFinalRecognizer(
         require(count in 0..samples.size)
         if (count == 0) return
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
-        pcmFile.append(samples, count)
+        pcmFile?.append(samples, count)
         gate.accept(samples, count)
         position += count
     }
 
+    private fun publishClosedSpan(span: CohereSpan, frames: LiveFrames) {
+        callbacks.checkReplayActive()
+        CohereFinalPipeline.finalizeTrack(
+            originalSpans = listOf(span),
+            readSlice = frames::read,
+            decodeRaw = ::decodeSpanPcm,
+            modelIdentity = modelIdentity,
+            cache = cache,
+            speaker = DEFAULT_SPEAKER,
+            languageProvider = { null },
+            onSegment = { _, pcm, words -> emitSegment(span, pcm, words, 0L, frames.words) },
+        )
+    }
+
     override fun finish(durationMs: Long): Transcript {
+        check(live == null) { "A recording follower must leave the open tail to batch" }
         check(!closed) { "CohereFinalRecognizer is closed" }
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         val transcript = if (finished) {
@@ -248,7 +272,7 @@ class CohereFinalRecognizer(
             try {
                 decoder?.close()
             } finally {
-                pcmFile.close()
+                pcmFile?.close()
             }
         }
     }
@@ -259,7 +283,7 @@ class CohereFinalRecognizer(
         var offset = 0
         while (offset < total) {
             val chunk = minOf(READ_CHUNK_SAMPLES, total - offset)
-            val part = pcmFile.read((start + offset).toInt(), chunk)
+            val part = checkNotNull(pcmFile).read((start + offset).toInt(), chunk)
             part.copyInto(out, offset)
             offset += chunk
         }
@@ -270,5 +294,34 @@ class CohereFinalRecognizer(
         private const val DEFAULT_SPEAKER = "spk_1"
         private const val NANOS_PER_MS = 1_000_000L
         private const val READ_CHUNK_SAMPLES = 8 * CohereFinal.RATE
+    }
+}
+
+/** One raw frame per gate vote. SpeechGate closes at 15 s rounded up to a frame, including pre-roll. */
+private class LiveFrames {
+    val words = ArrayList<Word>()
+    private val ring = FloatArray(CohereFinal.RATE * CAPACITY_SECONDS)
+    private var end = 0L
+
+    fun append(frame: FloatArray) {
+        val at = (end % ring.size).toInt()
+        val first = minOf(frame.size, ring.size - at)
+        frame.copyInto(ring, at, 0, first)
+        frame.copyInto(ring, 0, first)
+        end += frame.size
+    }
+
+    fun read(start: Long, until: Long): FloatArray {
+        check(until == end && start >= end - ring.size)
+        val out = FloatArray((end - start).toInt())
+        val at = (start % ring.size).toInt()
+        val first = minOf(out.size, ring.size - at)
+        ring.copyInto(out, 0, at, at + first)
+        ring.copyInto(out, first, 0, out.size - first)
+        return out
+    }
+
+    private companion object {
+        const val CAPACITY_SECONDS = 16
     }
 }

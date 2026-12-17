@@ -202,6 +202,7 @@ class RecordingPrecomputeControllerTest {
             }
         }
 
+        h.speech.value = SpeechModel.COHERE_NANO
         h.recording.value = active()
         assertEquals(1, started.receive())
         assertEquals(1 to 1, starts.get() to activeNow.get())
@@ -293,6 +294,7 @@ class RecordingPrecomputeControllerTest {
             }
         }
 
+        h.speech.value = SpeechModel.COHERE_NANO
         h.recording.value = active(noteId = "note-lm")
         runCurrent()
         assertEquals(1, starts.get())
@@ -325,6 +327,8 @@ class RecordingPrecomputeControllerTest {
             awaitCancellation()
         }
 
+        h.speech.value = SpeechModel.COHERE_NANO
+        h.resourceConstrained.value = RecordingResourceGuard.shouldBackOff(RecordingResourceSnapshot(powerSaveMode = true))
         h.recording.value = active(noteId = "note-rg", elapsedMs = 1_000L)
         runCurrent()
         assertEquals("Constrained resources must block precompute start", 0, starts.get())

@@ -69,7 +69,7 @@ class CohereRecognizers(
     private val detector: () -> String?,
     private val runtime: TranscribeRuntime = TranscribeNative,
     private val warn: (String) -> Unit = {},
-    private val cache: () -> CohereRawCache = { CohereRawCache.Empty },
+    private val cache: (Boolean) -> CohereRawCache = { CohereRawCache.Empty },
     private val expectedModelSha256: String? = ModelCatalog.COHERE_NANO_REVISION,
     private val openVad: (String?) -> FrameProbabilityVad = { vadPath ->
         val resolved = vadPath ?: throw UserFacingException(Failure.MODEL, "Silero VAD is required for Cohere")
@@ -81,14 +81,22 @@ class CohereRecognizers(
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
         val detectorModel = detector()
         val path = model()
-        val scratch = scratchDir?.let { dir ->
+        val scratch = scratchDir?.takeUnless { callbacks.recording }?.let { dir ->
             File.createTempFile("zirmeto-cohere-pcm-", ".f32", dir)
-        } ?: File.createTempFile("zirmeto-cohere-pcm-", ".f32")
+        }
         return CohereFinalRecognizer(
-            openDecoder = { CohereDecoder(path, runtime, warn = warn, expectedSha256 = expectedModelSha256) },
+            openDecoder = {
+                CohereDecoder(
+                    path,
+                    runtime,
+                    warn = warn,
+                    expectedSha256 = expectedModelSha256,
+                    requireComplete = callbacks.recording,
+                )
+            },
             openVad = { openVad(detectorModel) },
             callbacks = callbacks,
-            cache = cache(),
+            cache = cache(callbacks.recording),
             pcmScratch = scratch,
             restored = restored,
             replay = replay,

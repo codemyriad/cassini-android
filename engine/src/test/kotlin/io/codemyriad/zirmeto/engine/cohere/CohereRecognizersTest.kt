@@ -1,6 +1,9 @@
 package io.codemyriad.zirmeto.engine.cohere
 
+import io.codemyriad.zirmeto.core.UserFacingException
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
+import io.codemyriad.zirmeto.core.asr.CohereWords
+import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.asr.IncrementalState
 import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
 import io.codemyriad.zirmeto.core.checkpoint.WhistleResume
@@ -77,6 +80,43 @@ class CohereRecognizersTest {
         assertTrue("words reach past the first 15 s span: ${starts.last()}", starts.last() > 15_000)
         assertTrue(starts.last() < 40_000)
         assertEquals(Transcript.UNDETERMINED, transcript.language)
+    }
+
+    @Test fun liveRingWrapsAndPartialInferenceIsRetriedAfterRecreation() {
+        val runtime = FakeTranscribe(runStatus = CohereWords.STATUS_OUTPUT_TRUNCATED)
+        val model = folder.newFile("live.gguf").absolutePath
+        val dir = folder.newFolder("segments")
+        val factory = CohereRecognizers(
+            model = { model },
+            detector = { "fake-vad" },
+            runtime = runtime,
+            expectedModelSha256 = null,
+            cache = { recording -> FileCohereRawCache(dir, recording) },
+            openVad = { alwaysSpeechVad() },
+        )
+        val preview = Recognizer.Callbacks(callbacks.onChunk, callbacks.onStage, callbacks.onProgress, recording = true)
+        val audio = FloatArray(31 * RATE) { (it % 397) / 512f }
+        assertThrows(UserFacingException::class.java) {
+            factory.open(null, preview).use { it.accept(audio, audio.size) }
+        }
+        assertTrue(dir.list()!!.isEmpty())
+        runtime.runStatus = CohereWords.STATUS_OK
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals(3, runtime.runs.size)
+        val span = runtime.runs[1].size
+        assertTrue(audio.copyOfRange(span, span * 2).contentEquals(runtime.runs[2]))
+        assertEquals(2, chunks.size)
+        audio[0] = 0.9f
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals("Only the changed PCM misses", 4, runtime.runs.size)
+        assertTrue(audio.copyOfRange(0, span).contentEquals(runtime.runs.last()))
+        dir.listFiles()!!.forEach { file ->
+            val bytes = file.readBytes()
+            bytes[bytes.lastIndex] = (bytes.last() + 1).toByte()
+            file.writeBytes(bytes)
+        }
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals("Corrupt records miss independently", 6, runtime.runs.size)
     }
 
     @Test fun whistleProgressNeverResumesThroughCohere() {

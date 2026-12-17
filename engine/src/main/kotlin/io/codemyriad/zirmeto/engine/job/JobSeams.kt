@@ -62,6 +62,7 @@ interface Recognizer : AutoCloseable {
         val onProgress: (Parakeet.Progress) -> Unit,
         val checkReplayActive: () -> Unit = {},
         val onCheckpoint: () -> Unit = {},
+        val recording: Boolean = false,
     )
 }
 

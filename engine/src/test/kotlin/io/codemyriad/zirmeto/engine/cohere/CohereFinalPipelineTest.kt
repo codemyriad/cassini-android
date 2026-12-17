@@ -165,30 +165,28 @@ class CohereFinalPipelineTest {
         assertEquals(2, warm.cacheHits)
         assertEquals(0, warm.decodedSegments)
 
-        // 4. Stale/corrupt file cache (wrong model identity, then corrupt JSON): ignored, matches cold output.
-        val cacheFile = folder.newFile("cohere-segments.json")
-        FileCohereRawCache(cacheFile, "stale-model-id").save(
-            mapOf(
-                (CohereSegmentKey.pcmSha256(slice(0, 16_000)) to 16_000) to listOf(Word("source", 0, 100, "STALE")),
-            ),
-        )
+        // 4. Stale model and corrupted span files both miss.
+        val directory = folder.newFolder("cohere-segments")
+        val key = CohereSegmentKey.pcmSha256(slice(0, 16_000))
+        val writer = FileCohereRawCache(directory, recording = true)
+        writer.put("stale-model-id", key, 16_000, listOf(Word("source", 0, 100, "STALE")))
         val stale = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
             modelIdentity = modelId,
-            cache = FileCohereRawCache(cacheFile, modelId),
+            cache = FileCohereRawCache(directory),
         )
         assertEquals(cold.transcript, stale.transcript)
         assertEquals(0, stale.cacheHits)
 
-        cacheFile.writeText("{corrupt json")
+        directory.listFiles()!!.single().writeText("truncated")
         val corrupt = CohereFinalPipeline.finalizeTrack(
             originalSpans = listOf(spanA, spanB),
             readSlice = ::slice,
             decodeRaw = decode,
             modelIdentity = modelId,
-            cache = FileCohereRawCache(cacheFile, modelId),
+            cache = FileCohereRawCache(directory),
         )
         assertEquals(cold.transcript, corrupt.transcript)
         assertEquals(0, corrupt.cacheHits)

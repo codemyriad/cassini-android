@@ -20,6 +20,7 @@ import java.io.File
  * time reaches the library. [language] is passed as the hint when known; null lets the model detect it.
  * [expectedSha256] verifies the GGUF weight hash before loading (D-1352).
  */
+@Suppress("LongParameterList")
 class CohereDecoder(
     model: String,
     private val runtime: TranscribeRuntime = TranscribeNative,
@@ -27,6 +28,7 @@ class CohereDecoder(
     private val language: String? = null,
     private val warn: (String) -> Unit = {},
     expectedSha256: String? = ModelCatalog.COHERE_NANO_REVISION,
+    private val requireComplete: Boolean = false,
 ) : NativeWordDecoder {
     private val session: TranscribeSession
 
@@ -59,7 +61,7 @@ class CohereDecoder(
         if (pcm.isEmpty()) return emptyList()
         val status = session.run(pcm, pcm.size, language)
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
-        if (!CohereWords.resultBearing(status)) {
+        if (!CohereWords.resultBearing(status) || (requireComplete && status != CohereWords.STATUS_OK)) {
             throw UserFacingException(Failure.UNKNOWN, "transcribe_run: ${session.describe(status)} ($status)")
         }
         if (status != CohereWords.STATUS_OK) {

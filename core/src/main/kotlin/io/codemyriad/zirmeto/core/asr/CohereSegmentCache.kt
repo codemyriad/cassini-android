@@ -1,8 +1,9 @@
 package io.codemyriad.zirmeto.core.asr
 
 import io.codemyriad.zirmeto.core.format.Word
-import org.json.JSONArray
-import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -79,105 +80,102 @@ class InMemoryCohereRawCache : CohereRawCache {
 }
 
 /**
- * File-backed raw segment cache (`work/cohere-segments.json`). Any I/O or format corruption degrades cleanly to
- * empty misses and never fails transcription.
+ * One checksummed record per closed span in the note's work directory. The native budget serializes writers.
+ * A failed write loses at most one hit. Batch only reads, so cold jobs never create recording work.
  */
-class FileCohereRawCache(private val file: File, private val modelIdentity: String) : CohereRawCache {
-    private val memory = InMemoryCohereRawCache()
-    private var loaded = false
-
-    private fun ensureLoaded() {
-        if (loaded) return
-        loaded = true
-        if (!file.isFile) return
-        try {
-            val root = JSONObject(file.readText(Charsets.UTF_8))
-            val map = root.takeIf { it.optString("model") == modelIdentity }?.optJSONObject("entries")
-            if (map != null) loadEntries(map)
-        } catch (_: Exception) {
-            // Corrupt or stale cache is ignored; cold decoding is authoritative.
-        }
-    }
-
-    private fun loadEntries(map: JSONObject) {
-        for (key in map.keys()) {
-            val entry = map.optJSONObject(key)
-            val arr = entry?.optJSONArray("words")
-            val words = arr?.let(::parseWords)
-            if (entry != null && words != null) {
-                memory.put(modelIdentity, entry.optString("pcmSha256"), entry.optInt("sampleCount", -1), words)
-            }
-        }
-    }
+class FileCohereRawCache(private val directory: File, private val recording: Boolean = false) : CohereRawCache {
+    private var entries = -1
 
     override fun get(modelIdentity: String, pcmSha256: String, sampleCount: Int): List<Word>? {
-        if (modelIdentity != this.modelIdentity) return null
-        ensureLoaded()
-        return memory.get(modelIdentity, pcmSha256, sampleCount)
+        if (!CohereSegmentKey.isValidKey(modelIdentity, pcmSha256, sampleCount)) return null
+        val file = File(directory, pcmSha256)
+        return try {
+            if (file.length() in (DIGEST_BYTES + 1L)..MAX_BYTES) {
+                read(file.readBytes(), modelIdentity, pcmSha256, sampleCount)
+            } else {
+                null
+            }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    private fun read(bytes: ByteArray, model: String, hash: String, samples: Int): List<Word>? {
+        if (bytes.size <= DIGEST_BYTES) return null
+        val payload = bytes.copyOfRange(DIGEST_BYTES, bytes.size)
+        val intact = digest(payload).contentEquals(bytes.copyOf(DIGEST_BYTES))
+        return DataInputStream(payload.inputStream()).use { input ->
+            if (!intact || input.readUTF() != FORMAT || input.readUTF() != model) return@use null
+            if (input.readUTF() != hash || input.readInt() != samples) return@use null
+            val count = input.readInt()
+            if (count !in 0..MAX_WORDS) return@use null
+            val words = List(count) { Word("source", input.readLong(), input.readLong(), input.readUTF()) }
+            words.takeIf { input.available() == 0 && valid(it, samples) }
+        }
     }
 
     override fun put(modelIdentity: String, pcmSha256: String, sampleCount: Int, words: List<Word>) {
-        if (modelIdentity != this.modelIdentity) return
-        ensureLoaded()
-        memory.put(modelIdentity, pcmSha256, sampleCount, words)
-    }
-
-    fun save(entries: Map<Pair<String, Int>, List<Word>>) {
+        if (!recording || !CohereSegmentKey.isValidKey(modelIdentity, pcmSha256, sampleCount) || !valid(words, sampleCount)) return
         try {
-            file.parentFile?.mkdirs()
-            val map = buildEntriesJson(entries)
-            val root = JSONObject().put("model", modelIdentity).put("entries", map)
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(root.toString(), Charsets.UTF_8)
-            if (!tmp.renameTo(file)) {
-                file.writeText(root.toString(), Charsets.UTF_8)
-                tmp.delete()
+            if (hasSpace()) {
+                val payload = encode(modelIdentity, pcmSha256, sampleCount, words)
+                if (payload.size + DIGEST_BYTES <= MAX_BYTES) publish(File(directory, pcmSha256), payload)
             }
         } catch (_: IOException) {
-            // Cache persistence is best-effort only.
+            // The finalized recording is authoritative.
         }
     }
 
-    private fun buildEntriesJson(entries: Map<Pair<String, Int>, List<Word>>): JSONObject {
-        val map = JSONObject()
-        for ((key, words) in entries) {
-            val (sha, count) = key
-            if (!CohereSegmentKey.isValidKey(modelIdentity, sha, count) || !CohereSegmentKey.isValidWords(words)) {
-                continue
+    private fun hasSpace(): Boolean {
+        if (!directory.isDirectory && !directory.mkdirs()) return false
+        if (entries < 0) entries = directory.list()?.size ?: MAX_ENTRIES
+        return entries < MAX_ENTRIES
+    }
+
+    private fun encode(model: String, hash: String, samples: Int, words: List<Word>): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { output ->
+            output.writeUTF(FORMAT)
+            output.writeUTF(model)
+            output.writeUTF(hash)
+            output.writeInt(samples)
+            output.writeInt(words.size)
+            for (word in words) {
+                output.writeLong(word.startMs)
+                output.writeLong(word.endMs)
+                output.writeUTF(word.text)
+                if (bytes.size() > MAX_BYTES) break
             }
-            val arr = JSONArray()
-            words.forEach { w ->
-                arr.put(JSONObject().put("startMs", w.startMs).put("endMs", w.endMs).put("text", w.text))
-            }
-            map.put("$sha:$count", JSONObject().put("pcmSha256", sha).put("sampleCount", count).put("words", arr))
         }
-        return map
+        return bytes.toByteArray()
     }
 
-    private fun parseWords(arr: JSONArray): List<Word>? {
-        val out = ArrayList<Word>(arr.length())
-        var valid = true
-        for (i in 0 until arr.length()) {
-            val word = parseWord(arr.optJSONObject(i))
-            if (word == null) {
-                valid = false
-                break
+    private fun publish(file: File, payload: ByteArray) {
+        val tmp = File(directory, "pending")
+        try {
+            tmp.outputStream().use {
+                it.write(digest(payload))
+                it.write(payload)
             }
-            out += word
+            if (tmp.renameTo(file)) entries++
+        } finally {
+            tmp.delete()
         }
-        return if (valid) out else null
     }
 
-    private fun parseWord(item: JSONObject?): Word? {
-        if (item == null) return null
-        val start = item.optLong("startMs", -1L)
-        val end = item.optLong("endMs", -1L)
-        val text = item.optString("text", "")
-        val valid = start >= 0L && end >= start && text.isNotBlank()
-        return if (valid) Word(DEFAULT_SPEAKER, start, end, text) else null
-    }
+    private fun valid(words: List<Word>, samples: Int): Boolean =
+        words.size <= MAX_WORDS && CohereSegmentKey.isValidWords(words) &&
+            words.all { it.endMs <= samples * MS_PER_SECOND / CohereFinal.RATE } &&
+            (1 until words.size).all { words[it - 1].startMs <= words[it].startMs }
 
-    companion object {
-        private const val DEFAULT_SPEAKER = "source"
+    private fun digest(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+
+    private companion object {
+        const val FORMAT = "cassini.recognition-cache.v2/cohere-vad-final-v1/verbatim/auto/word-timestamps/no-padding"
+        const val MS_PER_SECOND = 1000L
+        const val MAX_ENTRIES = 4096
+        const val MAX_BYTES = 16 * 1024L
+        const val MAX_WORDS = 512
+        const val DIGEST_BYTES = 32
     }
 }
