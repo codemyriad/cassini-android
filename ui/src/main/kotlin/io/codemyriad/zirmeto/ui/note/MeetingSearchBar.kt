@@ -59,7 +59,9 @@ internal fun TranscriptSearchHeader(search: TranscriptSearchUi, onEvent: (NoteEv
     val measure = rememberTextMeasurer()
     val size = measure.measure(AnnotatedString(count), style = style).size
     val countWidth = with(LocalDensity.current) { size.width.toDp() }
-    BoxWithConstraints(Modifier.fillMaxWidth().background(ZirmetoTheme.colors.meetingSurface).testTag("meeting-find-bar")) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().background(ZirmetoTheme.colors.meetingSurface).testTag("meeting-find-bar"),
+    ) {
         val availableWidth = maxWidth
         val stacked = availableWidth - 8.dp - 48.dp - 96.dp - countWidth < 144.dp
         Column(Modifier.fillMaxWidth()) {

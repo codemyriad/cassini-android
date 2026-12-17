@@ -120,6 +120,7 @@ internal object BrandTokenValues {
         "shadow" to Color(0x66000000),
         "card-rest" to Color(0xFF211B16),
     )
+
     // Android only (D-1563) until the shared palette defines a sheet background.
     val darkSheet = Color(0xFF1B1612)
     val iconMask: Color = light.getValue("ink")
