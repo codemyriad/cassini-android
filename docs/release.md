@@ -73,16 +73,19 @@ CI uses these repository secrets on tags. If one of them is not set, the tag bui
 
 `scripts/release-signing-cert.sha256` holds the SHA-256 digest of the certificate of the release key.
 
-### Make the release key
+### The release key
 
-The owner makes the key one time. The key cannot change later without an uninstall on each phone, so keep two copies of the keystore and its passwords, for example in a password manager that the founders share.
+The release key exists. Do not make a new key. The owner made it one time, when the app was Cassini, and the same key signs Zirmeto. Its file and alias keep their names:
 
-1. Make the keystore. Use a long random password:
-   `keytool -genkeypair -v -keystore zirmeto-release.jks -alias zirmeto -keyalg RSA -keysize 4096 -validity 10000`
-2. Write the digest into `scripts/release-signing-cert.sha256`:
-   `keytool -list -v -keystore zirmeto-release.jks -alias zirmeto | sed -n 's/^\s*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f'`
-3. Set the four repository secrets. For the keystore, use `base64 -w0 zirmeto-release.jks`.
-4. In Play Console, when you make the app, select Play App Signing with "Use a key from Java keystore". Play Console gives the PEPK tool and its command. The tool encrypts the key for Google.
+- Keystore file: `cassini-release.jks`
+- Alias: `cassini`
+
+The certificate digest in `scripts/release-signing-cert.sha256` did not change with the rename. A build with a different key fails the certificate check. A change of the key needs an uninstall on each phone, so keep two copies of the keystore and its passwords, for example in a password manager that the founders share.
+
+1. Make sure that the keystore is the correct one. This command must print the digest in `scripts/release-signing-cert.sha256`:
+   `keytool -list -v -keystore cassini-release.jks -alias cassini | sed -n 's/^\s*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f'`
+2. Set the four repository secrets. `ZIRMETO_RELEASE_KEYSTORE` is the output of `base64 -w0 cassini-release.jks`, and `ZIRMETO_RELEASE_KEY_ALIAS` is `cassini`.
+3. In Play Console, when you make the app, select Play App Signing with "Use a key from Java keystore". Play Console gives the PEPK tool and its command. The tool encrypts the key for Google.
 
 ### The old beta key
 
@@ -94,7 +97,16 @@ Never commit a keystore or a password.
 
 ## Google Play
 
-The package name on Google Play is `io.codemyriad.zirmeto`. Versions 0.4.0 to 0.4.2-beta.1 used `io.codemyriad.zirmeto` (coordination D62), and 0.3.0 and earlier used `org.zirmeto.android`. Each is a different app for Google Play and for Android: the new app does not update the old one, and nothing moves from one to the other (D51). The code namespace stays `io.codemyriad.zirmeto`, so an `adb shell am start -n` component is `io.codemyriad.zirmeto/io.codemyriad.zirmeto.MainActivity`.
+The package name on Google Play is `io.codemyriad.zirmeto`. Before the rename, the app was Cassini and had three other package names:
+
+| Versions | Package name |
+|---|---|
+| 0.3.0 and earlier | `org.cassini.android` |
+| 0.4.0 to 0.4.2-beta.1 | `io.codemyriad.cassini` (coordination D62) |
+| 0.4.2-beta.2 and later, until the rename | `io.codemyriad.cassini.talk` |
+| Zirmeto | `io.codemyriad.zirmeto` |
+
+Each is a different app for Google Play and for Android: the new app does not update the old one, and nothing moves from one to the other (D51). The code namespace is also `io.codemyriad.zirmeto`, so an `adb shell am start -n` component is `io.codemyriad.zirmeto/io.codemyriad.zirmeto.MainActivity`.
 
 The privacy policy of the Play listing is https://zirmeto.talk/privacy/android/ (overview of all the Zirmeto apps: https://zirmeto.talk/privacy/). It is the public version of [`PRIVACY.md`](../PRIVACY.md). Use the same URL in "App content › Privacy policy" and in the store description (`metadata/en-US/full_description.txt`).
 
@@ -109,11 +121,11 @@ The first bundle of a new app must be uploaded by hand: download `zirmeto-androi
 The owner does these steps in Play Console once, before the first tag that the `play` job should upload. CI never creates a Play app.
 
 1. Create the app: name "Zirmeto", default language English (United States), app, free. Play Console asks for the package name when you make the app, and it cannot change later: enter `io.codemyriad.zirmeto`. Fill in the store listing from `metadata/en-US/`, the privacy policy URL above, content rating, data safety, target audience and ads ("no ads"), and add the testers to the internal testing track.
-2. Set up Play App Signing with the existing release key: choose "Use a key from Java keystore", download PEPK and run the command that Play Console shows on `zirmeto-release.jks` (alias `zirmeto`), then upload the encrypted key (section Signing, step 4). Do not make a new key and do not let Google generate one: the GitHub APK and the Play installs must keep the certificate in `scripts/release-signing-cert.sha256`.
-3. In Users and permissions, give the CI service account of `PLAY_SERVICE_ACCOUNT_JSON` the permission "Release to testing tracks" on the new app. A permission on the old `org.zirmeto.android` app does not carry over.
+2. Set up Play App Signing with the existing release key: choose "Use a key from Java keystore", download PEPK and run the command that Play Console shows on `cassini-release.jks` (alias `cassini`), then upload the encrypted key (section [The release key](#the-release-key), step 3). Do not make a new key and do not let Google generate one: the GitHub APK and the Play installs must keep the certificate in `scripts/release-signing-cert.sha256`.
+3. In Users and permissions, give the CI service account of `PLAY_SERVICE_ACCOUNT_JSON` the permission "Release to testing tracks" on the new app. A permission on an old Cassini app does not carry over.
 4. Set the repository variable `PLAY_RELEASE_STATUS` to `draft`, push the tag, and upload the `.aab` of `zirmeto-android-play` by hand (Testing, Internal testing, Create new release), as above. After the first rollout, remove the variable.
 
-The old `org.zirmeto.android` app stays in Play Console. Tell its testers to save their notes as Zirmeto documents, uninstall it and install the new app.
+The old apps `org.cassini.android` and `io.codemyriad.cassini.talk` stay in Play Console. Tell their testers to save their notes as Cassini documents (`.opus`), uninstall the old app and install the new app.
 
 Each upload needs a `versionCode` that is more than the `versionCode` of each earlier upload. A tag that failed before the upload does not use a `versionCode`.
 
@@ -227,7 +239,7 @@ two native ABIs; bundle ABI splitting remains enabled. CI uses these two modes.
 Register a fresh Play application for `io.codemyriad.zirmeto`. The debug variant uses
 `io.codemyriad.zirmeto.debug`. Export development recordings before removing an older install.
 The Play job targets the release ID literally. Both that job and scheduled reservations
-stay disabled until Chris completes registration, configures the new upload credentials
-and signing secrets, checks the certificate pin and sets the repository variable
+stay disabled until Chris completes registration, configures the upload credentials
+and puts the existing release key (`cassini-release.jks`) in the signing secrets, checks the certificate pin and sets the repository variable
 `ZIRMETO_PLAY_PACKAGE` to `io.codemyriad.zirmeto`. Never reuse a previous listing.
 Verify the first bundle manually before enabling scheduled uploads.

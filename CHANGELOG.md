@@ -2,17 +2,19 @@
 
 This file records the changes in each release of Zirmeto for Android. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). The version numbers follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+Up to 0.4.2, the app was called Cassini (Cassini talk from 0.4.0). The entries of these versions keep their package names and file names, and otherwise say Zirmeto.
+
 We made the entries for 0.0.1-beta to 0.1.0 again from the release notes of these versions and from the git history.
 
 ## [Unreleased]
 
 ## [0.4.2] - 2026-12-10
 
-Stable release, version code 60. The universal APK is `zirmeto-android-0.4.2.apk`; smaller packages end in `-arm64-v8a.apk` or `-x86_64.apk`. Requires Android 8.0 or later and a 64-bit device. The APKs use the existing release signing identity. Native sources, notices and checksums accompany them.
+Stable release, version code 60. The universal APK is `cassini-android-0.4.2.apk`; smaller packages end in `-arm64-v8a.apk` or `-x86_64.apk`. Requires Android 8.0 or later and a 64-bit device. The APKs use the existing release signing identity. Native sources, notices and checksums accompany them.
 
 ### Before you update
 
-- This app uses `io.codemyriad.zirmeto`, introduced in 0.4.2-beta.2. It installs beside 0.4.1 (`io.codemyriad.zirmeto`) and does not take over its notes, saved voices, models or settings. Before you uninstall 0.4.1, save each note that you want to keep as a Zirmeto document (`.opus`) and open it in the new app. Download optional models again in the new app. Installations of 0.4.2-beta.2 and later update in place and keep their data.
+- This app uses `io.codemyriad.cassini.talk`, introduced in 0.4.2-beta.2. It installs beside 0.4.1 (`io.codemyriad.cassini`) and does not take over its notes, saved voices, models or settings. Before you uninstall 0.4.1, save each note that you want to keep as a Zirmeto document (`.opus`) and open it in the new app. Download optional models again in the new app. Installations of 0.4.2-beta.2 and later update in place and keep their data.
 - Whistle is included without a speech-model download on compatible Android 10+ arm64 devices with CPU dot-product support. Other devices need an optional speech model. Parakeet Ultra remains the recommended choice.
 
 ### Added
@@ -35,7 +37,7 @@ Stable release, version code 60. The universal APK is `zirmeto-android-0.4.2.apk
 ### Changed
 
 - The voice recorder integration is now an experimental feature. Settings shows it only after eight taps on the version in Settings › About unlock Experimental features and "Voice recorder" is turned on there. Installs with a bound recorder keep it on after the update.
-- The app icon is now the Saturn of zirmeto.talk on a dark background, the same icon as the other Zirmeto apps. Themed icons on Android 13 and later show its flat outline.
+- The app icon is now the Saturn of cassini.talk on a dark background, the same icon as the other Cassini talk apps. Themed icons on Android 13 and later show its flat outline.
 - Speech detection uses Silero VAD v6.3, the model of the desktop app. Parakeet's detector is the 1.9 MB `silero-vad-6.3` download at threshold 0.30 (the v4 detector at 0.18 missed much quiet speech); an installed v4 detector is removed once v6.3 verifies. Whistle bundles the same v6.3 file and keeps its 0.50/0.35 thresholds. A Whistle transcription paused by an earlier build shows "Saved progress no longer matches" with Start over; queued Whistle notes run as before.
 - The APK bundles zstd-jni 1.5.7-26 (was 1.5.7-25). The build uses Gradle 9.9.1, Robolectric 4.18 and Roborazzi 1.79.0.
 - The APK bundles kotlinx-serialization 1.13.0 (was 1.12.0). The build uses KSP 2.3.14 (was 2.3.13).
@@ -55,11 +57,11 @@ First Google Play test build, version code 17. Whistle is included on compatible
 
 ### Changed
 
-- The package name is now `io.codemyriad.zirmeto`, the package name of Zirmeto on Google Play, instead of `io.codemyriad.zirmeto`. This version installs as a new app beside 0.4.x: it does not update it, and it does not take over its notes, voices, models or settings. Before you uninstall 0.4.x, save each note that you want to keep as a Zirmeto document (`.opus`) and open it in the new app. The new app downloads the models again.
+- The package name is now `io.codemyriad.cassini.talk`, the package name of Cassini talk on Google Play, instead of `io.codemyriad.cassini`. This version installs as a new app beside 0.4.x: it does not update it, and it does not take over its notes, voices, models or settings. Before you uninstall 0.4.x, save each note that you want to keep as a Zirmeto document (`.opus`) and open it in the new app. The new app downloads the models again.
 
 ## [0.4.2-beta.1] - 2026-11-08
 
-Test build 16 from reviewed `main`, distributed as a GitHub prerelease. The universal APK is `zirmeto-android-0.4.2-beta.1.apk`; smaller packages end in `-arm64-v8a.apk` or `-x86_64.apk`. Requires Android 8.0 or later and a 64-bit device. The APKs use the existing release signing identity; native sources, notices and checksums accompany them.
+Test build 16 from reviewed `main`, distributed as a GitHub prerelease. The universal APK is `cassini-android-0.4.2-beta.1.apk`; smaller packages end in `-arm64-v8a.apk` or `-x86_64.apk`. Requires Android 8.0 or later and a 64-bit device. The APKs use the existing release signing identity; native sources, notices and checksums accompany them.
 
 ### Added
 
@@ -81,7 +83,7 @@ Test build 16 from reviewed `main`, distributed as a GitHub prerelease. The univ
 
 ## [0.4.1] - 2026-11-05
 
-The APK file of this release is `zirmeto-android-0.4.1.apk`. It operates on Android 8.0 or later, on a 64-bit ARM phone (`arm64-v8a`). The APK also has `x86_64` for emulators. It updates Zirmeto 0.4.0 (`io.codemyriad.zirmeto`) and keeps your notes, voices, models and settings. Testers get it from the internal testing track of Google Play, signed with the same key as this APK. The release also has the native sources (`zirmeto-native-sources.tar`) and the notices.
+The APK file of this release is `cassini-android-0.4.1.apk`. It operates on Android 8.0 or later, on a 64-bit ARM phone (`arm64-v8a`). The APK also has `x86_64` for emulators. It updates Cassini talk 0.4.0 (`io.codemyriad.cassini`) and keeps your notes, voices, models and settings. Testers get it from the internal testing track of Google Play, signed with the same key as this APK. The release also has the native sources (`cassini-native-sources.tar`) and the notices.
 
 ### Changed
 
@@ -94,7 +96,7 @@ The APK file of this release is `zirmeto-android-0.4.1.apk`. It operates on Andr
 
 ## [0.4.0] - 2026-11-05
 
-The APK file of this release is `zirmeto-android-0.4.0.apk`. It operates on Android 8.0 or later, on a 64-bit ARM phone (`arm64-v8a`). The APK also has `x86_64` for emulators. Zirmeto 0.4.0 is a new app, `io.codemyriad.zirmeto`. It installs beside 0.3.0 (`org.zirmeto.android`) and does not update it. To keep a note of 0.3.0, save it there as a Zirmeto document (`.opus`) and open the file in the new app. Your saved voices and settings do not move. The new app downloads the models again (about 530 MB). Testers get the new app from the internal testing track of Google Play, signed with the same key as this APK. The release also has the native sources (`zirmeto-native-sources.tar`) and the notices. The APK has no models. After you agree, the app downloads them separately.
+The APK file of this release is `cassini-android-0.4.0.apk`. It operates on Android 8.0 or later, on a 64-bit ARM phone (`arm64-v8a`). The APK also has `x86_64` for emulators. Cassini talk 0.4.0 is a new app, `io.codemyriad.cassini`. It installs beside 0.3.0 (`org.cassini.android`) and does not update it. To keep a note of 0.3.0, save it there as a Zirmeto document (`.opus`) and open the file in the new app. Your saved voices and settings do not move. The new app downloads the models again (about 530 MB). Testers get the new app from the internal testing track of Google Play, signed with the same key as this APK. The release also has the native sources (`cassini-native-sources.tar`) and the notices. The APK has no models. After you agree, the app downloads them separately.
 
 ### Added
 
@@ -109,10 +111,10 @@ The APK file of this release is `zirmeto-android-0.4.0.apk`. It operates on Andr
 
 ### Changed
 
-- The package name is now `io.codemyriad.zirmeto`, as for Zirmeto on the Mac and the iPhone, instead of `org.zirmeto.android`. This version installs as a new app beside the old one: it does not update it, and it does not take over the old app's notes, voices, models or settings. Before you uninstall the old app, save each note that you want to keep as a Zirmeto document (`.opus`) and open it in the new app. The new app downloads the models again. Google Play lists the new app separately.
+- The package name is now `io.codemyriad.cassini`, as for Cassini on the Mac and the iPhone, instead of `org.cassini.android`. This version installs as a new app beside the old one: it does not update it, and it does not take over the old app's notes, voices, models or settings. Before you uninstall the old app, save each note that you want to keep as a Zirmeto document (`.opus`) and open it in the new app. The new app downloads the models again. Google Play lists the new app separately.
 - Settings › App language offers all six languages of the app: English, Italiano, Français, Español, Português (Brasil) and Português (Portugal), besides Phone. The row opens a list, and each language is named in its own language. This works on every supported Android version, also below Android 13, which has no language setting for each app.
 - A few Italian labels now use the words of the other Zirmeto apps: "Ferma" in the transcription notification, "Cestino" with a capital, and "fin qui".
-- The app is called Zirmeto. The launcher, the About card, the Licenses screen and the store title show the new name. Sentences in the app still say "Zirmeto".
+- The app is called Cassini talk. The launcher, the About card, the Licenses screen and the store title show the new name. Sentences in the app still say "Cassini".
 - An unnamed speaker shows with the label that the file stores, in the language that wrote it, on screen and in TXT, SRT and VTT exports. A file transcribed in Italian keeps "Voce 2" under an English phone, as in the other Zirmeto apps. A speaker that has no label in the file shows as "Speaker N" in the app language, numbered in the order the speakers first talk, and never as its internal id.
 - A new transcript records its language as `und` ("undetermined") instead of an empty value, in the transcript, its description and its provenance, as the other Zirmeto apps do. Parakeet recognizes the language without saying which one it is.
 - The version you choose in Versions, for example to undo a merge of speakers, is now saved in the note's file. A saved copy and the other Zirmeto apps open the note on that version. Before, only this phone remembered the choice.
@@ -140,7 +142,7 @@ The APK file of this release is `zirmeto-android-0.4.0.apk`. It operates on Andr
 
 ## [0.3.0] - 2026-10-17
 
-The APK file of this release is `zirmeto-android-0.3.0.apk`. It operates on Android 8.0 or later, on a 64-bit ARM phone (`arm64-v8a`). The APK also has `x86_64` for emulators. This release has a new signing key, so it does not install over 0.1.x or an earlier beta. Before you uninstall the earlier version, save your notes as Zirmeto documents (`.opus`). The uninstall erases the notes and the downloaded models, so Zirmeto downloads the models again (about 730 MB). Testers can also get Zirmeto from Google Play, with the same key. The release also has the native sources (`zirmeto-native-sources.tar`) and the notices. The APK has no models. After you agree, the app downloads them separately.
+The APK file of this release is `cassini-android-0.3.0.apk`. It operates on Android 8.0 or later, on a 64-bit ARM phone (`arm64-v8a`). The APK also has `x86_64` for emulators. This release has a new signing key, so it does not install over 0.1.x or an earlier beta. Before you uninstall the earlier version, save your notes as Zirmeto documents (`.opus`). The uninstall erases the notes and the downloaded models, so Zirmeto downloads the models again (about 730 MB). Testers can also get Zirmeto from Google Play, with the same key. The release also has the native sources (`cassini-native-sources.tar`) and the notices. The APK has no models. After you agree, the app downloads them separately.
 
 Version 0.3.0 has all the changes of 0.2.0, which was not published.
 
@@ -236,7 +238,7 @@ Version 0.2.0 is a new build of the app. It keeps the speech engine and the port
 ### Changed
 
 - NVIDIA Nemotron-3-Diarization replaces the earlier speaker models.
-- Transcribe again, the transcript selection, Save Zirmeto, Info and Settings are in the "⋯" menu.
+- Transcribe again, the transcript selection, Save Cassini, Info and Settings are in the "⋯" menu.
 - Zirmeto writes Zirmeto documents as a stream, and does not keep a full file in memory.
 
 ### Removed

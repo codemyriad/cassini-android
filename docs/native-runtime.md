@@ -18,7 +18,7 @@ The app uses the AAR as the Maven coordinate `org.zirmeto.native:sherpa-onnx-nem
 
 1. The AAR that is already in `native/m2`, if its SHA-256 agrees with the pin.
 2. The file `app/libs/sherpa-onnx-1.13.7-nemotron.aar` of an older checkout, if its SHA-256 agrees with the pin.
-3. The prebuilt AAR of the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) of the codemyriad/sherpa-onnx fork, with `scripts/fetch-native-aar.sh`. The same release holds the iOS xcframework, the patches and one `ZIRMETO-SHA256SUMS` (coordination D53.3); the AAR is the Linux build of `native.yml`.
+3. The prebuilt AAR of the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) of the codemyriad/sherpa-onnx fork, with `scripts/fetch-native-aar.sh`. The same release holds the iOS xcframework, the patches and one `CASSINI-SHA256SUMS` (coordination D53.3); the AAR is the Linux build of `native.yml`.
 4. A build from source, with `scripts/build-native-aar.sh`.
 
 | Command | Result |
@@ -57,7 +57,7 @@ The upstream build scripts download a prebuilt ONNX Runtime Android library. Its
 | `sherpa-onnx-aar` | The URL and SHA-256 of the prebuilt AAR, and `patchSha256`, the SHA-256 of the patch that the AAR contains |
 | `onnxruntime` and the other entries | The source archives of the dependencies |
 
-The `onnxruntime` source archive is the upstream `v1.27.1` tag tarball, mirrored on the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) as `onnxruntime-1.27.1-source.tar.gz` (listed in its `ZIRMETO-SHA256SUMS`). The mirror was added when github.com/microsoft/onnxruntime returned 404 and release builds could not collect the source bundle (D-1128). It has the same SHA-256 as the upstream tarball, taken from the bundle of release `android-internal-32`.
+The `onnxruntime` source archive is the upstream `v1.27.1` tag tarball, mirrored on the shared release [`v1.13.7-cassini-mobile.1`](https://github.com/codemyriad/sherpa-onnx/releases/tag/v1.13.7-cassini-mobile.1) as `onnxruntime-1.27.1-source.tar.gz` (listed in its `CASSINI-SHA256SUMS`). The mirror was added when github.com/microsoft/onnxruntime returned 404 and release builds could not collect the source bundle (D-1128). It has the same SHA-256 as the upstream tarball, taken from the bundle of release `android-internal-32`.
 
 `scripts/verify-native-runtime.sh` makes sure of three things:
 
@@ -94,7 +94,7 @@ fun restoreStreamingState(values: FloatArray): Boolean
 
 ## The superseded release .1
 
-The GitHub release `native-sherpa-onnx-1.13.7-nemotron.1` (SHA-256 `d03a06f8…`) holds a build without the streaming patch. It does not have `processStreamingChunk`, `saveStreamingState` or `restoreStreamingState`. The app calls these methods, so it cannot use this build. Do not use it. The releases `native-sherpa-onnx-1.13.7-nemotron.2` and `.3` of zirmeto-android are superseded too: the pin and `scripts/fetch-native-aar.sh` use the fork's release `v1.13.7-cassini-mobile.1`.
+The GitHub release `native-sherpa-onnx-1.13.7-nemotron.1` (SHA-256 `d03a06f8…`) holds a build without the streaming patch. It does not have `processStreamingChunk`, `saveStreamingState` or `restoreStreamingState`. The app calls these methods, so it cannot use this build. Do not use it. The releases `native-sherpa-onnx-1.13.7-nemotron.2` and `.3` of cassini-android are superseded too: the pin and `scripts/fetch-native-aar.sh` use the fork's release `v1.13.7-cassini-mobile.1`.
 
 ## libopus
 
