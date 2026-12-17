@@ -273,8 +273,8 @@ internal fun StartTimePicker(time: LocalTime, onPick: (LocalTime) -> Unit, onDis
                     containerColor = c.raised,
                     clockDialColor = c.field,
                     periodSelectorBorderColor = c.line,
-                    periodSelectorUnselectedContainerColor = c.field,
-                    timeSelectorUnselectedContainerColor = c.field,
+                    periodSelectorContainerColor = c.field,
+                    timeSelectorContainerColor = c.field,
                 ),
             )
         }
