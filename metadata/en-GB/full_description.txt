@@ -1,0 +1,20 @@
+Record a meeting, interview or lecture with Zirmeto. Read the transcript with each speaker labelled. Tap a word to hear exactly how it was said.
+
+Find a moment again
+• Search across your recordings or within a transcript.
+• Give speakers names. Save a voice if you want Zirmeto to suggest that name next time.
+• Use an automatic title or write your own.
+
+Record and share
+• Keep recording with the screen off or while using another app.
+• Import WAV, MP3, M4A or Ogg Opus audio.
+• Export text, SRT or WebVTT subtitles, or a single Opus file with the transcript inside.
+
+Transcribe offline
+On supported devices, you can start transcribing without downloading a model. An optional speech model recognises 25 European languages. Download it once and use it offline.
+
+Your recordings and privacy
+Zirmeto transcribes on your phone. No account, ads or analytics. Android can include recordings, transcripts and saved voices in encrypted backups and transfer them to a new phone. You can change these options in Settings.
+
+Zirmeto is free and open source, made by Code Myriad.
+Privacy policy https://zirmeto.talk/privacy/android/
