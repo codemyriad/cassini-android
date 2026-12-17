@@ -1,6 +1,7 @@
 package io.codemyriad.zirmeto.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,7 +32,7 @@ import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 @Composable
 internal fun SheetBoardFrame(
     modifier: Modifier = Modifier,
-    color: Color = ZirmetoTheme.colors.surface,
+    color: Color = ZirmetoTheme.colors.raised,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = ZirmetoTheme.colors
@@ -46,7 +47,8 @@ internal fun SheetBoardFrame(
             Modifier
                 .fillMaxWidth()
                 .clip(ZirmetoTheme.shapes.sheet)
-                .background(color),
+                .background(color)
+                .border(1.dp, c.overlayEdge, ZirmetoTheme.shapes.sheet),
         ) {
             DragHandle(Modifier.align(Alignment.CenterHorizontally))
             content()

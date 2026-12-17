@@ -1,17 +1,17 @@
 # Android canvas mapping
 
-This preview reads byte-identical shared UX tokens from aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7,
-version 2026-11-12.3, SHA-256 9d3d10d88db5d86d18a1cd099df36ca1c00234344fa383d28283992b734c6358.
-All 53 authored colours and derived card-rest are decided. The sync test checks every role and
+This preview reads byte-identical shared UX tokens from ccae1d24579680fada07497f77f8017c1a8d01f0,
+version 2026-12-16.2, SHA-256 c8feb7fb930be765a7faad8f105d6008e40508356382d12458441a4aee674bb7.
+All 54 authored colours and derived card-rest are decided. The sync test checks every role and
 packed colour alias in both modes. No speaker or avatar rendering is frozen.
 
-Android imports but does not use these desktop roles: `sidebar`, `sidebar-mac`, `field`, `field-line`.
+Android imports but does not use these desktop roles: `sidebar`, `sidebar-mac`, `field-line`.
 `shadow` is not an explicit paint role (native shadow geometry is retained); W1 rows do not use `card-rest`.
 These exemptions are named individually in the sync test.
 
 Secondary aliases: surfaceWash/boardBg → sunken; text3 → ink-2; line2 → line;
-line3 → ink-3; accentTrack → accent-tint; amberWash → warn-tint; redLine → error;
-inkFill/onInkFill → ink/ground. Material outlineVariant reads line-soft.
+line3 → ink-3; progress → progress; amberWash → warn-tint; redLine → error;
+inkFill/onInkFill → ink/ground. Material outlineVariant reads line.
 Neutral pills and secondary controls use ink at 10% over their actual backdrop (L-46/L-54).
 
 L-41 / HARMONY 10.11: colourIndex is fixed at first speech, including unnamed speakers,

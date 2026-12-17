@@ -44,7 +44,7 @@ fun ZirmetoCheckbox(checked: Boolean, modifier: Modifier = Modifier) {
             .then(if (checked) Modifier.background(c.accent) else Modifier.border(2.dp, c.text2, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) ZirmetoIcon(Glyph.Check, 16.dp, 2.2f, c.surface, null)
+        if (checked) ZirmetoIcon(Glyph.Check, 16.dp, 2.2f, c.onAccentFill, null)
     }
 }
 

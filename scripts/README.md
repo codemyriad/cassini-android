@@ -28,7 +28,7 @@ never committed.
 | `check-ux-pin.py` | The vendored zirmeto-ux contracts against their byte pins in `third_party/zirmeto-ux/`. |
 | `check-import-types.py` | Manifest Open with and Share filters against the vendored import-types contract. |
 | `check-brand-color-literals.py` | No authored colour values in production sources. |
-| `check-nav-mark.py` | The Saturn and launcher Pinecone sources and their density exports (`nav-mark.json`, `mid-mark.json`, `launcher-mark.json`). |
+| `check-nav-mark.py` | The launcher Pinecone source and its density exports (`launcher-mark.json`). |
 | `check-resource-collisions.py` | No resource name in both `:app` and `:ui`. |
 | `check-native-paths.py` | The path triggers of `native.yml` list exactly the native build scripts. |
 | `check-runner-selection.py` | The `CM_RUNNER` variable moves jobs to self-hosted runners only safely. |
@@ -41,7 +41,6 @@ These scripts write Android resources from the checksum-pinned zirmeto-ux inputs
 |---|---|
 | `generate-brand-colors.py` | Colour values from the pinned brand tokens. |
 | `generate-phase1-strings.py`, `generate-phase2-strings.py`, `generate-d96-strings.py`, `generate-wave5-strings.py` | String resources from the pinned shared catalogues of each wave. |
-| `render-mark-chrome.py`, `render-nav-mark.swift` | Rasterize the Saturn mark SVGs. |
 
 ## Devices and emulators
 

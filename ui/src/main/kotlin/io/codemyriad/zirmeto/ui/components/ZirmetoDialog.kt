@@ -4,6 +4,7 @@
 package io.codemyriad.zirmeto.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,7 +99,7 @@ fun ZirmetoDialog(
 }
 
 /**
- * The dialog card: surface, radius 28, padding 24, gap 16; [title] in `sheetTitle` (a heading); [body] in `body14`
+ * The dialog card: raised, radius 28, padding 24, gap 16; [title] in `sheetTitle` (a heading); [body] in `body14`
  * text3 and/or a custom [content] slot (a text field, key/value rows); [actions] end-aligned with an 8 dp gap
  * (they wrap when they do not fit). It keeps a 24 dp margin from the screen edges.
  */
@@ -118,6 +119,7 @@ fun ZirmetoDialogContent(
                 .fillMaxWidth()
                 .clip(ZirmetoTheme.shapes.dialog)
                 .background(c.raised)
+                .border(1.dp, c.overlayEdge, ZirmetoTheme.shapes.dialog)
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

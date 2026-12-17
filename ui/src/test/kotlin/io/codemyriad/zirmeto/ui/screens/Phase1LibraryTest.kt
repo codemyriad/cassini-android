@@ -87,7 +87,7 @@ class Phase1LibraryTest {
         assertEquals(bar, rule.onNodeWithTag("library-search-bar").getBoundsInRoot())
         // QA 25 Nov: Trash is reached from Settings only; Settings is the one action beside search.
         rule.onNodeWithContentDescription("Trash").assertDoesNotExist()
-        rule.onNodeWithTag("saturn-nav", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("library-search-icon", useUnmergedTree = true).assertIsDisplayed()
         // Acceptance returns to index zero; the pinned Settings action is not a lazy item.
         rule.onNodeWithTag("library-list").performScrollToIndex(0)
         rule.onNode(hasContentDescription(rows.first().title, substring = true)).assertIsDisplayed()
@@ -183,7 +183,7 @@ class Phase1LibraryTest {
         field.assert(hasText("")).assertIsFocused()
         rule.onNodeWithContentDescription("Close search").assertIsDisplayed()
         rule.runOnIdle { back.onBackPressed() }
-        rule.onNodeWithTag("saturn-nav", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("library-search-icon", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(bar, rule.onNodeWithTag("library-search-bar").getBoundsInRoot())
         rule.runOnIdle { assertEquals(2, events.count { it == LibraryEvent.ClearQuery }) }
     }

@@ -53,7 +53,6 @@ internal fun TranscribingStatus(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = ZirmetoTheme.colors
     Column(
         modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("transcribing-status"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -65,7 +64,6 @@ internal fun TranscribingStatus(
         LinearTrack(
             progress = progress.percent / 100f,
             modifier = Modifier.padding(bottom = 12.dp),
-            trackColor = c.neutralTint,
             moving = true,
             anchor = progress.anchor,
         )

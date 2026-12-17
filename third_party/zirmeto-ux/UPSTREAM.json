@@ -8,7 +8,8 @@
     },
     "brand/tokens.json": {
       "source": "brand/tokens.json",
-      "sha256": "9d3d10d88db5d86d18a1cd099df36ca1c00234344fa383d28283992b734c6358"
+      "sha256": "c8feb7fb930be765a7faad8f105d6008e40508356382d12458441a4aee674bb7",
+      "commit": "ccae1d24579680fada07497f77f8017c1a8d01f0"
     },
     "contract/STATUS-BADGES.md": {
       "source": "contract/STATUS-BADGES.md",
@@ -49,14 +50,6 @@
     "vectors/states/verify.py": {
       "source": "vectors/states/verify.py",
       "sha256": "bf55ef8a05793d638e6a25f195b4e0167ced73bbb330636811008650e44b481a"
-    },
-    "brand/mark/saturn-nav.svg": {
-      "source": "brand/mark/saturn-nav.svg",
-      "sha256": "38b639fe49123ee236239a523183815505c33b826b135f63b65d691df7caf61e"
-    },
-    "brand/mark/saturn-mid.svg": {
-      "source": "brand/mark/saturn-mid.svg",
-      "sha256": "2ed4f1ad9769916fcb0e65ffd51ee755202c8fab4f28e1101b5e02022c4ca5aa"
     },
     "contract/HARMONY.md": {
       "source": "contract/HARMONY.md",

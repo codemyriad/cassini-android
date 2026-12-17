@@ -76,7 +76,13 @@ internal fun NameNoticeButton(label: String, primary: Boolean, onClick: () -> Un
     ) {
         Box(
             Modifier.heightIn(min = 32.dp).clip(ZirmetoTheme.shapes.pill)
-                .background(if (primary) c.accentFill else c.ink.copy(alpha = 0.10f))
+                .then(
+                    if (primary) {
+                        Modifier.border(1.dp, c.ink, ZirmetoTheme.shapes.pill)
+                    } else {
+                        Modifier.background(c.ink.copy(alpha = 0.10f))
+                    },
+                )
                 .testTag(if (primary) "name-primary-pill" else "name-secondary-pill")
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
@@ -84,7 +90,7 @@ internal fun NameNoticeButton(label: String, primary: Boolean, onClick: () -> Un
             Text(
                 label,
                 style = ZirmetoTheme.type.label14,
-                color = if (primary) c.onAccentFill else c.ink,
+                color = c.ink,
             )
         }
     }
@@ -100,7 +106,7 @@ internal fun RememberVoiceCard(ui: NameSheetUi, subtitle: AnnotatedString, onEve
     val c = ZirmetoTheme.colors
     Row(
         Modifier.fillMaxWidth().clip(ZirmetoTheme.shapes.row)
-            .background(c.field).border(1.dp, c.lineSoft, ZirmetoTheme.shapes.row)
+            .background(c.field).border(1.dp, c.sheetLine, ZirmetoTheme.shapes.row)
             .heightIn(min = 48.dp).testTag("remember-voice")
             .toggleable(
                 value = ui.remember,
@@ -161,7 +167,7 @@ internal fun SpeakerRow(
             .drawBehind {
                 val line = 1.dp.toPx()
                 val y = size.height - line / 2
-                drawLine(c.lineSoft, Offset(0f, y), Offset(size.width, y), line)
+                drawLine(c.sheetLine, Offset(0f, y), Offset(size.width, y), line)
             }
             .selectableGroup()
             .padding(bottom = 6.dp),
@@ -243,7 +249,7 @@ internal fun BackgroundVoiceCard(ui: NameSheetUi, onEvent: (NameSheetEvent) -> U
     Row(
         Modifier.fillMaxWidth().clip(shape)
             .background(c.field)
-            .border(if (ui.background) 2.dp else 1.dp, if (ui.background) c.accent else c.lineSoft, shape)
+            .border(if (ui.background) 2.dp else 1.dp, if (ui.background) c.accent else c.sheetLine, shape)
             .heightIn(min = 48.dp).testTag("background-voice")
             .toggleable(
                 value = ui.background,
@@ -278,6 +284,6 @@ internal fun RowDivider() {
         Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(ZirmetoTheme.colors.lineSoft),
+            .background(ZirmetoTheme.colors.sheetLine),
     )
 }

@@ -32,6 +32,7 @@ import io.codemyriad.zirmeto.ui.note.SummaryDialog
 import io.codemyriad.zirmeto.ui.note.SummaryEntry
 import io.codemyriad.zirmeto.ui.note.SummaryStatus
 import io.codemyriad.zirmeto.ui.settings.SummaryModelOptions
+import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import java.io.IOException
 
 @Composable
@@ -108,7 +109,11 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
         }
     }
     if (files.operation == model.id) {
-        LinearProgressIndicator(progress = { files.percent / 100f })
+        LinearProgressIndicator(
+            progress = { files.percent / 100f },
+            color = ZirmetoTheme.colors.progress,
+            trackColor = ZirmetoTheme.colors.line,
+        )
         TextButton(stringResource(R.string.ui_action_cancel), { models.cancel() })
     } else if (files.operation == null && files.eligible != null && model in models.installable) {
         if (model.id !in files.eligible) {

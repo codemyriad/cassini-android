@@ -263,7 +263,7 @@ private fun PlaySampleButton(sampling: Boolean, enabled: Boolean, onClick: () ->
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(c.surface)
+                .background(c.field)
                 .border(1.dp, c.line2, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -295,7 +295,7 @@ private fun VoicesCard(ui: NameSheetUi, onEvent: (NameSheetEvent) -> Unit, enabl
                 .fillMaxWidth()
                 .clip(shape)
                 .background(c.field)
-                .border(1.dp, c.lineSoft, shape),
+                .border(1.dp, c.sheetLine, shape),
         ) {
             ui.voices.forEachIndexed { i, voice ->
                 if (i > 0) RowDivider()

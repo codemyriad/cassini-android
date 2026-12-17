@@ -199,7 +199,7 @@ fun PrimaryButton(
     )
 }
 
-/** The ink pill: the first banner action, "Same person", "Yes, Luca" (`label14` on inkFill). */
+/** Ink outline for inline actions that may appear several times on one screen. */
 @Composable
 @Suppress("LongParameterList") // Size, padding override, enabled and busy.
 fun InkButton(
@@ -218,10 +218,10 @@ fun InkButton(
         modifier = modifier,
         visual = size.visual,
         padding = padding,
-        fill = c.inkFill,
-        border = null,
+        fill = Color.Transparent,
+        border = c.ink,
         textStyle = ZirmetoTheme.type.label14,
-        textColor = c.onInkFill,
+        textColor = c.ink,
         enabled = enabled,
         busy = busy,
     )

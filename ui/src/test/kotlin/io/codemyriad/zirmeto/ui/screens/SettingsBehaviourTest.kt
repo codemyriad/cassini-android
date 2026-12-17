@@ -102,9 +102,9 @@ class SettingsBehaviourTest {
     }
 
     /** D106 (L-61): No Zirmeto mark on Model download; the title leads. */
-    @Test fun modelDownloadOmitsSaturnMidMark() {
+    @Test fun modelDownloadOmitsAboutMark() {
         setThemed { ModelDownloadScreen(BoardFixtures.modelDownload, onEvent = {}) }
-        rule.onNodeWithTag("saturn-mid", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("about-mark", useUnmergedTree = true).assertDoesNotExist()
     }
 
     /** features.md section 0: the body total is the sum of the rounded rows (640 + 62), not the rounded byte sum (700). */

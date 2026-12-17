@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
-"""Verify the approved SVG sources and every density export Android draws (saturn-nav, saturn-mid, launcher)."""
+"""Verify the approved launcher source and every density export Android draws."""
 import hashlib
 import json
 import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UX_MARKS = 'third_party/zirmeto-ux/brand/mark/'
 
-# Mark -> (receipt, source SVG path, resource path template, pixel size per density). saturn-nav is 24 dp tall in the
-# search field; saturn-mid is 56 dp tall on the model download screen; both keep the 184x120 viewBox. The launcher
-# foreground (D-1556) is the Pinecone on the 108 dp adaptive-icon canvas, so it is 108 dp square.
+# Mark -> (receipt, source SVG path, resource path template, pixel size per density).
 MARKS = {
-    'saturn-nav': ('scripts/nav-mark.json', UX_MARKS + 'saturn-nav.svg',
-                   'ui/src/main/res/drawable-{density}/ui_saturn_nav.png',
-                   {'mdpi': (37, 24), 'hdpi': (56, 36), 'xhdpi': (74, 48), 'xxhdpi': (111, 72), 'xxxhdpi': (148, 96)}),
-    'saturn-mid': ('scripts/mid-mark.json', UX_MARKS + 'saturn-mid.svg',
-                   'ui/src/main/res/drawable-{density}/ui_saturn_mid.png',
-                   {'mdpi': (86, 56), 'hdpi': (129, 84), 'xhdpi': (172, 112), 'xxhdpi': (258, 168),
-                    'xxxhdpi': (344, 224)}),
     'launcher': ('scripts/launcher-mark.json', 'scripts/launcher-mark.svg',
                  'ui/src/main/res/mipmap-{density}/ui_ic_launcher_foreground.png',
                  {'mdpi': (108, 108), 'hdpi': (162, 162), 'xhdpi': (216, 216), 'xxhdpi': (324, 324),
