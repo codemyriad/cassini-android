@@ -32,7 +32,7 @@ import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 @Composable
 internal fun SheetBoardFrame(
     modifier: Modifier = Modifier,
-    color: Color = ZirmetoTheme.colors.raised,
+    color: Color = ZirmetoTheme.colors.sheetBackground,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = ZirmetoTheme.colors

@@ -61,7 +61,7 @@ internal fun MeetingTopBar(state: NoteUiState, scrolled: Boolean, onEvent: (Note
                 }
                 MeetingIcon(Glyph.More, stringResource(R.string.ui_note_more_actions)) { onEvent(NoteEvent.More) }
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = if (scrolled) c.surface else c.bg),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = if (scrolled) c.meetingSurface else c.bg),
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
         if (scrolled) HorizontalDivider(color = c.line, modifier = Modifier.testTag("meeting-scrolled-edge"))

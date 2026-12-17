@@ -198,7 +198,7 @@ private fun FormFields(
         modifier = Modifier.padding(top = 3.dp).alpha(if (background) BACKGROUND_FIELD_ALPHA else 1f),
         keyboardActions = KeyboardActions(onDone = { save() }),
         maxLength = NAME_MAX_LENGTH,
-        containerColor = ZirmetoTheme.colors.field,
+        containerColor = ZirmetoTheme.colors.sheetField,
     )
     if (question != null && !background) {
         QuestionCard(question, pulses, onEvent, Modifier.focusRequester(questionFocus))
@@ -263,7 +263,7 @@ private fun PlaySampleButton(sampling: Boolean, enabled: Boolean, onClick: () ->
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(c.field)
+                .background(c.sheetField)
                 .border(1.dp, c.line2, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -294,7 +294,7 @@ private fun VoicesCard(ui: NameSheetUi, onEvent: (NameSheetEvent) -> Unit, enabl
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(c.field)
+                .background(c.sheetField)
                 .border(1.dp, c.sheetLine, shape),
         ) {
             ui.voices.forEachIndexed { i, voice ->
