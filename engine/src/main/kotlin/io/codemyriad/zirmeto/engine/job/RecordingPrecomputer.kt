@@ -260,17 +260,22 @@ class RecordingPrecomputer(
         began = env.nanoTime() - (resumed?.elapsedMs ?: 0L) * NANOS_PER_MS,
     )
 
-    private fun callbacks(state: Session, worker: Job) = Recognizer.Callbacks(
-        recordingJob = worker,
-        checkReplayActive = { checkPrecomputeActive() },
-        onChunk = { chunk, startMs, words -> onWindow(state, chunk, startMs, words) },
-        onStage = { _, _, _ -> checkPrecomputeActive() },
-        onProgress = { progress ->
-            checkPrecomputeActive()
-            requireUser(WordBodyBudget.bytes(progress.words) <= env.maxBodyBytes, Failure.LONG)
-            onWords(progress.doneMs, progress.words, state.labels)
-        },
-    )
+    private fun callbacks(state: Session, worker: Job): Recognizer.Callbacks {
+        // Cohere appends closed spans. Other recognizers may revise the preceding seam.
+        val budget = if (speechModel == SpeechModel.COHERE_NANO) WordBodyBudget.AppendOnly() else null
+        return Recognizer.Callbacks(
+            recordingJob = worker,
+            checkReplayActive = { checkPrecomputeActive() },
+            onChunk = { chunk, startMs, words -> onWindow(state, chunk, startMs, words) },
+            onStage = { _, _, _ -> checkPrecomputeActive() },
+            onProgress = { progress ->
+                checkPrecomputeActive()
+                val bytes = budget?.bytes(progress.words) ?: WordBodyBudget.bytes(progress.words)
+                requireUser(bytes <= env.maxBodyBytes, Failure.LONG)
+                onWords(progress.doneMs, progress.words, state.labels)
+            },
+        )
+    }
 
     private fun closePartial(diarizer: StreamingDiarizer?, decoder: CommittedPrefixDecoder?, clips: PcmFile) {
         try {

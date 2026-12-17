@@ -22,6 +22,9 @@ import io.codemyriad.zirmeto.engine.asr.NativeWordDecoder
 import io.codemyriad.zirmeto.engine.asr.Parakeet
 import io.codemyriad.zirmeto.engine.job.RecognitionCheckpointMismatch
 import io.codemyriad.zirmeto.engine.job.Recognizer
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import java.io.File
 
 /**
@@ -171,7 +174,7 @@ class CohereFinalRecognizer(
             gate.finish()
             vad?.close()
             vad = null
-            val emittedSoFar = ArrayList(finalizedWords)
+            val emittedSoFar = finalizedWords.toPersistentList().builder()
             val result = CohereFinalPipeline.finalizeTrack(
                 originalSpans = spans,
                 readSlice = ::readPcmSlice,
@@ -230,7 +233,7 @@ class CohereFinalRecognizer(
         pcm: FloatArray,
         placedWords: List<Word>,
         durationMs: Long,
-        emittedSoFar: MutableList<Word>,
+        emittedSoFar: PersistentList.Builder<Word>,
     ): List<Word> {
         val startMs = TrackPlacement.wordMs(0.0, span.startSample)
         val endMs = TrackPlacement.wordMs(0.0, span.endSample)
@@ -249,7 +252,7 @@ class CohereFinalRecognizer(
                 doneMs = settledMs,
                 totalMs = totalMs.takeIf { it > 0L }?.let { maxOf(it, settledMs) } ?: durationMs,
                 elapsedMs = (System.nanoTime() - began) / NANOS_PER_MS,
-                words = emittedSoFar.toList(),
+                words = emittedSoFar.build(),
             ),
         )
         return updated
@@ -303,7 +306,8 @@ class CohereFinalRecognizer(
 
 /** One raw frame per gate vote. SpeechGate closes at 15 s rounded up to a frame, including pre-roll. */
 private class LiveFrames {
-    val words = ArrayList<Word>()
+    // Earlier snapshots may still be on screen. Share their unchanged prefix on every publish.
+    val words = persistentListOf<Word>().builder()
     private val ring = FloatArray(CohereFinal.RATE * CAPACITY_SECONDS)
     private var end = 0L
 

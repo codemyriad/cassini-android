@@ -23,10 +23,24 @@ object WordBodyBudget {
     /** The length of `Transcript(words, language).json()`, as an upper bound. */
     fun bytes(words: List<Word>, language: String = ""): Long {
         var total = HEADER_BYTES.toLong() + if (language.isEmpty()) 0 else LANGUAGE_BYTES + quoted(language)
-        for (word in words) {
-            total += ITEM_BYTES + quoted(word.speaker) + digits(word.startMs) + digits(word.endMs) + quoted(word.text)
-        }
+        for (word in words) total += itemBytes(word)
         return total
+    }
+
+    private fun itemBytes(word: Word): Int =
+        ITEM_BYTES + quoted(word.speaker) + digits(word.startMs) + digits(word.endMs) + quoted(word.text)
+
+    /** One stream of cumulative, append-only word snapshots, without a language field. Start fresh on replay. */
+    class AppendOnly {
+        private var counted = 0
+        private var total = HEADER_BYTES.toLong()
+
+        fun bytes(words: List<Word>): Long {
+            require(words.size >= counted)
+            for (index in counted until words.size) total += itemBytes(words[index])
+            counted = words.size
+            return total
+        }
     }
 
     /** Whether the body of [words] fits in [MAX_BYTES]. */
