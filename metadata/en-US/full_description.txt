@@ -1,26 +1,21 @@
-Zirmeto records audio and makes the transcript on your phone. It keeps the audio and the timed words together in one .opus file. Any audio player plays this file.
+Record a meeting, interview or lecture with Zirmeto. Read the transcript with each speaker labeled. Tap a word to hear exactly how it was said.
 
-Features:
+Find a moment again
+• Search across your recordings or within a transcript.
+• Give speakers names. Save a voice if you want Zirmeto to suggest that name next time.
+• Use an automatic title or write your own.
 
-* Record with the screen off or with another app open. Back and Home do not stop a recording.
-* Import WAV, MP3, M4A and Ogg Opus files.
-* Transcribe on the phone with Parakeet Ultra by Moondream, a further-trained NVIDIA Parakeet TDT 0.6B v3. The model knows 25 European languages.
-* Find the speakers with NVIDIA Nemotron-3-Diarization, and give them names.
-* Save a voice on the phone. Zirmeto then finds that voice in later notes and gives or suggests the name.
-* Stop a transcription and continue it later. If Android stops the app, Zirmeto keeps the progress and continues from that point.
-* Search the titles and the words of all notes.
-* Tap a word to play the audio at that point.
-* Save a copy as a Zirmeto document, as text, or as SRT or WebVTT subtitles.
-* Use the app in English or Italian.
+Record and share
+• Keep recording with the screen off or while using another app.
+• Import WAV, MP3, M4A or Ogg Opus audio.
+• Export text, SRT or WebVTT subtitles, or a single Opus file with the transcript inside.
 
-Privacy:
+Transcribe offline
+On supported devices, you can start transcribing without downloading a model. An optional speech model recognizes 25 European languages. Download it once and use it offline.
+Speaker labels and voice suggestions require separate model downloads. Parakeet Ultra and both speaker models together take about 530 MB to download.
 
-Zirmeto does all speech recognition on the phone. It does not upload audio, transcripts or voiceprints. It has no accounts, no analytics and no advertising. The app uses the network only to download the models (about 730 MB), and only after you agree. A voiceprint never goes into a document or an export.
+Your recordings and privacy
+Zirmeto transcribes on your phone. No account, ads or analytics. Android can include recordings, transcripts and saved voices in encrypted backups and transfer them to a new phone. You can change these options in Settings.
 
-Privacy policy: https://zirmeto.talk/privacy/android/
-
-Requirements:
-
-Android 8.0 or later on a 64-bit ARM phone, and about 1 GB of free storage for the models.
-
-Zirmeto is free software under the GPLv3.
+Zirmeto is free and open source, made by Codemyriad OÜ.
+Privacy policy https://zirmeto.talk/privacy/android/

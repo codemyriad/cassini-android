@@ -361,15 +361,7 @@ The test makes these notes for `realModels`:
 
 To find Storage almost full, the test sets the free space to the floor of the recording plus about 12 minutes at the measured rate of the capture file.
 
-The store screenshots in `metadata/` come from this walk. The README shows the phone goldens of the `:ui` screenshot tests instead ([Screenshot tests](#screenshot-tests)), so it follows the design without a walk. To make the store screenshots again, use these steps:
-
-1. Do the walk for the light variant (and `--variant fr` and `--variant pt-BR` for those listings) with `--part models`. Use the Pixel 5 profile (1080 × 2340). On an emulator without a display cutout, first turn on the emulated one with `adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole`. Without it, the screenshots of the API 35 arm64 image cut the status bar in half.
-2. Select these screenshots of each variant: `00-library`, `03-read-and-listen`, `02-transcribing`, `04-name-a-speaker` and `08-settings`.
-3. Make sure that they show only the FLEURS clip and the test names.
-4. Make them 540 pixels wide with Pillow, and make the files smaller with `optipng -o5 -strip all`.
-5. Save the English screenshots as `metadata/en-US/images/phoneScreenshots/1.png` to `5.png`, in the order of step 2. The French and Brazilian Portuguese variants give `metadata/fr-FR/images/phoneScreenshots/` and `metadata/pt-BR/images/phoneScreenshots/` the same way.
-
-The Settings store screenshot (`5.png`) shows the version number of the app in the About card. The About card shows the product name and the version, for example "Zirmeto 0.3.0". After the owner changes `versionName` for a release, make this screenshot again ([`release.md`](release.md#make-a-release)).
+The Play gallery now uses the [store capture template](../metadata/artwork/README.md) with synthetic data. Use the acceptance walk to check the release build on a device.
 
 ### note-opening-timing.sh
 
@@ -440,7 +432,7 @@ The first walk ran in light, dark and Italian (`build/acceptance/20261011-031058
 
 After the last change to the walk (commit `57cc96d`), the full walk passed again on a debug build of that commit: light (`20261011-045343`), dark (`20261011-045602`) and Italian (`20261011-045814`). Each run has the `realModels` part and the `downloadScreens` part. The `build/` directory is not in the repository.
 
-After the fixes of phase F1, the full walk ran again on a debug build. The light and dark variants passed. Two of three runs of the Italian variant failed at Transcribing, because the walk did not find the "Draft transcript" header. The Italian progress card is taller, so the draft list is shorter. Auto-follow then scrolls the end of the first long turn into view, and the header goes above the list. Thus the walk scrolls the list back to the header before it takes the screenshot, as a reader does. With this change, the full walk passed in light, dark and Italian (`20261011-065635`), with the `realModels` part and the `downloadScreens` part. The README and store screenshots come from this run.
+After the fixes of phase F1, the full walk ran again on a debug build. The light and dark variants passed. Two of three runs of the Italian variant failed at Transcribing, because the walk did not find the "Draft transcript" header. The Italian progress card is taller, so the draft list is shorter. Auto-follow then scrolls the end of the first long turn into view, and the header goes above the list. Thus the walk scrolls the list back to the header before it takes the screenshot, as a reader does. With this change, the full walk passed in light, dark and Italian (`20261011-065635`), with the `realModels` part and the `downloadScreens` part. This run supplied the original README and store screenshots. See the [current Play gallery](../metadata/artwork/README.md).
 
 ### Process death
 
