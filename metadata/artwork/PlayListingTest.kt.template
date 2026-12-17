@@ -1,0 +1,84 @@
+package io.codemyriad.zirmeto.ui.screens
+
+import io.codemyriad.zirmeto.ui.BoardTest
+import io.codemyriad.zirmeto.ui.components.TranscriptFixtures
+import io.codemyriad.zirmeto.ui.fixtures.BoardFixtures
+import io.codemyriad.zirmeto.ui.note.NoteScreen
+import io.codemyriad.zirmeto.ui.note.NoteSheet
+import io.codemyriad.zirmeto.ui.note.TranscriptMatch
+import io.codemyriad.zirmeto.ui.note.TranscriptSearchUi
+import io.codemyriad.zirmeto.ui.settings.SettingsPage
+import io.codemyriad.zirmeto.ui.settings.SettingsScreen
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import org.junit.Test
+import org.robolectric.annotation.Config
+import java.util.Locale
+
+// Store artwork only. Use existing screen components and sample conversations.
+abstract class PlayListingTest(private val tag: String) : BoardTest() {
+    override val locale: Locale = Locale.forLanguageTag(tag)
+    private val meeting = BoardFixtures.readAndListen
+
+    private fun save(index: Int, window: Boolean = false) {
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(1_000)
+        capture("play-$tag", index.toString(), window)
+    }
+
+    @Test fun transcript() {
+        show(false) { BoardContent("03-read-and-listen") }
+        save(1)
+    }
+
+    @Test fun recording() {
+        show(false) { BoardContent("01-recording") }
+        save(2)
+    }
+
+    @Test fun search() {
+        val matches = meeting.turns.flatMap { turn ->
+            TranscriptFixtures.matchesOf(turn.words, "delivery").map { TranscriptMatch(turn.id, it) }
+        }.toImmutableList()
+        check(matches.size == 2)
+        val state = meeting.copy(
+            activeWord = null,
+            search = TranscriptSearchUi("delivery", matches, 0),
+            playback = meeting.playback?.copy(playing = false),
+        )
+        show(false) { NoteScreen(state, onEvent = {}) }
+        save(3)
+    }
+
+    @Test fun nameSpeaker() {
+        val name = BoardFixtures.nameSpeaker.copy(
+            name = "Anna Ricci",
+            voices = persistentListOf(),
+            ranked = false,
+            samePerson = null,
+        )
+        show(false) { NoteScreen(meeting.copy(sheet = NoteSheet.NameSpeaker(name)), onEvent = {}) }
+        save(4, window = true)
+    }
+
+    @Test fun privacy() {
+        show(false) {
+            SettingsScreen(BoardFixtures.settings, {}, initialPage = SettingsPage.BACKUP, exportEnabled = true)
+        }
+        save(5)
+    }
+}
+
+@Config(qualifiers = "en-rGB-w360dp-h640dp-port-xxhdpi")
+class BritishPlayListingTest : PlayListingTest("en-GB")
+
+@Config(qualifiers = "en-rUS-w360dp-h640dp-port-xxhdpi")
+class AmericanPlayListingTest : PlayListingTest("en-US")
+
+@Config(qualifiers = "fr-rFR-w360dp-h640dp-port-xxhdpi")
+class FrenchPlayListingTest : PlayListingTest("fr-FR")
+
+@Config(qualifiers = "pt-rBR-w360dp-h640dp-port-xxhdpi")
+class BrazilianPlayListingTest : PlayListingTest("pt-BR")
