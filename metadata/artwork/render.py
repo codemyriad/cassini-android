@@ -9,7 +9,7 @@ ART = ROOT / "metadata/artwork"
 UI = ROOT / "ui/src/test"
 SOURCE = UI / "kotlin/io/codemyriad/zirmeto/ui/screens/PlayListingTest.kt"
 LANGS = ("en-GB", "en-US", "es-ES", "fr-FR", "it-IT", "pt-BR", "pt-PT")
-SCENES = ("transcript", "recording", "search", "nameSpeaker", "privacy")
+SCENES = ("transcript", "recording", "search", "transcription", "privacy")
 PROFILES = {
     "phoneScreenshots": ["w360dp-h640dp-port-xxhdpi"] * 5,
     "sevenInchScreenshots": ["w603dp-h1072dp-port-xhdpi"] * 5,

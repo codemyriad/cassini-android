@@ -12,6 +12,7 @@ Enregistrez et partagez
 
 Transcrivez hors connexion
 Sur les appareils compatibles, vous pouvez commencer sans télécharger de modèle. Un modèle facultatif reconnaît 25 langues européennes. Une fois téléchargé, il fonctionne hors connexion.
+Pour distinguer les personnes et suggérer leurs noms, téléchargez les deux modèles dédiés. Avec Parakeet Ultra, cela représente environ 530 Mo à télécharger au total.
 
 Vos enregistrements et votre vie privée
 Zirmeto transcrit sur votre téléphone, sans compte, sans publicité et sans suivi d’utilisation. Android peut inclure les enregistrements, les transcriptions et les voix enregistrées dans les sauvegardes chiffrées et les transférer vers un autre téléphone. Vous pouvez modifier ces options dans les paramètres.

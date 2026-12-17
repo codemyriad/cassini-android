@@ -363,8 +363,6 @@ To find Storage almost full, the test sets the free space to the floor of the re
 
 The Play gallery now uses the [store capture template](../metadata/artwork/README.md) with synthetic data. Use the acceptance walk to check the release build on a device.
 
-The Settings store screenshot (`5.png`) shows the version number of the app in the About card. The About card shows the product name and the version, for example "Zirmeto 0.3.0". After the owner changes `versionName` for a release, make this screenshot again ([`release.md`](release.md#make-a-release)).
-
 ### note-opening-timing.sh
 
 `scripts/note-opening-timing.sh` measures the time from a tap on a Library row to the first transcript turn on the screen. It uses three documents: about one hour (the FLEURS clip 227 times, 6129 words, 25.6 MB), about ten minutes (the clip 37 times, 999 words) and the 15 s FLEURS clip (one turn). It measures the first open, later opens and the opens after process death. The notes take turns in each round, so that the warm-up of the process does not help one note more than the others.

@@ -1,10 +1,10 @@
 # Google Play artwork
 
-The default listing uses British English. Use the shared icon and feature graphic in `metadata/en-US/images` for all languages. Store copy is available for en-GB, en-US, fr-FR and pt-BR. The gallery also covers es-ES, it-IT and pt-PT. Screens use localized controls and the same synthetic English conversation. No customer data is included.
+The default listing uses British English. Use the shared icon and feature graphic in `metadata/en-US/images` for all languages. Store copy is available for en-GB, en-US, fr-FR and pt-BR. The gallery also covers es-ES, it-IT and pt-PT. Screens use localized controls and a synthetic conversation in the listing language. No customer data is included.
 
 ## Screenshots
 
-Upload files 1–5 in order from each folder in `metadata/<locale>/images`. They show playback with a transcript, recording, search, speaker naming and backup choices. Keep all three foldable shapes together in one gallery.
+Upload files 1–5 in order from each folder in `metadata/<locale>/images`. They show playback with a transcript, recording, search, transcription models and backup choices. Keep all three foldable shapes together in one gallery.
 
 | Play field | Directory | Captured pixels |
 | --- | --- | --- |
