@@ -69,7 +69,7 @@ internal fun TranscribingDetails(
     onDownloadAction: (BannerAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ZirmetoSheet(onDismissRequest = onDismiss) {
+    ZirmetoSheet(onDismissRequest = onDismiss, followSheetOffset = true) {
         TranscribingDetailsContent(progress, stopBusy, notificationsOff, onStop, onDownloadAction)
     }
 }

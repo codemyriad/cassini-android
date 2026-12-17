@@ -32,6 +32,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +66,7 @@ import kotlinx.coroutines.launch
 fun ZirmetoSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    followSheetOffset: Boolean = false,
     confirmDismiss: () -> Boolean = { true },
     content: @Composable ColumnScope.(SheetHider) -> Unit,
 ) {
@@ -78,16 +84,32 @@ fun ZirmetoSheet(
         }
     }
     val pane = LocalDetailPane.current
+    val shape = ZirmetoTheme.shapes.sheet
+    // Material places the surface below the outer modifier. Follow its offset at draw time
+    // so the outline moves with the handle and the full height of the progress sheet.
+    val edge = if (followSheetOffset) {
+        Modifier.drawWithContent {
+            drawContent()
+            val width = 1.dp.toPx()
+            translate(top = state.requireOffset()) {
+                inset(width / 2) {
+                    drawOutline(shape.createOutline(size, layoutDirection, this), c.overlayEdge, style = Stroke(width))
+                }
+            }
+        }
+    } else {
+        Modifier.border(1.dp, c.overlayEdge, shape)
+    }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         // Outside the sheet's own measurement: the space for the sheet starts below the status bar, and beside the
         // Library it is the detail pane's width.
         modifier = modifier.windowInsetsPadding(SheetTopInsets).imePadding()
             .then(pane?.let { Modifier.padding(it) } ?: Modifier)
-            .border(1.dp, c.overlayEdge, ZirmetoTheme.shapes.sheet),
+            .then(edge),
         sheetState = state,
         sheetMaxWidth = if (pane != null) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,
-        shape = ZirmetoTheme.shapes.sheet,
+        shape = shape,
         containerColor = c.sheetBackground,
         contentColor = c.ink,
         tonalElevation = 0.dp,

@@ -77,7 +77,7 @@ internal fun LibrarySearchBar(
         Surface(
             modifier = Modifier.fillMaxWidth().testTag("library-search-bar"),
             shape = SearchBarDefaults.inputFieldShape,
-            color = c.neutralTint,
+            color = c.librarySearchBackground,
         ) {
             SearchBarDefaults.InputField(
                 query = text.value.text,
@@ -135,8 +135,8 @@ internal fun LibrarySearchBar(
                     cursorColor = c.accent,
                     focusedPlaceholderColor = c.text2,
                     unfocusedPlaceholderColor = c.text2,
-                    focusedContainerColor = c.neutralTint,
-                    unfocusedContainerColor = c.neutralTint,
+                    focusedContainerColor = c.librarySearchBackground,
+                    unfocusedContainerColor = c.librarySearchBackground,
                 ),
             )
         }
