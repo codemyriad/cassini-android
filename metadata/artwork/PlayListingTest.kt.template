@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 // Store artwork only. Use existing screen components and sample conversations.
-abstract class PlayListingTest(private val tag: String) : BoardTest() {
+abstract class PlayListingTest(private val tag: String, private val gallery: String) : BoardTest() {
     override val locale: Locale = Locale.forLanguageTag(tag)
     private val meeting = BoardFixtures.readAndListen
 
@@ -25,20 +25,20 @@ abstract class PlayListingTest(private val tag: String) : BoardTest() {
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(1_000)
-        capture("play-$tag", index.toString(), window)
+        capture("play-$tag/$gallery", index.toString(), window)
     }
 
-    @Test fun transcript() {
+    fun transcript() {
         show(false) { BoardContent("03-read-and-listen") }
         save(1)
     }
 
-    @Test fun recording() {
+    fun recording() {
         show(false) { BoardContent("01-recording") }
         save(2)
     }
 
-    @Test fun search() {
+    fun search() {
         val matches = meeting.turns.flatMap { turn ->
             TranscriptFixtures.matchesOf(turn.words, "delivery").map { TranscriptMatch(turn.id, it) }
         }.toImmutableList()
@@ -52,7 +52,7 @@ abstract class PlayListingTest(private val tag: String) : BoardTest() {
         save(3)
     }
 
-    @Test fun nameSpeaker() {
+    fun nameSpeaker() {
         val name = BoardFixtures.nameSpeaker.copy(
             name = "Anna Ricci",
             voices = persistentListOf(),
@@ -63,22 +63,10 @@ abstract class PlayListingTest(private val tag: String) : BoardTest() {
         save(4, window = true)
     }
 
-    @Test fun privacy() {
+    fun privacy() {
         show(false) {
             SettingsScreen(BoardFixtures.settings, {}, initialPage = SettingsPage.BACKUP, exportEnabled = true)
         }
         save(5)
     }
 }
-
-@Config(qualifiers = "en-rGB-w360dp-h640dp-port-xxhdpi")
-class BritishPlayListingTest : PlayListingTest("en-GB")
-
-@Config(qualifiers = "en-rUS-w360dp-h640dp-port-xxhdpi")
-class AmericanPlayListingTest : PlayListingTest("en-US")
-
-@Config(qualifiers = "fr-rFR-w360dp-h640dp-port-xxhdpi")
-class FrenchPlayListingTest : PlayListingTest("fr-FR")
-
-@Config(qualifiers = "pt-rBR-w360dp-h640dp-port-xxhdpi")
-class BrazilianPlayListingTest : PlayListingTest("pt-BR")

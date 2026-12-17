@@ -1,24 +1,25 @@
 # Google Play artwork
 
-The default Play listing uses British English. Use the title, short description, full description and numbered phone screenshots from each locale. The shared icon and feature graphic are in `metadata/en-US/images` for all languages. The shots show a sample conversation in English with localized controls. Review them against the release build before submission. Verify that the public Android privacy page matches the shipped policy.
+The default listing uses British English. Use the shared icon and feature graphic in `metadata/en-US/images` for all languages. Store copy is available for en-GB, en-US, fr-FR and pt-BR. The gallery also covers es-ES, it-IT and pt-PT. Screens use localized controls and the same synthetic English conversation. No customer data is included.
 
-## Phone gallery
+## Screenshots
 
-D-1322 calls for transcript, recording, search, speaker naming and export or privacy. The last image shows the actual backup choices. The gallery uses the app's Android Compose screens, Roborazzi and synthetic examples. It contains no customer recordings. The test template is opt-in so normal screenshot checks and release APKs stay unchanged.
+Upload files 1–5 in order from each folder in `metadata/<locale>/images`. They show playback with a transcript, recording, search, speaker naming and backup choices. Keep all three foldable shapes together in one gallery.
 
-From the repo root, after the [Android setup](../../docs/development.md), run this in a clean disposable checkout with JDK 17. Check the five 1080 × 1920 images per locale for clipping and legibility.
+| Play field | Directory | Captured pixels |
+| --- | --- | --- |
+| Phone | phoneScreenshots | 1080 × 1920 |
+| 7-inch tablet | sevenInchScreenshots | 1206 × 2144 |
+| 10-inch tablet | tenInchScreenshots | 2880 × 1620 |
+| Foldable | foldableScreenshots | Square inner 1600 × 1600, cover 1200 × 1920, wide inner 1920 × 1440 |
+
+The opt-in renderer uses the app's Android Compose screens with Roborazzi and a separate configuration for each display. From a clean disposable checkout with [Android setup](../../docs/development.md), JDK 17 and Python 3.10+, run:
 
 ```bash
-set -eu
-src=ui/src/test/kotlin/io/codemyriad/zirmeto/ui/screens/PlayListingTest.kt
-test ! -e "$src"
-cp metadata/artwork/PlayListingTest.kt.template "$src"
-trap 'unlink "$src"' EXIT
-scripts/heavy-lock.sh ./gradlew :ui:recordRoborazziDebug --tests '*PlayListingTest'
-for lang in en-GB en-US fr-FR pt-BR; do
-    mv ui/src/test/screenshots/play-"$lang"/{1..5}.png metadata/"$lang"/images/phoneScreenshots/
-done
+python3 metadata/artwork/render.py
 ```
+
+Check the output for clipping and legibility against the release build before submission. Verify the public Android privacy page matches the shipped policy. See [Google Play preview asset guidance](https://support.google.com/googleplay/android-developer/answer/9866151).
 
 ## Shared artwork
 

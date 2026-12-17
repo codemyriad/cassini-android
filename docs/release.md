@@ -27,7 +27,7 @@ The owner does these steps:
 3. At the start of the section of the new version, add a short paragraph about the installation. Give the name of the APK file (`zirmeto-android-VERSION.apk`) and the requirements (Android 8.0 or later, 64-bit Android). Tell the users to install the APK over the earlier version, so that the notes and the downloaded models stay. Tell them that the release has the native sources and the notices, and that the models download separately.
 4. Write the curated user notes. Check both texts with `python3 -I scripts/release_notes.py vVERSION --check` and `python3 -I scripts/release_notes.py vVERSION`.
 5. Set `versionName` and increase `versionCode` in `app/build.gradle.kts`. Check all reservations in the `android-play-internal-test` deployment ledger, including failed builds, and use a code above them. Check again before tagging if a scheduled build has run since preparation.
-6. Compare the [Play listing and five screenshots per locale](../metadata/artwork/README.md) with the release build. Verify the privacy page and backup options before publishing.
+6. Compare the [Play listing and four screenshot galleries per locale](../metadata/artwork/README.md) with the release build. Verify the privacy page and backup options before publishing.
 7. Commit the changes on `main` and push them.
 8. Wait until CI passes on that commit.
 9. Make an annotated tag on that commit with `git tag -a v0.2.0 -m "Zirmeto 0.2.0"`.
