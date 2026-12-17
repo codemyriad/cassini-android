@@ -16,5 +16,5 @@ Sur les appareils compatibles, vous pouvez commencer sans télécharger de modè
 Vos enregistrements et votre vie privée
 Zirmeto transcrit sur votre téléphone, sans compte, sans publicité et sans suivi d’utilisation. Android peut inclure les enregistrements, les transcriptions et les voix enregistrées dans les sauvegardes chiffrées et les transférer vers un autre téléphone. Vous pouvez modifier ces options dans les paramètres.
 
-Zirmeto est une application libre et gratuite de Code Myriad.
+Zirmeto est une application libre et gratuite de Codemyriad OÜ.
 Politique de confidentialité https://zirmeto.talk/privacy/android/

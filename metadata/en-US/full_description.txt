@@ -16,5 +16,5 @@ On supported devices, you can start transcribing without downloading a model. An
 Your recordings and privacy
 Zirmeto transcribes on your phone. No account, ads or analytics. Android can include recordings, transcripts and saved voices in encrypted backups and transfer them to a new phone. You can change these options in Settings.
 
-Zirmeto is free and open source, made by Code Myriad.
+Zirmeto is free and open source, made by Codemyriad OÜ.
 Privacy policy https://zirmeto.talk/privacy/android/

@@ -16,5 +16,5 @@ Em aparelhos compatíveis, você pode começar a transcrever sem baixar um model
 Suas gravações e sua privacidade
 O Zirmeto transcreve no celular, sem conta, anúncios ou análise de uso. O Android pode incluir gravações, transcrições e vozes salvas em backups criptografados e transferir esses dados para outro celular. Você pode alterar essas opções nas configurações.
 
-O Zirmeto é um aplicativo gratuito e de código aberto da Code Myriad.
+O Zirmeto é um aplicativo gratuito e de código aberto da Codemyriad OÜ.
 Política de privacidade https://zirmeto.talk/privacy/android/
