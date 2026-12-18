@@ -8,6 +8,7 @@ import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.format.ZirmetoDocument
+import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.models.ModelDescriptor
@@ -107,6 +108,70 @@ class NewTranscriptVersionTest {
         val provenance = JSONObject().put("engine", "Existing")
         source.writeBytes(ZirmetoDocument.create(fixture.readBytes(), words, "Styled", provenance))
         return (graph.awaitCatalogue().imports.import(Uri.fromFile(source)) as ImportOutcome.Created).noteId
+    }
+
+    private suspend fun recording(): String {
+        val notes = graph.awaitCatalogue().notes
+        val id = notes.createRecording("Recording", 1_000, "opus")
+        val fixture = File(checkNotNull(System.getProperty("zirmeto.fixtures")), "audio/fleurs-it-short.opus")
+        fixture.copyTo(File(paths.note(id), "capture.opus"))
+        assertTrue(notes.finishRecording(id, 1_000))
+        assertEquals(AudioKind.PLAIN, ports.note(id).first()?.note?.audioKind)
+        return id
+    }
+
+    @Test fun explicitTranscribeCanLeaveAnUnwantedDownloadBeforeTheFirstVersion() = runBlocking {
+        val id = recording()
+        graph.speech.choose(SpeechModel.PARAKEET)
+        val plain = checkNotNull(ports.note(id).first())
+        assertEquals(TranscribeOutcome.NeedsConsent, ports.transcribe(id, JobKind.TRANSCRIBE, newVersionOf = plain))
+        val waiting = checkNotNull(ports.note(id).first())
+        assertEquals(JobState.NEEDS_CONSENT, waiting.job?.state)
+        assertEquals(SpeechModel.PARAKEET.identity, waiting.job?.speechIdentity)
+        assertNull(started.tryReceive().getOrNull())
+
+        graph.speech.choose(SpeechModel.COHERE_NANO)
+        graph.settings.chooseStyle(TranscriptStyle.VERBATIM)
+        ports.transcribe(id, JobKind.TRANSCRIBE, newVersionOf = waiting)
+        val fresh = nextJob()
+        val claimed = graph.awaitCatalogue().jobs.job(id)
+        assertEquals(JobKind.TRANSCRIBE, claimed?.kind)
+        assertEquals(TranscriptStyle.VERBATIM.jobIdentity, claimed?.speechIdentity)
+        fresh.finish(JobOutcome.Done)
+        graph.processing.awaitIdle()
+    }
+
+    @Test fun aFailedFirstTranscriptionRetriesCleanOrStartsFreshWithVerbatim() = runBlocking {
+        val id = recording()
+        val failure = JobOutcome.Failed(JobFailure.Processing(Failure.SPACE))
+        val jobs = graph.awaitCatalogue().jobs
+        ports.transcribe(id, JobKind.TRANSCRIBE)
+        nextJob().finish(failure)
+        graph.processing.awaitIdle()
+        val partial = File(paths.work(id), "cohere-segments/partial")
+        partial.parentFile!!.mkdirs()
+        partial.writeText("first")
+        graph.settings.chooseStyle(TranscriptStyle.VERBATIM)
+        ports.transcribe(id, JobKind.TRANSCRIBE)
+        val retry = nextJob()
+        assertEquals(TranscriptStyle.CLEAN.jobIdentity, jobs.job(id)?.speechIdentity)
+        assertEquals("first", partial.readText())
+        retry.finish(failure)
+        graph.processing.awaitIdle()
+
+        val failed = checkNotNull(ports.note(id).first())
+        val stale = failed.copy(note = failed.note.copy(audioFile = "earlier.opus"))
+        assertTrue(ports.transcribe(id, JobKind.TRANSCRIBE, newVersionOf = stale) is TranscribeOutcome.Refused)
+        assertTrue(ports.transcribe(id, JobKind.TRANSCRIBE_AGAIN, newVersionOf = failed) is TranscribeOutcome.Refused)
+        assertEquals(failed.job, jobs.job(id))
+        assertEquals("first", partial.readText())
+        ports.transcribe(id, JobKind.TRANSCRIBE, newVersionOf = failed)
+        val fresh = nextJob()
+        assertEquals(JobKind.TRANSCRIBE, jobs.job(id)?.kind)
+        assertEquals(TranscriptStyle.VERBATIM.jobIdentity, jobs.job(id)?.speechIdentity)
+        assertFalse(partial.exists())
+        fresh.finish(JobOutcome.Done)
+        graph.processing.awaitIdle()
     }
 
     @Test fun transcribeAgainOnAFailedVersionUsesCurrentStyleWhileRetryKeepsItsOwn() = runBlocking {

@@ -245,8 +245,8 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         return outcome
     }
 
-    /** A new version uses the current recognizer and its consent, independently of the failed attempt. */
-    internal suspend fun replaceStoppedVersion(observed: NoteDetails): TranscribeOutcome {
+    /** A fresh attempt uses the current recognizer and consent, including before the first version. */
+    internal suspend fun replaceStoppedVersion(observed: NoteDetails, kind: JobKind): TranscribeOutcome {
         val id = observed.note.id
         parts.onPreemptPrecompute()
         graph.ready.await()
@@ -255,6 +255,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
             if (active?.noteId == id) return@withLock null
             catalogue.jobs.replaceStoppedVersion(
                 observed,
+                kind,
                 consented = { identity -> graph.speech.consented(graph.models, identity) },
                 discardPending = { catalogue.voices.discardPending(id) },
             )

@@ -1052,7 +1052,7 @@ class NoteViewModel(
             }
             NoteAction.TRANSCRIBE -> {
                 closeSheet()
-                transcribe(JobKind.TRANSCRIBE)
+                transcribe(JobKind.TRANSCRIBE, newVersionOf = details)
             }
             NoteAction.TRANSCRIBE_AGAIN -> {
                 closeSheet()
@@ -1197,7 +1197,7 @@ class NoteViewModel(
             BannerAction.RESUME, BannerAction.TRY_AGAIN, BannerAction.RETRY, BannerAction.DOWNLOAD_AGAIN ->
                 transcribe(kind)
             BannerAction.START_OVER -> local.update { it.copy(dialog = NoteDialog.StartOver) }
-            BannerAction.TRANSCRIBE -> transcribe(JobKind.TRANSCRIBE)
+            BannerAction.TRANSCRIBE -> transcribe(JobKind.TRANSCRIBE, newVersionOf = details)
             BannerAction.TRANSCRIBE_AGAIN -> transcribeAgain(details)
             BannerAction.PLAY_ANYWAY -> {
                 ports.acknowledgeTrust(noteId)

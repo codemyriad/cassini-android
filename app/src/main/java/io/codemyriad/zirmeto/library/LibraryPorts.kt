@@ -249,8 +249,8 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
 
     override suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails?): TranscribeOutcome {
         if (newVersionOf?.job == null) return graph.processing.transcribe(id, kind)
-        require(kind == JobKind.TRANSCRIBE_AGAIN && newVersionOf.note.id == id)
-        return graph.processing.replaceStoppedVersion(newVersionOf)
+        require(newVersionOf.note.id == id)
+        return graph.processing.replaceStoppedVersion(newVersionOf, kind)
     }
 
     override suspend fun startOver(id: String): TranscribeOutcome = graph.processing.startOver(id)

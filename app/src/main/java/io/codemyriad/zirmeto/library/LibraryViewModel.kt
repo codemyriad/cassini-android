@@ -584,7 +584,7 @@ class LibraryViewModel(
             }
             NoteAction.TRANSCRIBE -> {
                 closeSheet()
-                transcribe(id, JobKind.TRANSCRIBE)
+                transcribe(id, JobKind.TRANSCRIBE, newVersionOf = details)
             }
             NoteAction.TRANSCRIBE_AGAIN -> {
                 closeSheet()
