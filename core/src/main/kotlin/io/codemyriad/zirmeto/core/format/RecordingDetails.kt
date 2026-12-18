@@ -32,7 +32,6 @@ data class WritingDownFacts(
  */
 object RecordingDetails {
     private const val X_DOMAIN = MeetingTime.UX_NAMESPACE
-    private const val X_SCHEMA = 1L
     private const val KEY_RECORDING_DETAILS = "recordingDetails"
     private const val KEY_WRITING_DOWN = "writingDown"
     private const val KEY_RECOGNITION_PROFILE = "recognitionProfile"
@@ -49,7 +48,7 @@ object RecordingDetails {
     /** Reads `x["codemyriad.io"].meeting.recordingDetails.writingDown.recognitionProfile`, or null if absent. */
     fun recognitionProfile(manifest: JSONObject?): String? {
         val ux = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.takeIf { it.isLibrarySchemaOne() }
             ?: return null
         val raw = ux.optJSONObject("meeting")
             ?.optJSONObject(KEY_RECORDING_DETAILS)
@@ -64,13 +63,13 @@ object RecordingDetails {
         val x = manifest.optJSONObject("x")
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
-            existingUx != null && (existingUx.opt("schema") as? Number)?.toLong() == X_SCHEMA -> {
+            existingUx != null && existingUx.isLibrarySchemaOne() -> {
                 val meeting = existingUx.optJSONObject("meeting") ?: JSONObject().also { existingUx.put("meeting", it) }
                 val details = meeting.optJSONObject(KEY_RECORDING_DETAILS)
                     ?: JSONObject().also { meeting.put(KEY_RECORDING_DETAILS, it) }
                 details.put(KEY_WRITING_DOWN, JSONObject().also { writeFacts(it, facts) })
             }
-            existingUx == null -> {
+            x?.has(X_DOMAIN) != true -> {
                 val container = x ?: JSONObject().also { manifest.put("x", it) }
                 container.put(X_DOMAIN, buildSchemaOneUx(manifest, facts))
             }
@@ -80,7 +79,7 @@ object RecordingDetails {
     /** Clears stale Cohere `writingDown` when re-transcribing with a non-Cohere engine; preserves all other `x` data. */
     fun clearCohereWritingDown(manifest: JSONObject) {
         val meeting = manifest.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.takeIf { it.isLibrarySchemaOne() }
             ?.optJSONObject("meeting")
         val details = meeting?.optJSONObject(KEY_RECORDING_DETAILS)
         val writingDown = details?.optJSONObject(KEY_WRITING_DOWN)
@@ -195,12 +194,11 @@ object RecordingDetails {
 /** D127 style metadata across native Library and shared portable files. */
 internal object PortableStyles {
     private const val X_DOMAIN = MeetingTime.UX_NAMESPACE
-    private const val X_SCHEMA = 1L
     private const val KEY_RECORDING_DETAILS = "recordingDetails"
     private const val KEY_WRITING_DOWN = "writingDown"
 
     private fun ux(manifest: JSONObject?) = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-        ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+        ?.takeIf { it.isLibrarySchemaOne() }
 
     private const val SHARED = "gocassini.com"
     private const val STYLES = "transcriptStyles"
@@ -223,17 +221,19 @@ internal object PortableStyles {
     private fun unbound(library: JSONObject?, native: JSONObject?) =
         library?.has(BINDINGS) == false && native?.has(ID) != true
 
-    private fun useLegacyMap(library: JSONObject?, shared: JSONObject?) =
-        shared?.has(BINDINGS) != true && library?.has(BINDINGS) == false
+    // Key presence, including a malformed value, prevents an older shared style from resurfacing.
+    private fun JSONObject.hasNativeWriting() =
+        optJSONObject("meeting")?.optJSONObject(KEY_RECORDING_DETAILS)?.has(KEY_WRITING_DOWN) == true
 
     /** Resolve against the original bodies before switching defaults or re-encoding words. */
     fun styles(manifest: JSONObject?, defaultId: String?): Map<String, TranscriptStyle> {
         val library = ux(manifest)
         val native = library?.optJSONObject("meeting")?.writing()
         val shared = manifest?.optJSONObject("x")?.optJSONObject(SHARED)
-        val domain = if (native != null || useLegacyMap(library, shared)) library else shared
-        val writing = if (domain === library) native else shared?.writing()
-        val legacy = domain === library && unbound(library, native)
+        val portable = library?.hasNativeWriting() != true && shared?.has(BINDINGS) == true
+        val domain = if (portable) shared else library
+        val writing = if (portable) shared?.writing() else native
+        val legacy = !portable && unbound(library, native)
         val bindings = domain?.optJSONObject(BINDINGS)
         val map = domain?.optJSONObject(STYLES)
         return buildMap {
@@ -270,7 +270,7 @@ internal object PortableStyles {
         val library = ux(manifest)
         val native = library?.optJSONObject("meeting")?.writing()
         val shared = manifest.optJSONObject("x")?.optJSONObject(SHARED)
-        if (native != null) {
+        if (library != null && library.hasNativeWriting()) {
             shared?.clearStyles()
             library.writeStyles(native, known, hashes, newDefault)
         } else {

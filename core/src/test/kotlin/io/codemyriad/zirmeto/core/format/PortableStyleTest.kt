@@ -1,5 +1,6 @@
 package io.codemyriad.zirmeto.core.format
 
+import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,6 +34,75 @@ class PortableStyleTest {
             for (id in expected.keys()) {
                 assertEquals(case.getString("id"), expected.opt(id) as? String, doc.transcriptStyle(id)?.wire)
             }
+        }
+    }
+
+    private fun nextcloud(): ZirmetoDocument {
+        val cases = policy.getJSONArray("portableFileCases")
+        val row = (0 until cases.length()).map(cases::getJSONObject).single { it.getString("id") == "nextcloud" }
+        return JSONObject(row.toString()).document()
+    }
+
+    @Test fun nonIntegerSchemasAreOpaqueOnReadAndRewrite() {
+        for (schema in listOf(1.5, 1.0, "1", true, JSONObject.NULL)) {
+            val doc = nextcloud()
+            val manifest = requireNotNull(doc.manifest)
+            val facts = JSONObject().put("transcriptStyle", "verbatim").put("recognitionProfile", "private")
+            val details = JSONObject().put("writingDown", facts)
+            val meeting = JSONObject().put("recordingDetails", details).put("moments", JSONArray())
+            val opaque = JSONObject().put("schema", schema).put("meeting", meeting)
+            manifest.getJSONObject("x").put("codemyriad.io", opaque)
+            val original = opaque.toString()
+            assertEquals(TranscriptStyle.CLEAN, doc.transcriptStyle())
+            assertEquals(null, RecordingDetails.recognitionProfile(manifest))
+            RecordingDetails.clearCohereWritingDown(manifest)
+            val write = WritingDownFacts(50, false, CohereFinalProfile.VAD_FINAL, false, 1)
+            RecordingDetails.applyWritingDown(manifest, write)
+            MarkedMoments.apply(manifest, emptyList())
+            PortableStyles.mirror(manifest, doc, "t2")
+            assertEquals(original, manifest.getJSONObject("x").getJSONObject("codemyriad.io").toString())
+            assertEquals(TranscriptStyle.VERBATIM, RecordingDetails.style(manifest, "t2", "t2"))
+        }
+    }
+
+    @Test fun malformedNativeWritingDownBlocksSharedFallback() {
+        for (bad in listOf("invalid", 0, JSONArray(), JSONObject.NULL)) {
+            val doc = nextcloud()
+            val manifest = requireNotNull(doc.manifest)
+            val details = JSONObject().put("writingDown", bad)
+            val native = JSONObject().put("schema", 1L).put("meeting", JSONObject().put("recordingDetails", details))
+            manifest.getJSONObject("x").put("codemyriad.io", native)
+            assertEquals(null, doc.transcriptStyle())
+            assertEquals(null, doc.transcriptStyle("t2"))
+            PortableStyles.mirror(manifest, doc, "t2")
+            assertEquals(null, RecordingDetails.style(manifest, "t2", "t2"))
+            assertEquals(bad, details.get("writingDown"))
+            val shared = manifest.getJSONObject("x").optJSONObject("gocassini.com")
+            assertTrue(shared?.has("transcriptStylePayloads") != true)
+        }
+    }
+
+    @Test fun nativeNonDefaultBindingsRemainReadableWithoutSharedBindings() {
+        val doc = nextcloud()
+        val x = requireNotNull(doc.manifest).getJSONObject("x")
+        val native = x.remove("gocassini.com") as JSONObject
+        native.remove("recordingDetails")
+        x.put("codemyriad.io", native.put("schema", 1).put("meeting", JSONObject()))
+        assertEquals(null, doc.transcriptStyle())
+        assertEquals(TranscriptStyle.VERBATIM, doc.transcriptStyle("t2"))
+    }
+
+    @Test fun writingSharedFactsLeavesUnknownLibraryDataUntouched() {
+        for (unknown in listOf("private", JSONArray(), JSONObject.NULL)) {
+            val doc = nextcloud()
+            val manifest = requireNotNull(doc.manifest)
+            val x = manifest.getJSONObject("x").put("codemyriad.io", unknown)
+            val write = WritingDownFacts(50, false, CohereFinalProfile.VAD_FINAL, false, 1)
+            RecordingDetails.applyWritingDown(manifest, write)
+            MarkedMoments.apply(manifest, listOf(MarkedMoment("m1", 10)))
+            PortableStyles.mirror(manifest, doc, "t2")
+            assertEquals(unknown, x.get("codemyriad.io"))
+            assertEquals(TranscriptStyle.VERBATIM, RecordingDetails.style(manifest, "t2", "t2"))
         }
     }
 

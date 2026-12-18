@@ -50,7 +50,6 @@ object MarkedMoments {
     const val DEDUPE_WINDOW_MS = 1_000L
 
     private const val X_DOMAIN = "codemyriad.io"
-    private const val X_SCHEMA = 1L
     private const val LEGACY_PLACEHOLDER = "Marked moment"
     private val LEGACY_MOMENT_AT = Regex("^Moment at \\d+:\\d{2}(?::\\d{2})?$")
     private val KNOWN_KEYS = setOf("id", "atMs", "label")
@@ -134,7 +133,7 @@ object MarkedMoments {
         val x = manifest.optJSONObject("x")
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
-            existingUx != null && (existingUx.opt("schema") as? Number)?.toLong() == X_SCHEMA -> {
+            existingUx != null && existingUx.isLibrarySchemaOne() -> {
                 existingUx.optJSONObject("passthrough")?.let { passthrough ->
                     passthrough.remove(KEY)
                     if (passthrough.length() == 0) existingUx.remove("passthrough")
@@ -142,7 +141,7 @@ object MarkedMoments {
                 val meeting = existingUx.optJSONObject("meeting") ?: JSONObject().also { existingUx.put("meeting", it) }
                 if (moments.isEmpty()) meeting.remove(KEY) else meeting.put(KEY, toJsonArray(moments, newId))
             }
-            existingUx == null && moments.isNotEmpty() -> {
+            x?.has(X_DOMAIN) != true && moments.isNotEmpty() -> {
                 val container = x ?: JSONObject().also { manifest.put("x", it) }
                 container.put(X_DOMAIN, buildSchemaOneUx(manifest, toJsonArray(moments, newId)))
             }
@@ -175,7 +174,7 @@ object MarkedMoments {
 
     private fun uxObject(manifest: JSONObject?): JSONObject? =
         manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.takeIf { it.isLibrarySchemaOne() }
 
     private fun extractExtra(item: JSONObject): String? {
         var extra: JSONObject? = null
