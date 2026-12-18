@@ -16,6 +16,8 @@ LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-e
 LABELS = {
     # "Save name" became "Save" (D112): the footer button applies the changes of every speaker.
     'sp_save': ('speakers.saveName', ()),
+    'sp_remember_not_this_run': ('speakers.rememberVoice.notThisRun', ()),
+    'sp_remember_no_print': ('speakers.rememberVoice.noPrint', ()),
     'bg_switch': ('speakers.backgroundVoice', ()),
     'bg_description': ('speakers.backgroundVoice.description', ()),
     'bg_name_placeholder': ('speakers.backgroundVoice.namePlaceholder', ()),

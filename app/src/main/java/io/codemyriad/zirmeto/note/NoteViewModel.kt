@@ -333,6 +333,7 @@ class NoteViewModel(
         launch { saveOverlays() }
         launch { loadActionsBytes() }
         launch { askVoicesQuestion() }
+        launch { followNamingModel() }
         key.start?.takeIf { saved.get<Boolean>(KEY_STARTED) != true }?.let { row ->
             saved[KEY_STARTED] = true
             launch { startRow(row) }
@@ -1325,6 +1326,30 @@ class NoteViewModel(
 
     // Naming. --------------------------------------------------------------------------------------------------------
 
+    /**
+     * The name sheet stays open in the ViewModel while Settings covers the note. A model download can finish
+     * there or after Back. A running job that skipped matching cannot start collecting voice clips mid-run.
+     */
+    private suspend fun followNamingModel() {
+        val matching = job.map(::canMatchDraft).distinctUntilChanged()
+        local.map { it.naming?.active }.distinctUntilChanged().collectLatest { speaker ->
+            if (speaker == null) return@collectLatest
+            combine(ports.voiceModelReady, matching, ::Pair).collect { (ready, canMatch) ->
+                local.update { it.copy(naming = it.naming?.withVoiceModel(ready, canMatch)) }
+            }
+        }
+    }
+
+    private fun canMatchDraft(note: NoteJobState?): Boolean {
+        // While Stop saves a checkpoint the open form still belongs to the last published draft.
+        val run = when (val phase = note?.phase) {
+            is JobPhase.Transcribing -> phase
+            is JobPhase.Stopping -> phase.last
+            else -> null
+        }
+        return if (run == null) note != null else run.draft.namingOpen && !run.progress.matchingSkipped
+    }
+
     /** Opens the Name sheet for [speakerId], or the read-only message when renaming is not allowed now. */
     private suspend fun openNaming(speakerId: String, restoring: Boolean = false) {
         val core = core.filterNotNull().first { !restoring || it.details != null && it.shownLoaded }
@@ -1421,7 +1446,7 @@ class NoteViewModel(
             speakingMs = stats[speakerId]?.speakingMs ?: 0,
             sample = stats[speakerId]?.sample,
             draft = true,
-            willHavePrint = modelReady,
+            willHavePrint = modelReady && canMatchDraft(core.job),
             match = draft.live[speakerId],
             voices = core.people.voices.map { it.voice },
             voicesReadOnly = core.people.readOnly,

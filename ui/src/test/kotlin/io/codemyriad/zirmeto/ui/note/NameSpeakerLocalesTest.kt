@@ -182,9 +182,7 @@ class NameSpeakerLocalesTest {
         assertTrue(unnamedCopy.contains('\n'))
         rule.onNodeWithText(unnamedCopy, substring = true).assertExists()
 
-        update(base.copy(samePerson = null, rememberEnabled = false, rememberReason = RememberReason.TOO_LITTLE_SPEECH))
-        rule.waitForIdle()
-        rule.onNodeWithText(resources.getString(R.string.ui_sp_remember_too_short), substring = true).assertExists()
+        assertRememberReasons(resources, update)
         rule.runOnIdle {
             assertEquals(
                 listOf(
@@ -198,6 +196,21 @@ class NameSpeakerLocalesTest {
                 ),
                 events,
             )
+        }
+    }
+
+    private fun assertRememberReasons(resources: Resources, update: (NameSheetUi) -> Unit) {
+        val reasons = mapOf(
+            RememberReason.TOO_LITTLE_SPEECH to R.string.ui_sp_remember_too_short,
+            RememberReason.NOT_THIS_RUN to R.string.ui_sp_remember_not_this_run,
+            RememberReason.NO_PRINT to R.string.ui_sp_remember_no_print,
+        )
+        val base = BoardFixtures.nameSpeaker.copy(samePerson = null, rememberEnabled = false)
+        reasons.forEach { (reason, expected) ->
+            update(base.copy(rememberReason = reason))
+            rule.waitForIdle()
+            rule.onNodeWithText(resources.getString(expected), substring = true).assertExists()
+            assertEquals("Texts that do not fit ($reason)", emptyList<String>(), cutTexts())
         }
     }
 
