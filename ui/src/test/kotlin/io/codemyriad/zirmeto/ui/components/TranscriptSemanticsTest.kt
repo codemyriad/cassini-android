@@ -177,6 +177,42 @@ class TranscriptSemanticsTest {
         rule.runOnIdle { assertEquals(expected, taps) }
     }
 
+    @Test fun aSingleCharacterAtASoftWrapHighlightsOnlyThatCharacter() = checkWrappedWord("春")
+
+    @Test fun aMandarinWordAtASoftWrapHighlightsAllItsCharacters() = checkWrappedWord("春夏")
+
+    @Test fun aSupplementaryHanCharacterAtASoftWrapStaysTogether() = checkWrappedWord("𠮷")
+
+    /** Repeated unspaced units make the last word depend on the actual font and density (D-1483). */
+    private fun checkWrappedWord(unit: String) {
+        val words = List(16) { WordUi(unit, it * 300L) }.toImmutableList()
+        var active by mutableStateOf<Int?>(null)
+        lateinit var colors: ZirmetoColors
+        setThemed {
+            colors = ZirmetoTheme.colors
+            Box(Modifier.width(110.dp).background(colors.surface)) {
+                TurnParagraph(words, active, {}, Modifier.testTag(PARAGRAPH))
+            }
+        }
+        val node = rule.onNodeWithTag(PARAGRAPH)
+        val layout = node.textLayout()
+        val end = layout.getLineStart(1)
+        assertEquals("the first line ends between words", 0, end % unit.length)
+        val index = wordAt(words, end - 1)
+        assertTrue("several words fit on the first line", index > 0)
+        val first = layout.getBoundingBox(wordStarts(words)[index])
+        val last = layout.getBoundingBox(turnText(words).offsetByCodePoints(end, -1))
+        active = index
+        rule.waitForIdle()
+        val pixels = node.captureToImage().toPixelMap()
+        val y = first.center.y.toInt()
+        val fill = (0 until pixels.width).filter { x -> pixels[x, y] == colors.highlight }
+        val outset = with(rule.density) { 3.dp.toPx() }
+        assertTrue("the first character is highlighted", fill.any { it >= first.left && it < first.right })
+        assertTrue("the last character is highlighted", fill.any { it >= last.left && it < last.right })
+        assertTrue("the highlight stays on the last word", fill.first() >= first.left - outset - 1f)
+    }
+
     @Test fun onlyNeighbouringHanOrKanaWordsLoseTheirSpace() {
         fun sep(a: String, b: String, suffix: String = "", prefix: String = "") =
             wordSeparator(WordUi(a, 0, suffix = suffix), WordUi(b, 1, prefix = prefix))
