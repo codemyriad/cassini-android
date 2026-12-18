@@ -3,6 +3,7 @@
 <resources>
     <string name="ui_included">Incluso</string>
     <string name="ui_status_downloaded">Scaricato</string>
+    <string name="ui_status_downloading">Download, %1$s%%</string>
     <string name="ui_status_in_use">In uso per le nuove riunioni</string>
     <string name="ui_status_needs_tell_apart">Richiede prima “Distingui le voci”</string>
     <string name="ui_status_not_downloaded">Non scaricato</string>
@@ -92,7 +93,6 @@
     <string name="ui_model_download">Scarica</string>
     <string name="ui_models_keep_transcript">Le riunioni già trascritte mantengono la loro trascrizione.</string>
     <string name="ui_transcription_online_heading">Connessione a Internet</string>
-    <string name="ui_models_where_from">Da dove arrivano i modelli</string>
     <string name="ui_transcription_online">Zirmeto si connette a Internet solo per scaricare un modello che hai chiesto. Ogni file viene verificato prima dell’uso.</string>
     <string name="ui_speakers_who">Chi sta parlando</string>
     <string name="ui_speakers_tell_apart">Distingui le voci</string>
@@ -181,12 +181,10 @@
     <string name="ui_speakers_remember">Ricorda le persone a cui do un nome</string>
     <string name="ui_speakers_remember_short">La prossima volta Zirmeto inserirà i loro nomi per te.</string>
     <string name="ui_models_title">Trascrivi su questo telefono</string>
-    <string name="ui_models_body">Zirmeto ha bisogno di un unico download di %1$s. Dopo, tutto avviene su questo telefono, anche offline.</string>
     <string name="ui_part_speech">Riconoscimento vocale</string>
     <string name="ui_part_speakers">Distinzione delle voci</string>
     <string name="ui_part_voices">Riconoscimento delle voci salvate</string>
     <string name="ui_models_space_needed">Servono circa %1$s liberi per l’installazione. Ogni file viene verificato prima dell’uso.</string>
-    <string name="ui_models_where_from_link">Da dove arrivano i file?</string>
     <string name="ui_models_download_and_transcribe">Scarica e trascrivi</string>
     <string name="ui_models_not_now">Non ora — tieni l’audio</string>
     <string name="ui_hero_subtitle_phone">Proprio qui, su questo telefono.</string>

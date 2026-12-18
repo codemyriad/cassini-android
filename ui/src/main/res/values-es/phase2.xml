@@ -3,6 +3,7 @@
 <resources>
     <string name="ui_included">Incluido</string>
     <string name="ui_status_downloaded">Descargado</string>
+    <string name="ui_status_downloading">Descargando, %1$s %%</string>
     <string name="ui_status_in_use">En uso para reuniones nuevas</string>
     <string name="ui_status_needs_tell_apart">Primero necesita “Distinguir hablantes”</string>
     <string name="ui_status_not_downloaded">Sin descargar</string>
@@ -92,7 +93,6 @@
     <string name="ui_model_download">Descargar</string>
     <string name="ui_models_keep_transcript">Las reuniones ya transcritas conservan su transcripción.</string>
     <string name="ui_transcription_online_heading">Conexión a internet</string>
-    <string name="ui_models_where_from">De dónde vienen los modelos</string>
     <string name="ui_transcription_online">Zirmeto solo se conecta a internet para descargar un modelo que hayas pedido. Cada archivo se comprueba antes de usarlo.</string>
     <string name="ui_speakers_who">Quién habla</string>
     <string name="ui_speakers_tell_apart">Distinguir hablantes</string>
@@ -181,12 +181,10 @@
     <string name="ui_speakers_remember">Recordar a las personas a las que pongo nombre</string>
     <string name="ui_speakers_remember_short">La próxima vez, Zirmeto les pondrá nombre por ti.</string>
     <string name="ui_models_title">Transcribir en este teléfono</string>
-    <string name="ui_models_body">Zirmeto necesita una única descarga de %1$s. Después, todo ocurre en este teléfono, incluso sin conexión.</string>
     <string name="ui_part_speech">Reconocimiento de voz</string>
     <string name="ui_part_speakers">Separación de hablantes</string>
     <string name="ui_part_voices">Reconocimiento de voces guardadas</string>
     <string name="ui_models_space_needed">Necesita unos %1$s libres para instalarse. Cada archivo se comprueba antes de usarlo.</string>
-    <string name="ui_models_where_from_link">¿De dónde vienen los archivos?</string>
     <string name="ui_models_download_and_transcribe">Descargar y transcribir</string>
     <string name="ui_models_not_now">Ahora no — conservar el audio</string>
     <string name="ui_hero_subtitle_phone">Aquí mismo, en este teléfono.</string>

@@ -87,7 +87,9 @@ private fun Question(label: Int) {
 @Composable
 private fun Model(model: GuideModel) {
     val status = when {
-        model.status is ModelStatusUi.Downloading || model.status == ModelStatusUi.Checking ->
+        model.status is ModelStatusUi.Downloading ->
+            stringResource(R.string.ui_status_downloading, model.status.percent.toString())
+        model.status == ModelStatusUi.Checking ->
             modelStatusLabel(model.status)
         model.status != ModelStatusUi.Ready -> stringResource(R.string.ui_status_not_downloaded)
         model.selected -> stringResource(R.string.ui_status_in_use)
@@ -122,7 +124,7 @@ fun ModelGuide(state: GuideState, back: () -> Unit, details: () -> Unit) {
             Explanation(R.string.ui_tell_apart_description)
             Model(state.voices)
             Explanation(R.string.ui_guide_voices)
-            if (!state.tellApart) {
+            if (!state.tellApart || state.voices.status != ModelStatusUi.Ready && state.speakers.status != ModelStatusUi.Ready) {
                 Explanation(R.string.ui_status_needs_tell_apart)
             } else if (state.speakers.status != ModelStatusUi.Ready) {
                 Explanation(R.string.ui_status_off_until_tell_apart)

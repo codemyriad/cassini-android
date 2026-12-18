@@ -3,6 +3,7 @@
 <resources>
     <string name="ui_included">Included</string>
     <string name="ui_status_downloaded">Downloaded</string>
+    <string name="ui_status_downloading">Downloading, %1$s%%</string>
     <string name="ui_status_in_use">In use for new meetings</string>
     <string name="ui_status_needs_tell_apart">Needs “Tell speakers apart” first</string>
     <string name="ui_status_not_downloaded">Not downloaded</string>
@@ -88,7 +89,6 @@
     <string name="ui_model_download">Download</string>
     <string name="ui_models_keep_transcript">Meetings already transcribed keep their transcript.</string>
     <string name="ui_transcription_online_heading">Going online</string>
-    <string name="ui_models_where_from">Where the models come from</string>
     <string name="ui_transcription_online">Zirmeto goes online only to download a model you ask for. Each file is checked before it is used.</string>
     <string name="ui_speakers_who">Who is speaking</string>
     <string name="ui_speakers_tell_apart">Tell speakers apart</string>
@@ -174,12 +174,10 @@
     <string name="ui_speakers_remember">Remember people I name</string>
     <string name="ui_speakers_remember_short">Next time, Zirmeto names them for you.</string>
     <string name="ui_models_title">Transcribe on this phone</string>
-    <string name="ui_models_body">Zirmeto needs a one-time download of %1$s. After that, everything happens on this phone, even offline.</string>
     <string name="ui_part_speech">Speech recognition</string>
     <string name="ui_part_speakers">Telling speakers apart</string>
     <string name="ui_part_voices">Recognising saved voices</string>
     <string name="ui_models_space_needed">Needs about %1$s free to install. Each file is checked before it’s used.</string>
-    <string name="ui_models_where_from_link">Where do the files come from?</string>
     <string name="ui_models_download_and_transcribe">Download and transcribe</string>
     <string name="ui_models_not_now">Not now — keep the audio</string>
     <string name="ui_hero_subtitle_phone">Right here, on this phone.</string>

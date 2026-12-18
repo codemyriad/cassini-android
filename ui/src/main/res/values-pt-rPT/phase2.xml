@@ -3,6 +3,7 @@
 <resources>
     <string name="ui_included">Incluído</string>
     <string name="ui_status_downloaded">Transferido</string>
+    <string name="ui_status_downloading">A transferir, %1$s%%</string>
     <string name="ui_status_in_use">Em uso para novas reuniões</string>
     <string name="ui_status_needs_tell_apart">Requer primeiro «Distinguir oradores»</string>
     <string name="ui_status_not_downloaded">Não transferido</string>
@@ -92,7 +93,6 @@
     <string name="ui_model_download">Transferir</string>
     <string name="ui_models_keep_transcript">As reuniões já transcritas mantêm a sua transcrição.</string>
     <string name="ui_transcription_online_heading">Ligação à internet</string>
-    <string name="ui_models_where_from">De onde vêm os modelos</string>
     <string name="ui_transcription_online">O Zirmeto só se liga à internet para transferir um modelo que pedir. Cada ficheiro é verificado antes de ser usado.</string>
     <string name="ui_speakers_who">Quem está a falar</string>
     <string name="ui_speakers_tell_apart">Distinguir oradores</string>
@@ -181,12 +181,10 @@
     <string name="ui_speakers_remember">Memorizar as pessoas a quem dou nome</string>
     <string name="ui_speakers_remember_short">Da próxima vez, o Zirmeto dá-lhes nome por si.</string>
     <string name="ui_models_title">Transcrever neste telemóvel</string>
-    <string name="ui_models_body">O Zirmeto precisa de uma única transferência de %1$s. Depois disso, tudo acontece neste telemóvel, mesmo sem ligação.</string>
     <string name="ui_part_speech">Reconhecimento de fala</string>
     <string name="ui_part_speakers">Distinção de oradores</string>
     <string name="ui_part_voices">Reconhecimento de vozes guardadas</string>
     <string name="ui_models_space_needed">Precisa de cerca de %1$s livres para instalar. Cada ficheiro é verificado antes de ser usado.</string>
-    <string name="ui_models_where_from_link">De onde vêm os ficheiros?</string>
     <string name="ui_models_download_and_transcribe">Transferir e transcrever</string>
     <string name="ui_models_not_now">Agora não — manter o áudio</string>
     <string name="ui_hero_subtitle_phone">Aqui mesmo, neste telemóvel.</string>

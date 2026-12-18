@@ -3,6 +3,7 @@
 <resources>
     <string name="ui_included">Incluído</string>
     <string name="ui_status_downloaded">Baixado</string>
+    <string name="ui_status_downloading">Baixando, %1$s%%</string>
     <string name="ui_status_in_use">Em uso para novas reuniões</string>
     <string name="ui_status_needs_tell_apart">Requer “Distinguir locutores” primeiro</string>
     <string name="ui_status_not_downloaded">Não baixado</string>
@@ -92,7 +93,6 @@
     <string name="ui_model_download">Baixar</string>
     <string name="ui_models_keep_transcript">As reuniões já transcritas mantêm a transcrição.</string>
     <string name="ui_transcription_online_heading">Conexão à internet</string>
-    <string name="ui_models_where_from">De onde vêm os modelos</string>
     <string name="ui_transcription_online">O Zirmeto só se conecta à internet para baixar um modelo que você pedir. Cada arquivo é verificado antes de ser usado.</string>
     <string name="ui_speakers_who">Quem está falando</string>
     <string name="ui_speakers_tell_apart">Distinguir locutores</string>
@@ -181,12 +181,10 @@
     <string name="ui_speakers_remember">Lembrar as pessoas que eu nomear</string>
     <string name="ui_speakers_remember_short">Da próxima vez, o Zirmeto dá nome a elas para você.</string>
     <string name="ui_models_title">Transcrever neste celular</string>
-    <string name="ui_models_body">O Zirmeto precisa de um único download de %1$s. Depois disso, tudo acontece neste celular, mesmo offline.</string>
     <string name="ui_part_speech">Reconhecimento de fala</string>
     <string name="ui_part_speakers">Separação de locutores</string>
     <string name="ui_part_voices">Reconhecimento de vozes salvas</string>
     <string name="ui_models_space_needed">Precisa de cerca de %1$s livres para instalar. Cada arquivo é verificado antes de ser usado.</string>
-    <string name="ui_models_where_from_link">De onde vêm os arquivos?</string>
     <string name="ui_models_download_and_transcribe">Baixar e transcrever</string>
     <string name="ui_models_not_now">Agora não — manter o áudio</string>
     <string name="ui_hero_subtitle_phone">Aqui mesmo, neste celular.</string>

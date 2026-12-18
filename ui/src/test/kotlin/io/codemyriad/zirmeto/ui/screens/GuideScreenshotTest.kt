@@ -55,4 +55,8 @@ class LargeGuideScreenshotTest : BoardTest() {
     override val fontScale = 1.5f
 
     @Test fun french() = board("fontscale", "model-guide-fr") { ModelGuide(guide, {}, {}) }
+
+    @Test
+    @Config(qualifiers = "+fr-night", fontScale = 1.5f)
+    fun frenchDark() = board("fontscale-dark", "model-guide-fr", dark = true) { ModelGuide(guide, {}, {}) }
 }

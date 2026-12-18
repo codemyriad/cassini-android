@@ -64,6 +64,27 @@ class GraphModelDownloadPortsTest {
         }
     }
 
+    @Test fun readingTheGuideKeepsTheQueuedNoteAndItsChoices() = runBlocking {
+        withNote {
+            assertEquals(TranscribeOutcome.NeedsConsent, ports.transcribe(noteId))
+            val jobs = graph.awaitCatalogue().jobs
+            val job = jobs.job(noteId)
+            val switches = graph.settings.speakerChoices.first()
+            val speech = graph.settings.speechModel.first()
+            val before = ports.plan()
+            val guide = graph.guide(pending = true).first()
+            assertTrue(guide.pending)
+            assertEquals(null, guide.whistle)
+            assertEquals(before.missing.first().remainingBytes, guide.parakeet.remaining)
+            assertEquals(before, ports.plan())
+            assertEquals(job, jobs.job(noteId))
+            assertEquals(switches, graph.settings.speakerChoices.first())
+            assertEquals(speech, graph.settings.speechModel.first())
+            assertFalse(graph.models.speechConsented())
+            assertEquals(0, serviceStarts.get())
+        }
+    }
+
     @Test fun readyParakeetNeedsOnlySpeakerConsentAndAnUnverifiedNoteCannotQueue() = runBlocking {
         withNote(parakeetReady = true) {
             val plan = ports.plan()
