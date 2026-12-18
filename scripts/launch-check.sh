@@ -37,7 +37,10 @@ if [ -z "$since" ]; then
     printf 'Could not find the launch marker in logcat.\n' >&2
     exit 1
 fi
-start=$(adb shell am start -W -n "$component" | tr -d '\r')
+# On Android 17, System UI can restart a foreground app after the force-stop
+# above during package replacement. Force a fresh start at the launch itself
+# so the intent cannot go to an existing activity with no new draw event.
+start=$(adb shell am start -S -W -n "$component" | tr -d '\r')
 printf '%s\n' "$start"
 if [[ "$start" != *'Status: ok'* ]]; then
     printf 'The app did not start.\n' >&2
@@ -50,9 +53,14 @@ import subprocess
 import sys
 
 since, package, component = sys.argv[1:]
-fully_drawn = f"Fully drawn {component}:"
+# Android can shorten a class inside the APK's package to /.MainActivity.
+# The debug application ID has a suffix, so that spelling would name a different class there.
+fully_drawn = (f"Fully drawn {component}:",)
+activity = component.partition("/")[2]
+if activity.startswith(package + "."):
+    fully_drawn += (f"Fully drawn {package}/{activity.removeprefix(package)}:",)
 crashed = f"Process: {package}, PID:"
-pattern = f"^({re.escape(fully_drawn)}|{re.escape(crashed)})"
+pattern = "^(" + "|".join(re.escape(event) for event in (*fully_drawn, crashed)) + ")"
 try:
     result = subprocess.run(
         ["adb", "logcat", "-b", "main", "-b", "system", "-b", "crash", "-v", "raw",

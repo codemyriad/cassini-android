@@ -151,7 +151,9 @@ The normal signed build, certificate checks, unit/conformance/screenshot/lint ch
 through the same `android.yml`. Its daily signing job always uses GitHub-hosted runners, including when
 `CM_RUNNER=hetzner`, and its Gradle cache stays read-only like a tag build. Upload goes only to the existing Play internal track. Daily builds require the existing
 signing/Play secrets and `PLAY_RELEASE_STATUS=completed` (or unset, which defaults to completed).
-No automatic source commit, Git tag, GitHub release, production track, tester or signing change is made.
+After a successful Play upload, the workflow creates a **public GitHub prerelease** with signed APKs and
+[release notes](release-notes.md). Its `android-internal-<versionCode>` tag points to the exact main commit
+used for that build. The workflow leaves the source, production track, tester list and signing setup unchanged.
 
 The outcome records whether the actual upload succeeded, even if a later job post-step failed. Closed failures
 never require expired workflow logs; only unacknowledged attempts are reconciled, and an expired HTTP 404 is not success.
