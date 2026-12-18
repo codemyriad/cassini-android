@@ -11,6 +11,7 @@ import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.audio.Limits
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelDescriptor
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.engine.asr.ParakeetFiles
 import io.codemyriad.zirmeto.engine.decode.AudioDecoder
@@ -68,7 +69,9 @@ object InstalledEngines {
         check: (ModelDescriptor) -> Unit,
         replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
         scratchDir: File? = null,
+        style: TranscriptStyle = TranscriptStyle.CLEAN,
     ): CohereRecognizers = CohereRecognizers(
+        style = style,
         model = {
             check(ModelCatalog.COHERE_NANO)
             requireUser(ModelCatalog.COHERE_NANO.ready(modelRoot), Failure.MODEL)
@@ -77,7 +80,7 @@ object InstalledEngines {
         detector = { detector(modelRoot, check) },
         warn = { message -> Log.w(TAG, message) },
         cache = { recording ->
-            scratchDir?.let { FileCohereRawCache(File(it, "cohere-segments"), recording) } ?: CohereRawCache.Empty
+            scratchDir?.let { FileCohereRawCache(File(it, "cohere-segments"), recording, style) } ?: CohereRawCache.Empty
         },
         replay = replay,
         scratchDir = scratchDir,
@@ -96,8 +99,10 @@ object InstalledEngines {
         audioFile: File? = null,
         scratchDir: File? = null,
         audio: AudioSource = engines.audio,
+        style: TranscriptStyle = TranscriptStyle.CLEAN,
     ): JobEngines = JobEngines(
         recognizers = cohere(
+            style = style,
             modelRoot = modelRoot,
             check = check,
             replay = audioFile?.let { file -> { samples, sink -> replayPrefix(audio, file, samples, sink) } },

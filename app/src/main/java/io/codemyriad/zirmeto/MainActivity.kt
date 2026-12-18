@@ -9,7 +9,16 @@ import androidx.activity.compose.ReportDrawnAfter
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
+import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.nav.DeepLink
 import io.codemyriad.zirmeto.nav.DeepLinks
 import io.codemyriad.zirmeto.nav.ImportGrantService
@@ -18,6 +27,8 @@ import io.codemyriad.zirmeto.processing.ProcessingNotifications
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import io.codemyriad.zirmeto.ui.R as UiR
 
 /**
  * The app's only activity (docs/architecture.md section 6). It is an AppCompatActivity only for
@@ -44,6 +55,7 @@ class MainActivity : AppCompatActivity() {
             ReportDrawnAfter { graph.ready.join() }
             ZirmetoTheme {
                 ZirmetoApp(graph, linkFlow)
+                StyleNotice(graph)
             }
         }
     }
@@ -93,4 +105,23 @@ class MainActivity : AppCompatActivity() {
             .filter { it.isNotEmpty() && !it.startsWith("testfiles.") }
             .toSet()
     }
+}
+
+@Composable
+@Suppress("FunctionNaming")
+private fun StyleNotice(graph: AppGraph) {
+    val pending by graph.settings.styleNotice.collectAsState(false)
+    if (!pending) return
+    val speech by graph.speech.state.collectAsState(null)
+    if (speech?.selected != SpeechModel.COHERE_NANO) return
+    val scope = rememberCoroutineScope()
+    val dismiss: () -> Unit = { scope.launch { graph.settings.dismissStyleNotice() } }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(UiR.string.ui_transcript_style)) },
+        text = { Text(stringResource(UiR.string.ui_transcript_style_upgrade)) },
+        confirmButton = {
+            TextButton(onClick = dismiss) { Text(stringResource(UiR.string.ui_action_close)) }
+        },
+    )
 }

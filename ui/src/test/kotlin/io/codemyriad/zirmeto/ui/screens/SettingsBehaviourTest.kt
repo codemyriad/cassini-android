@@ -296,12 +296,24 @@ class SettingsBehaviourTest {
         }
     }
 
+    @Test fun styleFollowsCohereAndSendsAnExplicitChoice() {
+        val events = mutableListOf<SettingsEvent>()
+        val state = BoardFixtures.settings.copy(
+            speechModel = SpeechModelUi.COHERE_NANO,
+            cohereNano = ModelStatusUi.Ready,
+        )
+        setThemed { SettingsScreen(state, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.onNodeWithText("Verbatim").performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(listOf(SettingsEvent.ChooseStyle(true)), events) }
+    }
+
     @Test fun cohereNanoOffersItsDownloadAndExplainsItsTradeoffs() {
         // D-1341: an optional third model; Download sends the choice, which the ViewModel turns into its download.
         val events = mutableListOf<SettingsEvent>()
         setThemed {
             SettingsScreen(BoardFixtures.settings, onEvent = { events += it }, initialPage = SettingsPage.TRANSCRIPTION)
         }
+        rule.onNodeWithText("TRANSCRIPT STYLE").assertDoesNotExist()
         rule.onNodeWithText("Cohere Transcribe 2 Nano").assertExists()
         rule.onNode(hasText("Compared with Parakeet Ultra", substring = true)).assertExists()
         rule.onNode(hasText("Download") and hasClickAction()).performScrollTo().performClick()

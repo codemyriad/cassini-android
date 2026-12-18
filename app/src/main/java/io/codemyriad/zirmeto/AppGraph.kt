@@ -27,6 +27,7 @@ import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan
 import io.codemyriad.zirmeto.core.models.ParakeetSuggestion
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.NoteLocks
@@ -323,11 +324,13 @@ class AppGraph(context: Context, val config: Config) {
         file: java.io.File,
         segmentCacheFile: java.io.File? = null,
         precompute: Boolean = false,
+        style: TranscriptStyle = TranscriptStyle.CLEAN,
     ): JobEngines {
         val raw = if (model == SpeechModel.PARAKEET) {
             engines
         } else if (model == SpeechModel.COHERE_NANO) {
             InstalledEngines.withCohere(
+                style = style,
                 engines = engines,
                 modelRoot = paths.modelRoot,
                 check = ::checkModel,
@@ -858,6 +861,7 @@ class AppGraph(context: Context, val config: Config) {
             timing = hooks.timing,
             transcribeRightAway = { settings.transcriptionMode.first().autoEnqueueOnStop },
             onPreemptPrecompute = ::preemptRecordingPrecompute,
+            freezeStyle = settings::freezeRecordingStyle,
             onStopping = { recordingPrecompute.get()?.stopAndJoin() },
         )
         val controller = RecordingController(parts)
@@ -1145,6 +1149,7 @@ class AppGraph(context: Context, val config: Config) {
             audioFile,
             catalogue.jobStorage.whistleSegmentCache(noteId),
             precompute = true,
+            style = settings.jobStyle(noteId),
         )
         val choices = settings.speakerChoices.first()
         val inference = recordingInference()
@@ -1248,6 +1253,9 @@ class Catalogue internal constructor(
         adopter,
         RunningJobCanceller { noteId -> canceller().cancelAndJoin(noteId) },
         speechChoice = { graph.speech.selected() },
+        styleChoice = { id, kind ->
+            graph.settings.jobStyle(id.takeIf { kind == io.codemyriad.zirmeto.core.library.JobKind.TRANSCRIBE })
+        },
         clock = clock,
     )
     val notes = NoteRepository(database, paths, dispatchers, locks, documents, graph.appScope, jobs, voices, clock)

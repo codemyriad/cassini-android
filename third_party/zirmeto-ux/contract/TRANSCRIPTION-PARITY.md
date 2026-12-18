@@ -1,13 +1,13 @@
 # Cross-App Transcription Parity Contract (`D-1353`)
 
-Status: **binding Wave 0 contract** for **GNOME**, **macOS**, **iOS**, **Android**, and **Nextcloud (`gocassini`)**.
+Status: **binding Wave 0 contract** for **GNOME**, **macOS**, **iOS**, **Android**, and **Nextcloud**.
 
-This contract is the single source of truth for deterministic speech-to-text transcription across all Cassini apps. Given the **same recording** and the **same settings** (STT model, recognition profile, and speaker/diarization options), every app MUST produce the **same final saved transcript**:
+This contract is the single source of truth for deterministic speech-to-text transcription across all Zirmeto apps. Given the **same recording** and the **same settings** (STT model, recognition profile, transcript style, and speaker/diarization options), every app MUST produce the **same final saved transcript**:
 
 - `cassini.words.v1` ordered `(text, startMs, endMs, speaker)` records
 - final document `language` (BCP-47 / ISO-639-1 code or `"und"`)
 - turn grouping and inline-reply rendering (`D84`, [`vectors/interjections/`](../vectors/interjections/))
-- `recordingDetails.writingDown` metadata (`contract/meeting.schema.json`), including `recognitionProfile` when applicable
+- `recordingDetails.writingDown` metadata (`contract/meeting.schema.json`), including `recognitionProfile` and `transcriptStyle` when applicable
 
 Provisional live words, progress messages, wall-clock timings, JSON whitespace, and local file paths are **not** conformance outputs.
 
@@ -24,7 +24,7 @@ Every recognizer, VAD, and diarizer operates on canonical **16,000 Hz mono IEEE-
   - Decode signed 16-bit integer samples as `float32(s16 / 32768.0)`.
   - Ignore unknown RIFF chunks cleanly (e.g., `JUNK`, `LIST`, `fact`); read exact `data` payload length rather than trailing bytes.
   - Truncated frames at EOF (incomplete sample/channel frame) are discarded without padding garbage.
-- **Ogg Opus (`.opus`, including Cassini `.opus` files and Android `OpusCapture`):**
+- **Ogg Opus (`.opus`, including Zirmeto `.opus` files and Android `OpusCapture`):**
   - Decode at Opus native 48,000 Hz, honoring `pre_skip` (trimming leading decoder delay) and final granule position (trimming trailing padding).
   - Never apply extra normalization, automatic gain control (AGC), or noise suppression before recognition.
 - **Core Audio Format (`.caf`, iOS capture):**
@@ -133,35 +133,23 @@ All models run with telemetry disabled (`NEEDLE_TELEMETRY=0`, `DO_NOT_TRACK=1`, 
   - Assign words to diarization turns using exact `vectors/diarization/assign-vectors.json` rules (union overlapping/touching turns per speaker, max overlap sum with first-encountered tie break, nearest union turn on zero overlap, D24 inconclusive-group fallback when `< 2` candidate voices receive words).
 - **Reference goldens:** [`vectors/parakeet/parakeet-pipeline-golden.json`](../vectors/parakeet/parakeet-pipeline-golden.json) and `vectors/transcription-parity/parakeet-policy-vectors.json`.
 
-### 3.3 Cohere Transcribe 2 Nano `Q4_K_M` (`cohere-vad-final-v1` & `cohere-final-v1`)
+### 3.3 Cohere Transcribe 2 Nano `Q4_K_M` (`cohere-vad-final-v1`)
 Promoted from `cassini-gnome@c5557713` `docs/cohere-final.md` as the cross-app single source of truth.
 
 - **Pinned identity (`contract/MODELS.md`):**
   - Model tag: `cohere-transcribe-2-nano-q4km-v1@96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81`
-  - Runtime: `handy-computer/transcribe.cpp` `0.6.0` (`fcdf11ce393741db1bf7a84c9d3b6d74c6684866`, MIT) + bundled `ggml` `1.1.0` (MIT), CPU, native default decoder, `VERBATIM`, `word_timestamps = true`, **`language = null`**.
-- **Two versioned profiles** (recorded in `recordingDetails.writingDown.recognitionProfile`):
-  1. **`cohere-vad-final-v1` (default):** Keep the Stage 2 `SpeechGate` spans unchanged (no cross-span grouping), decode each span once, apply Stage 4 placement/clamping/fallback, offline `lid.176.ftz` final language labeling, and D47 quote normalization. Does not spend extra inference on context grouping.
-  2. **`cohere-final-v1` (opt-in context profile):** Adds greedy single-track context grouping (step A) and candidate validation/fallback (step B) around the same decoder and language labeler:
-     - **Step A — Greedy single-track span grouping:**
-       In ascending source order on **one track**, greedily merge neighboring spans into a group while **all** of the following hold (constants at `RATE = 16000`):
-       - Single continuous physical source: keep original spans unchanged for multi-file tracks (`len(physical_spans) > 1`) or when any physical span carries its own `ownershipWindows`.
-       - Uncovered gap `0 <= next.startSample - prev.endSample <= 24000` (1.5 s, inclusive).
-       - Resulting bounding interval `next.endSample - group[0].startSample <= 384000` (24 s, inclusive).
-       - At least one of the two neighboring original spans is short: `min(prev.endSample - prev.startSample, next.endSample - next.startSample) <= 64000` (4 s, inclusive). Never re-decode two context-rich (`> 4 s`) neighbors merely because they touch.
-       - Continuous track presence over `[group[0].startSample, next.endSample)` (a single presence interval covers `[first, b)`).
-       - Continuous source ownership (`FrameMask.sections(first, b - first) == [(0, b - first)]`) over the entire bounding interval.
-       - Never mix tracks and never splice out pauses. A group is not an assertion that no speaker change occurred inside mixed single-channel audio.
-     - **Step B — Decode once & candidate acceptance (`reason = "cohereContextV1"`):**
-       - A singleton group uses its normal single-span decode output directly.
-       - For a multi-span group (`len(group) >= 2`), decode the exact original unfiltered float32 waveform from `group[0].startSample` through `group[-1].endSample` **once**.
-       - Place and clamp words (Stage 4), then apply the normal presence filter.
-       - **Reject** the joined candidate if **any** of the following hold:
-         1. Empty word list (`len(words) == 0`).
-         2. Word density exceeds 8 words/second: `len(words) * 16000 > 8 * (parts[-1].endSample - parts[0].startSample)`.
-         3. Any emitted word's track-relative midpoint `mid = 8 * (startMs + endMs) - frame(offsetMs, 16000)` falls inside a newly covered gap `[a.endSample, b.startSample)` (half-open: `a <= mid < b`).
-         4. Any exactly periodic run of `max(8, 4 * p)` consecutive word texts (exact string equality, case and punctuation significant) for period `p in {1, 2, 3, 4}` (i.e., 8 for `p=1,2`, 12 for `p=3`, 16 for `p=4`).
-       - **On rejection:** Transcribe the original component spans (or read their raw cache entries) with their original placement. **Never publish both hypotheses.**
-- **Reference fixtures & goldens:** Promoted verbatim in [`vectors/transcription-parity/cohere-final-v1/`](../vectors/transcription-parity/cohere-final-v1/) (`policy.json`, `italian.wav`, `italian-final.json`) and extended in `vectors/transcription-parity/cohere-policy-vectors.json`.
+  - Runtime: `handy-computer/transcribe.cpp` `0.6.0` (`fcdf11ce393741db1bf7a84c9d3b6d74c6684866`, MIT) + bundled `ggml` `1.1.0` (MIT), CPU, native decoder with explicit style (D127), `word_timestamps = true`, **`language = null`**.
+- **Single canonical profile (`D120`, `D-1390`):** Record `cohere-vad-final-v1` in `recordingDetails.writingDown.recognitionProfile`. Keep Stage 2 `SpeechGate` spans unchanged, decode each span once (or reuse its validated raw cache entry), then apply Stage 4 placement/clamping/presence filtering, offline `lid.176.ftz` final language labeling, and D47 quote normalization. No cross-span context joining, joined-candidate acceptance/rejection, or extra Stop-time context re-decode.
+- **Preferences and saved transcripts:** Remove the experimental selective-context toggle. Missing, unknown, or retired profile preferences resolve to the canonical profile for new transcription attempts. Existing saved transcripts and their historical recognition metadata remain unchanged; explicit retranscription uses the canonical profile.
+- **Reference vectors:** [`vectors/transcription-parity/cohere-policy-vectors.json`](../vectors/transcription-parity/cohere-policy-vectors.json) pins profile selection, unchanged span boundaries and style behavior.
+
+#### Transcript style (D127, D-1588)
+
+- Show `settings.transcriptStyle` with `.clean`, `.verbatim` and `.help` in transcription settings whenever the selected engine supports it. Keep this independent of D-1525. Persist either explicit choice across restarts, upgrades and model switches. Keep the selected model. With no choice, use Clean. Show `.upgrade` once to upgrading users of the old implicit Verbatim default when Cohere is first active, before their first affected job. Skip the notice for explicit choices.
+- Snapshot the effective style at job creation, before recording-time work, and persist it in job state. Use it through Stop, every span, fallback, pause and crash resume. A preference change affects only new jobs, including explicit retranscription. A pre-upgrade unfinished Verbatim-only job continues as Verbatim. Discard unverifiable cached work.
+- Pass `TRANSCRIBE_TRANSCRIPT_STYLE_CLEAN` for `clean` or `TRANSCRIBE_TRANSCRIPT_STYLE_VERBATIM` for `verbatim`. Both retain punctuation, capitalization and word timings. Clean tries to skip fillers, false starts and repetitions. Verbatim tries to retain them. No cleanup pass, second decode or summary model.
+- Commit words and `recordingDetails.writingDown.transcriptStyle` atomically on success, including default Clean. Use the actual decoder setting alongside the unchanged profile. Preserve the prior words and metadata on cancel, failure or preference change. Omit style on new results from unsupported engines. In transcript details show the selected version’s saved value using the shared labels. Absence means unspecified, even for historical Cohere results. Never fill it from preferences or defaults. Preserve through reopen, sync and [portable round trips](library-v2/MAPPING.md).
+- **Factory rollout** — Each of `cassini-gnome`, `cassini-mac`, `cassini-ios`, `cassini-android` and Nextcloud’s `gocassini` recorder must pin the landed contract and replay the [style cases](../vectors/transcription-parity/README.md#cohere-style-conformance) against its shipping decoder and persistence layer. Shared placement, cache, language, and formatting vectors remain applicable.
 
 ---
 
@@ -182,6 +170,12 @@ Promoted from `cassini-gnome@c5557713` `docs/cohere-final.md` as the cross-app s
 - **Ordering & speaker attribution:**
   - Microphone/local words are `me`, native system words are `others`, browser remote tracks are `track-<trackId>`, received Opus without track identities is `track-original`.
   - Final `cassini.words.v1` items are sorted by `(startMs, endMs)` with stable tie-breaking preserving session track order. Every item MUST contain exactly one non-empty word with **no whitespace** (`D84`, `vectors/interjections/README.md`).
+- **Offline `D24` speaker diarization group eligibility (`D121`, `D-1408`, [`vectors/diarization/`](../vectors/diarization/)):**
+  - `groupTracks` marks a browser `remote` group eligible for offline D24 speaker diarization **only** when it is a **lone, unnamed remote group**: `remote_group_count == 1` across the session layout (counting D56 silent `remote` groups as part of the layout) **and** no track in the group carries a capture-supplied `participantName` (non-empty) or `labelSource: "dom"`.
+  - Skip offline diarization (`eligible: false`) whenever the session has `>= 2` distinct `remote` groups (multi-stream SFU capture, named or unnamed) **or** a `remote` group carries a DOM `participantName` / `labelSource: "dom"` (including 1:1 calls).
+  - Keep `system` (`others`), whole-tab (`tab`, `media`, `application`), `received`, and sole room `microphone` (`me` alone) `eligible: true`.
+  - When no eligible group remains, `recordingDetails.writingDown.speakerSeparation` MUST record `{"status": "skipped", "reason": "notApplicable"}`.
+  - Saved-voice CAM++ extraction on non-`me` groups is unchanged by this skip rule.
 
 ### 4.2 Stage 5 — Offline `lid.176.ftz` Language Labeling
 - **Timing:** Runs on **emitted words after any fallback and before display formatting / D47 quote normalization**. Never fed back to ASR; no language whitelisting, re-ranking, or OS locale hints.
@@ -205,19 +199,19 @@ Promoted from `cassini-gnome@c5557713` `docs/cohere-final.md` as the cross-app s
   - If removing an orphan quote leaves an item empty or whitespace-only, that item is **dropped** from the emitted word list.
   - Existing curly quotes (`“`, `”`, `‘`, `’`) and apostrophes (`'`) remain verbatim.
 - **Turn grouping & inline replies (`D84`):**
-  - All readers render stored `cassini.words.v1` verbatim using the shared `gocassini` viewer rules pinned in [`vectors/interjections/`](../vectors/interjections/) (400 ms rejoin seam vs 450 ms split, 150 ms overlap threshold for `"over"`, 60 s continuation gap, no display-time text rewriting).
+  - All readers render stored `cassini.words.v1` verbatim using the shared Nextcloud viewer rules pinned in [`vectors/interjections/`](../vectors/interjections/) (400 ms rejoin seam vs 450 ms split, 150 ms overlap threshold for `"over"`, 60 s continuation gap, no display-time text rewriting).
 - **Metadata (`recordingDetails.writingDown` in `contract/meeting.schema.json`):**
-  - Record `wallDurationMs`, `resumed`, `speakerSeparation`, optional `speechSegments`, `offsetsAssumedZero`, `silentTracks`, and optional `recognitionProfile` (e.g., `"cohere-vad-final-v1"` or `"cohere-final-v1"` for Cohere). No existing saved transcript is migrated in place.
+  - Record `wallDurationMs`, `resumed`, `speakerSeparation`, optional `speechSegments`, `offsetsAssumedZero`, `silentTracks`, and optional `transcriptStyle` (§3.3) and `recognitionProfile` (e.g., `"cohere-vad-final-v1"` for Cohere). No existing saved transcript is migrated in place.
 
 ---
 
 ## 5. Cold vs Warm / Live-Cache Equivalence
 
-As required by [`contract/HEAD-START-TRANSCRIPTION.md`](HEAD-START-TRANSCRIPTION.md) (`D109`, `D111`) and `cohere-final-v1`:
+As required by [`contract/HEAD-START-TRANSCRIPTION.md`](HEAD-START-TRANSCRIPTION.md) (`D109`, `D111`) and `cohere-vad-final-v1`:
 
-1. **`recordOnly` → manual transcription**, **`afterStop`**, and **`transcribeWhileRecording`** MUST write identical final `cassini.words.v1` items and `language` given the same source tracks, placement, ownership/presence masks, speaker settings, model bytes, and profile.
-2. **Worker pause/restart and cache faults:** Partial raw cache, full raw cache, corrupt/truncated cache, stale model/format cache (`format != "cassini.recognition-cache.v2"`), or forced Cohere candidate rejection MUST all converge to the exact same saved transcript as a cold batch decode.
-3. **Raw cache boundary:** A raw cache hit replaces **only** Stage 3 model inference, keyed by exact `(modelIdentity, pcmF32Sha256, sampleCount)` (and runtime version). Stage 4 placement, clamping, presence/ownership filtering, Cohere acceptance/rejection, Stage 5 language labeling, and Stage 6 quote normalization ALWAYS run on finalization.
+1. **`recordOnly` → manual transcription**, **`afterStop`**, and **`transcribeWhileRecording`** MUST write identical final `cassini.words.v1` items and `language` given the same source tracks, placement, ownership/presence masks, speaker settings, model bytes, profile and effective transcript style.
+2. **Worker pause/restart and cache faults:** Partial raw cache, full raw cache, corrupt/truncated cache, or stale model/format cache (`format != "cassini.recognition-cache.v2"`) MUST all converge to the exact same saved transcript as a cold batch decode.
+3. **Raw cache boundary:** A raw cache hit replaces **only** Stage 3 model inference, keyed by exact `(modelIdentity, pcmF32Sha256, sampleCount)` (and runtime version), plus mandatory Cohere style per [head-start §4.2](HEAD-START-TRANSCRIPTION.md#42-modelidentity-and-key-derivation). Stage 4 placement, clamping, presence/ownership filtering, Stage 5 language labeling, and Stage 6 quote normalization ALWAYS run on finalization.
 4. **No wall-clock dependence:** No wall-clock timeout or progress throttle may alter segment selection, fallback, or output words.
 
 ---
@@ -243,13 +237,13 @@ When two apps (or two CPU architectures, e.g., `arm64` vs `x86_64`) disagree on 
 
 Each of the 5 parallel app consolidation tickets audits its implementation against this matrix and records divergences by Stage (1–6):
 
-| Requirement / Stage | GNOME (`cassini-gnome`) | macOS (`cassini-mac`) | iOS (`cassini-ios`) | Android (`cassini-android`) | Nextcloud (`gocassini`) |
+| Requirement / Stage | GNOME (`cassini-gnome`) | macOS (`cassini-mac`) | iOS (`cassini-ios`) | Android (`cassini-android`) | Nextcloud |
 |---|---|---|---|---|---|
 | **Stage 1: 16 kHz mono PCM + `cassini-fir-48k-16k-v1`** | Reference (WAV/Opus/GStreamer + FIR) | Verify WAV/Opus/M4A + FIR (`<= 1e-6`) | Verify CAF/Opus/M4A + FIR (`<= 1e-6`) | Verify Opus/AAC/M4A + resampler | Verify server ffmpeg/Opus decode + 16 kHz |
 | **Stage 2: Silero v6.3 + 100 Hz HPF + `SpeechGate`** | Reference (`f6f4407b...`, 0.50/0.35) | Audit HPF + `SpeechGate` parity | Audit `SpeechFeed` (0.30) vs `SpeechGate` | Audit `SpeechFeed` (0.30) vs `SpeechGate` | Audit server VAD v6.3 + HPF + spans |
 | **Stage 3a: Whistle (`needle` 3.3.0)** | Reference (`vectors/whistle/`) | Audit exact words + exceptions | Audit Whistle bundle + `SpeechGate` | Audit Whistle bundle + `SpeechGate` | N/A (server uses Parakeet / Cohere) |
 | **Stage 3b: Parakeet Ultra int8 v2** | Reference (`vectors/parakeet/`) | Audit token-to-word & `D16` rounding | Audit 28 s overlap/dedup + `D16` | Audit 28 s overlap/dedup + `D16` | Audit server `sherpa-onnx` + `D16` |
-| **Stage 3c: Cohere Nano `Q4_K_M` (`cohere-vad-final-v1` / `cohere-final-v1`)** | Reference (`c5557713`, `cohere-final-v1/`) | Audit `transcribe.cpp` 0.6.0 + policy | Audit `transcribe.cpp` 0.6.0 + policy | Audit `transcribe.cpp` 0.6.0 + policy | Audit server `transcribe.cpp` + policy |
+| **Stage 3c: Cohere Nano `Q4_K_M` (`cohere-vad-final-v1`)** | Canonical VAD-span policy (`D120`) | Audit `transcribe.cpp` 0.6.0 + policy | Audit `transcribe.cpp` 0.6.0 + policy | Audit `transcribe.cpp` 0.6.0 + policy | Audit server `transcribe.cpp` + policy |
 | **Stage 4: `D55` placement, clamping, presence, `D24` diarization** | Reference | Audit `TrackPlacement` + `D24` | Audit `D55` + `D24` | Audit `D55` + `Sortformer`/`D24` | Audit Go `diarize` + `D55` |
 | **Stage 5: Offline `lid.176.ftz` (`8f3472cf...`)** | Reference (`cohere_language.py`) | Audit FNV-1a + 32-token blocks + `und` | Audit FNV-1a + 32-token blocks + `und` | Audit FNV-1a + 32-token blocks + `und` | Audit FNV-1a + 32-token blocks + `und` |
 | **Stage 6: D47 quotes, D84 turns, `writingDown` metadata** | Reference | Audit write-time quotes + `recognitionProfile` | Audit write-time quotes + `recognitionProfile` | Audit write-time quotes + `recognitionProfile` | Audit viewer truth (`D84`) + `recognitionProfile` |

@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import io.codemyriad.zirmeto.core.asr.TranscriptionMode
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -282,6 +283,46 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setPlaybackSpeed(speed: Float) = set(Keys.PLAYBACK_SPEED, speed)
 
     /** New installs resolve the absent choice from verified Included availability (D5/D75). */
+    val transcriptStyle = preferences.map { style(it) }.distinctUntilChanged()
+
+    private fun style(prefs: Preferences) = TranscriptStyle.parse(prefs[Keys.STYLE]) ?: TranscriptStyle.CLEAN
+
+    suspend fun chooseStyle(choice: TranscriptStyle) {
+        store.edit {
+            it[Keys.STYLE] = choice.wire
+            it[Keys.STYLE_NOTICE] = false
+        }
+    }
+
+    // One active phone recording. Keep the handoff durable through Stop, recovery and queue insertion.
+    suspend fun freezeRecordingStyle(id: String) {
+        store.edit {
+            it[Keys.RECORDING_ID] = id
+            it[Keys.RECORDING_STYLE] = style(it).wire
+        }
+    }
+
+    suspend fun jobStyle(id: String?): TranscriptStyle {
+        val prefs = preferences.first()
+        return if (id != null && prefs[Keys.RECORDING_ID] == id) {
+            TranscriptStyle.parse(prefs[Keys.RECORDING_STYLE]) ?: TranscriptStyle.VERBATIM
+        } else {
+            style(prefs)
+        }
+    }
+
+    val styleNotice = flag(Keys.STYLE_NOTICE)
+
+    suspend fun dismissStyleNotice() = set(Keys.STYLE_NOTICE, false)
+
+    suspend fun initializeStyleNotice() {
+        store.edit {
+            if (it[Keys.STYLE_NOTICE] == null) {
+                it[Keys.STYLE_NOTICE] = it[Keys.STYLE] == null && SpeechModel.setting(it[Keys.SPEECH_MODEL]) == SpeechModel.COHERE_NANO
+            }
+        }
+    }
+
     val speechModel: Flow<SpeechModel?> = preferences.map {
         SpeechModel.setting(it[Keys.SPEECH_MODEL])
     }.distinctUntilChanged()
@@ -431,6 +472,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val FIRST_WHISTLE_NOTE = stringPreferencesKey("recognition.firstWhistleNote")
         val PARAKEET_SUGGESTION_DISMISSED = booleanPreferencesKey("notices.parakeetSuggestionDismissed")
         val PARAKEET_ACTIVATED = booleanPreferencesKey("recognition.parakeetActivated")
+        val STYLE = stringPreferencesKey("recognition.transcriptStyle")
+        val STYLE_NOTICE = booleanPreferencesKey("recognition.styleNotice")
+        val RECORDING_ID = stringPreferencesKey("recognition.recordingId")
+        val RECORDING_STYLE = stringPreferencesKey("recognition.recordingStyle")
         val SPEECH_MODEL = stringPreferencesKey("recognition.model")
 
         /**

@@ -12,6 +12,7 @@ class FakeTranscribe(
     private val onRun: () -> Unit = {},
 ) : TranscribeRuntime {
     val runs = mutableListOf<FloatArray>()
+    val verbatimRuns = mutableListOf<Boolean>()
     val languages = mutableListOf<String?>()
     var opened: Pair<String, Int>? = null
     var closes = 0
@@ -23,8 +24,9 @@ class FakeTranscribe(
         return object : TranscribeSession {
             private var last = 0
 
-            override fun run(pcm: FloatArray, count: Int, language: String?): Int {
+            override fun run(pcm: FloatArray, count: Int, language: String?, verbatim: Boolean): Int {
                 runs += pcm.copyOf(count)
+                verbatimRuns += verbatim
                 languages += language
                 onRun()
                 last = count

@@ -19,6 +19,7 @@ import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.core.speakers.Voice
@@ -87,6 +88,7 @@ data class DocumentFacts(
     val model: String? = null,
     val resumedFromMs: Long? = null,
     val namesFromVoices: Int = 0,
+    val style: TranscriptStyle? = null,
 )
 
 /**
@@ -329,6 +331,7 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
         }
         return DocumentFacts(
             fileBytes = bytes,
+            style = document?.transcriptStyle(variantId ?: document.defaultId),
             model = processing?.optString("model")?.ifEmpty { null }?.let(NoteMapping::modelName),
             resumedFromMs = processing?.optLong(RESUMED_FROM, 0)?.takeIf { it > 0 },
             namesFromVoices = processing?.optJSONObject(IDENTIFICATION)?.optInt("autoApplied", 0) ?: 0,

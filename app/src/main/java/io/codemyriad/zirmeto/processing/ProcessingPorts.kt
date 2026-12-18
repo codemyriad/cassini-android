@@ -15,6 +15,7 @@ import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.UserFacingException
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.engine.job.JobEvent
 import io.codemyriad.zirmeto.engine.job.JobOutcome
 import io.codemyriad.zirmeto.engine.job.TranscriptionJob
@@ -57,7 +58,9 @@ class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactor
             throw UserFacingException(Failure.INCLUDED_UNAVAILABLE).apply { initCause(error) }
         }
         val source = catalogue.jobStorage.audioFile(noteId)
-        val engines = graph.jobEngines(model, source, catalogue.jobStorage.whistleSegmentCache(noteId))
+        // Unqualified Cohere rows were queued by the Verbatim-only build.
+        val style = TranscriptStyle.fromJob(identity) ?: TranscriptStyle.VERBATIM
+        val engines = graph.jobEngines(model, source, catalogue.jobStorage.whistleSegmentCache(noteId), style = style)
         val choices = graph.settings.speakerChoices.first()
         val job = TranscriptionJob(
             noteId,
@@ -67,6 +70,7 @@ class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactor
             engines,
             graph.jobEnvironment,
             model,
+            style = style,
             autoNameVoices = choices.autoName,
         )
         return object : ProcessingJob {

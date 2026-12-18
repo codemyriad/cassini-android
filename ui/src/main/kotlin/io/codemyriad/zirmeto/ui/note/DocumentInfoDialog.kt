@@ -104,6 +104,10 @@ private fun ColumnScope.InfoRows(ui: InfoUi) {
         )
         ui.language?.let { InfoRow(stringResource(R.string.ui_info_language), Languages.name(it)) }
         transcriptionLine(ui)?.let { InfoRow(stringResource(R.string.ui_info_transcription), it) }
+        ui.verbatim?.let {
+            val label = if (it) R.string.ui_transcript_style_verbatim else R.string.ui_transcript_style_clean
+            InfoRow(stringResource(R.string.ui_transcript_style), stringResource(label))
+        }
         ui.model?.let { InfoRow(stringResource(R.string.ui_info_model), it) }
         speakersLine(ui)?.let { InfoRow(stringResource(R.string.ui_info_speakers), it) }
         InfoRow(stringResource(R.string.ui_info_file_size), Sizes.storage(ui.fileBytes))

@@ -6,6 +6,7 @@ import io.codemyriad.zirmeto.core.asr.CohereWords
 import io.codemyriad.zirmeto.core.audio.PcmAudio
 import io.codemyriad.zirmeto.core.format.TimedWord
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.engine.asr.NativeWordDecoder
 import kotlinx.coroutines.Job
@@ -30,6 +31,7 @@ class CohereDecoder(
     private val warn: (String) -> Unit = {},
     expectedSha256: String? = ModelCatalog.COHERE_NANO_REVISION,
     recordingJob: Job? = null,
+    private val style: TranscriptStyle = TranscriptStyle.CLEAN,
 ) : NativeWordDecoder {
     private val session: TranscribeSession
 
@@ -73,7 +75,7 @@ class CohereDecoder(
     internal fun decodeSpan(pcm: FloatArray): CohereDecode<TimedWord> {
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         if (pcm.isEmpty()) return CohereDecode(emptyList(), complete = true)
-        val status = session.run(pcm, pcm.size, language)
+        val status = session.run(pcm, pcm.size, language, style == TranscriptStyle.VERBATIM)
         requireUser(cancellation?.isCancelled != true && !Thread.currentThread().isInterrupted, Failure.CANCELLED)
         if (!CohereWords.resultBearing(status)) {
             throw UserFacingException(Failure.UNKNOWN, "transcribe_run: ${session.describe(status)} ($status)")

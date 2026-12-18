@@ -1,11 +1,48 @@
 package io.codemyriad.zirmeto.core.format
 
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
 class ZirmetoDocumentTest {
+    @Test fun stylesSurvivePortableReopenAndDefaultSwitch() {
+        val words = Transcript(listOf(Word("one", 0, 10, "Hello")))
+        val facts = WritingDownFacts(
+            50,
+            false,
+            io.codemyriad.zirmeto.core.asr.CohereFinalProfile.VAD_FINAL,
+            false,
+            1,
+            transcriptStyle = TranscriptStyle.CLEAN,
+        )
+        val first = ZirmetoDocument.create(silence(), words, "Test", JSONObject(), writingDown = facts)
+        val original = ZirmetoDocument.read(first)
+        val second = ZirmetoDocument.create(
+            first,
+            words,
+            "Test",
+            JSONObject(),
+            original,
+            writingDown = facts.copy(transcriptStyle = TranscriptStyle.VERBATIM),
+        )
+        val both = ZirmetoDocument.read(second)
+        assertEquals(TranscriptStyle.CLEAN, both.transcriptStyle(original.defaultId))
+        assertEquals(TranscriptStyle.VERBATIM, both.transcriptStyle())
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            val source = File(dir, "source.opus").apply { writeBytes(second) }
+            val target = File(dir, "target.opus")
+            ZirmetoDocument.setDefault(source, both, original.defaultId!!, target)
+            val switched = ZirmetoDocument.read(target)
+            assertEquals(TranscriptStyle.CLEAN, switched.transcriptStyle())
+            assertEquals(TranscriptStyle.VERBATIM, switched.transcriptStyle(both.defaultId))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun publishedConformanceVectors() {
         val directory = File(System.getProperty("zirmeto.conformance", "../third_party/zirmeto-format/spec/conformance")!!)
         assertTrue("Zirmeto conformance vectors are missing at $directory. Run git submodule update --init.", directory.isDirectory)

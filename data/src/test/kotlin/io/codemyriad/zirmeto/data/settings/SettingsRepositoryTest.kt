@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import io.codemyriad.zirmeto.core.asr.TranscriptionMode
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,28 @@ class SettingsRepositoryTest {
             return block(SettingsRepository.create(paths, CoroutineScope(Dispatchers.IO + job)))
         } finally {
             job.cancelAndJoin()
+        }
+    }
+
+    @Test fun recordingAndExplicitChoiceSurviveRecreationIndependently() = runTest {
+        withStore {
+            it.setSpeechModel(SpeechModel.COHERE_NANO)
+            it.initializeStyleNotice()
+            assertTrue(it.styleNotice.first())
+            it.dismissStyleNotice()
+            assertEquals(TranscriptStyle.CLEAN, it.jobStyle(null))
+            it.chooseStyle(TranscriptStyle.VERBATIM)
+            it.freezeRecordingStyle("phone")
+            it.chooseStyle(TranscriptStyle.CLEAN)
+            it.setSpeechModel(SpeechModel.INCLUDED)
+        }
+        withStore {
+            it.setSpeechModel(SpeechModel.COHERE_NANO)
+            it.initializeStyleNotice()
+            assertFalse(it.styleNotice.first())
+            assertEquals(TranscriptStyle.VERBATIM, it.jobStyle("phone"))
+            assertEquals(TranscriptStyle.CLEAN, it.jobStyle(null))
+            assertEquals(SpeechModel.COHERE_NANO, it.speechModel.first())
         }
     }
 

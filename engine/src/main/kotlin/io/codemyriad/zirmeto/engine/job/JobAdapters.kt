@@ -12,6 +12,7 @@ import io.codemyriad.zirmeto.core.checkpoint.EncoderState
 import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.PrintWindow
 import io.codemyriad.zirmeto.core.speakers.SpeakerTurn
 import io.codemyriad.zirmeto.engine.asr.IncrementalRecognizer
@@ -77,6 +78,7 @@ class CohereRecognizers(
     },
     private val replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
     private val scratchDir: File? = null,
+    private val style: TranscriptStyle = TranscriptStyle.CLEAN,
 ) : RecognizerFactory {
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
         val detectorModel = detector()
@@ -85,12 +87,14 @@ class CohereRecognizers(
             File.createTempFile("zirmeto-cohere-pcm-", ".f32", dir)
         }
         return CohereFinalRecognizer(
+            style = style,
             openDecoder = {
                 CohereDecoder(
                     path,
                     runtime,
                     warn = warn,
                     expectedSha256 = expectedModelSha256,
+                    style = style,
                     recordingJob = callbacks.recordingJob,
                 )
             },

@@ -30,7 +30,8 @@ object TranscribeNative : TranscribeRuntime {
     fun version(): String = if (available) nativeVersion() else ""
 
     private class NativeSession(private var handle: Long) : TranscribeSession {
-        override fun run(pcm: FloatArray, count: Int, language: String?): Int = nativeRun(live(), pcm, count, language)
+        override fun run(pcm: FloatArray, count: Int, language: String?, verbatim: Boolean): Int =
+            nativeRun(live(), pcm, count, language, verbatim)
 
         override fun words(): TranscribeWords {
             val texts = nativeWordTexts(live()).map { String(it, Charsets.UTF_8) }.toTypedArray()
@@ -60,7 +61,7 @@ object TranscribeNative : TranscribeRuntime {
 
     @JvmStatic private external fun nativeLoad(model: String, threads: Int, status: IntArray): Long
 
-    @JvmStatic private external fun nativeRun(handle: Long, pcm: FloatArray, count: Int, language: String?): Int
+    @JvmStatic private external fun nativeRun(handle: Long, pcm: FloatArray, count: Int, language: String?, verbatim: Boolean): Int
 
     @JvmStatic private external fun nativeWordTexts(handle: Long): Array<ByteArray>
 

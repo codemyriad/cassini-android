@@ -7,8 +7,40 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class RecordingDetailsTest {
+    @Test fun sharedPortableCasesRefreshOnlyAuthoritativeStyles() {
+        val root = File(System.getProperty("zirmeto.uxVendor", "../third_party/zirmeto-ux")!!)
+        val cases = JSONObject(File(root, "vectors/transcription-parity/cohere-policy-vectors.json").readText())
+            .getJSONArray("portableCases")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val expected = case.getJSONObject("expected")
+            val ids = expected.keys().asSequence().toList()
+            val details = JSONObject().put("writingDown", case.getJSONObject("writingDown"))
+            val domain = JSONObject().put("schema", 1).put("transcriptStyles", case.optJSONObject("transcriptStyles"))
+                .put("meeting", JSONObject().put("recordingDetails", details))
+            val manifest = JSONObject().put("x", JSONObject().put("codemyriad.io", domain))
+                .put("transcripts", JSONArray(ids.map { JSONObject().put("id", it) }))
+            var current = case.getString("defaultId")
+            for (next in listOf(current) + ids) {
+                val variants = ids.map {
+                    ZirmetoDocument.Variant(it, JSONObject().put("default", it == current), null, null)
+                }
+                val previous = ZirmetoDocument("ok", JSONObject(manifest.toString()), variants)
+                RecordingDetails.mirror(manifest, previous, next, previous.transcriptStyle(next))
+                current = next
+                for (id in ids) {
+                    val want = expected.opt(id) as? String
+                    assertEquals(want, RecordingDetails.style(manifest, id, current)?.wire)
+                    val map = domain.optJSONObject("transcriptStyles")
+                    assertEquals(want.takeIf { ids.size > 1 }, map?.opt(id))
+                }
+            }
+        }
+    }
+
     @Test
     fun applyWritingDownWritesSchemaCompliantWritingDownAndSpeakersArray() {
         val manifest = JSONObject()

@@ -35,6 +35,7 @@ data class CohereResume(
     val completedGroups: Int,
     val language: String,
     val pcmVersion: Int = CURRENT_PCM_VERSION,
+    val transcriptStyle: String? = null,
 ) {
     companion object {
         /** Checkpoints written before Stage 1 FIR 48 kHz decoding omitted `pcmVersion`. */
@@ -343,6 +344,7 @@ data class CheckpointState(
                         it.getInt("completedGroups"),
                         it.getString("language"),
                         it.optInt("pcmVersion", CohereResume.LEGACY_PCM_VERSION),
+                        it.opt("transcriptStyle") as? String,
                     )
                 }
             } else {
@@ -370,6 +372,7 @@ data class CheckpointState(
                         .put("completedGroups", it.completedGroups)
                         .put("language", it.language)
                         .put("pcmVersion", it.pcmVersion)
+                        .put("transcriptStyle", it.transcriptStyle)
                     put("cohere", marker)
                 }
             }

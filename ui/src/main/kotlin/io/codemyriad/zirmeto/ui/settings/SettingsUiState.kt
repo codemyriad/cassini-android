@@ -23,6 +23,7 @@ data class SettingsUiState(
     val recogniseVoices: Boolean = true,
     val rememberVoices: Boolean = true,
     val autoNameVoices: Boolean = false,
+    val verbatim: Boolean = false,
     val transcribeRightAway: Boolean = true,
     val speakerSaving: Boolean = false,
     val speakerError: Boolean = false,

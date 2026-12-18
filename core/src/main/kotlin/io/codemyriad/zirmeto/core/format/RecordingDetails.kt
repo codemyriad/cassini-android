@@ -2,6 +2,7 @@ package io.codemyriad.zirmeto.core.format
 
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.DefaultLabels
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,6 +19,7 @@ data class WritingDownFacts(
     val diarizationRan: Boolean,
     val speakersFound: Int,
     val diarizationFailed: Boolean = false,
+    val transcriptStyle: TranscriptStyle? = null,
 )
 
 /**
@@ -40,6 +42,44 @@ object RecordingDetails {
     private val UUID_PATTERN =
         Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     private val LOCAL_PREFIX_PATTERN = Regex("(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2}).*")
+
+    private fun ux(manifest: JSONObject?) = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
+        ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+
+    /** The meeting alone is authoritative for the file default, even when a stale map says otherwise. */
+    fun style(manifest: JSONObject?, id: String, defaultId: String?): TranscriptStyle? {
+        val domain = ux(manifest)
+        val raw = if (id == defaultId) {
+            domain?.optJSONObject("meeting")?.optJSONObject(KEY_RECORDING_DETAILS)
+                ?.optJSONObject(KEY_WRITING_DOWN)?.opt("transcriptStyle")
+        } else {
+            domain?.optJSONObject("transcriptStyles")?.opt(id)
+        }
+        return TranscriptStyle.parse(raw as? String)
+    }
+
+    /** Called on a private manifest copy. Read every old value before replacing the default mirror. */
+    fun mirror(manifest: JSONObject, previous: ZirmetoDocument?, newDefault: String, selected: TranscriptStyle?) {
+        val domain = ux(manifest) ?: return
+        val oldDefault = previous?.defaultId
+        val descriptors = manifest.getJSONArray("transcripts")
+        val styles = JSONObject()
+        if (descriptors.length() > 1) {
+            for (index in 0 until descriptors.length()) {
+                val id = descriptors.getJSONObject(index).getString("id")
+                val value = if (id == newDefault) selected else style(previous?.manifest, id, oldDefault)
+                if (value != null) styles.put(id, value.wire)
+            }
+        }
+        domain.put("transcriptStyles", styles.takeIf { it.length() > 0 })
+        val meeting = domain.optJSONObject("meeting") ?: return
+        if (selected == null) {
+            meeting.optJSONObject(KEY_RECORDING_DETAILS)?.optJSONObject(KEY_WRITING_DOWN)?.remove("transcriptStyle")
+        } else {
+            meeting.child(KEY_RECORDING_DETAILS).child(KEY_WRITING_DOWN).put("transcriptStyle", selected.wire)
+        }
+    }
+
 
     /** Reads `x["codemyriad.io"].meeting.recordingDetails.writingDown.recognitionProfile`, or null if absent. */
     fun recognitionProfile(manifest: JSONObject?): String? {
@@ -88,6 +128,7 @@ object RecordingDetails {
     private fun writeFacts(writingDown: JSONObject, facts: WritingDownFacts) {
         writingDown.put("wallDurationMs", maxOf(0L, facts.wallDurationMs))
         writingDown.put("resumed", facts.resumed)
+        writingDown.put("transcriptStyle", facts.transcriptStyle?.wire)
         writingDown.put(KEY_RECOGNITION_PROFILE, facts.recognitionProfile.id)
         val separation = JSONObject()
         when {
@@ -185,3 +226,5 @@ object RecordingDetails {
 
     private val VALID_PROVENANCES = setOf("user", "recognised", "unnamed", "source")
 }
+
+private fun JSONObject.child(key: String) = optJSONObject(key) ?: JSONObject().also { put(key, it) }

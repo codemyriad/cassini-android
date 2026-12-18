@@ -35,7 +35,7 @@ class TranscriptionParityVectorTest {
     @Test
     fun vendoredVectorsMatchTheirSha256Sums() {
         val lines = File(dir, "SHA256SUMS").readLines().filter { it.isNotBlank() }
-        assertEquals(8, lines.size)
+        assertEquals(5, lines.size)
         for (line in lines) {
             val (digest, name) = line.split("  ", limit = 2)
             assertEquals("SHA256SUMS: $name", digest, sha256(File(dir, name).readBytes()))

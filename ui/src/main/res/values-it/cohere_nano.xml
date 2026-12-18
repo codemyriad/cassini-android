@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
+<!-- Generated from zirmeto-ux f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93; do not edit. -->
 <resources>
+    <string name="ui_transcript_style">Stile di trascrizione</string>
+    <string name="ui_transcript_style_clean">Pulita</string>
+    <string name="ui_transcript_style_verbatim">Letterale</string>
+    <string name="ui_transcript_style_help">La trascrizione pulita cerca di omettere esitazioni come “ehm”, false partenze e ripetizioni. Quella letterale cerca di mantenerle. Entrambe includono punteggiatura, maiuscole e tempi di ogni parola.</string>
+    <string name="ui_transcript_style_upgrade">Ora lo stile predefinito per le nuove trascrizioni è Pulita. Scegli Letterale per mantenere lo stile precedente. Le trascrizioni salvate non cambiano.</string>
     <string name="ui_model_cohere_nano">Cohere Transcribe 2 Nano</string>
     <string name="ui_model_cohere_nano_removed_fallback">Cohere Transcribe 2 Nano è stato rimosso. Le nuove riunioni usano Whistle.</string>
     <string name="ui_model_cohere_nano_short">Compatto, meno memoria, sincronizzazione delle parole più precisa. 14 lingue (aggiunge arabo, greco, giapponese, coreano, vietnamita e cinese).</string>

@@ -10,6 +10,7 @@ import io.codemyriad.zirmeto.core.checkpoint.WhistleResume
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.engine.job.CohereRecognizers
 import io.codemyriad.zirmeto.engine.job.JobProvenance
 import io.codemyriad.zirmeto.engine.job.Recognizer
@@ -60,6 +61,7 @@ class CohereRecognizersTest {
         val runtime = FakeTranscribe()
         val model = folder.newFile("cohere.gguf").absolutePath
         val factory = CohereRecognizers(
+            style = TranscriptStyle.VERBATIM,
             model = { model },
             detector = { "fake-vad" },
             runtime = runtime,
@@ -78,6 +80,7 @@ class CohereRecognizersTest {
             assertTrue(CohereFinalProfile.DEFAULT.id in recognizer.segmentation)
             recognizer.finish(40_000).also { assertEquals(Transcript.UNDETERMINED, recognizer.language) }
         }
+        assertTrue(runtime.verbatimRuns.all { it })
         assertEquals(model, runtime.opened!!.first)
         assertTrue(runtime.opened!!.second in 1..4)
         assertEquals(1, runtime.closes)

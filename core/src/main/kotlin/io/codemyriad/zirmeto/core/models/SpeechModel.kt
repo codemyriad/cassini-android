@@ -76,6 +76,7 @@ enum class SpeechModel(val setting: String, val identity: String) {
         fun identityOrNull(value: String): SpeechModel? = entries.firstOrNull { it.identity == value } ?: when (value) {
             in RETIRED_INCLUDED -> INCLUDED
             in RETIRED_COHERE_NANO -> COHERE_NANO
+            in TranscriptStyle.entries.map { it.jobIdentity } -> COHERE_NANO
             else -> null
         }
 

@@ -14,6 +14,7 @@ import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.engine.cohere.FakeTranscribe
 import io.codemyriad.zirmeto.engine.cohere.FrameProbabilityVad
 import io.codemyriad.zirmeto.engine.decode.CommittedPrefixDecoder
@@ -312,8 +313,22 @@ class RecordingPrecomputerEquivalenceTest {
         ).run()
     }
 
-    private suspend fun runBatchJob(lane: Lane, model: SpeechModel, engines: JobEngines): JobOutcome =
-        TranscriptionJob(lane.noteId, lane.storage, lane.voices, FakeModels(), engines, lane.env, model).run()
+    private suspend fun runBatchJob(
+        lane: Lane,
+        model: SpeechModel,
+        engines: JobEngines,
+        style: TranscriptStyle = TranscriptStyle.CLEAN,
+    ): JobOutcome =
+        TranscriptionJob(
+            lane.noteId,
+            lane.storage,
+            lane.voices,
+            FakeModels(),
+            engines,
+            lane.env,
+            model,
+            style = style,
+        ).run()
 
     private fun assertEquivalentSealedOutputs(batch: Lane, pre: Lane) {
         val preDoc = ZirmetoDocument.read(pre.storage.sealTarget(pre.noteId))
@@ -329,15 +344,23 @@ class RecordingPrecomputerEquivalenceTest {
         }
     }
 
-    private fun cohereEngines(lane: Lane, track: FloatArray, runtime: FakeTranscribe): JobEngines {
+    private fun cohereEngines(
+        lane: Lane,
+        track: FloatArray,
+        runtime: FakeTranscribe,
+        style: TranscriptStyle = TranscriptStyle.CLEAN,
+    ): JobEngines {
         val base = parakeetEngines(lane.script, track, 21)
         return JobEngines(
             recognizers = CohereRecognizers(
+                style = style,
                 model = { temp.newFile().absolutePath },
                 detector = { "fake" },
                 runtime = runtime,
                 expectedModelSha256 = null,
-                cache = { recording -> FileCohereRawCache(File(lane.storage.work, "cohere-segments"), recording) },
+                cache = { recording ->
+                    FileCohereRawCache(File(lane.storage.work, "cohere-segments"), recording, style)
+                },
                 openVad = {
                     object : FrameProbabilityVad {
                         var frame = 0
@@ -359,6 +382,9 @@ class RecordingPrecomputerEquivalenceTest {
         val (audio, out, muxer) = openLiveOpus("cohere.opus", 200)
         val track = FloatArray(21 * Limits.ASR_RATE) { (it % 401) / 512f }
         val pre = newLane("warm", "note", audio, model, "diar_pair_")
+        var preference = TranscriptStyle.VERBATIM
+        val row = preference.jobIdentity
+        fun restored() = requireNotNull(TranscriptStyle.fromJob(row))
         val live = FakeTranscribe()
         val started = System.nanoTime()
         var firstWord = 0L
@@ -370,7 +396,7 @@ class RecordingPrecomputerEquivalenceTest {
             pre.storage,
             pre.voices,
             pre.precomputeModels,
-            cohereEngines(pre, track, live),
+            cohereEngines(pre, track, live, restored()),
             pre.env,
             cohereReady = { ready },
             openDecoder = { file, included, start ->
@@ -395,6 +421,7 @@ class RecordingPrecomputerEquivalenceTest {
 
         assertEquals(PrecomputeStopReason.MODEL_NOT_READY, follow(false))
         assertEquals(PrecomputeStopReason.YIELDED, follow(true))
+        preference = TranscriptStyle.CLEAN
         assertTrue(firstWord != 0L)
         assertEquals(1, live.runs.size)
         assertEquals(PrecomputeStopReason.YIELDED, follow(true))
@@ -408,12 +435,17 @@ class RecordingPrecomputerEquivalenceTest {
         out.close()
         assertEquals(track.size.toLong() * 3, OggOpus.scan(audio).sampleCount)
         val warm = FakeTranscribe()
-        assertEquals(JobOutcome.Done, runBatchJob(pre, model, cohereEngines(pre, track, warm)))
+        assertEquals(JobOutcome.Done, runBatchJob(pre, model, cohereEngines(pre, track, warm, restored()), restored()))
+        assertEquals(listOf(true), live.verbatimRuns)
+        assertEquals(listOf(true), warm.verbatimRuns)
+        assertEquals(restored(), ZirmetoDocument.read(pre.storage.sealTarget(pre.noteId)).transcriptStyle())
         val elapsed = System.nanoTime() - stop
         println("Cohere JVM simulation first word ns=${firstWord - started}, Stop to final ns=$elapsed")
         val batch = newLane("cold", "note", audio, model, "diar_pair_")
         val cold = FakeTranscribe()
-        assertEquals(JobOutcome.Done, runBatchJob(batch, model, cohereEngines(batch, track, cold)))
+        val engines = cohereEngines(batch, track, cold, preference)
+        assertEquals(JobOutcome.Done, runBatchJob(batch, model, engines, preference))
+        assertEquals(listOf(false, false), cold.verbatimRuns)
         assertEquals(2, cold.runs.size)
         assertTrue(live.runs.single().contentEquals(cold.runs.first()))
         assertTrue(warm.runs.single().contentEquals(cold.runs.last()))

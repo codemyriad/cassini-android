@@ -14,6 +14,12 @@ LOCALES = {'en': 'values', 'it': 'values-it', 'fr': 'values-fr', 'es': 'values-e
            'pt-BR': 'values-pt-rBR', 'pt-PT': 'values-pt-rPT'}
 # Android resource name -> (catalog id, placeholders in argument order). zirmeto-ux D-1287 / D-1338, draft copy.
 LABELS = {
+    'transcript_style': ('settings.transcriptStyle', ()),
+    'transcript_style_clean': ('settings.transcriptStyle.clean', ()),
+    'transcript_style_verbatim': ('settings.transcriptStyle.verbatim', ()),
+    'transcript_style_help': ('settings.transcriptStyle.help', ()),
+    'transcript_style_upgrade': ('settings.transcriptStyle.upgrade', ()),
+
     'model_cohere_nano': ('models.cohereNano.name', ()),
     'model_cohere_nano_removed_fallback': ('models.cohereNano.removedFallback', ()),
     'model_cohere_nano_short': ('models.cohereNano.description.short', ()),

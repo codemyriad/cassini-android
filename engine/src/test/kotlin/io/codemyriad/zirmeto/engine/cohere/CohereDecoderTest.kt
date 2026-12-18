@@ -2,7 +2,11 @@ package io.codemyriad.zirmeto.engine.cohere
 
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.UserFacingException
+import io.codemyriad.zirmeto.core.asr.CohereSegmentKey
+import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.audio.PcmAudio
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -11,6 +15,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** Cohere Transcribe 2 Nano behind the WordDecoder seam (D-1341), over [FakeTranscribe]: offline, no native library. */
 class CohereDecoderTest {
@@ -21,6 +27,36 @@ class CohereDecoderTest {
     private fun model(): String = modelFile
 
     private val audio = PcmAudio(FloatArray(48_000) { 0.1f }, 16_000)
+
+    @Test fun sharedStylesReachEveryRunAndPartitionDiskHits() {
+        val root = File("../third_party/zirmeto-ux")
+        val policy = JSONObject(File(root, "vectors/transcription-parity/cohere-policy-vectors.json").readText())
+        val fixture = policy.getJSONObject("audio")
+        val pcm = FloatArray(fixture.getInt("sampleCount"))
+        val bytes = File(root, fixture.getString("path")).readBytes()
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(pcm)
+        val hash = CohereSegmentKey.pcmSha256(pcm)
+        assertEquals(fixture.getString("pcmF32Sha256"), hash)
+        val cases = policy.getJSONArray("styleCases")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val expected = case.getJSONObject("expected")
+            val style = TranscriptStyle.parse(case.opt("preference") as? String) ?: TranscriptStyle.CLEAN
+            val runtime = FakeTranscribe()
+            val words = CohereDecoder(model(), runtime, expectedSha256 = null, style = style).use { decoder ->
+                decoder.decodeSpan(pcm).words.map { it.word.copy(speaker = "source") }
+            }
+            assertEquals(expected.getString("decoderStyle").endsWith("_VERBATIM"), runtime.verbatimRuns.single())
+            assertTrue(words.isNotEmpty() && words.all { it.startMs in 0..it.endMs && it.endMs <= 10_000 })
+            val pin = policy.getString("model")
+            assertEquals(expected.getString("cacheKey"), CohereSegmentKey.key(pin, hash, pcm.size, style))
+            val dir = folder.newFolder()
+            FileCohereRawCache(dir, recording = true, style).put(pin, hash, pcm.size, words)
+            assertEquals(words, FileCohereRawCache(dir, style = style).get(pin, hash, pcm.size))
+            val opposite = TranscriptStyle.entries.single { it != style }
+            assertNull(FileCohereRawCache(dir, style = opposite).get(pin, hash, pcm.size))
+        }
+    }
 
     @Test fun eachDecodeRunsTheSpanWithItsPaddingAndKeepsTheWordTimes() {
         val runtime = FakeTranscribe()

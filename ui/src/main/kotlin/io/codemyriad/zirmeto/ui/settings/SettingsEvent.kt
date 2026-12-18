@@ -5,6 +5,7 @@ import io.codemyriad.zirmeto.ui.format.ModelPartUi
 
 /** What Settings asks for (features.md section 11). */
 sealed interface SettingsEvent {
+    data class ChooseStyle(val verbatim: Boolean) : SettingsEvent
     data object DownloadSemantic : SettingsEvent
     data object CancelSemantic : SettingsEvent
     data object RemoveSemantic : SettingsEvent

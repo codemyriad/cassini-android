@@ -17,6 +17,7 @@ import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.engine.asr.NativeWordDecoder
 import io.codemyriad.zirmeto.engine.asr.Parakeet
@@ -45,6 +46,7 @@ class CohereFinalRecognizer(
     pcmScratch: File? = null,
     restored: RecognitionState? = null,
     replay: ((Long, (FloatArray, Int) -> Unit) -> Unit)? = null,
+    private val style: TranscriptStyle = TranscriptStyle.CLEAN,
 ) : Recognizer {
     private val pcmFile = if (callbacks.recordingJob != null) {
         null
@@ -107,6 +109,7 @@ class CohereFinalRecognizer(
         val resume = restored.cohere
         requireMatch(resume != null, "Not a Cohere checkpoint")
         val checked = checkNotNull(resume)
+        requireMatch(checked.transcriptStyle == style.wire, "Different or unknown Cohere transcript style")
         requireMatch(
             checked.pcmVersion == CohereResume.CURRENT_PCM_VERSION,
             "Incompatible Cohere PCM pipeline version: ${checked.pcmVersion}",
@@ -264,6 +267,7 @@ class CohereFinalRecognizer(
             completedGroups = completedGroups,
             language = detectedLanguage,
             pcmVersion = CohereResume.CURRENT_PCM_VERSION,
+            transcriptStyle = style.wire,
         ),
     )
 
