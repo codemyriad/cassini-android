@@ -61,6 +61,26 @@ It can download the public GGUF on the test phone. The decoded 334,728,224-byte
 file must have SHA-256 `96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81`.
 Use a dedicated debug installation. The script keeps app data.
 
+The `modelChecks` array compares two preflight operations on warm storage.
+Each of six iterations times a full `WeightVerification.verifyFileSha256`
+of the GGUF followed by a fresh `ModelCheck.require` and `ModelDescriptor.ready`
+on the installed revision. On a Pixel 8 (API 35), the medians were 344.49 ms
+and 1.31 ms respectively. Both timings exclude downloading, the installer's
+checks, opening the native session and recognizing speech.
+
+To isolate the batch path when there is no segment cache, run
+
+```sh
+ZIRMETO_MEASURE=1 ./gradlew :engine:testDebugUnitTest --tests '*CohereCacheMeasurementTest' --rerun --info
+```
+
+The JVM test processes sixteen eight-second spans with fixed decoder output.
+It compares a read-only cache backed by a missing directory to the empty
+cache, which skips hashing the samples. It checks equivalent results and
+reports nine alternating timing pairs after three warm-ups. A Ryzen 7 5800H
+ran the two paths in 12.23 ms and 4.36 ms respectively (median). This
+measures sample handling and finalization on the host. It excludes ASR.
+
 `benchmark` builds an extra portable reference into the instrumentation APK
 only. A fresh run compares the same JNI and session glue with and without the
 optimized kernels. To compare against a particular historical release as

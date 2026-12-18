@@ -1,5 +1,6 @@
 package io.codemyriad.zirmeto.engine.cohere
 
+import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.UserFacingException
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.asr.CohereWords
@@ -10,6 +11,7 @@ import io.codemyriad.zirmeto.core.checkpoint.WhistleResume
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.ModelCheck
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.engine.job.CohereRecognizers
@@ -24,6 +26,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.RandomAccessFile
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -57,6 +61,34 @@ class CohereRecognizersTest {
         override fun probability(frame512: FloatArray): Float = 0.9f
         override fun reset() = Unit
         override fun close() = Unit
+    }
+
+    @Test fun aTruncatedInstallCannotReachTheDelayedDecoder() {
+        val runtime = FakeTranscribe()
+        val model = ModelCatalog.COHERE_NANO
+        val home = model.directory(folder.root).apply { mkdirs() }
+        val weights = File(home, ModelCatalog.COHERE_NANO_FILE)
+        RandomAccessFile(weights, "rw").use { it.setLength(model.artifactBytes) }
+        File(home, model.markerFile).writeText(model.markerValue)
+        val sizes = ModelCheck { error("The installer already verified these weights") }
+        val factory = CohereRecognizers(
+            model = {
+                sizes.require(model, folder.root)
+                weights.absolutePath
+            },
+            detector = { "fake-vad" },
+            runtime = runtime,
+            expectedModelSha256 = null,
+            openVad = { alwaysSpeechVad() },
+        )
+        factory.open(null, callbacks).use { recognizer ->
+            val audio = voiced(3)
+            recognizer.accept(audio, audio.size)
+            weights.writeText("truncated")
+            val failure = assertThrows(UserFacingException::class.java) { recognizer.finish(3_000) }
+            assertEquals(Failure.VERIFY, failure.failure)
+            assertNull(runtime.opened)
+        }
     }
 
     @Test fun aLongRecordingIsDecodedSpanBySpanOnTheRecordingClock() {
@@ -93,6 +125,26 @@ class CohereRecognizersTest {
         assertTrue("words reach past the first 15 s span: ${starts.last()}", starts.last() > 15_000)
         assertTrue(starts.last() < 40_000)
         assertEquals(Transcript.UNDETERMINED, transcript.language)
+    }
+
+    @Test fun batchKeepsEverySampleAcrossTheSingleReadBoundary() {
+        val model = folder.newFile("batch.gguf").absolutePath
+        for (size in listOf(8 * RATE - 1, 8 * RATE, 8 * RATE + 1)) {
+            val runtime = FakeTranscribe()
+            val factory = CohereRecognizers(
+                model = { model },
+                detector = { "fake-vad" },
+                runtime = runtime,
+                expectedModelSha256 = null,
+                openVad = { alwaysSpeechVad() },
+            )
+            val audio = FloatArray(size) { (it % 397) / 512f }
+            factory.open(null, callbacks).use { recognizer ->
+                recognizer.accept(audio, size)
+                recognizer.finish(size * 1_000L / RATE)
+            }
+            assertTrue("PCM differs for $size samples", audio.contentEquals(runtime.runs.single()))
+        }
     }
 
     @Test fun liveProgressKeepsEarlierSnapshotsStableAcrossSeveralClosedSpans() {

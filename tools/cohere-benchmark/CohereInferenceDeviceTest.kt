@@ -6,6 +6,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.ModelCheck
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.engine.asr.WhistleDeviceCapability
 import io.codemyriad.zirmeto.engine.cohere.ReferenceNative
@@ -31,6 +32,7 @@ class CohereInferenceDeviceTest {
     @Test
     fun pairedInference() {
         val path = modelPath()
+        val checks = measureModelChecks(File(path))
         val threads = args.getString("cohereThreads", "4").toInt().also { require(it in 1..8) }
         val pairs = args.getString("coherePairs", "6").toInt().also { require(it in 2..20 && it % 2 == 0) }
         val short = pcm("cohere-final-v1/italian.wav")
@@ -84,10 +86,34 @@ class CohereInferenceDeviceTest {
             .put("threads", threads)
             .put("revision", ModelCatalog.COHERE_NANO_REVISION)
             .put("version", TranscribeNative.version())
+            .put("modelChecks", checks)
             .put("pairs", rows)
         HandsetQualificationAudit.ReportStore.append(context.filesDir, report)
         val stream = "\nZIRMETO_HANDSET_QUAL_BEGIN:cohere\n$report\nZIRMETO_HANDSET_QUAL_END:cohere\n"
         instrumentation.sendStatus(0, Bundle().apply { putString("stream", stream) })
+    }
+
+    /** Compare warm-file preflight costs independently of model loading, decoding and the download. */
+    private fun measureModelChecks(file: File): JSONArray {
+        val root = AppPaths(context.filesDir, context.cacheDir).modelRoot
+        val model = ModelCatalog.COHERE_NANO
+        val checks = JSONArray()
+        repeat(6) { index ->
+            val checker = ModelCheck()
+            val start = SystemClock.elapsedRealtimeNanos()
+            WeightVerification.verifyFileSha256(file, ModelCatalog.COHERE_NANO_REVISION, "Cohere")
+            val hashed = SystemClock.elapsedRealtimeNanos()
+            checker.require(model, root)
+            check(model.ready(root))
+            val ready = SystemClock.elapsedRealtimeNanos()
+            checks.put(
+                JSONObject()
+                    .put("iteration", index)
+                    .put("sha256Us", (hashed - start) / 1_000)
+                    .put("installedUs", (ready - hashed) / 1_000),
+            )
+        }
+        return checks
     }
 
     private fun modelPath(): String {

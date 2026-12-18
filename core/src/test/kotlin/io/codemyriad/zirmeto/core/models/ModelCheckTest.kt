@@ -4,6 +4,7 @@ import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.UserFacingException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -11,9 +12,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.file.Files
 import java.security.MessageDigest
 
-/** The once-per-process check of an installed model against its pins before its first native load (D16 section 4). */
+/** Installed speech models use sizes. Other models still require a hash before the first native load. */
 class ModelCheckTest {
     @get:Rule val folder = TemporaryFolder()
 
@@ -43,6 +46,71 @@ class ModelCheckTest {
         File(this, "encoder.onnx").writeBytes(encoder)
         File(this, "tokens.txt").writeBytes(tokens)
         File(this, model.markerFile).writeText(model.markerValue)
+    }
+
+    private fun installSpeech(speech: ModelDescriptor): File = speech.directory(folder.root).apply {
+        mkdirs()
+        speech.artifacts.forEach { artifact ->
+            RandomAccessFile(File(this, artifact.name), "rw").use { it.setLength(artifact.size) }
+        }
+        File(this, speech.markerFile).writeText(speech.markerValue)
+    }
+
+    @Test fun installedSpeechAcceptsSameSizeChangesButChecksEveryFileOnReopen() {
+        val sizes = ModelCheck { error("Speech weights were hashed again") }
+        for (speech in listOf(ModelCatalog.COHERE_NANO, ModelCatalog.PARAKEET)) {
+            val home = installSpeech(speech)
+            sizes.require(speech, folder.root)
+            val last = File(home, speech.artifacts.last().name)
+            RandomAccessFile(last, "rw").use { it.write(1) }
+            sizes.require(speech, folder.root)
+            RandomAccessFile(last, "rw").use { it.setLength(it.length() - 1) }
+            val failure = assertThrows(UserFacingException::class.java) { sizes.require(speech, folder.root) }
+            assertEquals(Failure.VERIFY, failure.failure)
+            assertFalse(File(home, speech.markerFile).exists())
+            assertFalse(last.exists())
+            assertFalse(speech.ready(folder.root))
+        }
+    }
+
+    @Test fun aMissingOrStaleSpeechMarkerNeverAuthorizesTheSizeCheck() {
+        for (speech in listOf(ModelCatalog.COHERE_NANO, ModelCatalog.PARAKEET)) {
+            val marker = File(installSpeech(speech), speech.markerFile)
+            marker.delete()
+            val missing = assertThrows(UserFacingException::class.java) { check.require(speech, folder.root) }
+            assertEquals(Failure.MODEL, missing.failure)
+            marker.writeText("a".repeat(speech.markerValue.length))
+            val stale = assertThrows(UserFacingException::class.java) { check.require(speech, folder.root) }
+            assertEquals(Failure.MODEL, stale.failure)
+        }
+        assertTrue(hashed.isEmpty())
+    }
+
+    @Test fun aLinkedSpeechFileCannotBorrowTheMarkerOrDeleteItsTarget() {
+        val speech = ModelCatalog.COHERE_NANO
+        val weights = File(installSpeech(speech), speech.artifacts.single().name)
+        val target = File(folder.root, "external.gguf")
+        Files.move(weights.toPath(), target.toPath())
+        Files.createSymbolicLink(weights.toPath(), target.toPath())
+        assertFalse(speech.ready(folder.root))
+        val failure = assertThrows(UserFacingException::class.java) { check.require(speech, folder.root) }
+        assertEquals(Failure.VERIFY, failure.failure)
+        assertTrue(target.isFile)
+        assertTrue(hashed.isEmpty())
+    }
+
+    @Test fun interruptedSpeechCheckDoesNotRemoveTheInstall() {
+        val speech = ModelCatalog.PARAKEET
+        installSpeech(speech)
+        val cancelled = try {
+            Thread.currentThread().interrupt()
+            assertThrows(UserFacingException::class.java) { check.require(speech, folder.root) }
+        } finally {
+            Thread.interrupted()
+        }
+        assertEquals(Failure.CANCELLED, cancelled.failure)
+        assertTrue(speech.ready(folder.root))
+        assertTrue(hashed.isEmpty())
     }
 
     @Test fun anIntactModelIsHashedOnceAProcess() {

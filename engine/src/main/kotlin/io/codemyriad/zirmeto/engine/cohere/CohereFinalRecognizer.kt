@@ -290,11 +290,13 @@ class CohereFinalRecognizer(
 
     private fun readPcmSlice(start: Long, end: Long): FloatArray {
         val total = (end - start).toInt()
+        val source = checkNotNull(pcmFile)
+        if (total <= READ_CHUNK_SAMPLES) return source.read(start.toInt(), total)
         val out = FloatArray(total)
         var offset = 0
         while (offset < total) {
             val chunk = minOf(READ_CHUNK_SAMPLES, total - offset)
-            val part = checkNotNull(pcmFile).read((start + offset).toInt(), chunk)
+            val part = source.read((start + offset).toInt(), chunk)
             part.copyInto(out, offset)
             offset += chunk
         }

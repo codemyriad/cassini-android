@@ -129,6 +129,13 @@ convolution. See the [paired phone measurements](cohere-performance.md).
 precedence for new jobs. Parakeet Ultra keeps its sherpa-onnx runtime.
 Queued jobs retain their model identity.
 
+The installer checks the compressed and decoded hashes before writing the
+revision marker. The app checks that marker, the expected path and the exact
+size of every regular file when reopening Cohere and Parakeet. This skips
+reading the full weights just to start a job. A same-size edit after
+installation can go undetected. A standalone decoder still checks its file
+against the pin. The detector and speaker models retain their digest checks.
+
 ### Android behavior
 
 - The phone passes no language hint. The transcript language comes from the offline `lid.176.ftz` labeler, as on the desktop.

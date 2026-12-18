@@ -1,6 +1,9 @@
 package io.codemyriad.zirmeto.core.models
 
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * A pinned file: [size] bytes with SHA-256 [sha256]. [download] is the seekable Zstandard copy fetched in its place,
@@ -14,6 +17,12 @@ data class Artifact(
     val url: String = "",
     val download: Artifact? = null,
 )
+
+private fun File.readableFile(): Boolean = Files.isRegularFile(toPath(), LinkOption.NOFOLLOW_LINKS) && canRead()
+
+internal fun Artifact.installedIn(home: File): Boolean = File(home, name).let {
+    it.readableFile() && it.length() == size
+}
 
 /**
  * One installed model, identified by its pinned pair on the model host: the manifest [id] and the hash of its source,
@@ -35,8 +44,17 @@ data class ModelDescriptor(val id: String, val sourceSha256: String, val artifac
 
     fun ready(filesDir: File): Boolean {
         val home = directory(filesDir)
+        return hasMarker(filesDir) && artifacts.all { it.installedIn(home) }
+    }
+
+    /** Only the app's own install directory and a regular file can supply the completion marker. */
+    internal fun hasMarker(filesDir: File): Boolean = try {
+        val home = directory(filesDir)
         val marker = File(home, markerFile)
-        return artifacts.all { File(home, it.name).length() == it.size } && marker.isFile && marker.readText() == markerValue
+        marker.readableFile() && home.canonicalFile == directory(filesDir.canonicalFile) &&
+            marker.length() == markerValue.length.toLong() && marker.readText() == markerValue
+    } catch (_: IOException) {
+        false
     }
 
     /** Bytes fetched over the network to install this model from nothing: the compressed files. */

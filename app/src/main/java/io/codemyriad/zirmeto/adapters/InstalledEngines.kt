@@ -33,8 +33,8 @@ import io.codemyriad.zirmeto.ui.R as UiR
 /**
  * The native seams of a job over the models installed in [modelRoot] (architecture 2.2 and 5.4). The paths are read
  * when a job opens each seam, so a model installed by the job's own download is used. [check] runs before each seam
- * hands a model to the native runtime: the app's `ModelCheck`, which hashes each model once per process and fails
- * with VERIFY for a damaged one (D16 section 4).
+ * hands a model to the native runtime. The app's `ModelCheck` checks the speech model's install marker and sizes
+ * at each open and hashes the other models once per process.
  */
 object InstalledEngines {
     fun of(context: Context, modelRoot: File, cache: File, check: (ModelDescriptor) -> Unit): JobEngines = JobEngines(
@@ -60,8 +60,8 @@ object InstalledEngines {
     )
 
     /**
-     * Cohere Transcribe 2 Nano's recognizers (D-1341) over the installed GGUF, checked against its pins before its first
-     * load, with the speech detector when installed. A missing model fails the job as MODEL; the user downloads it again
+     * Cohere Transcribe 2 Nano's recognizers (D-1341) over the installed GGUF, with the speech detector when
+     * installed. A missing model fails the job as MODEL. The user downloads it again
      * from Settings, never through a job's consent.
      */
     fun cohere(
@@ -77,11 +77,11 @@ object InstalledEngines {
             requireUser(ModelCatalog.COHERE_NANO.ready(modelRoot), Failure.MODEL)
             only(ModelCatalog.COHERE_NANO, modelRoot)
         },
+        // Only this catalog path has the installer's hash check and a fresh readiness check before native open.
+        expectedModelSha256 = null,
         detector = { detector(modelRoot, check) },
         warn = { message -> Log.w(TAG, message) },
-        cache = { recording ->
-            scratchDir?.let { FileCohereRawCache(File(it, "cohere-segments"), recording, style) } ?: CohereRawCache.Empty
-        },
+        cache = { recording -> cohereSegmentCache(scratchDir, style, recording) },
         replay = replay,
         scratchDir = scratchDir,
     )
@@ -200,6 +200,16 @@ object InstalledEngines {
 
     private const val TAG = "ZirmetoJob"
 }
+
+/** Check at recognizer open. Batch can read late entries in an existing directory. Only recording writes it. */
+internal fun cohereSegmentCache(
+    scratchDir: File?,
+    style: TranscriptStyle,
+    recording: Boolean,
+): CohereRawCache = scratchDir?.resolve("cohere-segments")
+    ?.takeIf { recording || it.isDirectory }
+    ?.let { FileCohereRawCache(it, recording, style) }
+    ?: CohereRawCache.Empty
 
 private fun replayPrefix(source: AudioSource, file: File, samples: Long, sink: (FloatArray, Int) -> Unit) {
     if (samples == 0L) return
