@@ -434,7 +434,7 @@ private fun paragraph(
 
 /**
  * The background rectangles of one word. They stay until the layout or the word changes, so a frame makes no path.
- * Per line of the word: the bounds of its glyphs from `getPathForRange`, 3 dp wider on each side, [of]'s height
+ * Per line of the word: the bounds of its glyphs, 3 dp wider on each side, [of]'s height
  * tall and centred on the line.
  */
 private class WordRects {
@@ -459,10 +459,24 @@ private class WordRects {
             val start = maxOf(range.first, layout.getLineStart(line))
             val stop = minOf(end, layout.getLineEnd(line, visibleEnd = true))
             if (start >= stop) return@mapNotNull null
-            val bounds = layout.getPathForRange(start, stop).getBounds()
+            val bounds = layout.wordBounds(line, start, stop)
             val centre = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
             Rect(bounds.left - outset, centre - height / 2f, bounds.right + outset, centre + height / 2f)
         }
+    }
+
+    /**
+     * At a soft wrap the range's exclusive end is the start of the next line. Android's selection path
+     * includes that line's leading edge, so its bounds can cover this entire line (D-1483). Measure the
+     * last character separately, keeping both UTF-16 units of a supplementary character together.
+     */
+    private fun TextLayoutResult.wordBounds(line: Int, start: Int, stop: Int): Rect {
+        if (line + 1 == lineCount || stop != getLineStart(line + 1)) {
+            return getPathForRange(start, stop).getBounds()
+        }
+        val last = layoutInput.text.text.offsetByCodePoints(stop, -1)
+        val tail = getBoundingBox(last)
+        return if (last <= start) tail else getPathForRange(start, last).apply { addRect(tail) }.getBounds()
     }
 }
 
