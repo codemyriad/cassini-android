@@ -763,7 +763,7 @@ class TranscriptionJob(
                 val title = storage.titleBlocking(noteId)
                 val audio = if (existing == null) freshAudio(decoded.run, target) else decoded.run.sealAudio
                 // A fresh document keeps the `x` of the one it replaces, notes included (D53.2): never dropped.
-                val extensions = if (existing == null) current?.manifest?.optJSONObject("x") else null
+                val extensions = if (existing == null) current?.manifest?.opt("x") else null
                 requireSpace(target, audio.length())
                 val start = if (current == null || existing != null) storage.recordedAtUtcBlocking(noteId) else null
                 val storedMoments = storage.momentsBlocking(noteId)

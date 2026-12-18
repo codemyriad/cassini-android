@@ -61,6 +61,7 @@ object RecordingDetails {
     fun applyWritingDown(manifest: JSONObject, facts: WritingDownFacts?) {
         if (facts == null) return
         val x = manifest.optJSONObject("x")
+        if (x == null && manifest.has("x")) return
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
             existingUx != null && existingUx.isLibrarySchemaOne() -> {
@@ -218,9 +219,6 @@ internal object PortableStyles {
         }
     }
 
-    private fun unbound(library: JSONObject?, native: JSONObject?) =
-        library?.has(BINDINGS) == false && native?.has(ID) != true
-
     // Key presence, including a malformed value, prevents an older shared style from resurfacing.
     private fun JSONObject.hasNativeWriting() =
         optJSONObject("meeting")?.optJSONObject(KEY_RECORDING_DETAILS)?.has(KEY_WRITING_DOWN) == true
@@ -232,8 +230,8 @@ internal object PortableStyles {
         val shared = manifest?.optJSONObject("x")?.optJSONObject(SHARED)
         val portable = library?.hasNativeWriting() != true && shared?.has(BINDINGS) == true
         val domain = if (portable) shared else library
-        val writing = if (portable) shared?.writing() else native
-        val legacy = !portable && unbound(library, native)
+        val writing = if (portable) shared.writing() else native
+        val legacy = domain?.has(BINDINGS) == false && writing?.has(ID) != true
         val bindings = domain?.optJSONObject(BINDINGS)
         val map = domain?.optJSONObject(STYLES)
         return buildMap {
@@ -269,21 +267,38 @@ internal object PortableStyles {
             .filter { (id, value) -> id in hashes && value != null }
         val library = ux(manifest)
         val native = library?.optJSONObject("meeting")?.writing()
-        val shared = manifest.optJSONObject("x")?.optJSONObject(SHARED)
+        val x = manifest.optJSONObject("x")
+        val shared = x?.optJSONObject(SHARED)
         if (library != null && library.hasNativeWriting()) {
-            shared?.clearStyles()
+            shared?.writeStyles(shared.writing(), emptyMap(), hashes, newDefault)
+            shared?.pruneEmptyWriting()
             library.writeStyles(native, known, hashes, newDefault)
         } else {
+            // A present private value of a different type is opaque. Never replace it with an object.
+            if (shared == null && (x?.has(SHARED) ?: manifest.has("x"))) {
+                library?.pruneLegacyStyles(old.filterKeys { it != newDefault && it !in replacements })
+                return
+            }
             library?.remove(STYLES)
             library?.remove(BINDINGS)
             if (shared == null && known.isEmpty()) return
             val domain = shared ?: manifest.child("x").child(SHARED)
-            val writing = domain.writing() ?: if (newDefault in known) {
-                domain.child(KEY_RECORDING_DETAILS).child(KEY_WRITING_DOWN)
+            val writing = if (newDefault in known) {
+                domain.writableChild(KEY_RECORDING_DETAILS)?.writableChild(KEY_WRITING_DOWN)
             } else {
-                null
+                domain.writing()
             }
             domain.writeStyles(writing, known, hashes, newDefault)
+            domain.pruneEmptyWriting()
+        }
+    }
+
+    // An opaque shared namespace cannot accept new facts. Prune stale fallback claims in place.
+    private fun JSONObject.pruneLegacyStyles(survivors: Map<String, TranscriptStyle>) {
+        for (key in listOf(STYLES, BINDINGS)) {
+            val map = optJSONObject(key) ?: continue
+            map.keys().asSequence().filterNot(survivors::containsKey).toList().forEach(map::remove)
+            if (map.length() == 0) remove(key)
         }
     }
 
@@ -293,23 +308,22 @@ internal object PortableStyles {
         hashes: Map<String, String>,
         defaultId: String,
     ) {
-        val selected = known[defaultId]
+        val writable = if (writing == null) known - defaultId else known
+        val selected = writable[defaultId]
         writing?.put(STYLE, selected?.wire)
         writing?.put(ID, defaultId.takeIf { selected != null })
-        put(STYLES, if (hashes.size > 1 && known.isNotEmpty()) JSONObject(known.mapValues { it.value?.wire }) else null)
-        put(BINDINGS, if (known.isEmpty()) null else JSONObject(hashes.filterKeys { it in known }))
+        val versions = writable.takeIf { hashes.size > 1 && it.isNotEmpty() }
+        put(STYLES, versions?.let { JSONObject(it.mapValues { entry -> entry.value?.wire }) })
+        put(BINDINGS, if (writable.isEmpty()) null else JSONObject(hashes.filterKeys { it in writable }))
     }
 
-    private fun JSONObject.clearStyles() {
-        remove(STYLES)
-        remove(BINDINGS)
+    private fun JSONObject.pruneEmptyWriting() {
         val details = optJSONObject(KEY_RECORDING_DETAILS) ?: return
-        val writing = details.optJSONObject(KEY_WRITING_DOWN) ?: return
-        writing.remove(STYLE)
-        writing.remove(ID)
-        if (writing.length() == 0) details.remove(KEY_WRITING_DOWN)
+        if (details.optJSONObject(KEY_WRITING_DOWN)?.length() == 0) details.remove(KEY_WRITING_DOWN)
         if (details.length() == 0) remove(KEY_RECORDING_DETAILS)
     }
 }
 
 private fun JSONObject.child(key: String) = optJSONObject(key) ?: JSONObject().also { put(key, it) }
+
+private fun JSONObject.writableChild(key: String) = if (has(key)) optJSONObject(key) else child(key)

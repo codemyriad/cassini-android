@@ -370,7 +370,7 @@ data class ZirmetoDocument(
             existing: ZirmetoDocument?,
             speakerLabels: Map<String, String>,
             target: File,
-            extensions: JSONObject? = null,
+            extensions: Any? = null,
             recordedAtUtc: Instant? = null,
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
@@ -721,6 +721,13 @@ data class ZirmetoDocument(
         private fun verify(sealed: ZirmetoDocument, transcript: Transcript) =
             require(sealed.state == "ok" && sealed.selected(null)?.transcript == transcript)
 
+        // Copy mutable containers before applying the new facts. JSON null survives as JSONObject.NULL.
+        private fun copyExtensions(value: Any): Any = when (value) {
+            is JSONObject -> JSONObject(value.toString())
+            is JSONArray -> JSONArray(value.toString())
+            else -> value
+        }
+
         // Preserve the reviewed verbatim encoder; D95 adds metadata without refactoring the format writer.
         @Suppress("LongParameterList", "CyclomaticComplexMethod", "LongMethod")
         private fun seal(
@@ -730,7 +737,7 @@ data class ZirmetoDocument(
             processing: JSONObject,
             existing: ZirmetoDocument?,
             speakerLabels: Map<String, String>,
-            extensions: JSONObject? = null,
+            extensions: Any? = null,
             recordedAtUtc: Instant? = null,
             createdAtUtc: Instant = Instant.now(),
             colourIndices: Map<String, Long> = emptyMap(),
@@ -750,7 +757,7 @@ data class ZirmetoDocument(
                 .put("integrity", JSONObject().put("matchPolicy", "exact-opus-audio-v1").put("opusAudioSha256", digest)
                     .put("sampleRate", 48000).put("channels", stream.channels).put("sampleCount", stream.sampleCount).put("durationMs", stream.durationMs))
                 .put("speakers", JSONArray()).put("transcripts", JSONArray())
-                .apply { if (extensions != null) put("x", JSONObject(extensions.toString())) }
+                .apply { if (extensions != null) put("x", copyExtensions(extensions)) }
             // A start the person set (D112) is never replaced by the capture clock.
             val keptStart = existing?.meetingTime?.source
             if (recordedAtUtc != null && keptStart != MeetingTime.UTC && keptStart != MeetingTime.STARTED) {
