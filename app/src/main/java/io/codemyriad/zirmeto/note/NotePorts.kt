@@ -152,6 +152,8 @@ interface NotePorts {
 
     fun playRange(id: String, startMs: Long, endMs: Long): Boolean
 
+    fun stopSample()
+
     /**
      * Leaves the player of note [id] when this screen still owns it (its last [openPlayer]): pause, save the final
      * position and the preview, release. An open of this screen that still prepares then ends without a player.
@@ -366,6 +368,8 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
 
     override fun playRange(id: String, startMs: Long, endMs: Long): Boolean =
         graph.playback.playRange(id, startMs, endMs)
+
+    override fun stopSample() = graph.playback.stopSample()
 
     override fun leavePlayer(id: String) {
         graph.appScope.launch(graph.dispatchers.main) { graph.playback.leave(owner = this@GraphNotePorts) }

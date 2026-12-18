@@ -293,6 +293,14 @@ class PlaybackController(private val parts: Parts) {
     }
 
     /**
+     * Stops an active speaker sample, restores the previous position, and leaves playback paused. No-op when no
+     * sample is playing, so a late stop never pauses normal meeting playback.
+     */
+    fun stopSample() {
+        if (sample != null) endSample(interrupted = true)
+    }
+
+    /**
      * The Note screen is left: pause, save the position (final, which refreshes the Library preview), release. With
      * an [owner], only while that screen owns the player: a late leave of a screen that is gone does nothing to the
      * player of a newer screen, also of the same note. An [open] that still prepares for that screen ends with false.

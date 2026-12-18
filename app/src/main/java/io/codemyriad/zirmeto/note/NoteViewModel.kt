@@ -948,6 +948,7 @@ class NoteViewModel(
     }
 
     private fun closeSheet() {
+        if (local.value.sheet == SheetKind.NAME) ports.stopSample()
         saved[KEY_NAME_SHEET] = null
         local.update { it.copy(sheet = null, naming = null, busyRow = null, actionsBytes = null) }
     }
@@ -1354,6 +1355,7 @@ class NoteViewModel(
     private suspend fun selectSpeaker(speakerId: String) {
         val session = local.value.naming ?: return
         if (session.active == speakerId) return
+        ports.stopSample()
         val next = session.forms[speakerId]?.let(session::show) ?: run {
             val core = core.filterNotNull().first()
             val details = core.details ?: return
@@ -1437,13 +1439,16 @@ class NoteViewModel(
     private fun nameSheet(event: NameSheetEvent) {
         val naming = local.value.naming?.form ?: return
         if (event == NameSheetEvent.OpenSettings) {
+            ports.stopSample()
             // The sheet stays in the state: it shows again when the user comes back from Settings.
             emit(NoteEffect.OpenSettings)
             return
         }
         val mapped = when (event) {
             is NameSheetEvent.NameChanged -> NamingEvent.NameChanged(event.text)
-            NameSheetEvent.PlaySample -> NamingEvent.PlaySample
+            NameSheetEvent.PlaySample ->
+                if (ports.playback.value.sample) NamingEvent.StopSample else NamingEvent.PlaySample
+            NameSheetEvent.StopSample -> NamingEvent.StopSample
             is NameSheetEvent.PickVoice -> NamingEvent.PickVoice(event.voiceId)
             NameSheetEvent.ShowAll -> NamingEvent.ShowAll
             NameSheetEvent.SamePerson -> NamingEvent.SamePerson
@@ -1455,7 +1460,10 @@ class NoteViewModel(
             NameSheetEvent.RenameSaved -> NamingEvent.RenameSaved
             NameSheetEvent.NotName -> NamingEvent.NotThisPerson
             is NameSheetEvent.RememberChanged -> NamingEvent.RememberToggled(event.remember)
-            NameSheetEvent.MergeInto -> NamingEvent.MergeInto
+            NameSheetEvent.MergeInto -> {
+                ports.stopSample()
+                NamingEvent.MergeInto
+            }
             is NameSheetEvent.BackgroundChanged -> NamingEvent.BackgroundToggled(event.background)
             is NameSheetEvent.SelectSpeaker -> {
                 launch { selectSpeaker(event.speakerId) }
@@ -1488,7 +1496,15 @@ class NoteViewModel(
             local.update { it.copy(naming = next) }
         }
         val effects = result.effects.filter { it != NamingEffect.Close && it != NamingEffect.FocusQuestion }
-        if (effects.isNotEmpty()) launch { apply(effects, naming.takeIf { event == NamingEvent.Save }) }
+        val (playback, edits) = effects.partition { it is NamingEffect.PlayRange || it is NamingEffect.StopSample }
+        playback.forEach { effect ->
+            when (effect) {
+                is NamingEffect.PlayRange -> ports.playRange(noteId, effect.startMs, effect.endMs)
+                NamingEffect.StopSample -> ports.stopSample()
+                else -> Unit
+            }
+        }
+        if (edits.isNotEmpty()) launch { apply(edits, naming.takeIf { event == NamingEvent.Save }) }
     }
 
     /**
@@ -1609,9 +1625,9 @@ class NoteViewModel(
             }
             is NamingEffect.MergeDraft -> draft.merge(effect.source, effect.target, effect.targetLabel)
             is NamingEffect.DraftName -> draftName(effect, draft)
-            is NamingEffect.PlayRange -> ports.playRange(noteId, effect.startMs, effect.endMs)
-            is NamingEffect.Relabel, is NamingEffect.Reject, is NamingEffect.MergeSealed, is NamingEffect.Background,
-            NamingEffect.FocusQuestion, NamingEffect.Close -> Unit
+            is NamingEffect.PlayRange, NamingEffect.StopSample, is NamingEffect.Relabel, is NamingEffect.Reject,
+            is NamingEffect.MergeSealed, is NamingEffect.Background, NamingEffect.FocusQuestion,
+            NamingEffect.Close -> Unit
         }
     }
 

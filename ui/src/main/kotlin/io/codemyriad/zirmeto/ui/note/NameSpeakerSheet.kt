@@ -237,8 +237,8 @@ private fun SheetHeader(ui: NameSheetUi, onEvent: (NameSheetEvent) -> Unit) {
         }
         PlaySampleButton(
             sampling = ui.sampling,
-            enabled = ui.canSample,
-            onClick = { onEvent(NameSheetEvent.PlaySample) },
+            enabled = ui.canSample || ui.sampling,
+            onClick = { onEvent(if (ui.sampling) NameSheetEvent.StopSample else NameSheetEvent.PlaySample) },
         )
     }
 }

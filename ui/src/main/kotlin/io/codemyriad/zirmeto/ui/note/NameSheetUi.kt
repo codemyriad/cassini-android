@@ -109,6 +109,8 @@ sealed interface NameSheetEvent {
 
     data object PlaySample : NameSheetEvent
 
+    data object StopSample : NameSheetEvent
+
     /** A voice row: fill the field with its name and bind the voice. */
     @Immutable
     data class PickVoice(val voiceId: String) : NameSheetEvent
