@@ -36,5 +36,5 @@ enum class JobKind { TRANSCRIBE, TRANSCRIBE_AGAIN }
 /** Why a job is [JobState.PAUSED]. Persisted by name, never rename. */
 enum class PauseReason { USER, SYSTEM, MEMORY, INTERRUPTED }
 
-/** A transcript variant: as transcribed, or derived by merging speakers. Persisted by name, never rename. */
-enum class VariantKind { TRANSCRIBED, MERGED }
+/** All-empty imports distinguish a completed result from a recording awaiting transcription. Persisted by name. */
+enum class VariantKind { TRANSCRIBED, MERGED, NO_SPEECH, PLACEHOLDER }

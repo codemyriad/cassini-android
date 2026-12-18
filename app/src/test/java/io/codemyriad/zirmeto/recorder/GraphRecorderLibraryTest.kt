@@ -138,7 +138,7 @@ class GraphRecorderLibraryTest {
         )
         val library = GraphRecorderLibrary(graph) { "Speaker $it" }
         // A silent recording whose transcription finished with no words: encodes a 0-word CWX1 sidecar ("No speech").
-        val opus = sealedDocument("REC_0031", emptyList())
+        val opus = sealedDocument("REC_0031", emptyList(), TranscriptStyle.CLEAN)
         val noteId = (withTimeout(TIMEOUT_MS) { library.import(opus, "REC_0031.opus") } as LibraryImport.Created).noteId
 
         val noSpeech = library.transcripts(listOf(noteId)).getValue(noteId)
@@ -149,6 +149,15 @@ class GraphRecorderLibraryTest {
         val info = RecorderNotes.info(row)
         assertEquals(NoteSyncInfo("REC_0031", null, transcribed = false, noSpeech = true), info)
         assertEquals(setOf(noteId), RecorderNotes.pushable(mapOf(noteId to info)))
+
+        val placeholder = sealedDocument("Awaiting", emptyList())
+        val pending = (library.import(placeholder, "Awaiting.opus") as LibraryImport.Created).noteId
+        val pendingRow = graph.awaitCatalogue().notes.library().first().single { it.id == pending }
+        val pendingInfo = RecorderNotes.info(pendingRow)
+        assertEquals(NoteSyncInfo("Awaiting", null, transcribed = false, noSpeech = false), pendingInfo)
+        assertTrue(RecorderNotes.pushable(mapOf(pending to pendingInfo)).isEmpty())
+        assertTrue(library.transcripts(listOf(pending)).isEmpty())
+        assertFalse(library.needsTranscription(pending))
     }
 
     @Test fun aSilentDefaultDoesNotSendAnEarlierVersionsWordsToTheRecorder() = runBlocking {
@@ -225,7 +234,7 @@ class GraphRecorderLibraryTest {
         assertEquals("2026-11-25T09:15:44+01:00", preservedRow.startedAt)
     }
 
-    private fun sealedDocument(title: String, words: List<String>): File {
+    private fun sealedDocument(title: String, words: List<String>, style: TranscriptStyle? = null): File {
         val dir = folder.newFolder()
         val raw = File(dir, "raw.opus")
         val head = "OpusHead".toByteArray() + byteArrayOf(1, 1, 0x38, 1, -128, -69, 0, 0, 0, 0, 0)
@@ -243,6 +252,9 @@ class GraphRecorderLibraryTest {
             mapOf("S1" to "Ada"),
             out,
             createdAtUtc = Instant.parse("2026-11-25T10:00:00Z"),
+            writingDown = style?.let {
+                WritingDownFacts(50, false, CohereFinalProfile.VAD_FINAL, false, 0, transcriptStyle = it)
+            },
         )
         return out
     }

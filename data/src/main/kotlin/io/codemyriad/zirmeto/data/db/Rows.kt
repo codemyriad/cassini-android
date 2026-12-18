@@ -29,6 +29,7 @@ internal object Sql {
             "COALESCE(n.preview, NULLIF(substr(t.body, 1, 160), '')) AS preview, " +
             "j.state AS job_state, j.kind AS job_kind, j.pause_reason, j.failure, j.done_ms, j.total_ms, " +
             "v.variant_id AS selected_variant, v.word_count, " +
+            "CASE WHEN v.kind = 'PLACEHOLDER' THEN 1 ELSE 0 END AS placeholder, " +
             // Background voices (D112 / L-86) are not counted on the Library row.
             "(SELECT COUNT(*) FROM speakers sp WHERE sp.note_id = n.id AND sp.variant_id = v.variant_id " +
             "AND sp.background = 0) AS speaker_count, v.word_ends_bounded_by_audio, " +
@@ -74,6 +75,8 @@ data class LibraryRow(
     val starred: Boolean = false,
     /** Number of marked moments on this note (D116 / L-76, `note_moments`). */
     @ColumnInfo(name = "moment_count") val momentCount: Int = 0,
+    /** The selected body is readable, but has no completed result (D12). */
+    val placeholder: Boolean = false,
 )
 
 /**

@@ -5,6 +5,7 @@ import io.codemyriad.zirmeto.AppGraph
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobState
+import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.data.db.NoteDetails
 import io.codemyriad.zirmeto.data.notes.ImportOutcome
 import io.codemyriad.zirmeto.data.notes.NoteRepository
@@ -101,6 +102,7 @@ class GraphRecorderLibrary(
         val details = notes.note(noteId).first()?.takeIf(live) ?: return null
         val finished = NoteMapping.selected(details) ?: return null
         val words = if (finished.wordCount > 0) notes.words(noteId, finished.variantId) else emptyList()
+        if (finished.kind == VariantKind.PLACEHOLDER) return null
         if (finished.wordCount > 0 && words.isEmpty()) return null
         val speakers = if (words.isEmpty()) emptyList() else details.speakers.filter { it.variantId == finished.variantId }
         val note = details.note

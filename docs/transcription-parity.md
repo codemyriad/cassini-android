@@ -4,12 +4,13 @@ This document audits Android against zirmeto-ux [`contract/TRANSCRIPTION-PARITY.
 
 ## Vectors and tests
 
-`third_party/zirmeto-ux/vectors/transcription-parity/` vendors the shared vectors byte for byte, from zirmeto-ux `0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b`. `third_party/zirmeto-ux/UPSTREAM.json` pins each file, and `scripts/check-ux-pin.py` checks the pins in CI. The copy replaces the earlier ad hoc `third_party/zirmeto-gnome/cohere-final-v1` pin. Those three files were promoted into zirmeto-ux unchanged, so their SHA-256 values are the same.
+`third_party/zirmeto-ux/vectors/transcription-parity/` vendors the shared vectors byte for byte. `third_party/zirmeto-ux/UPSTREAM.json` pins each file to its zirmeto-ux commit and SHA-256, and `scripts/check-ux-pin.py` checks the pins in CI. The copy replaces the earlier ad hoc `third_party/zirmeto-gnome/cohere-final-v1` pin. Those three files were promoted into zirmeto-ux unchanged, so their SHA-256 values are the same.
 
 | Test | What it runs |
 |---|---|
 | `core` `TranscriptionParityVectorTest` | `SHA256SUMS`; every SpeechGate case through `WhistleSpeechGate`; every Whistle placement case, cold and warm, through `TrackPlacement`; the malformed-cache words against `WhistleSegmentCache`; the Parakeet D16 token cases through `TokenWords` and `WordGate`'s placement; the 28 s window seam cases through `SeamMerge.merge`; Cohere profile selection (the retired `cohere-final-v1` now selects `cohere-vad-final-v1`, D-1394); `lid.176.ftz` tokenization, blocking, aggregation and missing or corrupt asset degradation through `CohereLanguage`; D47 quotes and turn grouping through `QuotePairing` |
 | `core` `CohereFinalTest` | `cohere-final-v1/policy.json` language labels and the fixture pins |
+| `data` `EmptyResultImportTest` | All 17 `emptyResultCases` through verified Opus import, version selection and reopen, plus checks for stale exports, previous caches and local job results |
 | `engine` `CohereGoldenParityTest` | `cohere-final-v1/italian.wav` through `CohereFinalPipeline` (`cohere-vad-final-v1`) against `italian-final.json` |
 | `app` `CohereFinalParityDeviceTest` | The same golden's language and words on a device, using the real `transcribe.cpp` and Silero |
 
@@ -57,4 +58,6 @@ Android takes the explicit style from Settings, or Clean on first use. Phone cap
 
 The model pin and recognition profile stay unchanged. Each checkpoint stores the style separately. A mismatch or missing style restarts recognition. Disk cache keys use the Android runtime and weights identity, the PCM hash, the sample count and the style. Both native modes request word timestamps. The old Italian device golden explicitly uses Verbatim.
 
-The portable Opus writer binds each style to its transcript ID and payload SHA-256. Before a native write-down it uses the shared `gocassini.com` extension. A native write-down moves all known styles to `codemyriad.io`. The default comes only from the selected domain’s `writingDown` record. Older unbound Library records retain the original default and alternate lookup rules. Document info reads the selected version. A missing style stays unspecified. Word-body JSON carries no meeting metadata.
+The portable Opus writer binds each style to its transcript ID and payload SHA-256. Before a native write-down it uses the shared `gocassini.com` extension. A native write-down moves all known styles to `codemyriad.io`. The default comes only from the selected domain’s `writingDown` record. Older unbound Library records retain the original default and alternate lookup rules for files with words. Document info reads the selected version. A missing style stays unspecified. Word-body JSON carries no meeting metadata.
+
+When every verified body is empty, the [D127 empty result rule](../third_party/zirmeto-ux/contract/library-v2/MAPPING.md#empty-results-and-recordings-awaiting-transcription) requires the selected version’s exact binding and known style. An existing Library record must use integer schema 1 and report `done`. Without that evidence an imported recording shows Audio only, keeps version selection and manual transcription, and sends no recorder sidecar. Opening a document starts no job. Save a copy and Share clear stale default style claims in the exported document and retain alternate versions. Bulk backups and the read-only DocumentsProvider continue to expose stored bytes.

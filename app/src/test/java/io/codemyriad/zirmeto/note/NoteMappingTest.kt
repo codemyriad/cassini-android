@@ -4,6 +4,7 @@ import io.codemyriad.zirmeto.core.asr.ProgressAnchor
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.Origin
+import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.engine.job.BatteryLine
 import io.codemyriad.zirmeto.engine.job.JobPhase
 import io.codemyriad.zirmeto.engine.job.ProgressHeadline
@@ -66,6 +67,9 @@ class NoteMappingTest {
         // A variant written here after the import, an empty transcript (D12) or an unreadable one is not.
         assertEquals(ProvenanceUi.IMPORTED, NoteMapping.provenance(note.copy(addedAt = added), variant))
         assertEquals(ProvenanceUi.IMPORTED, NoteMapping.provenance(note, variant.copy(wordCount = 0)))
+        val silent = variant.copy(wordCount = 0, kind = VariantKind.NO_SPEECH)
+        assertEquals(ProvenanceUi.IMPORTED_OTHER_DEVICE, NoteMapping.provenance(note, silent))
+        assertEquals(ProvenanceUi.IMPORTED, NoteMapping.provenance(note.copy(addedAt = added), silent))
         assertEquals(ProvenanceUi.IMPORTED, NoteMapping.provenance(note, variant.copy(readable = false)))
         assertEquals(ProvenanceUi.IMPORTED, NoteMapping.provenance(note, variant.copy(createdAtUtc = "not a time")))
         assertEquals(ProvenanceUi.IMPORTED, NoteMapping.provenance(note, null))

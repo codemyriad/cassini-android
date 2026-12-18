@@ -13,6 +13,7 @@ import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
+import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
@@ -476,7 +477,7 @@ class NoteViewModel(
             // Only a loaded sealed version with 0 words says "No speech"; not a draft, a transcript that is still
             // loading, or a transcript that cannot be read.
             noWords = !draft && core.sealed != null && transcript.turns.isEmpty() &&
-                wordsKey(details)?.words == 0,
+                wordsKey(details)?.words == 0 && NoteMapping.selected(details)?.kind != VariantKind.PLACEHOLDER,
         )
     }
 
@@ -534,6 +535,12 @@ class NoteViewModel(
                 )
             }
             NoteMode.Unplayable -> list += BannerSpec(BannerKind.UNPLAYABLE)
+            NoteMode.Reading -> {
+                // Keep the version picker and the document intact. An explicit action appends a version.
+                if (details.job == null && NoteMapping.selected(details)?.kind == VariantKind.PLACEHOLDER) {
+                    list += BannerSpec(BannerKind.PLAIN_AUDIO, actions = persistentListOf(BannerAction.TRANSCRIBE_AGAIN))
+                }
+            }
             else -> Unit
         }
         val overDocument = mode == NoteMode.Reading || (mode as? NoteMode.Queued)?.overDocument == true ||
@@ -1282,7 +1289,8 @@ class NoteViewModel(
         val outcome = if (format == null) {
             ports.exportCopy(noteId, uri)
         } else {
-            val speakers = NoteMapping.selected(details)?.speakerCount ?: 0
+            val selected = NoteMapping.selected(details)
+            val speakers = selected?.speakerCount ?: 0
             val markdown = if (kind == ExportKind.MARKDOWN) {
                 ports.markdownOptions(details.note.recordingTime(), details.note.durationMs)
             } else {
@@ -1293,7 +1301,7 @@ class NoteViewModel(
                 format,
                 ports::placeholderLabel,
                 ports.exportSubtitle(details.note.recordingTime(), details.note.durationMs, speakers),
-                ports.exportEmptyText(),
+                ports.exportEmptyText(placeholder = selected?.kind == VariantKind.PLACEHOLDER),
             ).copy(markdown = markdown)
             ports.exportTranscript(noteId, request, uri)
         }

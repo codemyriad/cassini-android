@@ -11,6 +11,7 @@ plugins {
 
 val fixtures: String = rootProject.file("fixtures").absolutePath
 val readingVectors: String = rootProject.file("core/src/test/resources/interjections").absolutePath
+val coherePolicy = rootProject.file("third_party/zirmeto-ux/vectors/transcription-parity/cohere-policy-vectors.json")
 
 android {
     namespace = "io.codemyriad.zirmeto.data"
@@ -54,6 +55,11 @@ android {
                 val vectorsPath = readingVectors
                 it.jvmArgumentProviders.add(
                     CommandLineArgumentProvider { listOf("-Dzirmeto.interjections=$vectorsPath") },
+                )
+                it.inputs.file(coherePolicy).withPropertyName("coherePolicy").withPathSensitivity(PathSensitivity.NONE)
+                val policyPath = coherePolicy.absolutePath
+                it.jvmArgumentProviders.add(
+                    CommandLineArgumentProvider { listOf("-Dzirmeto.coherePolicy=$policyPath") },
                 )
                 // Robolectric needs these on JDK 17.
                 it.jvmArgs(

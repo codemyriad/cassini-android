@@ -14,6 +14,6 @@ class EnumsTest {
         assertEquals(listOf("QUEUED", "RUNNING", "PAUSED", "FAILED", "NEEDS_CONSENT"), JobState.entries.map { it.name })
         assertEquals(listOf("TRANSCRIBE", "TRANSCRIBE_AGAIN"), JobKind.entries.map { it.name })
         assertEquals(listOf("USER", "SYSTEM", "MEMORY", "INTERRUPTED"), PauseReason.entries.map { it.name })
-        assertEquals(listOf("TRANSCRIBED", "MERGED"), VariantKind.entries.map { it.name })
+        assertEquals(listOf("TRANSCRIBED", "MERGED", "NO_SPEECH", "PLACEHOLDER"), VariantKind.entries.map { it.name })
     }
 }

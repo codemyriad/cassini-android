@@ -115,8 +115,7 @@ object NoteMapping {
      * L-10 (zirmeto-ux D99, as GNOME's L-57): null for a note recorded on this device, else Imported, or Imported
      * and transcribed on another device when the transcript on screen came inside an imported Zirmeto file. A
      * variant this app writes always has a `createdAtUtc` from after the import, so a variant without one, or from
-     * before the note was added, arrived with the file. An empty transcript (the audio-only Zirmeto file of D12) is
-     * not a transcript made elsewhere.
+     * before the note was added, arrived with the file. An empty version counts only with a completed result (D127).
      */
     fun provenance(note: NoteEntity, selected: VariantEntity?): ProvenanceUi? = when {
         !note.origin.imported -> null
@@ -126,7 +125,7 @@ object NoteMapping {
 
     private fun arrivedWithFile(note: NoteEntity, variant: VariantEntity): Boolean {
         val document = note.origin == Origin.IMPORTED_DOCUMENT && note.audioKind == AudioKind.DOCUMENT
-        val transcript = document && variant.readable && variant.wordCount > 0
+        val transcript = document && variant.readable && (variant.wordCount > 0 || variant.kind == VariantKind.NO_SPEECH)
         val created = variant.createdAtUtc
         return transcript && (created == null || instant(created)?.let { it.toEpochMilli() < note.addedAt } == true)
     }

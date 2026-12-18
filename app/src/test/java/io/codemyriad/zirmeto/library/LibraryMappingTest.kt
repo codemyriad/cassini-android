@@ -61,6 +61,12 @@ class LibraryMappingTest {
         assertEquals(Highlighted("same idea"), results.last().preview)
     }
 
+    @Test fun aReadablePlaceholderHasAudioOnlyStatusUnlessALocalJobTakesPrecedence() {
+        val pending = docRow("awaiting", DocumentState.OK, words = 0).copy(placeholder = true)
+        assertEquals(NoteStatusUi.AudioOnly, LibraryMapping.status(pending, context))
+        assertEquals(NoteStatusUi.Queued, LibraryMapping.status(pending.copy(jobState = JobState.QUEUED), context))
+    }
+
     @Test fun listRowsDropTheStoredQuoteWhileSearchKeepsItsMatchedSnippet() {
         val stored = docRow("quote", DocumentState.OK).copy(preview = "A stored transcript quote")
         assertNull(LibraryMapping.row(stored, context, java.time.ZoneOffset.UTC).preview)

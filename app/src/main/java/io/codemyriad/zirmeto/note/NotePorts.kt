@@ -248,7 +248,7 @@ interface NotePorts {
     ): String
 
     /** The TXT body of a transcript without words. */
-    fun exportEmptyText(): String
+    fun exportEmptyText(placeholder: Boolean): String
 
     /** S-5 export copy and the D50.3 absolute date. */
     fun markdownOptions(recordedAt: io.codemyriad.zirmeto.core.format.MeetingTime?, durationMs: Long): MarkdownOptions
@@ -514,7 +514,9 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
         return parts.joinToString(SEPARATOR)
     }
 
-    override fun exportEmptyText(): String = localized().getString(R.string.export_no_words)
+    override fun exportEmptyText(placeholder: Boolean): String = localized().getString(
+        if (placeholder) io.codemyriad.zirmeto.ui.R.string.ui_banner_plain_audio_body else R.string.export_no_words,
+    )
 
     override fun markdownOptions(recordedAt: io.codemyriad.zirmeto.core.format.MeetingTime?, durationMs: Long): MarkdownOptions {
         val numericLocale = android.content.res.Resources.getSystem().configuration.locales[0]

@@ -112,8 +112,14 @@ abstract class NoteDao {
     @Query("SELECT COUNT(*) FROM notes")
     abstract suspend fun noteCount(): Int
 
-    /** D95 migration invalidates only document-derived metadata; startup resolves it without opening notes. */
-    @Query("SELECT id FROM notes WHERE audio_kind = 'DOCUMENT' AND document_signature IS NULL ORDER BY id")
+    /** D95 invalidations and pre-D127 all-empty imports. Reclassify each old cache once, without touching jobs. */
+    @Query(
+        "SELECT id FROM notes n WHERE audio_kind = 'DOCUMENT' AND (document_signature IS NULL OR " +
+            "(origin = 'IMPORTED_DOCUMENT' AND document_state = 'OK' AND EXISTS " +
+            "(SELECT 1 FROM variants v WHERE v.note_id = n.id GROUP BY v.note_id HAVING " +
+            "MAX(v.word_count) = 0 AND MIN(v.readable) = 1 AND MAX(v.kind IN ('NO_SPEECH','PLACEHOLDER')) = 0))) " +
+            "ORDER BY id",
+    )
     abstract suspend fun invalidatedDocuments(): List<String>
 
     /** Notes whose capture is still marked as being written (crash recovery, architecture 4.7). */
