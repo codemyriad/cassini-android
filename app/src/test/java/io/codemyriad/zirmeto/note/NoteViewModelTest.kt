@@ -1181,6 +1181,50 @@ class NoteViewModelTest {
         assertTrue(ports.calls.none { it.startsWith("draft.") })
     }
 
+    @Test fun modelRefreshDuringAnAcceptedDraftSaveIsNotANewerEdit() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        ports.beforeDraftSave = {
+            gate.await()
+            true
+        }
+        ports.voiceModelReady.value = false
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(progress(), namingDraft()))
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("s1"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
+            NoteEvent.NameSheet(NameSheetEvent.Save),
+        )
+        ports.voiceModelReady.value = true
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Luca", ports.names.value.labels["s1"])
+        assertNull(vm.now().sheet)
+    }
+
+    @Test fun anAcceptedDraftSaveKeepsTheNextSpeakersFormOpen() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        ports.beforeDraftSave = {
+            gate.await()
+            true
+        }
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(progress(), namingDraft()))
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("s1"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
+            NoteEvent.NameSheet(NameSheetEvent.Save),
+            NoteEvent.NameSheet(NameSheetEvent.SelectSpeaker("s2")),
+        )
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Luca", ports.names.value.labels["s1"])
+        assertEquals("s2", (vm.now().sheet as NoteSheet.NameSpeaker).ui.speakerId)
+    }
+
     @Test fun savingOnceDoesNotDismissANewerEdit() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
         ports.beforeDraftSave = {

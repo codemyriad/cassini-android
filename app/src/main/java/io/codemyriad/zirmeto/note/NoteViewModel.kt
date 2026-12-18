@@ -1410,7 +1410,13 @@ class NoteViewModel(
             if (local.value.naming !== session) return
             session.show(SpeakerNaming.open(input))
         }
-        saved[KEY_NAME_SHEET] = speakerId
+        editNaming(next)
+    }
+
+    /** A new edit or a speaker switch keeps the sheet open. Refreshing models or saved voices does not. */
+    private fun editNaming(next: NamingSession) {
+        if (next != local.value.naming) savingNames?.edited = true
+        saved[KEY_NAME_SHEET] = next.active
         saved[KEY_NAME_TEXT] = next.form.name
         local.update { it.copy(naming = next) }
     }
@@ -1556,9 +1562,7 @@ class NoteViewModel(
         if (next == null) {
             closeSheet()
         } else {
-            saved[KEY_NAME_SHEET] = next.active
-            saved[KEY_NAME_TEXT] = next.form.name
-            local.update { it.copy(naming = next) }
+            editNaming(next)
         }
         val effects = result.effects.filter { it != NamingEffect.Close && it != NamingEffect.FocusQuestion }
         val (playback, edits) = effects.partition { it is NamingEffect.PlayRange || it is NamingEffect.StopSample }
@@ -1755,7 +1759,9 @@ class NoteViewModel(
         local.update { it.copy(dialog = NoteDialog.ReadOnly(ReadOnlyReason.DRAFT_CHANGED)) }
     }
 
-    private var savingNames: NamingSession? = null
+    private class PendingNameSave(var edited: Boolean = false)
+
+    private var savingNames: PendingNameSave? = null
     private val draftWrites = Mutex()
 
     /** Keep the sheet and its saved text until the job accepts the whole edit. */
@@ -1763,7 +1769,8 @@ class NoteViewModel(
         val enqueuedAt = session.draftEnqueuedAt ?: return keepNamingEdit()
         val generation = session.draftGeneration ?: return keepNamingEdit()
         val edits = effects.filterIsInstance<NamingEffect.DraftName>()
-        savingNames = session
+        val pending = PendingNameSave()
+        savingNames = pending
         launch {
             var accepted = false
             try {
@@ -1778,9 +1785,9 @@ class NoteViewModel(
                 }
             } finally {
                 // A dismissed/reopened sheet and text typed during the write belong to the user.
-                if (savingNames === session) {
+                if (savingNames === pending) {
                     savingNames = null
-                    if (!accepted) keepNamingEdit() else if (local.value.naming === session) closeSheet()
+                    if (!accepted) keepNamingEdit() else if (!pending.edited) closeSheet()
                 }
             }
         }
