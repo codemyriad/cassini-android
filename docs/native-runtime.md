@@ -111,6 +111,8 @@ and [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0
 `scripts/setup.sh` runs `scripts/fetch-transcribe-source.sh` to verify the
 source against `scripts/native-dependencies.json` and apply the app's alignment
 patch and the shared CPU patches. The extraction stamp includes all patches.
+After a checkout changes those patches, rerun `scripts/fetch-transcribe-source.sh`
+to refresh an existing tree. CMake rejects a stale CPU patch set.
 Without the source, or on x86_64, Settings shows the model as unavailable.
 
 The shared C API owns the memory-mapped session, decoder thread pool, result
