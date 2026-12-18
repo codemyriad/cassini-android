@@ -4,16 +4,21 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.format.DocumentState
+import io.codemyriad.zirmeto.core.format.MeetingTime
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.WritingDownFacts
 import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.ZirmetoPayload
+import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind
+import io.codemyriad.zirmeto.core.library.JobKind
+import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.NoteFacts
 import io.codemyriad.zirmeto.core.library.NoteStatus
 import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
+import io.codemyriad.zirmeto.data.db.JobEntity
 import io.codemyriad.zirmeto.data.db.NoteCache
 import io.codemyriad.zirmeto.data.db.offMain
 import kotlinx.coroutines.flow.first
@@ -137,33 +142,117 @@ class EmptyResultImportTest {
     }
 
     @Test fun exportingAnUnfinishedDefaultStripsOnlyItsStyleFromTheCopy() = runTest {
-        val id = importCase(cases.getValue("native-failed"))
+        verifyCarriedExport("native-failed")
+    }
+
+    @Test fun pendingEditsOnAdoptedExportKeepBoundAlternate() = runTest {
+        verifyCarriedExport("adopted-failed")
+    }
+
+    @Test fun pendingEditsOnSharedExportKeepBoundAlternate() = runTest {
+        verifyCarriedExport("sibling-only")
+    }
+
+    private suspend fun verifyCarriedExport(name: String) {
+        val id = importCase(cases.getValue(name))
         val before = h.document(id).readBytes()
-        val out = folder.newFile("export.opus")
+        val plain = folder.newFile("plain.opus")
+        assertTrue(h.documents.exportCopy(id, Uri.fromFile(plain)) is ExportOutcome.Saved)
+        assertArrayEquals(before, h.document(id).readBytes())
+        verifyCarriedAlternate(ZirmetoDocument.read(plain), name)
+
+        // A paused job keeps edits pending in Room. Staging rewrites the manifest once per edit.
+        h.db.jobs().insert(JobEntity(id, 1, JobKind.TRANSCRIBE_AGAIN, JobState.PAUSED, enqueuedAt = 1, updatedAt = 1))
+        val start = "2026-11-23T14:36:00+01:00"
+        assertEquals(RenameOutcome.Renamed, h.notes.rename(id, "Quarterly review"))
+        assertTrue(h.notes.setStartedAt(id, start))
+        assertTrue(h.notes.markMoment(id, 2_500L))
+        h.awaitBackground()
+        val out = folder.newFile("copy.opus")
         assertTrue(h.documents.exportCopy(id, Uri.fromFile(out)) is ExportOutcome.Saved)
         assertArrayEquals(before, h.document(id).readBytes())
         val copy = ZirmetoDocument.read(out)
+        assertEquals("Quarterly review", copy.title)
+        assertEquals(MeetingTime(MeetingTime.STARTED, start), copy.meetingTime)
+        assertEquals(listOf(2_500L), copy.markedMoments.map { it.atMs })
+        verifyCarriedAlternate(copy, name)
+    }
+
+    private fun verifyCarriedAlternate(copy: ZirmetoDocument, name: String) {
         assertEquals(DocumentState.OK, copy.documentState)
-        val library = checkNotNull(copy.manifest).getJSONObject("x").getJSONObject("codemyriad.io")
-        val meeting = library.getJSONObject("meeting")
-        val writing = meeting.getJSONObject("recordingDetails").getJSONObject("writingDown")
-        assertEquals("failed", meeting.getJSONObject("transcript").getString("status"))
-        assertFalse(writing.has("transcriptId"))
-        assertFalse(writing.has("transcriptStyle"))
-        assertFalse(library.getJSONObject("transcriptStyles").has("t1"))
-        assertFalse(library.getJSONObject("transcriptStylePayloads").has("t1"))
-        assertEquals("verbatim", library.getJSONObject("transcriptStyles").getString("t2"))
+        assertEquals("t1", copy.defaultId)
+        assertNull(copy.transcriptStyle("t1"))
+        val x = checkNotNull(copy.manifest).getJSONObject("x")
+        if (name == "sibling-only") {
+            assertEquals(TranscriptStyle.VERBATIM, copy.transcriptStyle("t2"))
+        } else {
+            val meeting = x.getJSONObject("codemyriad.io").getJSONObject("meeting")
+            assertEquals("failed", meeting.getJSONObject("transcript").getString("status"))
+            assertEquals(emptySet<String>(), copy.completedEmptyIds)
+        }
+        val claims = x.getJSONObject(if (name == "native-failed") "codemyriad.io" else "gocassini.com")
+        val writing = if (name == "native-failed") {
+            claims.getJSONObject("meeting").getJSONObject("recordingDetails").getJSONObject("writingDown")
+        } else {
+            claims.optJSONObject("recordingDetails")?.optJSONObject("writingDown")
+        }
+        assertFalse(writing?.has("transcriptStyle") == true)
+        assertFalse(writing?.has("transcriptId") == true)
+        assertFalse(claims.getJSONObject("transcriptStyles").has("t1"))
+        assertFalse(claims.getJSONObject("transcriptStylePayloads").has("t1"))
         val hash = copy.selected("t2")!!.descriptor.getJSONObject("payloadRef").getString("sha256")
-        assertEquals(hash, library.getJSONObject("transcriptStylePayloads").getString("t2"))
+        assertEquals("verbatim", claims.getJSONObject("transcriptStyles").getString("t2"))
+        assertEquals(hash, claims.getJSONObject("transcriptStylePayloads").getString("t2"))
     }
 
-    @Test fun successfulStyledRetryRecordsOnlyTheNewResult() = runTest {
-        for (status in listOf("failed", "queued", "running")) verifyCompletedRetry(status)
+    @Test fun ordinaryRenameOfUnfinishedRecordingKeepsBoundAlternateHidden() = runTest {
+        val id = importCase(cases.getValue("native-failed"))
+        assertEquals(RenameOutcome.Renamed, h.notes.rename(id, "New name"))
+        h.awaitBackground()
+        val renamed = h.readFile(id)
+        assertEquals("New name", renamed.title)
+        verifyCarriedAlternate(renamed, "native-failed")
+        assertTrue(h.notes.library().first().single().placeholder)
+        assertNull(h.db.jobs().job(id))
     }
 
-    private suspend fun verifyCompletedRetry(status: String) {
+    @Test fun ordinaryRenameNeverRebindsAStaleAlternate() = runTest {
         val failed = JSONObject(cases.getValue("native-failed").toString())
-        failed.put("id", "retry-$status")
+        failed.getJSONObject("x").getJSONObject("codemyriad.io")
+            .getJSONObject("transcriptStylePayloads").put("t2", "0".repeat(64))
+        val id = importCase(failed)
+        assertEquals(RenameOutcome.Renamed, h.notes.rename(id, "New name"))
+        h.awaitBackground()
+        val renamed = h.readFile(id)
+        assertEquals("New name", renamed.title)
+        val native = checkNotNull(renamed.manifest).getJSONObject("x").getJSONObject("codemyriad.io")
+        assertFalse(native.has("transcriptStyles"))
+        assertFalse(native.has("transcriptStylePayloads"))
+    }
+
+    @Test fun aSpokenAlternateKeepsTheOrdinaryMixedDocumentRules() {
+        for (name in listOf("native-failed", "adopted-failed")) {
+            val case = JSONObject(cases.getValue(name).toString())
+            val source = folder.newFile().apply { writeBytes(sample(case, spokenAlternate = true)) }
+            val original = ZirmetoDocument.read(source)
+            val renamed = ZirmetoDocument.retitle(source, original, "New name", folder.newFile())
+            assertNull(renamed.completedEmptyIds)
+            assertFalse(renamed.hasStalePlaceholderStyle)
+            assertTrue(renamed.selected("t1")!!.transcript!!.words.isEmpty())
+            assertEquals(1, renamed.selected("t2")!!.transcript!!.words.size)
+            assertEquals(TranscriptStyle.CLEAN, renamed.transcriptStyle("t1"))
+            assertEquals(TranscriptStyle.VERBATIM, renamed.transcriptStyle("t2"))
+        }
+    }
+
+    @Test fun successfulStyledRetryPreservesTheAlternateButNotTheFailedDefault() = runTest {
+        for (status in listOf("failed", "queued", "running")) verifyCompletedRetry(status)
+        verifyCompletedRetry("failed", "adopted-failed")
+    }
+
+    private suspend fun verifyCompletedRetry(status: String, fixture: String = "native-failed") {
+        val failed = JSONObject(cases.getValue(fixture).toString())
+        failed.put("id", "retry-$fixture-$status")
         val original = failed.getJSONObject("x").getJSONObject("codemyriad.io")
         original.put("sessionId", "8b7d3c2e-5f1a-4c9e-9a6b-1d2e3f4a5b6c")
         original.put("origin", "Recording").put("revision", 7).put("namePrefix", "2026-10-30--18.02-")
@@ -193,8 +282,15 @@ class EmptyResultImportTest {
         )
         val document = ZirmetoDocument.read(bytes)
         assertEquals(TranscriptStyle.CLEAN, document.transcriptStyle())
-        assertEquals(setOf(document.defaultId), document.completedEmptyIds)
-        val library = checkNotNull(document.manifest).getJSONObject("x").getJSONObject("codemyriad.io")
+        assertEquals(setOf(document.defaultId, "t2"), document.completedEmptyIds)
+        assertEquals(TranscriptStyle.VERBATIM, document.transcriptStyle("t2"))
+        assertNull(document.transcriptStyle("t1"))
+        val x = checkNotNull(document.manifest).getJSONObject("x")
+        val library = x.getJSONObject("codemyriad.io")
+        assertFalse(library.getJSONObject("transcriptStyles").has("t1"))
+        assertFalse(library.getJSONObject("transcriptStylePayloads").has("t1"))
+        assertFalse(x.optJSONObject("gocassini.com")?.has("transcriptStyles") == true)
+        assertFalse(x.optJSONObject("gocassini.com")?.has("transcriptStylePayloads") == true)
         val meeting = library.getJSONObject("meeting")
         assertEquals("done", meeting.getJSONObject("transcript").getString("status"))
         assertEquals(JSONObject.NULL, meeting.get("error"))
@@ -234,9 +330,14 @@ class EmptyResultImportTest {
         assertTrue(h.notes.library().first().single().placeholder)
     }
 
-    /** Replace the seed's body tags with the exact t1 and t2 bytes from the shared policy. */
-    private fun sample(case: JSONObject): ByteArray {
-        val audio = documentBytes(Transcript(emptyList(), "und"), case.getString("id"))
+    /** Use the exact shared bytes unless the mixed-body test supplies a spoken alternate. */
+    private fun sample(case: JSONObject, spokenAlternate: Boolean = false): ByteArray {
+        val alternate = if (spokenAlternate) {
+            transcript("Words").copy(language = "und")
+        } else {
+            Transcript(emptyList(), "und")
+        }
+        val audio = documentBytes(alternate, case.getString("id"))
         val seed = ZirmetoDocument.read(audio)
         val manifest = checkNotNull(seed.manifest)
         val descriptors = JSONArray()
@@ -251,10 +352,19 @@ class EmptyResultImportTest {
         val body = """{"format":"cassini.words.v1","language":"und","wordCount":0,"items":[]}"""
         for (id in listOf("t1", "t2")) {
             val prefix = "CASSINI_TX_${id.uppercase()}_PAYLOAD_"
-            val (ref, fields) = ZirmetoPayload.encode(prefix, ZirmetoPayload.WORD_MIME, body)
-            assertEquals(case.getJSONObject("payloads").getString(id), ref.getString("sha256"))
+            val spoken = spokenAlternate && id == "t2"
+            val payload = if (spoken) alternate.json() else body
+            val (ref, fields) = ZirmetoPayload.encode(prefix, ZirmetoPayload.WORD_MIME, payload)
+            if (spoken) {
+                val x = case.getJSONObject("x")
+                val domain = x.optJSONObject("gocassini.com") ?: x.getJSONObject("codemyriad.io")
+                domain.getJSONObject("transcriptStylePayloads").put(id, ref.getString("sha256"))
+            } else {
+                assertEquals(case.getJSONObject("payloads").getString(id), ref.getString("sha256"))
+            }
             tags += fields
             val descriptor = JSONObject(seed.variants.single().descriptor.toString())
+                .put("wordCount", if (spoken) 1 else 0)
                 .put("id", id).put("default", id == default).put("payloadRef", ref)
             descriptors.put(descriptor)
             speech.put(id, JSONObject().put("engine", "unavailable-off-device"))
