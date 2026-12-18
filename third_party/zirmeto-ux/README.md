@@ -3,8 +3,9 @@
 The upstream repository, revision and byte digests are recorded in [UPSTREAM.json](UPSTREAM.json).
 D-1551 pins the brand tokens to `ccae1d24579680fada07497f77f8017c1a8d01f0`.
 D-1317 pins the D124 catalog, mobile checkpoints, identity recordings
-and shared contracts to `aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7`. All seven catalog
-paths contain the same v5 bytes for the individual generators. Keep upstream keys
+and shared contracts to `aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7`. D-1614 updates the
+D112 speaker catalog to `d7793a3e1256299f0eec66ed68578253ed6e5bf5` for the
+draft and saved speaker captions. Keep upstream keys
 stable and translate resource identifiers in the generators. Run
 `python3 -I scripts/check-ux-pin.py` and the string and brand generators with
 `--check` after updating.

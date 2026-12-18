@@ -362,6 +362,8 @@ private fun rememberSubtitle(ui: NameSheetUi, onEvent: (NameSheetEvent) -> Unit)
     if (!ui.rememberEnabled && reason != null) {
         return when (reason) {
             RememberReason.NO_MODEL -> voicesOffLine(onEvent)
+            RememberReason.NOT_THIS_RUN -> AnnotatedString(stringResource(R.string.ui_sp_remember_not_this_run))
+            RememberReason.NO_PRINT -> AnnotatedString(stringResource(R.string.ui_sp_remember_no_print))
             RememberReason.TOO_LITTLE_SPEECH -> AnnotatedString(stringResource(R.string.ui_sp_remember_too_short))
         }
     }

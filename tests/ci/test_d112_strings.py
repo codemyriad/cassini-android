@@ -44,6 +44,14 @@ class D112StringsTest(unittest.TestCase):
         strings = {e.get('name'): e.text for e in root.iter('string')}
         plurals = {p.get('name'): {i.get('quantity'): i.text for i in p} for p in root.iter('plurals')}
         self.assertEqual('Save', strings['ui_sp_save'])
+        self.assertEqual(
+            'You can still save the name. To remember this voice, resume transcription or transcribe the meeting again.',
+            strings['ui_sp_remember_not_this_run'],
+        )
+        self.assertEqual(
+            'This transcript has no voiceprint for this speaker. You can still save the name.',
+            strings['ui_sp_remember_no_print'],
+        )
         self.assertEqual('Background voice', strings['ui_bg_switch'])
         self.assertEqual('Not needed for a background voice', strings['ui_bg_name_placeholder'])
         self.assertEqual('%1$s is now a background voice', strings['ui_bg_toast_single'])
@@ -59,7 +67,7 @@ class D112StringsTest(unittest.TestCase):
 
     def test_catalog_names_its_own_commit(self):
         entry = self.pin['files'][D112.SOURCE]
-        self.assertEqual('aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7', entry['commit'])
+        self.assertEqual('d7793a3e1256299f0eec66ed68578253ed6e5bf5', entry['commit'])
         del entry['commit']
         self.pin_path.write_text(json.dumps(self.pin))
         with self.assertRaisesRegex(ValueError, 'own commit'):

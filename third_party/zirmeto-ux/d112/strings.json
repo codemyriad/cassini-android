@@ -12678,6 +12678,68 @@
    }
   },
   {
+   "id": "speakers.rememberVoice.notThisRun",
+   "en": "You can still save the name. To remember this voice, resume transcription or transcribe the meeting again.",
+   "platforms": [
+    "android"
+   ],
+   "role": "description",
+   "boards": [
+    "Speakers-Android"
+   ],
+   "milestone": "WP6 (L-46)",
+   "status": "harmony",
+   "note": "D-1614. Caption under “Remember this voice” when voice recognition is now available but was skipped for this draft. Saving the name stays available. A paused transcription can resume. Reserve speakers.rememberVoice.tooShort for confirmed speech under 4 seconds.",
+   "l10n": {
+    "it": {
+     "text": "Puoi comunque salvare il nome. Per ricordare questa voce, riprendi la trascrizione o trascrivi di nuovo la riunione."
+    },
+    "fr": {
+     "text": "Vous pouvez quand même sauvegarder le nom. Pour mémoriser cette voix, reprenez la transcription ou transcrivez à nouveau la réunion."
+    },
+    "es": {
+     "text": "Puedes guardar el nombre igualmente. Para recordar esta voz, reanuda la transcripción o vuelve a transcribir la reunión."
+    },
+    "pt-BR": {
+     "text": "Você ainda pode salvar o nome. Para lembrar esta voz, retome a transcrição ou transcreva a reunião de novo."
+    },
+    "pt-PT": {
+     "text": "Pode guardar o nome na mesma. Para memorizar esta voz, retome a transcrição ou transcreva novamente a reunião."
+    }
+   }
+  },
+  {
+   "id": "speakers.rememberVoice.noPrint",
+   "en": "This transcript has no voiceprint for this speaker. You can still save the name.",
+   "platforms": [
+    "android"
+   ],
+   "role": "description",
+   "boards": [
+    "Speakers-Android"
+   ],
+   "milestone": "WP6 (L-46)",
+   "status": "harmony",
+   "note": "D-1614. Caption under “Remember this voice” for a completed transcript with no voiceprint for this speaker. The reason is unknown. Avoid diagnosing insufficient speech or promising that transcribing again will create a voiceprint.",
+   "l10n": {
+    "it": {
+     "text": "Per questa voce non c’è un’impronta vocale nella trascrizione. Puoi comunque salvare il nome."
+    },
+    "fr": {
+     "text": "Cette transcription ne contient pas d’empreinte vocale pour cet intervenant. Vous pouvez quand même sauvegarder le nom."
+    },
+    "es": {
+     "text": "En esta transcripción no hay huella de voz para este hablante. Puedes guardar el nombre igualmente."
+    },
+    "pt-BR": {
+     "text": "Esta transcrição não tem uma impressão de voz para este locutor. Você ainda pode salvar o nome."
+    },
+    "pt-PT": {
+     "text": "Esta transcrição não tem uma impressão vocal para este orador. Pode guardar o nome na mesma."
+    }
+   }
+  },
+  {
    "id": "speakers.rememberVoice.settings",
    "en": "Open Settings",
    "platforms": [
@@ -40150,6 +40212,166 @@
     },
     "pt-PT": {
      "text": "Não há espaço de armazenamento suficiente para transferir o modelo de resumos."
+    }
+   }
+  },
+  {
+   "id": "settings.transcriptStyle",
+   "en": "Transcript style",
+   "platforms": [
+    "gnome",
+    "mac",
+    "ios",
+    "android"
+   ],
+   "role": "label",
+   "boards": [],
+   "milestone": "Cohere transcript style (D-1588)",
+   "note": "D127. Cohere 2 only. Use the same style names in Settings and saved transcript details.",
+   "status": "draft",
+   "l10n": {
+    "it": {
+     "text": "Stile di trascrizione"
+    },
+    "fr": {
+     "text": "Style de transcription"
+    },
+    "es": {
+     "text": "Estilo de transcripción"
+    },
+    "pt-BR": {
+     "text": "Estilo de transcrição"
+    },
+    "pt-PT": {
+     "text": "Estilo de transcrição"
+    }
+   }
+  },
+  {
+   "id": "settings.transcriptStyle.clean",
+   "en": "Clean",
+   "platforms": [
+    "gnome",
+    "mac",
+    "ios",
+    "android"
+   ],
+   "role": "option",
+   "boards": [],
+   "milestone": "Cohere transcript style (D-1588)",
+   "note": "D127. Cohere 2 only. Use the same style names in Settings and saved transcript details.",
+   "status": "draft",
+   "l10n": {
+    "it": {
+     "text": "Pulita"
+    },
+    "fr": {
+     "text": "Épurée"
+    },
+    "es": {
+     "text": "Limpia"
+    },
+    "pt-BR": {
+     "text": "Limpa"
+    },
+    "pt-PT": {
+     "text": "Limpa"
+    }
+   }
+  },
+  {
+   "id": "settings.transcriptStyle.verbatim",
+   "en": "Verbatim",
+   "platforms": [
+    "gnome",
+    "mac",
+    "ios",
+    "android"
+   ],
+   "role": "option",
+   "boards": [],
+   "milestone": "Cohere transcript style (D-1588)",
+   "note": "D127. Cohere 2 only. Use the same style names in Settings and saved transcript details.",
+   "status": "draft",
+   "l10n": {
+    "it": {
+     "text": "Letterale"
+    },
+    "fr": {
+     "text": "Mot à mot"
+    },
+    "es": {
+     "text": "Literal"
+    },
+    "pt-BR": {
+     "text": "Literal"
+    },
+    "pt-PT": {
+     "text": "Literal"
+    }
+   }
+  },
+  {
+   "id": "settings.transcriptStyle.help",
+   "en": "Clean tries to skip fillers like “um”, false starts and repetitions. Verbatim tries to keep them. Both include punctuation, capitalization and word timings.",
+   "platforms": [
+    "gnome",
+    "mac",
+    "ios",
+    "android"
+   ],
+   "role": "subtitle",
+   "boards": [],
+   "milestone": "Cohere transcript style (D-1588)",
+   "note": "D127. Cohere 2 only. Use the same style names in Settings and saved transcript details.",
+   "status": "draft",
+   "l10n": {
+    "it": {
+     "text": "La trascrizione pulita cerca di omettere esitazioni come “ehm”, false partenze e ripetizioni. Quella letterale cerca di mantenerle. Entrambe includono punteggiatura, maiuscole e tempi di ogni parola."
+    },
+    "fr": {
+     "text": "La transcription épurée essaie d’omettre les hésitations comme « euh », les faux départs et les répétitions. La transcription mot à mot essaie de les conserver. Les deux incluent la ponctuation, les majuscules et le minutage de chaque mot."
+    },
+    "es": {
+     "text": "La transcripción limpia intenta omitir muletillas como «eh», falsos comienzos y repeticiones. La literal intenta conservarlos. Ambas incluyen puntuación, mayúsculas y marcas de tiempo por palabra."
+    },
+    "pt-BR": {
+     "text": "A transcrição limpa tenta omitir hesitações como “hum”, falsos começos e repetições. A literal tenta mantê-los. Ambas incluem pontuação, maiúsculas e marcações de tempo por palavra."
+    },
+    "pt-PT": {
+     "text": "A transcrição limpa tenta omitir hesitações como «hum», falsos começos e repetições. A literal tenta mantê-los. Ambas incluem pontuação, maiúsculas e marcas de tempo por palavra."
+    }
+   }
+  },
+  {
+   "id": "settings.transcriptStyle.upgrade",
+   "en": "Clean is now the default for new transcriptions. Choose Verbatim to keep the previous style. Saved transcripts stay the same.",
+   "platforms": [
+    "gnome",
+    "mac",
+    "ios",
+    "android"
+   ],
+   "role": "message",
+   "boards": [],
+   "milestone": "Cohere transcript style (D-1588)",
+   "note": "D127. Cohere 2 only. Show once on upgrade without an explicit choice.",
+   "status": "draft",
+   "l10n": {
+    "it": {
+     "text": "Ora lo stile predefinito per le nuove trascrizioni è Pulita. Scegli Letterale per mantenere lo stile precedente. Le trascrizioni salvate non cambiano."
+    },
+    "fr": {
+     "text": "Les nouvelles transcriptions utilisent désormais le style Épurée par défaut. Choisissez Mot à mot pour garder le style précédent. Les transcriptions enregistrées restent inchangées."
+    },
+    "es": {
+     "text": "Limpia es ahora la opción predeterminada para las nuevas transcripciones. Elige Literal para mantener el estilo anterior. Las transcripciones guardadas no cambian."
+    },
+    "pt-BR": {
+     "text": "Limpa agora é a opção padrão para novas transcrições. Escolha Literal para manter o estilo anterior. As transcrições salvas não mudam."
+    },
+    "pt-PT": {
+     "text": "Limpa é agora a opção predefinida para novas transcrições. Escolha Literal para manter o estilo anterior. As transcrições guardadas não mudam."
     }
    }
   }
