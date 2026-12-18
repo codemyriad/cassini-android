@@ -1568,11 +1568,17 @@ class NoteViewModel(
             }
         }
         for (effect in effects) {
-            val refused = applyEffect(effect, details, variant, draft, recorder)
-            if (refused != null) {
-                showReadOnly(refused)
-                break
+            val savedEffect = if (effect is NamingEffect.MoveEnrolments) {
+                // Later enrolments depend on the source having been released by this move.
+                val moved = variant != null && ports.moveEnrolments(noteId, variant, effect.bindings)
+                if (moved) recorder?.onMoved(effect.bindings)
+                moved
+            } else {
+                val refused = applyEffect(effect, details, variant, draft, recorder)
+                if (refused != null) showReadOnly(refused)
+                refused == null
             }
+            if (!savedEffect) break
         }
         printsVersion.update { it + 1 }
         undo?.copy(voiceOps = recorder?.ops().orEmpty())?.takeIf { it.summary != null }?.let(::offerUndo)
@@ -1637,6 +1643,7 @@ class NoteViewModel(
                 op.previousMatch?.let { ports.setMatch(noteId, variant, op.speakerId, it) }
             }
             is VoiceUndoOp.RestoreUnenrol -> ports.restoreUnenrol(op.rollback)
+            is VoiceUndoOp.MoveEnrolments -> ports.moveEnrolments(noteId, variant, op.bindings)
             is VoiceUndoOp.RestoreMatch -> ports.setMatch(noteId, variant, op.speakerId, op.match)
             is VoiceUndoOp.RenameVoice -> ports.renameVoice(op.voiceId, op.previousName)
         }
@@ -1668,7 +1675,7 @@ class NoteViewModel(
             is NamingEffect.DraftName -> draftName(effect, draft)
             is NamingEffect.PlayRange, NamingEffect.StopSample, is NamingEffect.Relabel, is NamingEffect.Reject,
             is NamingEffect.MergeSealed, is NamingEffect.Background, NamingEffect.FocusQuestion,
-            NamingEffect.Close -> Unit
+            is NamingEffect.MoveEnrolments, NamingEffect.Close -> Unit
         }
     }
 
