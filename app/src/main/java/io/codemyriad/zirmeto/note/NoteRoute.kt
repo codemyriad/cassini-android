@@ -41,6 +41,7 @@ import io.codemyriad.zirmeto.ui.note.NoteScreen
 fun NoteRoute(
     viewModel: NoteViewModel,
     navigator: NoteNavigator,
+    isCurrent: Boolean,
     modifier: Modifier = Modifier,
     transitionRunning: Boolean = false,
 ) {
@@ -90,7 +91,7 @@ fun NoteRoute(
         viewModel.onResume()
         onPauseOrDispose { }
     }
-    NoteScreen(state = state, onEvent = viewModel::onEvent, modifier = modifier) {
+    NoteScreen(state = state, onEvent = viewModel::onEvent, modifier = modifier, isCurrent = isCurrent) {
         io.codemyriad.zirmeto.summary.SummarySection(viewModel.noteId) { navigator.open(SettingsKey) }
     }
 }

@@ -49,6 +49,7 @@ fun SettingsScreen(
     onExport: () -> Unit = {},
     extraRow: SettingsExtraRow? = null,
     onExtraRow: () -> Unit = {},
+    openedFromNote: Boolean = false,
     summary: @Composable () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(initialPage) }
@@ -72,7 +73,7 @@ fun SettingsScreen(
             SettingsTopBar(
                 stringResource(page.title),
                 onBack = back,
-                backLabel = stringResource(page.backLabel),
+                backLabel = stringResource(page.backLabel(openedFromNote)),
             )
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 when (page) {
@@ -222,9 +223,8 @@ private val SettingsPage.title: Int
         SettingsPage.EXPERIMENTAL -> R.string.ui_experimental_title
     }
 
-private val SettingsPage.backLabel: Int
-    get() = when (this) {
-        SettingsPage.MAP -> R.string.ui_back_to_library
-        SettingsPage.BACKUP_DETAILS -> R.string.ui_back
-        else -> R.string.ui_back_to_settings
-    }
+private fun SettingsPage.backLabel(openedFromNote: Boolean): Int = when (this) {
+    SettingsPage.MAP -> if (openedFromNote) R.string.ui_back else R.string.ui_back_to_library
+    SettingsPage.BACKUP_DETAILS -> R.string.ui_back
+    else -> R.string.ui_back_to_settings
+}

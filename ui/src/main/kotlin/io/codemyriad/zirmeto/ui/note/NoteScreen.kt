@@ -62,23 +62,20 @@ fun NoteScreen(
     state: NoteUiState,
     onEvent: (NoteEvent) -> Unit,
     modifier: Modifier = Modifier,
+    isCurrent: Boolean = true,
     summary: @Composable () -> Unit = {},
 ) {
     val search = state.search
-    BackHandler(enabled = search != null) { onEvent(NoteEvent.CloseSearch) }
+    BackHandler(enabled = isCurrent && search != null) { onEvent(NoteEvent.CloseSearch) }
     val listState = rememberLazyListState()
     val draftListState = rememberLazyListState()
     val draftFollow = rememberSaveable(state.noteId) { mutableStateOf(true) }
     val draftMode = state.mode is NoteMode.Processing || state.mode is NoteMode.Paused ||
         (state.mode is NoteMode.Failed && !state.mode.overDocument) ||
         (state.mode is NoteMode.Queued && !state.mode.overDocument)
-    val draftScrolled by remember {
-        derivedStateOf { draftListState.firstVisibleItemIndex > 0 || draftListState.firstVisibleItemScrollOffset > 0 }
-    }
+    val draftScrolled by remember { derivedStateOf { draftListState.pastTop() } }
     MeetingFindPosition(search != null, state.mode == NoteMode.Reading, listState, state.turns.firstOrNull()?.id)
-    val scrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val scrolled by remember { derivedStateOf { listState.pastTop() } }
     Column(
         modifier
             .fillMaxSize()
@@ -105,8 +102,12 @@ fun NoteScreen(
         }
         NotePlayer(state, onEvent)
     }
-    NoteOverlays(state, onEvent)
+    // Predictive Back previews the note before Settings has popped. A sheet or dialog
+    // would take window focus and cancel the gesture. The ViewModel keeps the edit.
+    if (isCurrent) NoteOverlays(state, onEvent)
 }
+
+private fun LazyListState.pastTop(): Boolean = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0
 
 /** The player at the bottom. QA 25 Nov, as on iPhone: while Find has the keyboard up, it hides for the matches. */
 @OptIn(ExperimentalLayoutApi::class) // WindowInsets.isImeVisible
