@@ -159,7 +159,7 @@ object ModelCatalog {
      * Cohere Transcribe 2 Nano Q4_K_M on the model host (`cohere-transcribe-2-nano-q4km-v1`, D-1341): the
      * `handy-computer/cohere-transcribe-2.0-nano-gguf` GGUF (`general.architecture = "cohere_v2"`, revision e964315c) of
      * `CohereLabs/cohere-transcribe-2.0-nano` (revision 5c711e69), run by `transcribe.cpp` 0.6.0. Optional, offered
-     * alongside Whistle and Parakeet Ultra; it never becomes the default by itself (zirmeto-ux `contract/MODELS.md`).
+     * alongside Whistle and Parakeet Ultra. [SpeechModel.chosen] prefers it once ready without a saved choice.
      * Zirmeto Live's `cohere-transcribe-2.0-nano-q4_k` entry (8e1c4f48) uses another GGUF schema that transcribe.cpp
      * refuses, so it is never used here. The revision is the decoded GGUF's SHA-256, also its marker value.
      */

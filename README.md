@@ -1,6 +1,8 @@
 # Zirmeto for Android
 
-Zirmeto records audio and makes the transcript on your phone. It labels the speakers and can remember the voices of the people that you name. It keeps the audio and the timed words together in one `.opus` file. Any audio player plays this file, and other Zirmeto software reads the transcript in it. On compatible arm64 phones with Android 10 or later, Whistle is included and is the initial default: basic transcription needs no model download or network connection. Once Parakeet is installed and verified, new transcriptions default to it; you can still choose Whistle. Parakeet is a recommended download from `dist.gocassini.com`, and remains the default on other devices. The Parakeet model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, a further-trained NVIDIA Parakeet TDT 0.6B v3 for 25 European languages.
+Zirmeto records audio and makes the transcript on your phone. It labels the speakers and can remember the voices of the people that you name. It keeps the audio and the timed words together in one `.opus` file. Any audio player plays this file, and other Zirmeto software reads the transcript in it.
+
+Whistle comes with the app on compatible arm64 phones running Android 10 or later, so you can start offline. Settings › Transcription lets you download Cohere Transcribe 2 Nano and Parakeet Ultra from `dist.gocassini.com`. Your choice takes priority. With no saved choice, new transcriptions use Cohere when it is installed and ready, then Parakeet if installed, then Whistle where available. Devices without Whistle need a downloaded model. The Parakeet model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, a further-trained NVIDIA Parakeet TDT 0.6B v3 for 25 European languages.
 
 **[Download the latest release](https://github.com/codemyriad/cassini-android/releases/latest)** · [Changelog](CHANGELOG.md)
 

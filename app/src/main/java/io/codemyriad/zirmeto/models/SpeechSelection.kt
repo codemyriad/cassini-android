@@ -66,16 +66,14 @@ class SpeechSelection(
     private suspend fun resolveChoice(): SpeechChoice = selectionLock.withLock {
         val available = included.await()
         val status = models.status.value
+        val parakeetReady = status[ModelPart.SPEECH] == ModelStatus.Ready
+        val cohereReady = cohere?.status?.value == CohereNanoStatus.Ready
         val saved = if (ModelPart.SPEECH in status) {
-            settings.resolveSpeechModel(status[ModelPart.SPEECH] == ModelStatus.Ready, available)
+            settings.resolveSpeechModel(parakeetReady, available, cohereReady)
         } else {
             settings.speechModel.first()
         }
-        val cohereReady = cohere?.status?.value == CohereNanoStatus.Ready
-        SpeechChoice(
-            SpeechModel.chosen(saved, available, status[ModelPart.SPEECH] == ModelStatus.Ready, cohereReady),
-            available,
-        )
+        SpeechChoice(SpeechModel.chosen(saved, available, parakeetReady, cohereReady), available)
     }
 
     suspend fun selected(): SpeechModel {

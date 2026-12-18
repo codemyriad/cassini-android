@@ -8,7 +8,7 @@ private const val COHERE_ALIGNMENT = "align=mixed-script-1"
 
 /**
  * Saved user choice and immutable job identity. Unknown job identities must never select another engine.
- * [COHERE_NANO] (D-1341) is optional: only an explicit choice selects it, and only while it is installed.
+ * [COHERE_NANO] is a separate, optional download and the default once it is ready.
  */
 enum class SpeechModel(val setting: String, val identity: String) {
     INCLUDED(
@@ -30,9 +30,8 @@ enum class SpeechModel(val setting: String, val identity: String) {
 
     companion object {
         /**
-         * The model of new meetings. Cohere Transcribe 2 Nano is used only when it was [saved] explicitly and is
-         * [cohereReady]; otherwise the saved choice falls back as if it were absent (Parakeet stays the recommended
-         * default, Whistle the starter), and nothing ever promotes Cohere by itself.
+         * Choose the model for new meetings. An explicit Whistle or Parakeet choice takes precedence over
+         * automatic Cohere selection. Keep the existing fallback if the chosen engine is unavailable.
          */
         fun chosen(
             saved: SpeechModel?,
@@ -40,7 +39,7 @@ enum class SpeechModel(val setting: String, val identity: String) {
             parakeetReady: Boolean = false,
             cohereReady: Boolean = false,
         ): SpeechModel = when {
-            saved == COHERE_NANO && cohereReady -> COHERE_NANO
+            cohereReady && (saved == null || saved == COHERE_NANO) -> COHERE_NANO
             !includedAvailable -> PARAKEET
             saved == INCLUDED -> INCLUDED
             parakeetReady -> PARAKEET

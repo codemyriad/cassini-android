@@ -266,7 +266,6 @@ class SettingsRepositoryTest {
     @Test fun verifiedInstallationPromotesOnceAndLaterUserChoiceSurvivesRestart() = runTest {
         withStore { store ->
             assertNull(store.resolveSpeechModel(false))
-            store.setSpeechModel(SpeechModel.INCLUDED)
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
             assertTrue(store.parakeetDefaultNotice.first())
             store.dismissParakeetDefaultNotice()
@@ -277,12 +276,66 @@ class SettingsRepositoryTest {
         withStore { store ->
             assertEquals(SpeechModel.INCLUDED, store.resolveSpeechModel(true))
             assertEquals(SpeechModel.INCLUDED, store.resolveSpeechModel(false))
+            assertEquals(SpeechModel.INCLUDED, store.resolveSpeechModel(true, cohereReady = true))
+            assertFalse(store.parakeetDefaultNotice.first())
+        }
+    }
+
+    @Test fun verifiedCohereTakesOverAnAutomaticParakeetDefaultWithoutChangingConsent() = runTest {
+        withStore { store ->
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
+            assertTrue(store.parakeetDefaultNotice.first())
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true, cohereReady = true))
+            assertEquals(SpeechModel.COHERE_NANO, store.speechModel.first())
+            assertFalse(store.parakeetDefaultNotice.first())
+            assertNull(store.speechConsentAt.first())
+            assertNull(store.consentAt.first())
+        }
+        withStore { store ->
+            // Restart with Cohere verified first. Availability must be checked afresh.
+            assertNull(store.speechModel.first())
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(false, cohereReady = true))
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true, cohereReady = true))
+            assertFalse(store.parakeetDefaultNotice.first())
+            assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true, cohereReady = false))
+            assertNull(store.resolveSpeechModel(false))
+        }
+    }
+
+    @Test fun anAutomaticParakeetSelectionDoesNotBecomeAStoredChoiceOnRestart() = runTest {
+        withStore { store ->
+            assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
+        }
+        withStore { store ->
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true, cohereReady = true))
+            assertFalse(store.parakeetDefaultNotice.first())
+        }
+    }
+
+    @Test fun anExistingParakeetPreferenceSurvivesCohereVerificationAndAReinstall() = runTest {
+        withStore { store ->
+            // The same stored preference can come from an older app's promotion or an explicit selection.
+            store.resolveSpeechModel(true)
+            store.setSpeechModel(SpeechModel.PARAKEET)
+        }
+        withStore { store ->
+            assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true, cohereReady = true))
+            assertFalse(store.parakeetDefaultNotice.first())
+            store.resolveSpeechModel(false, cohereReady = true)
+            assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true, cohereReady = true))
+        }
+    }
+
+    @Test fun anExplicitWhistleChoiceBeforeEitherDownloadSurvivesVerification() = runTest {
+        withStore { store ->
+            store.setSpeechModel(SpeechModel.INCLUDED)
+            assertEquals(SpeechModel.INCLUDED, store.resolveSpeechModel(true))
+            assertEquals(SpeechModel.INCLUDED, store.resolveSpeechModel(true, cohereReady = true))
+            assertFalse(store.parakeetDefaultNotice.first())
         }
     }
 
     @Test fun anExplicitCohereNanoChoiceIsNeverReplacedByTheParakeetPromotion() = runTest {
-        // D-1341: Cohere Transcribe 2 Nano is optional and never auto-promoted, but an explicit choice stays.
         withStore { store ->
             store.setSpeechModel(SpeechModel.COHERE_NANO)
             assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true))
@@ -318,13 +371,15 @@ class SettingsRepositoryTest {
         }
     }
 
-    @Test fun incompleteDownloadNeverPromotesAndRemovedParakeetFallsBack() = runTest {
+    @Test fun unavailableParakeetFallsBackWithoutErasingThePreference() = runTest {
         withStore { store ->
             assertNull(store.resolveSpeechModel(false))
             store.setSpeechModel(SpeechModel.PARAKEET)
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(false))
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
-            assertNull(store.resolveSpeechModel(false))
+            val saved = store.resolveSpeechModel(false)
+            assertEquals(SpeechModel.PARAKEET, saved)
+            assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(saved, includedAvailable = true))
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true))
         }
     }
