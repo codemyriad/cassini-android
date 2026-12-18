@@ -41,7 +41,10 @@ object Sizes {
 
     /** Free-space figures: "860 MB" below 1 GiB, "1.4 GB" ("1,4 GB") from 1 GiB, one decimal. */
     fun storage(res: Resources, bytes: Long, format: FormatSettings): String {
-        if (bytes < GIB) return megabytes(res, bytes, format)
+        if (bytes < GIB) {
+            val mb = if (bytes == 0L) 0L else mebibytes(bytes)
+            return res.getString(R.string.ui_size_mb, Counts.number(mb, format))
+        }
         val gb = NumberFormat.getNumberInstance(format.locale).apply {
             minimumFractionDigits = 1
             maximumFractionDigits = 1

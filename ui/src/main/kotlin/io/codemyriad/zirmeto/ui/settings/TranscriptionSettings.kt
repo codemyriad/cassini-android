@@ -48,7 +48,7 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
     if (state.speechRemovedFallback) HelperText(stringResource(R.string.ui_models_parakeet_removed_fallback))
     if (state.cohereRemovedFallback) HelperText(stringResource(R.string.ui_model_cohere_nano_removed_fallback))
     // D-1341: the tradeoffs of the optional Cohere Transcribe 2 Nano against Parakeet Ultra (shared draft copy).
-    HelperText(stringResource(R.string.ui_model_cohere_nano_tradeoff))
+    if (state.cohereNano != null) HelperText(stringResource(R.string.ui_model_cohere_nano_tradeoff))
     HelperText(stringResource(R.string.ui_models_keep_transcript))
     if (state.speechModel == SpeechModelUi.COHERE_NANO) TranscriptStyleSettings(state.verbatim, onEvent)
     SectionHeader(stringResource(R.string.ui_transcription_after_recording), topPadding = 30.dp)
@@ -64,9 +64,9 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
     SectionHeader(stringResource(R.string.ui_transcription_online_heading), topPadding = 30.dp)
     SettingsGroup {
         SettingsRow(
-            stringResource(R.string.ui_models_where_from),
+            stringResource(R.string.ui_guide_entry),
             trailing = SettingsTrailing.Chevron,
-            onClick = { onEvent(SettingsEvent.OpenSources) },
+            onClick = { onEvent(SettingsEvent.OpenGuide) },
         )
     }
     HelperText(stringResource(R.string.ui_transcription_online))

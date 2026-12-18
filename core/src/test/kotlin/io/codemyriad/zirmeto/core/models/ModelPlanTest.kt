@@ -12,6 +12,19 @@ import kotlin.math.roundToLong
 class ModelPlanTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun onlyReusableCompressedBytesReduceTheTransfer() {
+        val model = ModelCatalog.PARAKEET
+        val directory = model.directory(folder.root).apply { mkdirs() }
+        val download = model.artifacts.first().download!!
+        val partial = File(directory, "${download.name}.part")
+        RandomAccessFile(partial, "rw").use {
+            it.setLength(1024)
+            assertEquals(model.downloadBytes - 1024, model.remainingBytes(folder.root))
+            it.setLength(download.size + 1)
+            assertEquals(model.downloadBytes, model.remainingBytes(folder.root))
+        }
+    }
+
     private val mib = 1024.0 * 1024.0
 
     private fun install(model: ModelDescriptor) {

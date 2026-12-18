@@ -13,6 +13,46 @@ spec = importlib.util.spec_from_file_location('phase1_strings', ROOT / 'scripts/
 phase1 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(phase1)
 LABELS = {
+    'included': ('models.included', None),
+    'status_downloaded': ('models.status.downloaded', None),
+    'status_downloading': ('models.status.downloading', 'percent'),
+    'status_in_use': ('models.status.inUse', None),
+    'status_needs_tell_apart': ('models.status.needsTellApart', None),
+    'status_not_downloaded': ('models.status.notDownloaded', None),
+    'status_off_until_tell_apart': ('models.status.offUntilTellApart', None),
+    'tell_apart_description': ('models.tellSpeakersApart.description', None),
+    'guide_entry': ('models.guide.entry', None),
+    'offer_guide_link': ('models.offer.guide.link', None),
+    'guide_title': ('models.guide.title', None),
+    'guide_nano_question': ('models.guide.nano.question', None),
+    'guide_nano': ('models.guide.nano', None),
+    'guide_ready_question': ('models.guide.ready.question', None),
+    'guide_whistle': ('models.guide.whistle', None),
+    'guide_speech_question': ('models.guide.speech.question', None),
+    'guide_parakeet': ('models.guide.parakeet', None),
+    'guide_whistle_languages': ('models.guide.whistle.languages', None),
+    'guide_parakeet_languages': ('models.guide.parakeet.languages', None),
+    'guide_nano_languages': ('models.guide.nano.languages', None),
+    'guide_speakers_question': ('models.guide.speakers.question', None),
+    'guide_voices': ('models.guide.voices', None),
+    'guide_search_question': ('models.guide.search.question', None),
+    'guide_words': ('models.guide.words', None),
+    'guide_search': ('models.guide.search', None),
+    'guide_titles_question': ('models.guide.titles.question', None),
+    'guide_draft': ('models.guide.draft', None),
+    'guide_refine': ('models.guide.refine', None),
+    'guide_wifi_question': ('models.guide.wifi.question', None),
+    'guide_wait': ('models.guide.wait', None),
+    'guide_remaining': ('models.guide.remaining', 'size'),
+    'guide_offline': ('models.guide.offline', None),
+    'guide_details': ('models.guide.details', None),
+    'guide_nano_offer': ('models.guide.nano.offer', None),
+    'guide_details_credits': ('models.guide.details.credits', None),
+    'guide_details_source': ('models.guide.details.source', None),
+    'guide_details_address': ('models.guide.details.address', None),
+    'guide_details_checksum': ('models.guide.details.checksum', None),
+    'guide_details_licence': ('models.guide.details.licence', None),
+    'guide_details_installed': ('models.guide.details.installed', None),
     'settings_voices': ('common.savedVoices', None),
     'settings_trash': ('settings.phone.trash', None),
     'settings_language_phone': ('settings.phone.language.system', None),
@@ -49,7 +89,6 @@ LABELS = {
     'model_download': ('models.download', None),
     'models_keep_transcript': ('models.keepTranscript', None),
     'transcription_online_heading': ('settings.phone.transcription.goingOnline', None),
-    'models_where_from': ('models.whereFrom', None),
     'transcription_online': ('settings.phone.transcription.online', None),
     'speakers_who': ('settings.phone.speakers.whoIsSpeaking', None),
     'speakers_tell_apart': ('models.tellSpeakersApart.name', None),
@@ -128,12 +167,10 @@ LABELS = {
     'speakers_remember': ('voices.rememberDefault.title', None),
     'speakers_remember_short': ('voices.rememberDefault.subtitle', None),
     'models_title': ('models.offer.title.phone', None),
-    'models_body': ('models.offer.body.phone', 'size'),
     'part_speech': ('models.offer.part.speech', None),
     'part_speakers': ('models.offer.part.tellApart', None),
     'part_voices': ('models.offer.part.recognise', None),
     'models_space_needed': ('models.offer.spaceNeeded', 'size'),
-    'models_where_from_link': ('models.offer.whereFrom.link', None),
     'models_download_and_transcribe': ('models.offer.download', None),
     'models_not_now': ('models.offer.notNow', None),
     # D105 first run (L-70, L-71): hero line 2, how-to and two-line always-true privacy line.
@@ -201,6 +238,8 @@ def generated(root):
                 lines.append('    </plurals>')
             else:
                 text = entry['en'] if locale == 'en' else translation['text']
+                if argument == 'percent':
+                    text = text.replace('%', '%%')
                 value = phase1.android_text(text, argument)
                 lines.append(f'    <string name="ui_{name}">{value}</string>')
         lines.append('</resources>')

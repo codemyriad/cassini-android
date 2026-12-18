@@ -37,6 +37,8 @@ class AssetLicensesPorts(context: Context, private val io: CoroutineDispatcher =
     private val texts = LicenseTexts(
         read = { path -> assets.open(path).bufferedReader().use { it.readText() } },
         list = { path -> assets.list(path)?.toList().orEmpty() },
+        label = context::getString,
+        size = { android.text.format.Formatter.formatFileSize(context, it) },
     )
 
     override suspend fun text(entry: LicenseEntry): String = withContext(io) { texts.text(entry) }

@@ -2,6 +2,7 @@ package io.codemyriad.zirmeto.licenses
 
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
+import io.codemyriad.zirmeto.ui.R
 import io.codemyriad.zirmeto.ui.licenses.LicenseEntry
 import io.codemyriad.zirmeto.ui.licenses.SOURCE_CODE_URL
 import kotlinx.serialization.json.Json
@@ -26,13 +27,25 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * [read] gives the text of an asset path; [list] gives the names in an asset directory (empty for a file).
  */
-class LicenseTexts(private val read: (String) -> String, private val list: (String) -> List<String>) {
+class LicenseTexts(
+    private val read: (String) -> String,
+    private val list: (String) -> List<String>,
+    private val label: (Int) -> String,
+    private val size: (Long) -> String,
+) {
     fun text(entry: LicenseEntry): String = when (entry) {
         LicenseEntry.ZIRMETO -> read("$ROOT/Zirmeto-GPL-3.0.txt")
         LicenseEntry.THIRD_PARTY -> join(listOf(read(NOTICES)) + otherDirectories().flatMap(::files))
         LicenseEntry.NATIVE -> native()
         LicenseEntry.MODELS -> join(listOf(section(read(NOTICES), MODELS_HEADING)) + MODEL_DIRECTORIES.flatMap(::files))
-        LicenseEntry.MODEL_SOURCES -> join(listOf(section(read(PRIVACY), NETWORK_HEADING)) + downloads())
+        LicenseEntry.MODEL_SOURCES -> join(
+            listOf(label(R.string.ui_guide_details_source), section(read(PRIVACY), NETWORK_HEADING)) +
+                downloads() + listOf(
+                    label(R.string.ui_guide_details_credits),
+                    section(read(NOTICES), MODELS_HEADING),
+                    label(R.string.ui_guide_details_licence),
+                ) + MODEL_DIRECTORIES.flatMap(::files),
+        )
         LicenseEntry.PRIVACY -> read(PRIVACY)
         LicenseEntry.SOURCE_CODE -> SOURCE_CODE_URL
     }
@@ -79,8 +92,19 @@ class LicenseTexts(private val read: (String) -> String, private val list: (Stri
      */
     private fun downloads(): List<String> = listOf(ModelCatalog.DIST_MANIFEST_URL) +
         (ModelPart.entries.flatMap { part -> part.models } + OPTIONAL_MODELS).map { model ->
-            val files = model.artifacts.mapNotNull { it.download }.map { "${it.name}\n${it.url}" }
-            (listOf("${model.id} ${model.sourceSha256}") + files).joinToString("\n")
+            val files = model.artifacts.mapNotNull { decoded ->
+                val download = decoded.download ?: return@mapNotNull null
+                val checksum = label(R.string.ui_guide_details_checksum)
+                join(
+                    listOf(
+                        "${label(R.string.ui_guide_details_address)}\n${download.url}",
+                        "${download.name}\n$checksum SHA-256\n${download.sha256}",
+                        "${decoded.name}\n$checksum SHA-256\n${decoded.sha256}",
+                    ),
+                )
+            }
+            val installed = "${label(R.string.ui_guide_details_installed)} ${size(model.artifactBytes)}"
+            (listOf("${model.id} ${model.sourceSha256}", installed) + files).joinToString("\n\n")
         }
 
     private fun join(parts: List<String>): String = parts.map(String::trim).filter(String::isNotEmpty)

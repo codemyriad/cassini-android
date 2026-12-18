@@ -1,6 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
+<!-- Generated from zirmeto-ux cca4ae9917661d0e6fec01e2a26384140cd57722; do not edit. -->
 <resources>
+    <string name="ui_included">Incluído</string>
+    <string name="ui_status_downloaded">Baixado</string>
+    <string name="ui_status_downloading">Baixando, %1$s%%</string>
+    <string name="ui_status_in_use">Em uso para novas reuniões</string>
+    <string name="ui_status_needs_tell_apart">Requer “Distinguir locutores” primeiro</string>
+    <string name="ui_status_not_downloaded">Não baixado</string>
+    <string name="ui_status_off_until_tell_apart">Desativado até baixar “Distinguir locutores”</string>
+    <string name="ui_tell_apart_description">Identifica cada voz de uma reunião: Locutor 1, Locutor 2 e assim por diante.</string>
+    <string name="ui_guide_entry">O que posso baixar?</string>
+    <string name="ui_offer_guide_link">O que posso baixar?</string>
+    <string name="ui_guide_title">O que posso baixar?</string>
+    <string name="ui_guide_nano_question">Posso transcrever uma reunião em chinês?</string>
+    <string name="ui_guide_nano">Com o Cohere Transcribe 2 Nano, você pode transcrever em chinês mesmo sem internet.</string>
+    <string name="ui_guide_ready_question">O que posso usar agora?</string>
+    <string name="ui_guide_whistle">Neste dispositivo, o Whistle vem com o Zirmeto. Você pode transcrever sem internet e sem baixar nada.</string>
+    <string name="ui_guide_speech_question">Qual modelo fala meu idioma?</string>
+    <string name="ui_guide_parakeet">Com o Parakeet Ultra, você pode transcrever sem internet em 25 idiomas europeus, incluindo grego e ucraniano.</string>
+    <string name="ui_guide_whistle_languages">Alemão, espanhol, francês, holandês, inglês, italiano, polonês</string>
+    <string name="ui_guide_parakeet_languages">Alemão, búlgaro, croata, dinamarquês, eslovaco, esloveno, espanhol, estoniano, finlandês, francês, grego, holandês, húngaro, inglês, italiano, letão, lituano, maltês, polonês, português, romeno, russo, sueco, tcheco, ucraniano</string>
+    <string name="ui_guide_nano_languages">Alemão, árabe, chinês, coreano, espanhol, francês, grego, holandês, inglês, italiano, japonês, polonês, português, vietnamita</string>
+    <string name="ui_guide_speakers_question">Quem disse o quê?</string>
+    <string name="ui_guide_voices">Depois de distinguir os locutores, o Zirmeto também pode reconhecer uma voz que você salvou e sugerir um nome em reuniões futuras.</string>
+    <string name="ui_guide_search_question">E se eu esquecer as palavras exatas?</string>
+    <string name="ui_guide_words">Você já pode buscar palavras em uma transcrição.</string>
+    <string name="ui_guide_search">A busca por significado pode encontrar um trecho mesmo que você use outras palavras.</string>
+    <string name="ui_guide_titles_question">Preciso baixar algo para os títulos?</string>
+    <string name="ui_guide_draft">Após a transcrição, o Zirmeto pode sugerir um título inicial sem baixar mais nada.</string>
+    <string name="ui_guide_refine">Se quiser, um modelo neste dispositivo pode aprimorar a sugestão. Os títulos que você escrever ficam como estão.</string>
+    <string name="ui_guide_wifi_question">Posso esperar pelo Wi-Fi?</string>
+    <string name="ui_guide_wait">Você pode baixar depois pelo Wi-Fi. O Zirmeto mantém sua gravação.</string>
+    <string name="ui_guide_remaining">Faltam %1$s para baixar</string>
+    <string name="ui_guide_offline">Após a instalação, funciona sem internet.</string>
+    <string name="ui_guide_details">Créditos dos modelos e detalhes dos arquivos</string>
+    <string name="ui_guide_nano_offer">Com o Cohere Transcribe 2 Nano, você pode transcrever sem internet em 14 idiomas.</string>
+    <string name="ui_guide_details_credits">Créditos</string>
+    <string name="ui_guide_details_source">Fonte</string>
+    <string name="ui_guide_details_address">Endereço do arquivo</string>
+    <string name="ui_guide_details_checksum">Soma de verificação</string>
+    <string name="ui_guide_details_licence">Licença</string>
+    <string name="ui_guide_details_installed">Tamanho após a instalação</string>
     <string name="ui_settings_voices">Vozes salvas</string>
     <string name="ui_settings_trash">Lixeira</string>
     <string name="ui_settings_language_phone">Celular</string>
@@ -53,7 +93,6 @@
     <string name="ui_model_download">Baixar</string>
     <string name="ui_models_keep_transcript">As reuniões já transcritas mantêm a transcrição.</string>
     <string name="ui_transcription_online_heading">Conexão à internet</string>
-    <string name="ui_models_where_from">De onde vêm os modelos</string>
     <string name="ui_transcription_online">O Zirmeto só se conecta à internet para baixar um modelo que você pedir. Cada arquivo é verificado antes de ser usado.</string>
     <string name="ui_speakers_who">Quem está falando</string>
     <string name="ui_speakers_tell_apart">Distinguir locutores</string>
@@ -142,12 +181,10 @@
     <string name="ui_speakers_remember">Lembrar as pessoas que eu nomear</string>
     <string name="ui_speakers_remember_short">Da próxima vez, o Zirmeto dá nome a elas para você.</string>
     <string name="ui_models_title">Transcrever neste celular</string>
-    <string name="ui_models_body">O Zirmeto precisa de um único download de %1$s. Depois disso, tudo acontece neste celular, mesmo offline.</string>
     <string name="ui_part_speech">Reconhecimento de fala</string>
     <string name="ui_part_speakers">Separação de locutores</string>
     <string name="ui_part_voices">Reconhecimento de vozes salvas</string>
     <string name="ui_models_space_needed">Precisa de cerca de %1$s livres para instalar. Cada arquivo é verificado antes de ser usado.</string>
-    <string name="ui_models_where_from_link">De onde vêm os arquivos?</string>
     <string name="ui_models_download_and_transcribe">Baixar e transcrever</string>
     <string name="ui_models_not_now">Agora não — manter o áudio</string>
     <string name="ui_hero_subtitle_phone">Aqui mesmo, neste celular.</string>
