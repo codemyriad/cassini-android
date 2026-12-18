@@ -28,9 +28,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** "Auto sync": quiet growing waits while the recorder does not answer. */
 @RunWith(RobolectricTestRunner::class)
@@ -132,18 +134,23 @@ class RecorderAutoSyncTest {
     }
 
     @Test fun wakeAttemptRetriesAfterSdpPokeDisconnectAndHoldsServiceUntilRoundTripEnds() = runBlocking {
-        radio.reachable = false
+        // The SDP poke drops the first connection. Only the retry reaches the SPP server.
+        val attempts = AtomicInteger()
+        val onRetry = object : RecorderRadio by radio {
+            override suspend fun open(address: String): RecorderLink {
+                if (attempts.incrementAndGet() == 1) throw IOException("No answer")
+                return radio.open(address)
+            }
+        }
         radio.device.files["REC_0001.wav"] = recording(2_000)
-        val (sync, store) = recorderSync(folder.root, radio, library)
+        val (sync, store) = recorderSync(folder.root, onRetry, library)
         store.bound(key)
         library.activeCount = 1
         val runner = RecorderRunner(scope, sync) { services.add(Unit) }
 
         val wake = runner.wakeAttempt(retryDelayMs = 80L, roundTripHoldMs = 5_000L)
-        delay(30L)
-        // After the recorder's SDP poke finishes, its SPP server accepts the retry.
-        radio.reachable = true
         withTimeout(TIMEOUT_MS) { while (library.imported.isEmpty()) delay(10) }
+        assertEquals(2, attempts.get())
         assertTrue(runner.serviceActive.value)
         // Once transcription and sidecar upload finish, the foreground service hold releases promptly.
         library.activeCount = 0
