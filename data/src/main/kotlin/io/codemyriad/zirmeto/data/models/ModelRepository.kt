@@ -11,6 +11,7 @@ import io.codemyriad.zirmeto.core.models.ModelDescriptor
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan
 import io.codemyriad.zirmeto.core.models.RedirectPolicy
+import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.Threads
 import io.codemyriad.zirmeto.data.ZirmetoDispatchers
@@ -442,6 +443,7 @@ class ModelRepository(
     }
 
     private fun fetchModel(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) {
+        requireUser(model.hasSafeInstallPath(paths.modelRoot), Failure.INSTALL)
         val directory = model.directory(paths.modelRoot)
         try {
             Files.createDirectories(directory.toPath())

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeechModelTest {
-    @Test fun includedIsTheNewDefaultOnlyWhenAvailable() {
+    @Test fun newJobsKeepTheirFallbacksWhenCohereIsUnavailable() {
         assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(null, true))
         assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(null, false))
         assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(SpeechModel.PARAKEET, true))
@@ -17,16 +17,27 @@ class SpeechModelTest {
         assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(SpeechModel.INCLUDED, false))
     }
 
-    @Test fun cohereNanoIsUsedOnlyWhenChosenAndInstalled() {
+    @Test fun verifiedCohereNanoIsTheDefaultForNewJobs() {
+        for (included in listOf(false, true)) {
+            for (parakeetReady in listOf(false, true)) {
+                val chosen = SpeechModel.chosen(null, included, parakeetReady, cohereReady = true)
+                assertEquals(SpeechModel.COHERE_NANO, chosen)
+            }
+        }
+    }
+
+    @Test fun explicitChoicesTakePrecedenceOverAutomaticCohereSelection() {
+        for (model in SpeechModel.entries) {
+            assertEquals(model, SpeechModel.chosen(model, true, parakeetReady = true, cohereReady = true))
+        }
         assertEquals(SpeechModel.COHERE_NANO, SpeechModel.chosen(SpeechModel.COHERE_NANO, true, cohereReady = true))
         assertEquals(
             SpeechModel.COHERE_NANO,
             SpeechModel.chosen(SpeechModel.COHERE_NANO, false, parakeetReady = true, cohereReady = true),
         )
-        // Never auto-promoted, even when it is the only downloaded model.
-        assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(null, true, cohereReady = true))
-        assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(null, true, parakeetReady = true, cohereReady = true))
         assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(SpeechModel.INCLUDED, true, cohereReady = true))
+        assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(SpeechModel.PARAKEET, true, cohereReady = true))
+        assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(SpeechModel.INCLUDED, false, cohereReady = true))
         // Removed or damaged: new meetings fall back to Whistle, or to Parakeet when it is installed.
         assertEquals(SpeechModel.INCLUDED, SpeechModel.chosen(SpeechModel.COHERE_NANO, true))
         assertEquals(SpeechModel.PARAKEET, SpeechModel.chosen(SpeechModel.COHERE_NANO, true, parakeetReady = true))

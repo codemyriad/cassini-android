@@ -79,11 +79,12 @@ data class ModelPlan(val missing: List<Item>) {
 
 /** Resumable bytes in the pinned directory only. A decoded file can survive an interrupted multi-file install. */
 fun ModelDescriptor.remainingBytes(root: File): Long {
+    if (!hasSafeInstallPath(root)) return downloadBytes
     val home = directory(root)
     return artifacts.sumOf { file ->
         val decoded = File(home, file.name)
         when {
-            decoded.length() == file.size && ArtifactFetcher.digest(decoded) == file.sha256 -> 0L
+            file.installedIn(home) && ArtifactFetcher.digest(decoded) == file.sha256 -> 0L
             else -> ArtifactFetcher.bytesToFetch(file.download ?: file, home)
         }
     }

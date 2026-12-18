@@ -2,12 +2,12 @@ package io.codemyriad.zirmeto
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import io.codemyriad.zirmeto.adapters.InstalledEngines
 import io.codemyriad.zirmeto.core.asr.CohereFinal
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.ModelCheck
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
-import io.codemyriad.zirmeto.engine.cohere.CohereDecoder
-import io.codemyriad.zirmeto.engine.cohere.CohereFinalRecognizer
 import io.codemyriad.zirmeto.engine.cohere.SileroFrameVad
 import io.codemyriad.zirmeto.engine.cohere.TranscribeNative
 import io.codemyriad.zirmeto.engine.job.Recognizer
@@ -18,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -61,9 +60,6 @@ class CohereFinalParityDeviceTest {
         assumeTrue("Silero VAD v6.3 weights not provisioned", ModelCatalog.VAD.ready(modelRoot))
         assumeTrue("Cohere Nano GGUF weights not provisioned", ModelCatalog.COHERE_NANO.ready(modelRoot))
 
-        val vadPath = ModelCatalog.VAD.path(modelRoot, ModelCatalog.VAD.artifacts.single().name)
-        val modelPath = ModelCatalog.COHERE_NANO.path(modelRoot, ModelCatalog.COHERE_NANO.artifacts.single().name)
-
         val testContext = InstrumentationRegistry.getInstrumentation().context
         val pcm = readWavAsset(testContext, WAV_ASSET)
         val expected = JSONObject(testContext.assets.open(EXPECTED_ASSET).bufferedReader().use { it.readText() })
@@ -72,27 +68,21 @@ class CohereFinalParityDeviceTest {
         val expectedItems = expectedTranscript.getJSONArray("items")
         val durationMs = pcm.size * MILLIS_PER_SECOND / CohereFinal.RATE
 
-        val recognizer = CohereFinalRecognizer(
+        // Use the app's installed-model path. Without a scratch directory the segment cache is disabled.
+        val checks = ModelCheck()
+        val factory = InstalledEngines.cohere(
+            modelRoot = modelRoot,
+            check = { checks.require(it, modelRoot) },
             style = TranscriptStyle.VERBATIM,
-            openDecoder = {
-                CohereDecoder(
-                    model = modelPath,
-                    style = TranscriptStyle.VERBATIM,
-                    runtime = TranscribeNative,
-                    expectedSha256 = ModelCatalog.COHERE_NANO_REVISION,
-                )
-            },
-            openVad = { SileroFrameVad(vadPath) },
-            callbacks = Recognizer.Callbacks(
-                onChunk = { _, _, words ->
-                    words.copy(words = words.words.map { it.copy(speaker = "source") })
-                },
-                onStage = { _, _, _ -> },
-                onProgress = {},
-            ),
-            pcmScratch = File.createTempFile("cohere-parity-", ".f32", targetContext.cacheDir),
         )
-        val transcript = recognizer.use { rec ->
+        val callbacks = Recognizer.Callbacks(
+            onChunk = { _, _, words ->
+                words.copy(words = words.words.map { it.copy(speaker = "source") })
+            },
+            onStage = { _, _, _ -> },
+            onProgress = {},
+        )
+        val transcript = factory.open(null, callbacks).use { rec ->
             rec.accept(pcm, pcm.size)
             rec.finish(durationMs)
         }

@@ -17,6 +17,7 @@ import io.codemyriad.zirmeto.core.speakers.PrintWindow
 import io.codemyriad.zirmeto.core.speakers.SpeakerTurn
 import io.codemyriad.zirmeto.engine.asr.IncrementalRecognizer
 import io.codemyriad.zirmeto.engine.asr.Parakeet
+import io.codemyriad.zirmeto.engine.asr.ParakeetDecoder
 import io.codemyriad.zirmeto.engine.asr.ParakeetFiles
 import io.codemyriad.zirmeto.engine.cohere.CohereDecoder
 import io.codemyriad.zirmeto.engine.cohere.CohereFinalRecognizer
@@ -45,8 +46,10 @@ class ParakeetRecognizers(
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
         require(restored?.whistle == null) { "Whistle progress cannot resume through Parakeet" }
         val detectorModel = detector()
+        // Fail early on a missing install. Recheck when the first audio window reaches sherpa-onnx.
+        parakeet()
         val recognizer = IncrementalRecognizer(
-            parakeet(),
+            { ParakeetDecoder(parakeet()) },
             detectorModel,
             restored,
             callbacks.onChunk,
@@ -61,8 +64,8 @@ class ParakeetRecognizers(
  * [Recognizer]s over Cohere Transcribe 2 Nano following GNOME's approved `cohere-vad-final-v1` final transcription
  * profile (D-1341 / D-1352; the `cohere-final-v1` selective context profile was retired, D-1394).
  *
- * [model] is the installed GGUF and [detector] the pinned Silero VAD v6.3 ONNX file, both verified by SHA-256 before
- * native load; [runtime] and [openVad] stand in for native libraries in JVM tests.
+ * [model] checks the installed GGUF when the job starts and when the decoder opens. Paths outside the installed
+ * model store use [expectedModelSha256]. The Silero VAD keeps its own hash check before native load.
  */
 @Suppress("LongParameterList")
 class CohereRecognizers(
@@ -82,7 +85,8 @@ class CohereRecognizers(
 ) : RecognizerFactory {
     override fun open(restored: RecognitionState?, callbacks: Recognizer.Callbacks): Recognizer {
         val detectorModel = detector()
-        val path = model()
+        // Check before reading audio. A recording may run for hours before the decoder opens.
+        model()
         val scratch = scratchDir?.takeUnless { callbacks.recordingJob != null }?.let { dir ->
             File.createTempFile("zirmeto-cohere-pcm-", ".f32", dir)
         }
@@ -90,7 +94,7 @@ class CohereRecognizers(
             style = style,
             openDecoder = {
                 CohereDecoder(
-                    path,
+                    model(),
                     runtime,
                     warn = warn,
                     expectedSha256 = expectedModelSha256,

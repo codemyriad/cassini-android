@@ -1,6 +1,9 @@
 package io.codemyriad.zirmeto.core.models
 
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * A pinned file: [size] bytes with SHA-256 [sha256]. [download] is the seekable Zstandard copy fetched in its place,
@@ -14,6 +17,12 @@ data class Artifact(
     val url: String = "",
     val download: Artifact? = null,
 )
+
+private fun File.readableFile(): Boolean = Files.isRegularFile(toPath(), LinkOption.NOFOLLOW_LINKS) && canRead()
+
+internal fun Artifact.installedIn(home: File): Boolean = File(home, name).let {
+    it.readableFile() && it.length() == size
+}
 
 /**
  * One installed model, identified by its pinned pair on the model host: the manifest [id] and the hash of its source,
@@ -35,8 +44,23 @@ data class ModelDescriptor(val id: String, val sourceSha256: String, val artifac
 
     fun ready(filesDir: File): Boolean {
         val home = directory(filesDir)
-        val marker = File(home, markerFile)
-        return artifacts.all { File(home, it.name).length() == it.size } && marker.isFile && marker.readText() == markerValue
+        return hasMarker(filesDir) && artifacts.all { it.installedIn(home) }
+    }
+
+    /** Check before creating directories too, so a linked parent cannot redirect the install. */
+    fun hasSafeInstallPath(filesDir: File): Boolean = try {
+        !Files.isSymbolicLink(filesDir.toPath()) && directory(filesDir).canonicalFile == directory(filesDir.canonicalFile)
+    } catch (_: IOException) {
+        false
+    }
+
+    /** Only the app's own install directory and a regular file can supply the completion marker. */
+    internal fun hasMarker(filesDir: File): Boolean = try {
+        val marker = File(directory(filesDir), markerFile)
+        marker.readableFile() && hasSafeInstallPath(filesDir) &&
+            marker.length() == markerValue.length.toLong() && marker.readText() == markerValue
+    } catch (_: IOException) {
+        false
     }
 
     /** Bytes fetched over the network to install this model from nothing: the compressed files. */
@@ -159,7 +183,7 @@ object ModelCatalog {
      * Cohere Transcribe 2 Nano Q4_K_M on the model host (`cohere-transcribe-2-nano-q4km-v1`, D-1341): the
      * `handy-computer/cohere-transcribe-2.0-nano-gguf` GGUF (`general.architecture = "cohere_v2"`, revision e964315c) of
      * `CohereLabs/cohere-transcribe-2.0-nano` (revision 5c711e69), run by `transcribe.cpp` 0.6.0. Optional, offered
-     * alongside Whistle and Parakeet Ultra; it never becomes the default by itself (zirmeto-ux `contract/MODELS.md`).
+     * alongside Whistle and Parakeet Ultra. [SpeechModel.chosen] prefers it once ready without a saved choice.
      * Zirmeto Live's `cohere-transcribe-2.0-nano-q4_k` entry (8e1c4f48) uses another GGUF schema that transcribe.cpp
      * refuses, so it is never used here. The revision is the decoded GGUF's SHA-256, also its marker value.
      */

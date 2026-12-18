@@ -87,15 +87,15 @@ object CohereFinalPipeline {
 
         fun recognise(span: CohereSpan): Pair<FloatArray, List<Word>> {
             val pcm = readSlice(span.startSample, span.endSample)
-            val pcmHash = CohereSegmentKey.pcmSha256(pcm)
-            val cached = cache.get(modelIdentity, pcmHash, pcm.size)
+            val pcmHash = if (cache === CohereRawCache.Empty) null else CohereSegmentKey.pcmSha256(pcm)
+            val cached = pcmHash?.let { cache.get(modelIdentity, it, pcm.size) }
             val rawWords = if (cached != null) {
                 cacheHits++
                 cached
             } else {
                 decodedSegments++
                 val decoded = decodeRaw(pcm)
-                if (decoded.complete) cache.put(modelIdentity, pcmHash, pcm.size, decoded.words)
+                if (decoded.complete && pcmHash != null) cache.put(modelIdentity, pcmHash, pcm.size, decoded.words)
                 decoded.words
             }
             val placed = TrackPlacement.placeWords(

@@ -1,18 +1,16 @@
 # Included and the default speech model
 
-Included Whistle is the default for a new transcription when the executing process
-is arm64, Android API 29 or later, the real CPU probe reports ASIMDDP, and the
-packaged runtime/models pass their existing integrity checks, until Parakeet is
-installed and verified (D78). Settings shows
-Unavailable elsewhere and retains optional Parakeet. No dispatch override or
-runtime download enables Whistle on an unsupported device.
+Whistle comes with the app on arm64 devices running Android API 29 or later
+when the CPU supports ASIMDDP and the packaged runtime and models pass their
+integrity checks. A compatible device can start offline with Whistle.
 
-The first verified Parakeet installation makes it the default for new jobs.
-A later explicit Whistle choice survives restarts. Removing or invalidating the
-installed Parakeet returns new work to Included where available; reinstalling
-and verifying promotes Parakeet again. `recognition.parakeetActivated` tracks
-that installation transition, separately from `recognition.model`. A choice changes new jobs;
-it does not change queued or paused work. Every Room job stores `speech_identity`,
+An explicit choice or a preference stored by an older release takes priority.
+With no saved preference, new jobs use a ready Cohere Transcribe 2 Nano
+installation, then verified Parakeet Ultra, then Whistle where available.
+Devices without Whistle keep the Parakeet download flow if neither model is ready.
+Cohere requires its own download consent. `recognition.parakeetActivated`
+tracks installation transitions. Only an explicit selection writes
+`recognition.model`. Changes apply to new jobs. Every Room job stores `speech_identity`,
 which includes the full engine revision, model/VAD hashes and decoder/gate policy
 versions for Whistle. Unknown job identities never select another recognizer.
 Checkpoint validation, worker creation, consent and output provenance use this

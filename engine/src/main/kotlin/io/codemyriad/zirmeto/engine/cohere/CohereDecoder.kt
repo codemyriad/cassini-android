@@ -20,7 +20,7 @@ import java.io.File
  * The model loads in the constructor (memory-mapped, about 0.15 s warm) on `min(4, physical cores)` threads. The caller
  * holds [io.codemyriad.zirmeto.engine.job.NativeBudget] from before construction until after [close], so one run at a
  * time reaches the library. [language] is passed as the hint when known; null lets the model detect it.
- * [expectedSha256] verifies the GGUF weight hash before loading (D-1352).
+ * [expectedSha256] verifies a caller-supplied path. The app passes null only for a checked catalog installation.
  */
 @Suppress("LongParameterList")
 class CohereDecoder(
@@ -38,9 +38,8 @@ class CohereDecoder(
     init {
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         requireUser(runtime.available, Failure.MODEL)
-        // The loader maps the file; a missing or tampered one is a missing model, never a native crash.
         val file = File(model)
-        requireUser(file.isFile, Failure.MODEL)
+        requireUser(file.isFile && file.canRead(), Failure.MODEL)
         if (expectedSha256 != null) {
             WeightVerification.verifyFileSha256(file, expectedSha256, "Cohere Transcribe 2 Nano")
         }

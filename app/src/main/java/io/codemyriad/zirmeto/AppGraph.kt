@@ -271,8 +271,8 @@ class AppGraph(context: Context, val config: Config) {
     ) { installedPassages.retire() }
 
     /**
-     * The once-per-process check of each installed model against its pins before its first native load (D16 section
-     * 4). A damaged model loses its marker and files; the models are read again so the app shows it missing.
+     * Check downloaded speech model sizes at each open and other models' hashes once per process.
+     * A damaged model loses its marker and files. Refresh the list so the app shows it missing.
      */
     val modelCheck = config.modelCheck
 
@@ -311,7 +311,9 @@ class AppGraph(context: Context, val config: Config) {
         try {
             modelCheck.require(model, paths.modelRoot)
         } catch (damaged: UserFacingException) {
-            if (damaged.failure == Failure.VERIFY) appScope.launch { models.refresh().also { cohere.refresh() } }
+            if (damaged.failure == Failure.VERIFY || damaged.failure == Failure.MODEL) {
+                appScope.launch { models.refresh().also { cohere.refresh() } }
+            }
             throw damaged
         }
     }

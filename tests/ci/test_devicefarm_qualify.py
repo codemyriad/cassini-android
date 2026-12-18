@@ -471,11 +471,34 @@ class DeviceFarmQualifyTest(unittest.TestCase):
         self.assertEqual({"arn": "arn:run:1"}, result)
         self.assertEqual("ssh", popen_mock.call_args.args[0][0])
         self.assertEqual("drmeyers", popen_mock.call_args.args[0][1])
-        self.assertIn("flock -x ~/.cache/zirmeto-devicefarm/schedule.lock", popen_mock.call_args.args[0][2])
+        self.assertIn("fcntl.LOCK_EX", popen_mock.call_args.args[0][2])
+        self.assertIn(".cache/zirmeto-devicefarm/schedule.lock", popen_mock.call_args.args[0][2])
         self.assertEqual(
             ["lock_acquire:drmeyers", "list_projects", "list_runs", "schedule_run", "lock_release"],
             events,
         )
+
+    def test_remote_lock_command_excludes_local_schedulers_until_stdin_closes(self) -> None:
+        import fcntl
+        import os
+        import shlex
+        import subprocess
+        import tempfile
+        from unittest import mock
+
+        # Execute the exact control-host command locally, replacing only SSH and HOME.
+        popen = subprocess.Popen
+        with tempfile.TemporaryDirectory() as home:
+            def local(cmd, **kwargs):
+                return popen(shlex.split(cmd[2]), env={**os.environ, "HOME": home}, **kwargs)
+
+            path = Path(home) / ".cache/zirmeto-devicefarm/schedule.lock"
+            with mock.patch.object(MODULE.subprocess, "Popen", side_effect=local):
+                with MODULE._remote_schedule_lock("test-host"):
+                    with path.open("a") as probe, self.assertRaises(BlockingIOError):
+                        fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with path.open("a") as probe:
+                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_test_spec_validates_arguments_and_rejects_shell_metacharacters(self) -> None:
         spec = MODULE.build_test_spec(

@@ -271,10 +271,17 @@ def _schedule_lock(lock_path: Path):
 
 @contextlib.contextmanager
 def _remote_schedule_lock(control_ssh: str):
-    remote_cmd = (
-        "mkdir -p ~/.cache/zirmeto-devicefarm && "
-        "flock -x ~/.cache/zirmeto-devicefarm/schedule.lock sh -c 'echo LOCKED; read _'"
+    # macOS control hosts have flock(2) but no flock(1). Keep the same
+    # advisory lock and hold its descriptor until the scheduler closes stdin.
+    lock_script = (
+        'import fcntl, pathlib, sys; '
+        'lock = pathlib.Path.home() / ".cache/zirmeto-devicefarm/schedule.lock"; '
+        'lock.parent.mkdir(parents=True, exist_ok=True); '
+        'stream = lock.open("a"); '
+        'fcntl.flock(stream, fcntl.LOCK_EX); '
+        'print("LOCKED", flush=True); sys.stdin.readline()'
     )
+    remote_cmd = "python3 -c " + shlex.quote(lock_script)
     proc = subprocess.Popen(
         ["ssh", control_ssh, remote_cmd],
         stdin=subprocess.PIPE,

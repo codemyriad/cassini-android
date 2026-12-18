@@ -1,3 +1,3 @@
 kind: new
 ---
-Settings › Transcription offers Cohere Transcribe 2 Nano as an optional download alongside Whistle and Parakeet Ultra: a smaller model with tighter word timing and 14 languages. Parakeet Ultra stays the recommended choice.
+Settings › Transcription offers Cohere Transcribe 2 Nano for 14 languages. After you download it, new meetings use it automatically unless you’ve already chosen a model. You can still select Whistle or Parakeet Ultra.

@@ -3,14 +3,17 @@
 # Gradle externalNativeBuild compiles libzirmeto_transcribe.so for arm64-v8a: the runtime of the optional Cohere
 # Transcribe 2 Nano model (D-1341). Without it the build still succeeds and the app offers that model as unavailable.
 # scripts/transcribe-mixed-script.patch is applied to the unpacked source (D-1483): automatic-language runs time Han and
-# kana pieces one by one instead of as one space-delimited word.
+# kana pieces one by one instead of as one space-delimited word. The shared CPU patches add only compute paths.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/native-common.sh
 url=$(pin transcribe.cpp url)
 sha=$(pin transcribe.cpp sha256)
-patch_file=scripts/transcribe-mixed-script.patch
-patch_sha=$(sha256_of "$patch_file")
+patches=(scripts/transcribe-mixed-script.patch third_party/zirmeto-inference/patches/{transcribe-cpu-pool,cpu,arm64}.patch)
+stamp_value=$sha
+for patch_file in "${patches[@]}"; do
+    stamp_value+=" $(sha256_of "$patch_file")"
+done
 work=.tools/transcribe
 archive=$work/source.tar.gz
 mkdir -p "$work"
@@ -20,14 +23,16 @@ if ! printf '%s  %s\n' "$sha" "$archive" | sha256sum --check --status >/dev/null
     mv "$archive.part" "$archive"
 fi
 # Unpacked and patched beside its final place and renamed, so an existing source directory is complete; the stamp
-# records the archive and the patch it came from, so a changed pin or patch unpacks the source again.
+# records the archive and patches, so a changed pin or patch unpacks the source again.
 stamp=$work/source/.archive-sha256
-if [ ! -f "$work/source/include/transcribe.h" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$sha $patch_sha" ]; then
+if [ ! -f "$work/source/include/transcribe.h" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$stamp_value" ]; then
     rm -rf "$work/source" "$work/source.partial"
     mkdir -p "$work/source.partial"
     tar xzf "$archive" -C "$work/source.partial" --strip-components=1
-    patch -p1 --forward --batch --silent -d "$work/source.partial" -i "$PWD/$patch_file"
-    printf '%s %s\n' "$sha" "$patch_sha" > "$work/source.partial/.archive-sha256"
+    for patch_file in "${patches[@]}"; do
+        patch -p1 --forward --batch --fuzz=0 --silent -d "$work/source.partial" -i "$PWD/$patch_file"
+    done
+    printf '%s\n' "$stamp_value" > "$work/source.partial/.archive-sha256"
     mv "$work/source.partial" "$work/source"
 fi
 printf 'transcribe.cpp source ready in %s\n' "$work/source"

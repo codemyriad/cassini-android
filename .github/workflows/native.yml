@@ -32,6 +32,9 @@ on:
       - 'scripts/fetch-opus-source.sh'
       - 'scripts/fetch-transcribe-source.sh'
       - 'scripts/transcribe-mixed-script.patch'
+      - 'third_party/zirmeto-inference/**'
+      - 'scripts/cohere-cpu-check.sh'
+      - 'engine/src/test/cpp/transcribe/**'
       - 'scripts/verify-native-runtime.sh'
       - 'scripts/heavy-lock.sh'
       - 'engine/src/main/cpp/**'
@@ -61,6 +64,9 @@ on:
       - 'scripts/fetch-opus-source.sh'
       - 'scripts/fetch-transcribe-source.sh'
       - 'scripts/transcribe-mixed-script.patch'
+      - 'third_party/zirmeto-inference/**'
+      - 'scripts/cohere-cpu-check.sh'
+      - 'engine/src/test/cpp/transcribe/**'
       - 'scripts/verify-native-runtime.sh'
       - 'scripts/heavy-lock.sh'
       - 'engine/src/main/cpp/**'
@@ -149,6 +155,16 @@ jobs:
         env:
           ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
         run: ./scripts/setup.sh --from-source
+      - name: Exercise the Cohere C API and both arm64 CPU paths
+        timeout-minutes: 10
+        env:
+          ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          if ! command -v qemu-aarch64 && ! command -v qemu-aarch64-static; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends qemu-user
+          fi
+          ./scripts/cohere-cpu-check.sh
       - name: Save the pinned source archives
         if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.source-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -202,6 +218,13 @@ jobs:
       - name: Build and test the app with the source-built AAR
         if: steps.hashes.outputs.drift == 'true' || github.event_name != 'pull_request'
         run: ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleDebug :core:test :engine:testDebugUnitTest :app:testDebugUnitTest
+      # Compile the optional instrumentation and verify the paired APKs. No model or handset is needed.
+      - name: Check the paired Cohere benchmark build
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 10
+        env:
+          ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
+        run: ./scripts/cohere-cpu-check.sh benchmark
       # The XML results keep the standard error of each test class: a coroutine that fails after its test ended
       # writes its stack trace there.
       - name: Upload the test reports

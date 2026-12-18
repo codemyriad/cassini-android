@@ -14,6 +14,31 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class ArtifactFetcherCompletionTest : ArtifactFetcherFixture() {
+    @Test fun matchingWeightsBehindALinkAreDownloadedAndReplaced() {
+        val compressed = com.github.luben.zstd.Zstd.compress(weights)
+        val download = artifact(compressed).copy(name = "model.onnx.zst")
+        val decoded = artifact(weights).copy(download = download)
+        val model = ModelDescriptor("test", "revision", listOf(decoded))
+        withServer({ Answer(200, compressed) }) { url, root, requests ->
+            val home = model.directory(root).apply { mkdirs() }
+            val target = File(root, "other-weights").apply { writeBytes(weights) }
+            val destination = File(home, decoded.name)
+            Files.createSymbolicLink(destination.toPath(), target.toPath())
+            File(home, model.markerFile).writeText(model.markerValue)
+            assertFalse(model.ready(root))
+            assertEquals(download.size, model.remainingBytes(root))
+
+            ArtifactFetcher.fetchZstd(url, download, decoded, home, AGENT) { _, _ -> }
+
+            assertEquals(1, requests.size)
+            assertFalse(Files.isSymbolicLink(destination.toPath()))
+            assertArrayEquals(weights, target.readBytes())
+            assertArrayEquals(weights, destination.readBytes())
+            assertTrue(model.ready(root))
+            assertEquals(0L, model.remainingBytes(root))
+        }
+    }
+
     @Test fun blockedDirectoriesAreLocalInstallFailuresBeforeAnyRequest() {
         val compressed = com.github.luben.zstd.Zstd.compress(weights)
         for (zstd in listOf(false, true)) {

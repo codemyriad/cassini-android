@@ -17,7 +17,9 @@ import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -325,39 +327,43 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         }
     }
 
-    val speechModel: Flow<SpeechModel?> = preferences.map {
-        SpeechModel.setting(it[Keys.SPEECH_MODEL])
+    // Keep verified defaults in this process only. A Parakeet preference written by an older build could
+    // be an explicit choice, so all stored preferences take precedence, including after a reinstall.
+    private val automaticSpeech = MutableStateFlow<SpeechModel?>(null)
+
+    val speechModel: Flow<SpeechModel?> = combine(preferences, automaticSpeech) { prefs, automatic ->
+        SpeechModel.setting(prefs[Keys.SPEECH_MODEL]) ?: automatic
     }.distinctUntilChanged()
 
     suspend fun setSpeechModel(model: SpeechModel) {
         store.edit {
             it[Keys.SPEECH_MODEL] = model.setting
-            if (model != SpeechModel.PARAKEET) it[Keys.PARAKEET_DEFAULT_NOTICE] = false
+            it[Keys.PARAKEET_DEFAULT_NOTICE] = false
         }
     }
 
-    /**
-     * Promote once per verified installation; a later explicit Whistle choice is kept across restarts. An explicit
-     * Cohere Transcribe 2 Nano choice (D-1341) is never replaced by the promotion.
-     */
-    suspend fun resolveSpeechModel(parakeetReady: Boolean, includedAvailable: Boolean = true): SpeechModel? {
-        var selected: SpeechModel? = null
-        store.edit { prefs ->
-            val activated = prefs[Keys.PARAKEET_ACTIVATED] ?: false
-            val cohereChosen = SpeechModel.setting(prefs[Keys.SPEECH_MODEL]) == SpeechModel.COHERE_NANO
-            if (parakeetReady && !activated && !cohereChosen) {
-                prefs[Keys.SPEECH_MODEL] = SpeechModel.PARAKEET.setting
-                prefs[Keys.PARAKEET_DEFAULT_NOTICE] = includedAvailable
-            } else if (!parakeetReady && activated && SpeechModel.setting(prefs[Keys.SPEECH_MODEL]) == SpeechModel.PARAKEET) {
-                // Removal or invalidation returns new work to the starter, without changing a queued job's pin.
-                prefs.remove(Keys.SPEECH_MODEL)
-                prefs[Keys.PARAKEET_DEFAULT_NOTICE] = false
-            }
-            prefs[Keys.PARAKEET_ACTIVATED] = parakeetReady
-            if (!includedAvailable) prefs[Keys.PARAKEET_DEFAULT_NOTICE] = false
-            selected = SpeechModel.setting(prefs[Keys.SPEECH_MODEL])
+    /** Re-evaluate the installed default as each model finishes verification. Only [setSpeechModel] saves a choice. */
+    suspend fun resolveSpeechModel(
+        parakeetReady: Boolean,
+        includedAvailable: Boolean = true,
+        cohereReady: Boolean = false,
+    ): SpeechModel? {
+        val automatic = if (parakeetReady || cohereReady) {
+            SpeechModel.chosen(null, includedAvailable, parakeetReady, cohereReady)
+        } else {
+            null
         }
-        return selected
+        val prefs = store.edit {
+            val announce = includedAvailable && automatic == SpeechModel.PARAKEET && it[Keys.SPEECH_MODEL] == null
+            if (!announce) {
+                it[Keys.PARAKEET_DEFAULT_NOTICE] = false
+            } else if (it[Keys.PARAKEET_ACTIVATED] != true) {
+                it[Keys.PARAKEET_DEFAULT_NOTICE] = true
+            }
+            it[Keys.PARAKEET_ACTIVATED] = parakeetReady
+        }
+        automaticSpeech.value = automatic
+        return SpeechModel.setting(prefs[Keys.SPEECH_MODEL]) ?: automatic
     }
 
     val firstWhistleNote: Flow<String?> = key(Keys.FIRST_WHISTLE_NOTE)

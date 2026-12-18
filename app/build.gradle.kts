@@ -168,6 +168,12 @@ android {
         getByName("androidTest") {
             assets.directories.add(rootDir.resolve("fixtures/audio").path)
             assets.directories.add(rootDir.resolve("third_party/zirmeto-ux/vectors/transcription-parity").path)
+            // Opt-in paired native benchmark. The reference library only enters the test APK.
+            if (providers.gradleProperty("cohereBenchmark").isPresent) {
+                java.srcDir(rootDir.resolve("tools/cohere-benchmark"))
+                java.srcDir(rootDir.resolve(".tools/cohere-reference/src"))
+                jniLibs.srcDir(rootDir.resolve(".tools/cohere-reference/jni"))
+            }
         }
         // The loopback network configuration and the test files provider of the instrumented build types
         // (src/instrumented).

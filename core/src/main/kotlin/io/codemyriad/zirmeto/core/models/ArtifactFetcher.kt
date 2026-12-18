@@ -337,7 +337,7 @@ object ArtifactFetcher {
         localIo { Files.createDirectories(directory.toPath()) }
         val destination = File(directory, artifact.name)
         val existing = scaled(download.size, artifact.size)
-        val installed = destination.length() == artifact.size &&
+        val installed = artifact.installedIn(directory) &&
             installDigest(destination) { progress(existing(it), true) } == artifact.sha256
         if (installed) {
             progress(download.size, true)
