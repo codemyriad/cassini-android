@@ -216,6 +216,7 @@ notes/<noteId>/                              one directory for each note; <noteI
         checkpoint.json (+.bak)              CheckpointState version 2
         words.log                            the settled words of the checkpoint, one JSON array for each line
         names.json (+.bak)                   draft labels, merges, remembered, automatic, generation, live, rejected
+        names-id.json (+.bak)                private identity of this draft for restored speaker forms
         audio.opus.part                      libopus output for non-Opus sources
         clips.pcm                            selected voice clips (at most 8 x 45 s), raw 16 kHz f32le (audio, not voiceprints)
         sealed.opus                          the finished document, written by the seal step of the job
@@ -394,6 +395,8 @@ In the new layout, `source` holds the name of the audio file of the note (`captu
 The name of the directory comes from the note ID. The app deletes the directory at the end of adopt (first the row, then the directory), at "Start over" and at purge. A committed golden `checkpoint.json` from a 0.1.0 device run stays in `core/src/test/resources/checkpoint/` as a test of the codec.
 
 ### 3.6 `names.json` (draft speaker state)
+
+The Name sheet saves the enqueue time and a random draft ID. The ID lives in `work/names-id.json` and survives process death, checkpoint writes and edits to `names.json`. Observing a note never creates `work/`. If observation starts early, the worker binds the ID when it creates the directory. Discarding the work removes the ID, even if the same job restarts with the same speaker numbers. A restored form keeps its text but cannot save into that replacement. This ID is private to the draft and is independent of the names reducer's `generation` counter.
 
 The members of 0.1.0 are `labels`, `merges`, `remembered`, `automatic` and `generation`. P3 added two optional members:
 

@@ -112,8 +112,9 @@ class NoteViewModelTest {
         visible: Boolean = true,
         start: NoteStart? = null,
         notePorts: NotePorts = ports,
+        handle: SavedStateHandle = saved,
     ): NoteViewModel {
-        val viewModel = NoteViewModel(saved, NoteKey(NOTE, query, start), notePorts, CLOCK, dispatcher, recentWords)
+        val viewModel = NoteViewModel(handle, NoteKey(NOTE, query, start), notePorts, CLOCK, dispatcher, recentWords)
         backgroundScope.launch { viewModel.state.collect {} }
         // Unconfined: advanceUntilIdle does not wait for background work, so the effects are taken at once.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.effects.collect { effects += it } }
@@ -1134,6 +1135,39 @@ class NoteViewModelTest {
         advanceUntilIdle()
         assertRefusedDraftNameStaysEditable(vm)
         assertTrue(ports.calls.none { it.startsWith("draft.") })
+    }
+
+    @Test fun restoredTextCanBeSavedAfterProcessDeathOnTheSamePausedDraft() = runTest(dispatcher) {
+        val (vm, after) = restorePausedNaming(sameWork = true)
+        assertEquals("Luca", (vm.now().sheet as NoteSheet.NameSpeaker).ui.name)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals("Luca", after.names.value.labels["s1"])
+        assertNull(vm.now().dialog)
+        assertNull(vm.now().sheet)
+    }
+
+    @Test fun restoredTextSurvivesButCannotSaveToReplacementWorkForTheSameJob() = runTest(dispatcher) {
+        val (vm, after) = restorePausedNaming(sameWork = false)
+        assertRefusedDraftNameStaysEditable(vm)
+        assertTrue(after.names.value.labels.isEmpty())
+        assertTrue(after.calls.none { it.startsWith("draft.") })
+        assertTrue(after.voiceOps.isEmpty())
+    }
+
+    private fun TestScope.restorePausedNaming(sameWork: Boolean): Pair<NoteViewModel, FakeNotePorts> {
+        fun FakeNotePorts.pause() {
+            details.value = documentNote(audioKind = AudioKind.PLAIN)
+            draft = DraftTranscript(namingDraft().words, emptyMap(), names.value, 6_000, 10_000)
+            setJob(job(JobState.PAUSED, doneMs = 6_000))
+        }
+        ports.pause()
+        val original = viewModel()
+        send(original, NoteEvent.SpeakerTap("s1"), NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")))
+        val snapshot = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        val after = FakeNotePorts()
+        if (!sameWork) after.workGeneration.value = "replacement"
+        after.pause()
+        return viewModel(notePorts = after, handle = snapshot) to after
     }
 
     @Test fun aRestartOfTheSameJobInvalidatesNamesFromTheOldCheckpoint() = runTest(dispatcher) {

@@ -107,6 +107,53 @@ class NamesStoreTest {
         assertEquals(saved, restarted().names.current(id))
     }
 
+    @Test fun aRestoredSheetCanSaveTheSameWorkAcrossProcessRestartsAndNamesWrites() = runTest {
+        offMain { repo.openWorkBlocking(id) }
+        val generation = checkNotNull(repo.names.observeDraft(id).first().generation)
+        // The user has typed a label but has never saved a name in this work directory.
+        assertFalse(namesFile.exists())
+        val restored = restarted().names
+        assertEquals(generation, restored.observeDraft(id).first().generation)
+        val first = restored.mutateForJob(id, 1, generation, { true }) { it.rename("S1", "Ada") }
+        assertEquals("Ada", first?.labels?.get("S1"))
+        restored.mutate(id) { it.rename("S2", "Vera") }
+        val next = restarted()
+        val afterWrites = next.names.observeDraft(id).first()
+        assertEquals(generation, afterWrites.generation)
+        assertEquals(mapOf("S1" to "Ada", "S2" to "Vera"), afterWrites.names.labels)
+
+        next.discard(id)
+        offMain { next.openWorkBlocking(id) }
+        val replacement = restarted().names
+        val fresh = replacement.observeDraft(id).first()
+        assertTrue(generation != fresh.generation)
+        assertNull(replacement.mutateForJob(id, 1, generation, { true }) { error("different work") })
+        assertFalse(namesFile.exists())
+    }
+
+    @Test fun observingBeforeWorkStartsStillBindsTheGenerationWhenTheJobOpensIt() = runTest {
+        val early = checkNotNull(repo.names.observeDraft(id).first().generation)
+        assertFalse(h.paths.work(id).exists())
+        offMain { repo.openWorkBlocking(id) }
+        assertEquals(early, restarted().names.observeDraft(id).first().generation)
+    }
+
+    @Test fun aDamagedBindingDoesNotAuthorizeAnOldSheetOrLoseTheSavedLabels() = runTest {
+        val generation = checkNotNull(repo.names.observeDraft(id).first().generation)
+        repo.names.mutate(id) { it.rename("S1", "Ada") }
+        assertEquals(generation, restarted().names.observeDraft(id).first().generation)
+        val marker = File(h.paths.work(id), WorkFiles.NAMES_ID)
+        for (invalid in listOf("{", """{"id":"invalid"}""")) {
+            marker.writeText(invalid)
+            val recovered = restarted().names
+            val draft = recovered.observeDraft(id).first()
+            assertTrue(draft.generation != generation)
+            assertEquals("Ada", draft.names.labels["S1"])
+            assertNull(recovered.mutateForJob(id, 1, generation, { true }) { error("missing identity") })
+            assertEquals(draft, restarted().names.observeDraft(id).first())
+        }
+    }
+
     @Test fun aFailedSheetWriteKeepsTheLastFileAndTheSameEditCanBeRetried() = runTest {
         val store = repo.names
         val generation = checkNotNull(store.observeDraft(id).first().generation)

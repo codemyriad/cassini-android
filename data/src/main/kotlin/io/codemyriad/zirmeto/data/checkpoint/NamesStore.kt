@@ -52,9 +52,22 @@ class NamesStore internal constructor(
     private val locks: NoteLocks,
     private val jobs: JobDao,
 ) {
-    private class Entry(initial: CheckpointNames) {
+    private class Entry(initial: CheckpointNames, priorId: String?) {
         val ref = AtomicReference(initial)
-        val generation = UUID.randomUUID().toString()
+        val generation = priorId ?: UUID.randomUUID().toString()
+        private var bound = priorId != null
+
+        /** Called under the note lock. An observer alone must never create a work directory. */
+        fun bind(work: File) {
+            if (bound || !work.isDirectory) return
+            try {
+                WorkFiles.write(File(work, WorkFiles.NAMES_ID), JSONObject().put("id", generation))
+                bound = true
+            } catch (error: IOException) {
+                // Keep the open sheet usable in this process. A later write retries the binding.
+                Log.w(NAMES_TAG, "Cannot persist the identity of the speaker draft", error)
+            }
+        }
     }
 
     private val open = ConcurrentHashMap<String, Entry>()
@@ -154,6 +167,11 @@ class NamesStore internal constructor(
         states[noteId]?.value = DraftNamesState(EMPTY, null)
     }
 
+    /** A Note screen can start observing before the worker opens its directory. */
+    internal fun bindWorkLocked(noteId: String, work: File) {
+        open[noteId]?.bind(work)
+    }
+
     private fun mutateNow(noteId: String, reducer: (CheckpointNames) -> CheckpointNames): CheckpointNames {
         val entry = entry(noteId)
         val result = entry.ref.updateAndGet(reducer)
@@ -167,7 +185,9 @@ class NamesStore internal constructor(
     private fun publishLocked(noteId: String, entry: Entry): Boolean {
         val latest = entry.ref.get()
         val written = writable(noteId) && try {
-            WorkFiles.write(File(paths.work(noteId), WorkFiles.NAMES), CheckpointNames.encode(latest))
+            val work = paths.work(noteId)
+            WorkFiles.write(File(work, WorkFiles.NAMES), CheckpointNames.encode(latest))
+            entry.bind(work)
             true
         } catch (error: IOException) {
             // The value in memory stays the truth. A form can retry without losing the text.
@@ -188,11 +208,14 @@ class NamesStore internal constructor(
     private fun entry(noteId: String): Entry {
         require(NoteIds.isValid(noteId)) { "Not a note id: $noteId" }
         open[noteId]?.let { return it }
-        val file = File(paths.work(noteId), WorkFiles.NAMES)
+        val work = paths.work(noteId)
         return locks.lockFor(noteId).withLock {
             open.getOrPut(noteId) {
-                val names = readNames(file, noteId)
-                Entry(names).also { stateOf(noteId).value = DraftNamesState(names, it.generation) }
+                val names = readNames(File(work, WorkFiles.NAMES), noteId)
+                Entry(names, readDraftId(work)).also {
+                    it.bind(work)
+                    stateOf(noteId).value = DraftNamesState(names, it.generation)
+                }
             }
         }
     }
@@ -200,6 +223,23 @@ class NamesStore internal constructor(
     companion object {
         /** The names of a draft that nobody has named yet. */
         val EMPTY = CheckpointNames(labels = emptyMap(), merges = emptyMap())
+    }
+}
+
+/** A missing or invalid ID cannot authorize a sheet from a previous process. */
+private fun readDraftId(work: File): String? {
+    val file = File(work, WorkFiles.NAMES_ID)
+    if (!WorkFiles.exists(file)) return null
+    return try {
+        val id = JSONObject(WorkFiles.read(file)).getString("id")
+        id.takeIf { UUID.fromString(it).toString() == it }
+    } catch (error: IOException) {
+        Log.w(NAMES_TAG, "Cannot read the identity of the speaker draft", error)
+        null
+    } catch (_: JSONException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
     }
 }
 
