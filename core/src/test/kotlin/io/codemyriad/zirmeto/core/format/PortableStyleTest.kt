@@ -79,9 +79,14 @@ class PortableStyleTest {
                     else -> shared.getJSONObject("recordingDetails")
                 }
                 container.put(key, bad)
-                PortableStyles.mirror(manifest, doc, "t2", mapOf("t2" to TranscriptStyle.CLEAN))
+                PortableStyles.mirror(manifest, nextcloud(), "t2", mapOf("t2" to TranscriptStyle.CLEAN))
                 assertEquals(bad, container.get(key))
                 assertEquals(null, RecordingDetails.style(manifest, "t2", "t2"))
+                if (key == "recordingDetails" || key == "writingDown") {
+                    assertTrue(shared.optJSONObject("transcriptStylePayloads")?.has("t2") != true)
+                    assertTrue(shared.optJSONObject("transcriptStyles")?.has("t2") != true)
+                    assertEquals(TranscriptStyle.CLEAN, RecordingDetails.style(manifest, "t1", "t2"))
+                }
                 val facts = WritingDownFacts(50, false, CohereFinalProfile.VAD_FINAL, false, 1)
                 RecordingDetails.applyWritingDown(manifest, facts)
                 assertEquals(bad, container.get(key))
@@ -131,6 +136,24 @@ class PortableStyleTest {
         x.put("codemyriad.io", native.put("schema", 1).put("meeting", JSONObject()))
         assertEquals(null, doc.transcriptStyle())
         assertEquals(TranscriptStyle.VERBATIM, doc.transcriptStyle("t2"))
+    }
+
+    @Test fun anOpaqueSharedDomainCannotResurrectAnOldAlternate() {
+        for (bound in listOf(false, true)) {
+            val doc = nextcloud()
+            val manifest = requireNotNull(doc.manifest)
+            val x = manifest.getJSONObject("x")
+            val native = x.remove("gocassini.com") as JSONObject
+            native.remove("recordingDetails")
+            if (!bound) native.remove("transcriptStylePayloads")
+            x.put("codemyriad.io", native.put("schema", 1).put("meeting", JSONObject()))
+            x.put("gocassini.com", JSONObject.NULL)
+            PortableStyles.mirror(manifest, doc, "t1")
+            assertEquals(TranscriptStyle.VERBATIM, doc.transcriptStyle("t2"))
+            PortableStyles.mirror(manifest, doc, "t1", mapOf("t2" to null))
+            assertEquals(null, doc.transcriptStyle("t2"))
+            assertEquals(JSONObject.NULL, x.get("gocassini.com"))
+        }
     }
 
     @Test fun writingSharedFactsLeavesUnknownLibraryDataUntouched() {
