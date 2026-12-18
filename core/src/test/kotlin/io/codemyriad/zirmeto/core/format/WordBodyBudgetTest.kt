@@ -7,6 +7,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WordBodyBudgetTest {
+    @Test fun liveBudgetReadsEachWordOnlyOnceAcrossElevenHoursOfProgress() {
+        val words = LongRun().words(11 * LongRun.HOUR_MS)
+        var visible = 0
+        var reads = 0
+        val progress = object : AbstractList<Word>() {
+            override val size: Int get() = visible
+            override fun get(index: Int): Word {
+                reads++
+                return words[index]
+            }
+        }
+        val budget = WordBodyBudget.AppendOnly()
+        assertEquals(WordBodyBudget.bytes(emptyList()), budget.bytes(progress))
+        while (visible < words.size) {
+            visible = minOf(words.size, visible + 12)
+            budget.bytes(progress)
+        }
+        assertEquals(WordBodyBudget.bytes(words), budget.bytes(progress))
+        assertEquals(words.size, reads)
+    }
+
     private fun actual(words: List<Word>, language: String = "") =
         Transcript(words, language).json().toByteArray(Charsets.UTF_8).size.toLong()
 
