@@ -9,7 +9,7 @@ Do these steps one time for each clone:
 1. Clone the repository with its submodules:
 
    ```sh
-   git clone --recurse-submodules https://github.com/codemyriad/cassini-android
+   git clone --recurse-submodules https://github.com/codemyriad/zirmeto-android
    ```
 
 2. If the clone has no submodules, run `git submodule update --init`.

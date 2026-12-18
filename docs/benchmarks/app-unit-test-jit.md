@@ -90,7 +90,7 @@ The explicit limit restores capacity without changing compilation tiers or the
 test roster. It is a reservation limit, not an initial allocation of 240 MiB.
 See the [JDK 17 code-cache option](https://docs.oracle.com/en/java/javase/17/docs/specs/man/java.html#advanced-jit-compiler-options-for-java).
 
-[Main run 43039814205](https://github.com/codemyriad/cassini-android/actions/runs/43039814205)
+[Main run 43039814205](https://github.com/codemyriad/zirmeto-android/actions/runs/43039814205)
 on GitHub-hosted Ubuntu 24.04 exhausted this cache: 49,147 KiB used out of
 49,152 KiB, leaving 4 KiB. HotSpot disabled compilation and then threw
 `VirtualMachineError: Out of space in CodeCache for method handle intrinsic`

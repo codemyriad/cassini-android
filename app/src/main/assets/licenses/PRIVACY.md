@@ -72,7 +72,7 @@ If the list of models or a redirect gives a different host, Zirmeto stops the do
 
 The host receives the IP address of your phone and the name of the file. Zirmeto sends the user agent `CassiniTalk/<version> (Android <release>; build <code>)`: the app version, the Android release and the app build number. It contains nothing that names you or your phone. The privacy policy of the host applies to these data. Zirmeto sends no cookies and no account data.
 
-Before Zirmeto uses a downloaded file, it makes sure that the size and the SHA-256 hash of the file are correct. The security policy of Zirmeto gives the details: https://github.com/codemyriad/cassini-android/blob/main/SECURITY.md
+Before Zirmeto uses a downloaded file, it makes sure that the size and the SHA-256 hash of the file are correct. The security policy of Zirmeto gives the details: https://github.com/codemyriad/zirmeto-android/blob/main/SECURITY.md
 
 ## Your Zirmeto recorder
 
@@ -146,4 +146,4 @@ If you uninstall Zirmeto, Android deletes all Zirmeto data, including the models
 
 ## Questions and problems
 
-If Zirmeto does not do what this file says, tell us. The security policy of Zirmeto tells you how to send a private report: https://github.com/codemyriad/cassini-android/blob/main/SECURITY.md
+If Zirmeto does not do what this file says, tell us. The security policy of Zirmeto tells you how to send a private report: https://github.com/codemyriad/zirmeto-android/blob/main/SECURITY.md

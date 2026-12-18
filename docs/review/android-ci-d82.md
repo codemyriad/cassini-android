@@ -1,6 +1,6 @@
 # Android CI profile — D82, 2026-11-11
 
-Four successful Android runs were sampled: [42976146491](https://github.com/codemyriad/cassini-android/actions/runs/42976146491), [42975733659](https://github.com/codemyriad/cassini-android/actions/runs/42975733659), [42975435299](https://github.com/codemyriad/cassini-android/actions/runs/42975435299) and [42972239340](https://github.com/codemyriad/cassini-android/actions/runs/42972239340). Durations come from GitHub job step timestamps. They exclude runner queue time. Each row has four samples; medians reduce the effect of host/cache variation. These are diagnostics, not speed assertions.
+Four successful Android runs were sampled: [42976146491](https://github.com/codemyriad/zirmeto-android/actions/runs/42976146491), [42975733659](https://github.com/codemyriad/zirmeto-android/actions/runs/42975733659), [42975435299](https://github.com/codemyriad/zirmeto-android/actions/runs/42975435299) and [42972239340](https://github.com/codemyriad/zirmeto-android/actions/runs/42972239340). Durations come from GitHub job step timestamps. They exclude runner queue time. Each row has four samples; medians reduce the effect of host/cache variation. These are diagnostics, not speed assertions.
 
 ## Ten slowest steps
 
@@ -31,7 +31,7 @@ The workflow now keeps Gradle HTML profiles with the check reports. These expose
 
 ## Validation
 
-The staging tests cover debug and releaseTest layouts, byte-identical copies, exclusion of ARM/universal extras, stale output removal, and missing/ambiguous input refusal. Actionlint and ruff pass locally. Exact-head CI validates the real staged APKs on all four API levels. Run [42979640070](https://github.com/codemyriad/cassini-android/actions/runs/42979640070), head f9998dd4, passed all seven Android jobs, including APIs 26/29/34/35 with the staged APKs. All 31 CI Python tests, actionlint, ruff and links passed locally.
+The staging tests cover debug and releaseTest layouts, byte-identical copies, exclusion of ARM/universal extras, stale output removal, and missing/ambiguous input refusal. Actionlint and ruff pass locally. Exact-head CI validates the real staged APKs on all four API levels. Run [42979640070](https://github.com/codemyriad/zirmeto-android/actions/runs/42979640070), head f9998dd4, passed all seven Android jobs, including APIs 26/29/34/35 with the staged APKs. All 31 CI Python tests, actionlint, ruff and links passed locally.
 
 ## Candidate measurements
 
@@ -55,7 +55,7 @@ These tasks overlap, so their durations must not be summed as wall time. UI unit
 
 `scripts/profile-ci-reports.py` reads downloaded Actions jobs and Gradle HTML profiles offline. It ranks step medians separately for each runner type, and reports individual task timings separately for each runner/cache-state pair. It excludes overlapping module totals and never sums task times into build wall time. This is diagnostic data, with no automatic performance threshold.
 
-The refreshed sample contains successful runs [43034795891](https://github.com/codemyriad/cassini-android/actions/runs/43034795891), [43030649824](https://github.com/codemyriad/cassini-android/actions/runs/43030649824), [43033470789](https://github.com/codemyriad/cassini-android/actions/runs/43033470789) and [43020103181](https://github.com/codemyriad/cassini-android/actions/runs/43020103181). The last uses attempt 2; the others use attempt 1. All four builds and API matrices used GitHub-hosted runners. One run's static/core jobs used self-hosted runners, so those observations are kept outside the hosted ranking. These runs have different source changes and cache histories; they are not a controlled before/after benchmark.
+The refreshed sample contains successful runs [43034795891](https://github.com/codemyriad/zirmeto-android/actions/runs/43034795891), [43030649824](https://github.com/codemyriad/zirmeto-android/actions/runs/43030649824), [43033470789](https://github.com/codemyriad/zirmeto-android/actions/runs/43033470789) and [43020103181](https://github.com/codemyriad/zirmeto-android/actions/runs/43020103181). The last uses attempt 2; the others use attempt 1. All four builds and API matrices used GitHub-hosted runners. One run's static/core jobs used self-hosted runners, so those observations are kept outside the hosted ranking. These runs have different source changes and cache histories; they are not a controlled before/after benchmark.
 
 ### Cache write policy
 
@@ -90,10 +90,10 @@ Example for one verified sample (artifact retention can expire; use a current su
 
 ```sh
 mkdir -p evidence/43034795891/checks
-gh api repos/codemyriad/cassini-android/actions/runs/43034795891 > evidence/43034795891/run.json
-gh api 'repos/codemyriad/cassini-android/actions/runs/43034795891/attempts/1/jobs?per_page=100' > evidence/43034795891/jobs.json
-gh api repos/codemyriad/cassini-android/actions/artifacts/13863272952 > evidence/43034795891/artifact.json
-gh api repos/codemyriad/cassini-android/actions/artifacts/13863272952/zip > evidence/43034795891/reports.zip
+gh api repos/codemyriad/zirmeto-android/actions/runs/43034795891 > evidence/43034795891/run.json
+gh api 'repos/codemyriad/zirmeto-android/actions/runs/43034795891/attempts/1/jobs?per_page=100' > evidence/43034795891/jobs.json
+gh api repos/codemyriad/zirmeto-android/actions/artifacts/13863272952 > evidence/43034795891/artifact.json
+gh api repos/codemyriad/zirmeto-android/actions/artifacts/13863272952/zip > evidence/43034795891/reports.zip
 python3 -m zipfile -e evidence/43034795891/reports.zip evidence/43034795891/checks
 python3 -I scripts/profile-ci-reports.py evidence/43034795891
 ```

@@ -194,7 +194,7 @@ Android 17 showed a failure in the reflective input API of the old Espresso test
 
 Four existing playback and settings checks also passed. Thus this phone run has **13 passing checks**. The debug assembly, all 143 JVM tests and lint passed after the update of the harness. A SHA-256 comparison of each original private file showed that all 62 files did not change. These files include the catalogue of 16 notes, the recordings, the documents, the session, the preferences and the two Parakeet bundles. Only the three optional speaker-model files were new. After the checks, we installed the signed, non-debuggable 0.0.6-beta release again, and it kept that data.
 
-[CI for the updated harness](https://github.com/codemyriad/cassini-android/actions/runs/37291277773) also passed the build, the unit and conformance tests, lint and 31 device checks without models on Android 8, 10 and 14. These emulator checks cover consent, playback, recording and settings. The native diarization measurements of this section come from the Pixel.
+[CI for the updated harness](https://github.com/codemyriad/zirmeto-android/actions/runs/37291277773) also passed the build, the unit and conformance tests, lint and 31 device checks without models on Android 8, 10 and 14. These emulator checks cover consent, playback, recording and settings. The native diarization measurements of this section come from the Pixel.
 
 ## INT8 and recording cleanup (2026-10-07, development build)
 

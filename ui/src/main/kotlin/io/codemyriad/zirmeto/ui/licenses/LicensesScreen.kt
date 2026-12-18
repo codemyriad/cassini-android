@@ -39,7 +39,7 @@ import io.codemyriad.zirmeto.ui.components.screenContentWidth
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
 /** The repository the "Source code on GitHub" row opens (features.md section 11). */
-const val SOURCE_CODE_URL = "https://github.com/codemyriad/cassini-android"
+const val SOURCE_CODE_URL = "https://github.com/codemyriad/zirmeto-android"
 
 /**
  * Licenses, "Source code and notices" (no board; features.md section 11, ui.md section 8). The list is a

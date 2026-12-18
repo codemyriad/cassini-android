@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = 'codemyriad/cassini-android'
+REPOSITORY = 'codemyriad/zirmeto-android'
 VENDOR = Path('.github/screenshot-refresh')
 # Where each file that SHA256SUMS lists lives in this repository.
 VENDORED = {
@@ -33,8 +33,8 @@ VENDORED = {
 }
 # zirmeto-ux tools/screenshot-refresh/SHA256SUMS at this commit (D-1242: gate on the rendered commit).
 UPSTREAM = {
-    'commit': '37b55f2ea6ee6c31161aed84e4d7b018a7494af1',
-    'sha256sums': '2bc2472a4ed42cbc334168849a6d30159a85363bdb4ae7f9f141e5a90cb11ffb',
+    'commit': 'c2a2755742222a629137781b3d7064fb46b7b6be',
+    'sha256sums': '2a433c817c2bfb8ff40a715102ac3dbc368076d2126bd8d4111bba71ec5019f7',
 }
 SHOTS = 'ui/src/test/screenshots'
 COMMAND = 'scripts/screenshot-refresh.sh'

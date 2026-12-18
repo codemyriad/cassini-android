@@ -53,7 +53,7 @@ MAIN_GRADLE_CACHE = (
 # apps.json through the gate job's output.
 VENDORED_RUNS_ON = {('screenshot-refresh.yml', 'refresh'): '${{ fromJSON(needs.gate.outputs.runs_on) }}'}
 REFRESH_APPS = Path('.github/screenshot-refresh/apps.json')
-REPOSITORY = 'codemyriad/cassini-android'
+REPOSITORY = 'codemyriad/zirmeto-android'
 # The jobs that may move. Every other job (emulator, release, play, models, record-goldens) stays GitHub-hosted.
 MOVABLE = {('android.yml', 'checks'), ('android.yml', 'core-only'), ('android.yml', 'build'), ('native.yml', 'native')}
 FALLBACK = [None, '', ' ', 'garbage{', '["self-hosted","cm-hetzner"]', '["self-hosted","cm-hetzner-typo"]',
@@ -62,7 +62,7 @@ TRUSTED_CONTEXTS = (
     ('push', 'refs/heads/main', None),
     ('schedule', 'refs/heads/main', None),
     ('workflow_dispatch', 'refs/heads/main', None),
-    ('pull_request', 'refs/pull/1/merge', 'codemyriad/cassini-android'),
+    ('pull_request', 'refs/pull/1/merge', 'codemyriad/zirmeto-android'),
 )
 PROHIBITED_EVENTS = (
     'pull_request_target',
@@ -136,8 +136,8 @@ def select(
     *,
     event_name: str = 'push',
     daily_test: bool = False,
-    head_repo: str | None = 'codemyriad/cassini-android',
-    repository: str = 'codemyriad/cassini-android',
+    head_repo: str | None = 'codemyriad/zirmeto-android',
+    repository: str = 'codemyriad/zirmeto-android',
 ) -> object:
     """Evaluate a job's runs-on expression under GitHub Actions event, ref, repo, and vars contexts."""
     if not (value.startswith('${{') and value.endswith('}}')):

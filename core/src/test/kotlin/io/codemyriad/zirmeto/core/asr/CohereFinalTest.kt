@@ -10,7 +10,7 @@ import java.security.MessageDigest
 
 /**
  * Fixture pins and offline language labeling conformance tests for D-1352: the
- * `codemyriad/cassini-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9` fixtures as zirmeto-ux promoted them into
+ * `codemyriad/zirmeto-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9` fixtures as zirmeto-ux promoted them into
  * `vectors/transcription-parity/cohere-final-v1/` (D-1353), vendored in `third_party/zirmeto-ux` (D-1357).
  * The fixtures' span grouping and candidate acceptance cases belong to the retired `cohere-final-v1` selective context
  * profile (D-1394) and are no longer exercised; the language labeling cases still apply to `cohere-vad-final-v1`.

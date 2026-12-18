@@ -1,6 +1,6 @@
 # API 29 system-server heap failure
 
-[Main run 42663561968](https://github.com/codemyriad/cassini-android/actions/runs/42663561968/job/129326963187)
+[Main run 42663561968](https://github.com/codemyriad/zirmeto-android/actions/runs/42663561968/job/129326963187)
 passed all 27 instrumentation tests. Its `INSTRUMENTATION_CODE: -1` was normal completion, not a failed test.
 After the published APK installed, `system_server` died in
 `ConfigUpdateInstallReceiver.getAltContent` while growing a byte buffer by 4 MiB.

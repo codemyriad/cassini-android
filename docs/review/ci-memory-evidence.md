@@ -1,7 +1,7 @@
 # Evidence for a disappearing CI Gradle daemon
 
-Android runs [42985097860](https://github.com/codemyriad/cassini-android/actions/runs/42985097860)
-and [42993001096](https://github.com/codemyriad/cassini-android/actions/runs/42993001096)
+Android runs [42985097860](https://github.com/codemyriad/zirmeto-android/actions/runs/42985097860)
+and [42993001096](https://github.com/codemyriad/zirmeto-android/actions/runs/42993001096)
 failed with `Gradle build daemon disappeared unexpectedly`. Both failures occurred on the
 self-hosted Linux runner path. The retained logs do not prove OOM or a JVM crash. No failed
 run was retried to obtain a green result.

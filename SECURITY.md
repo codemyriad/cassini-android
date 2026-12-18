@@ -4,7 +4,7 @@
 
 Report a vulnerability in private, with a GitHub security advisory:
 
-1. Open <https://github.com/codemyriad/cassini-android/security/advisories/new>.
+1. Open <https://github.com/codemyriad/zirmeto-android/security/advisories/new>.
 2. Write what the problem is, which version has it and the steps that show it.
 3. Send the report.
 
@@ -20,13 +20,13 @@ Zirmeto for Android is beta software. Only the latest release gets security fixe
 
 | Version | Security fixes |
 |---|---|
-| The latest release on the [Releases page](https://github.com/codemyriad/cassini-android/releases/latest) | Yes |
+| The latest release on the [Releases page](https://github.com/codemyriad/zirmeto-android/releases/latest) | Yes |
 | Older releases | No. Install the latest release. |
 | The `main` branch and unreleased versions | Fixes go into the next release. |
 
 ## Release signing
 
-We publish the APK on the [GitHub Releases page](https://github.com/codemyriad/cassini-android/releases). Testers also get Zirmeto from the internal testing track of Google Play. Each GitHub release has these files:
+We publish the APK on the [GitHub Releases page](https://github.com/codemyriad/zirmeto-android/releases). Testers also get Zirmeto from the internal testing track of Google Play. Each GitHub release has these files:
 
 - `zirmeto-android-VERSION.apk`: the APK.
 - `zirmeto-android-VERSION.apk.sha256`: the SHA-256 of the APK.

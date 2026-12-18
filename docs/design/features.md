@@ -322,7 +322,7 @@ If a cue has more than 42 characters, the writer breaks the line. It uses the sp
 - **Privacy**: "Saved voices — 4 people" ("None yet") opens Saved voices. "Trash — 2 notes" ("Empty") opens Trash.
 - **About**: "**Zirmeto <versionName>** — turns speech into searchable, timed text on your phone." "Free software under GPLv3. Source code and notices" opens Licenses.
 - Notifications-off banner, when the user denied POST_NOTIFICATIONS: "Notifications are off — Progress of long transcriptions shows only in the app." [Turn on] opens the notification settings of the app.
-- **Licenses** (no board, ui.md section 8): Zirmeto (GPLv3), the third-party notices, the native dependencies, Instrument Sans (OFL), IBM Plex Mono (OFL), the model notices (OpenMDW for the diarizer), "Where the models come from" (the hosts and the download domains of architecture section 5.6), Privacy (`PRIVACY.md`), and "Source code on GitHub", which opens `https://github.com/codemyriad/cassini-android`.
+- **Licenses** (no board, ui.md section 8): Zirmeto (GPLv3), the third-party notices, the native dependencies, Instrument Sans (OFL), IBM Plex Mono (OFL), the model notices (OpenMDW for the diarizer), "Where the models come from" (the hosts and the download domains of architecture section 5.6), Privacy (`PRIVACY.md`), and "Source code on GitHub", which opens `https://github.com/codemyriad/zirmeto-android`.
 
 **Acceptance**: Shot `08-settings`, and the notifications-off and downloading variants. Device: the selection of Italiano stays after a process kill (`scripts/device-language-check.sh`). Robo `LicenseAssetsTest` covers the copies of the notices and of the privacy file. `FontAssetsTest` of `:ui` covers the font licenses.
 
