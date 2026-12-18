@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
+import io.codemyriad.zirmeto.core.asr.CohereWords
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelCheck
 import io.codemyriad.zirmeto.data.AppPaths
@@ -15,6 +16,11 @@ import io.codemyriad.zirmeto.engine.cohere.TranscribeSession
 import io.codemyriad.zirmeto.engine.cohere.TranscribeWords
 import io.codemyriad.zirmeto.engine.cohere.WeightVerification
 import io.codemyriad.zirmeto.qualification.HandsetQualificationAudit
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
@@ -32,7 +38,8 @@ class CohereInferenceDeviceTest {
     @Test
     fun pairedInference() {
         val path = modelPath()
-        val checks = measureModelChecks(File(path))
+        val checks = if (args.getString("cohereMeasureChecks").toBoolean()) measureModelChecks(File(path)) else JSONArray()
+        val cancellation = JSONObject()
         val threads = args.getString("cohereThreads", "4").toInt().also { require(it in 1..8) }
         val pairs = args.getString("coherePairs", "6").toInt().also { require(it in 2..20 && it % 2 == 0) }
         val short = pcm("cohere-final-v1/italian.wav")
@@ -73,8 +80,12 @@ class CohereInferenceDeviceTest {
                     check(candidate.run(clip.samples, clip.samples.size + 1, null, false) != 0)
                     check(candidate.words().texts.isEmpty())
                 }
+                if (args.getString("cohereCancel").toBoolean()) {
+                    cancellation.put("reference", timeAbort(reference, long))
+                    cancellation.put("candidate", timeAbort(candidate, long))
+                }
                 candidate.abort()
-                check(candidate.run(short, short.size, null, false) != 0)
+                check(candidate.run(short, short.size, null, false) == CohereWords.STATUS_ABORTED)
                 check(candidate.words().texts.isEmpty())
             }
         }
@@ -88,9 +99,31 @@ class CohereInferenceDeviceTest {
             .put("version", TranscribeNative.version())
             .put("modelChecks", checks)
             .put("pairs", rows)
+        if (cancellation.length() > 0) report.put("cancellation", cancellation)
         HandsetQualificationAudit.ReportStore.append(context.filesDir, report)
         val stream = "\nZIRMETO_HANDSET_QUAL_BEGIN:cohere\n$report\nZIRMETO_HANDSET_QUAL_END:cohere\n"
         instrumentation.sendStatus(0, Bundle().apply { putString("stream", stream) })
+    }
+
+    /** Run last. A session stays cancelled until it is closed. Always join the sender before closing. */
+    private fun timeAbort(session: TranscribeSession, pcm: FloatArray): JSONObject = runBlocking {
+        val request = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+            delay(35)
+            SystemClock.elapsedRealtimeNanos().also { session.abort() }
+        }
+        val start = SystemClock.elapsedRealtimeNanos()
+        val status = session.run(pcm, pcm.size, null, false)
+        val end = SystemClock.elapsedRealtimeNanos()
+        val sent = request.await()
+        val result = JSONObject().put("requestAfterUs", (sent - start) / 1_000).put("status", status)
+        if (status == CohereWords.STATUS_ABORTED) {
+            check(session.words().texts.isEmpty())
+            result.put("returnAfterUs", (end - sent) / 1_000)
+        } else {
+            // A late request can miss the run entirely. Never count that as a fast abort.
+            check(status == CohereWords.STATUS_OK) { session.describe(status) }
+        }
+        result
     }
 
     /** Compare warm-file preflight costs independently of model loading, decoding and the download. */

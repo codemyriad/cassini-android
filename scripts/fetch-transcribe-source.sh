@@ -3,13 +3,16 @@
 # Gradle externalNativeBuild compiles libzirmeto_transcribe.so for arm64-v8a: the runtime of the optional Cohere
 # Transcribe 2 Nano model (D-1341). Without it the build still succeeds and the app offers that model as unavailable.
 # scripts/transcribe-mixed-script.patch is applied to the unpacked source (D-1483): automatic-language runs time Han and
-# kana pieces one by one instead of as one space-delimited word. The shared CPU patches add only compute paths.
+# kana pieces one by one instead of as one space-delimited word. The shared CPU patches add compute and cancellation.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/native-common.sh
 url=$(pin transcribe.cpp url)
 sha=$(pin transcribe.cpp sha256)
-patches=(scripts/transcribe-mixed-script.patch third_party/zirmeto-inference/patches/{transcribe-cpu-pool,cpu,arm64}.patch)
+patches=(
+    scripts/transcribe-mixed-script.patch
+    third_party/zirmeto-inference/patches/{transcribe-cpu-pool,cpu-encoder-cancel,cpu,arm64}.patch
+)
 stamp_value=$sha
 for patch_file in "${patches[@]}"; do
     stamp_value+=" $(sha256_of "$patch_file")"

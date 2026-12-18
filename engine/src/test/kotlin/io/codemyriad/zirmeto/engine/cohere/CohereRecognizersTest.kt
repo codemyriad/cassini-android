@@ -226,9 +226,10 @@ class CohereRecognizersTest {
             openVad = { alwaysSpeechVad() },
         )
         val preview = preview(worker)
-        assertThrows(UserFacingException::class.java) {
+        val cancelled = assertThrows(UserFacingException::class.java) {
             factory.open(null, preview).use { it.accept(voiced(16), 16 * RATE) }
         }
+        assertEquals(Failure.CANCELLED, cancelled.failure)
         assertEquals(1, runtime.aborts)
         assertEquals(1, runtime.closes)
         assertTrue(chunks.isEmpty())

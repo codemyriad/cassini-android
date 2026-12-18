@@ -53,7 +53,7 @@ ZIRMETO_APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk \
 ZIRMETO_TEST_APK=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
 scripts/device-smoke.sh \
   --class 'io.codemyriad.zirmeto.CohereInferenceDeviceTest#pairedInference' \
-  --arg coherePairs=6 --arg cohereThreads=4
+  --arg coherePairs=6 --arg cohereThreads=4 --arg cohereCancel=true
 ```
 
 The device script runs direct adb instrumentation with `downloadModels=true`.
@@ -61,6 +61,18 @@ It can download the public GGUF on the test phone. The decoded 334,728,224-byte
 file must have SHA-256 `96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81`.
 Use a dedicated debug installation. The script keeps app data.
 
+With `cohereCancel=true`, the test runs the longest clip once more on each
+session after all timed pairs. It requests cancellation after 35 ms and reports
+the actual request time and delay until JNI returned in microseconds. Only
+status 13 (aborted) has a `returnAfterUs` measurement. A run that completed
+before the abort took effect has status 0. No wall-time threshold gates the test.
+
+Ordinary jobs now signal native cancellation when the coroutine is discarded,
+including on Start over. Stop and keep progress still finishes the current
+span so it can write a checkpoint. Recording preemption also signals the
+native session. Parakeet keeps its existing sherpa-onnx lifecycle.
+
+Add `--arg cohereMeasureChecks=true` to benchmark verification separately.
 The `modelChecks` array compares two preflight operations on warm storage.
 Each of six iterations times a full `WeightVerification.verifyFileSha256`
 of the GGUF followed by a fresh `ModelCheck.require` and `ModelDescriptor.ready`
