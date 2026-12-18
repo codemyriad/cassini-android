@@ -442,23 +442,26 @@ class TranscriptionJob(
         emit(JobEvent.Started(run.initialTotalMs, restored, speakers, run.printsReady, lowMemory, matching))
     }
 
-    private fun callbacks(run: Run, onCheckpoint: () -> Unit = {}) = Recognizer.Callbacks(
-        checkReplayActive = {
-            checkActive()
-            if (stopReason.get() != null) throw ProcessingPaused()
-        },
-        onChunk = { chunk, startMs, words -> onWindow(run, chunk, startMs, words) },
-        onStage = { startMs, endMs, loading ->
-            checkActive()
-            emit(JobEvent.StageChanged(if (loading) Stage.PREPARING else Stage.WORDS, startMs, endMs))
-        },
-        onProgress = { progress ->
-            checkActive()
-            requireWordsFit(progress.words)
-            emit(JobEvent.WindowDone(progress.doneMs, progress.totalMs, progress.words))
-        },
-        onCheckpoint = onCheckpoint,
-    )
+    private fun callbacks(run: Run, onCheckpoint: () -> Unit = {}): Recognizer.Callbacks {
+        val checkProgress = env.progressLimit(speechModel)
+        return Recognizer.Callbacks(
+            checkReplayActive = {
+                checkActive()
+                if (stopReason.get() != null) throw ProcessingPaused()
+            },
+            onChunk = { chunk, startMs, words -> onWindow(run, chunk, startMs, words) },
+            onStage = { startMs, endMs, loading ->
+                checkActive()
+                emit(JobEvent.StageChanged(if (loading) Stage.PREPARING else Stage.WORDS, startMs, endMs))
+            },
+            onProgress = { progress ->
+                checkActive()
+                checkProgress(progress.words)
+                emit(JobEvent.WindowDone(progress.doneMs, progress.totalMs, progress.words))
+            },
+            onCheckpoint = onCheckpoint,
+        )
+    }
 
     /**
      * Step 4: streams the audio into the encoder and the recognizer. After each sample block that completed a window,

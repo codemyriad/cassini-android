@@ -23,7 +23,9 @@ import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.engine.asr.NativeWordDecoder
+import io.codemyriad.zirmeto.engine.asr.Parakeet
 import io.codemyriad.zirmeto.engine.cohere.CohereFinalRecognizer
+import io.codemyriad.zirmeto.engine.cohere.FakeTranscribe
 import io.codemyriad.zirmeto.engine.cohere.FrameProbabilityVad
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
@@ -643,6 +645,63 @@ class TranscriptionJobTest {
         h.script.windows.clear()
         assertEquals(JobOutcome.Failed(JobFailure.Processing(Failure.LONG)), h.run().first)
         assertEquals(listOf(26_000L), h.script.windows.toList())
+    }
+
+    @Test fun cohereFinalizationCountsEachWordOnceAndRejectsTheFirstOversizedSpan() = runBlocking {
+        var reads = 0
+        val factory = CohereRecognizers(
+            model = { temp.newFile().absolutePath },
+            detector = { "fake-vad" },
+            runtime = FakeTranscribe(),
+            expectedModelSha256 = null,
+            openVad = {
+                object : FrameProbabilityVad {
+                    override fun probability(frame512: FloatArray) = 0.95f
+                    override fun reset() = Unit
+                    override fun close() = Unit
+                }
+            },
+        )
+        fun harness(limit: Long) = Harness(
+            totalMs = 46_000L,
+            speechModel = SpeechModel.COHERE_NANO,
+            maxBodyBytes = limit,
+        ).apply {
+            models.readyParts = emptySet()
+            recognizerFactory = RecognizerFactory { restored, callbacks ->
+                val wrapped = Recognizer.Callbacks(
+                    onChunk = callbacks.onChunk,
+                    onStage = callbacks.onStage,
+                    onCheckpoint = callbacks.onCheckpoint,
+                    checkReplayActive = callbacks.checkReplayActive,
+                    onProgress = { p ->
+                        val counted = object : AbstractList<Word>() {
+                            override val size get() = p.words.size
+                            override fun get(index: Int): Word {
+                                reads++
+                                return p.words[index]
+                            }
+                        }
+                        callbacks.onProgress(Parakeet.Progress(p.doneMs, p.totalMs, p.elapsedMs, counted))
+                    },
+                )
+                factory.open(restored, wrapped)
+            }
+        }
+
+        val (outcome, events) = harness(WordBodyBudget.MAX_BYTES).run()
+        assertEquals(JobOutcome.Done, outcome)
+        val snapshots = events.filterIsInstance<JobEvent.WindowDone>().map { it.words }
+        assertEquals(listOf(15, 30, 45, 46, 46), snapshots.map { it.size })
+        assertEquals("the last progress event repeats the final prefix", 46, reads)
+        snapshots.forEach { assertEquals(snapshots.last().take(it.size), it) }
+
+        val limited = harness(WordBodyBudget.bytes(snapshots.first()))
+        val (failure, limitedEvents) = limited.run()
+        assertEquals(JobOutcome.Failed(JobFailure.Processing(Failure.LONG)), failure)
+        assertEquals(listOf(15), limitedEvents.filterIsInstance<JobEvent.WindowDone>().map { it.words.size })
+        assertEquals(1, limited.storage.saved.last().recognition.cohere?.completedGroups)
+        assertFalse(limited.storage.marker.exists())
     }
 
     @Test fun aCheckpointThatNoLongerMatchesFailsTheJob() = runBlocking {

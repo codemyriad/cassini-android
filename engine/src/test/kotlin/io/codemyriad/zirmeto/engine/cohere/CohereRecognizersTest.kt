@@ -8,12 +8,14 @@ import io.codemyriad.zirmeto.core.asr.IncrementalState
 import io.codemyriad.zirmeto.core.checkpoint.RecognitionState
 import io.codemyriad.zirmeto.core.checkpoint.WhistleResume
 import io.codemyriad.zirmeto.core.format.Transcript
+import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.engine.job.CohereRecognizers
 import io.codemyriad.zirmeto.engine.job.JobProvenance
 import io.codemyriad.zirmeto.engine.job.Recognizer
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -91,6 +93,28 @@ class CohereRecognizersTest {
         assertTrue("words reach past the first 15 s span: ${starts.last()}", starts.last() > 15_000)
         assertTrue(starts.last() < 40_000)
         assertEquals(Transcript.UNDETERMINED, transcript.language)
+    }
+
+    @Test fun liveProgressKeepsEarlierSnapshotsStableAcrossSeveralClosedSpans() {
+        val snapshots = mutableListOf<List<Word>>()
+        val preview = Recognizer.Callbacks(
+            callbacks.onChunk,
+            callbacks.onStage,
+            { snapshots.add(it.words) },
+            recordingJob = Job(),
+        )
+        val factory = CohereRecognizers(
+            model = { folder.newFile().absolutePath },
+            detector = { "fake-vad" },
+            runtime = FakeTranscribe(),
+            expectedModelSha256 = null,
+            openVad = { alwaysSpeechVad() },
+        )
+        val audio = voiced(46)
+        factory.open(null, preview).use { it.accept(audio, audio.size) }
+        assertEquals(listOf(15, 30, 45), snapshots.map { it.size })
+        assertEquals(snapshots.first(), snapshots.last().take(15))
+        assertTrue(snapshots.all { it is ImmutableList<*> })
     }
 
     @Test fun truncatedSpanDoesNotBlockLaterSpans() = checkPartialSpan(CohereWords.STATUS_OUTPUT_TRUNCATED)

@@ -69,6 +69,7 @@ dependencies {
     // The wrappers expose sherpa-onnx types (configs, results) and suspend functions to :app.
     api(libs.sherpa.onnx.nemotron)
     api(libs.coroutines.core)
+    implementation(libs.kotlinx.collections.immutable)
     // Decompresses the speaker model download. The AAR carries the Android native libraries;
     // the JVM unit tests use the jar, which carries the desktop ones.
     implementation("${libs.zstd.jni.get()}@aar")

@@ -12,6 +12,7 @@ import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.engine.job.RecognitionCheckpointMismatch
+import kotlinx.collections.immutable.toPersistentList
 
 /** Partial words can be published, but only complete runs can replace later inference. */
 data class CohereDecode<T>(val words: List<T>, val complete: Boolean)
@@ -78,7 +79,7 @@ object CohereFinalPipeline {
             throw RecognitionCheckpointMismatch("Invalid skipGroups=$skipGroups for ${originalSpans.size}")
         }
         val evidence = CohereLanguage.Evidence(languageProvider)
-        val allWords = ArrayList<Word>(initialWords)
+        val allWords = initialWords.toPersistentList().builder()
         if (initialWords.isNotEmpty()) evidence.addWords(0, initialWords)
         val emittedSegments = ArrayList<CohereSpan>()
         var cacheHits = 0
@@ -126,13 +127,13 @@ object CohereFinalPipeline {
             val span = originalSpans[index]
             val (pcm, words) = recognise(span)
             emit(span, pcm, words)
-            onGroupComplete(index + 1, allWords.toList(), evidence.snapshot())
+            onGroupComplete(index + 1, allWords.build(), evidence.snapshot())
             checkActive()
         }
 
         val finalLanguage = evidence.finish()
         return CohereFinalResult(
-            transcript = Transcript(allWords, finalLanguage),
+            transcript = Transcript(allWords.build(), finalLanguage),
             segments = emittedSegments,
             cacheHits = cacheHits,
             decodedSegments = decodedSegments,

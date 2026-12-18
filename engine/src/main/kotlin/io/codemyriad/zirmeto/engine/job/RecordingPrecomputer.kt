@@ -11,7 +11,6 @@ import io.codemyriad.zirmeto.core.checkpoint.CheckpointState
 import io.codemyriad.zirmeto.core.checkpoint.CommittedPrefix
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
-import io.codemyriad.zirmeto.core.format.WordBodyBudget
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
@@ -260,17 +259,20 @@ class RecordingPrecomputer(
         began = env.nanoTime() - (resumed?.elapsedMs ?: 0L) * NANOS_PER_MS,
     )
 
-    private fun callbacks(state: Session, worker: Job) = Recognizer.Callbacks(
-        recordingJob = worker,
-        checkReplayActive = { checkPrecomputeActive() },
-        onChunk = { chunk, startMs, words -> onWindow(state, chunk, startMs, words) },
-        onStage = { _, _, _ -> checkPrecomputeActive() },
-        onProgress = { progress ->
-            checkPrecomputeActive()
-            requireUser(WordBodyBudget.bytes(progress.words) <= env.maxBodyBytes, Failure.LONG)
-            onWords(progress.doneMs, progress.words, state.labels)
-        },
-    )
+    private fun callbacks(state: Session, worker: Job): Recognizer.Callbacks {
+        val checkProgress = env.progressLimit(speechModel)
+        return Recognizer.Callbacks(
+            recordingJob = worker,
+            checkReplayActive = { checkPrecomputeActive() },
+            onChunk = { chunk, startMs, words -> onWindow(state, chunk, startMs, words) },
+            onStage = { _, _, _ -> checkPrecomputeActive() },
+            onProgress = { progress ->
+                checkPrecomputeActive()
+                checkProgress(progress.words)
+                onWords(progress.doneMs, progress.words, state.labels)
+            },
+        )
+    }
 
     private fun closePartial(diarizer: StreamingDiarizer?, decoder: CommittedPrefixDecoder?, clips: PcmFile) {
         try {
