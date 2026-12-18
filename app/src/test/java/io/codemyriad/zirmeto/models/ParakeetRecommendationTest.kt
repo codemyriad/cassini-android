@@ -3,6 +3,7 @@ package io.codemyriad.zirmeto.models
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
+import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.models.ModelFetcher
@@ -79,6 +80,12 @@ class ParakeetRecommendationTest {
             )
             assertFalse(unavailable.state.first().visible)
             assertEquals("Whistle unavailable: no suggestion inspection or misleading body", 2, probes.get())
+            settings.setSpeechModel(SpeechModel.COHERE_NANO)
+            assertFalse(recommendation.state.first().visible)
+            assertEquals("A prior Whistle note must not trigger an offer while Cohere is selected", 2, probes.get())
+            settings.setSpeechModel(SpeechModel.INCLUDED)
+            assertFalse(recommendation.state.first().visible)
+            assertEquals("Explicitly returning to Whistle rechecks eligibility", 3, probes.get())
         } finally {
             settingsJob.cancelAndJoin()
             reports.close()
