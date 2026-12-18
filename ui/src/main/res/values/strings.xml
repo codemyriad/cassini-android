@@ -191,6 +191,8 @@
     <string name="ui_note_more_actions">More actions</string>
     <string name="ui_note_wait_for_transcription">Wait until transcription finishes</string>
     <string name="ui_note_naming_closed">Saving — you can rename when it’s done</string>
+    <string name="ui_note_naming_changed">Check the speaker names</string>
+    <string name="ui_note_naming_changed_body">Your edits may not have been saved. Copy the names from the editor, then select the speakers again in the updated transcript.</string>
     <string name="ui_note_fix_transcript_first">Fix the transcript first: Transcribe again</string>
     <string name="ui_note_queued">Queued</string>
     <string name="ui_note_queued_after_current">Starts after the current transcription.</string>

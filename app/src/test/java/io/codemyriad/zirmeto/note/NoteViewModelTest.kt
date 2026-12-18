@@ -1077,7 +1077,137 @@ class NoteViewModelTest {
         assertTrue(sheet.rememberEnabled)
         assertFalse(sheet.remember)
         send(vm, NoteEvent.NameSheet(NameSheetEvent.RememberChanged(true)), NoteEvent.NameSheet(NameSheetEvent.Save))
-        assertEquals(listOf("draft.rename:s1:Luca", "draft.remember:s1:"), ports.calls.takeLast(2))
+        assertEquals("Luca", ports.names.value.labels["s1"])
+        assertEquals("", ports.names.value.remembered["s1"])
+    }
+
+    @Test fun aDraftSealedWhileInSettingsKeepsTheUnsavedNameOnBack() = runTest(dispatcher) {
+        ports.voiceModelReady.value = false
+        // The sealed transcript also has a speaker "b", but for a different turn ("Morning").
+        val draft = namingDraft().copy(words = listOf(Word("b", 0, 5_000, "One"), Word("s2", 5_000, 6_000, "Two")))
+        val skipped = progress().copy(matchingSkipped = true)
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(skipped, draft))
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("b"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
+            NoteEvent.NameSheet(NameSheetEvent.OpenSettings),
+        )
+        assertEquals(NoteEffect.OpenSettings, effects.last())
+        assertTrue((vm.now().sheet as NoteSheet.NameSpeaker).ui.draft)
+        vm.onVisible(false)
+        advanceUntilIdle()
+        ports.voiceModelReady.value = true
+        ports.setJob(null)
+        advanceUntilIdle()
+        vm.onVisible(true)
+        vm.onResume()
+        advanceUntilIdle()
+        assertEquals(NoteMode.Reading, vm.now().mode)
+        assertRefusedDraftNameStaysEditable(vm)
+        assertTrue(ports.calls.none { it.startsWith("draft.") })
+    }
+
+    @Test fun aRefusedDraftRenameKeepsTheUnsavedNameAndStopsBeforeRemember() = runTest(dispatcher) {
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(progress(), namingDraft()))
+        val vm = viewModel()
+        send(vm, NoteEvent.SpeakerTap("s1"), NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")))
+        // The naming gate can close before the UI receives the next job phase.
+        ports.beforeDraftSave = { false }
+        assertRefusedDraftNameStaysEditable(vm)
+        assertEquals(listOf("draft.save:1"), ports.calls.filter { it.startsWith("draft.") })
+        assertTrue(ports.names.value.labels.isEmpty())
+        assertTrue(ports.names.value.remembered.isEmpty())
+        ports.beforeDraftSave = { true }
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertNull(vm.now().sheet)
+        assertEquals("Luca Rossi", ports.names.value.labels["s1"])
+    }
+
+    @Test fun replacementDraftWithTheSameSpeakerIdCannotInheritEdits() = runTest(dispatcher) {
+        val phase = JobPhase.Transcribing(progress(), namingDraft())
+        ports.setJob(job(JobState.RUNNING), phase = phase)
+        val vm = viewModel()
+        send(vm, NoteEvent.SpeakerTap("s1"), NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")))
+        ports.setJob(job(JobState.RUNNING).copy(enqueuedAt = 2), phase = phase)
+        advanceUntilIdle()
+        assertRefusedDraftNameStaysEditable(vm)
+        assertTrue(ports.calls.none { it.startsWith("draft.") })
+    }
+
+    @Test fun aRestartOfTheSameJobInvalidatesNamesFromTheOldCheckpoint() = runTest(dispatcher) {
+        val phase = JobPhase.Transcribing(progress(), namingDraft())
+        ports.setJob(job(JobState.RUNNING), phase = phase)
+        val vm = viewModel()
+        send(vm, NoteEvent.SpeakerTap("s1"), NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")))
+        ports.workGeneration.value = "replacement"
+        advanceUntilIdle()
+        assertRefusedDraftNameStaysEditable(vm)
+        assertTrue(ports.calls.none { it.startsWith("draft.") })
+    }
+
+    @Test fun savingOnceDoesNotDismissANewerEdit() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        ports.beforeDraftSave = {
+            gate.await()
+            true
+        }
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(progress(), namingDraft()))
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("s1"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
+            NoteEvent.NameSheet(NameSheetEvent.Save),
+            NoteEvent.NameSheet(NameSheetEvent.Save),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca Rossi")),
+        )
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("draft.save:1"), ports.calls.filter { it.startsWith("draft.") })
+        assertEquals("Luca", ports.names.value.labels["s1"])
+        assertEquals("Luca Rossi", (vm.now().sheet as NoteSheet.NameSpeaker).ui.name)
+    }
+
+    @Test fun anOlderSaveCannotOverwriteANewerSaveAfterReopening() = runTest(dispatcher) {
+        val first = CompletableDeferred<Unit>()
+        var calls = 0
+        ports.beforeDraftSave = {
+            if (++calls == 1) first.await()
+            true
+        }
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(progress(), namingDraft()))
+        val vm = viewModel()
+        fun save(name: String, remember: Boolean) = send(
+            vm,
+            NoteEvent.SpeakerTap("s1"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged(name)),
+            NoteEvent.NameSheet(NameSheetEvent.RememberChanged(remember)),
+            NoteEvent.NameSheet(NameSheetEvent.Save),
+        )
+        save("Luca", true)
+        send(vm, NoteEvent.DismissSheet)
+        save("Marta", false)
+        first.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, calls)
+        assertEquals("Marta", ports.names.value.labels["s1"])
+        assertNull(ports.names.value.remembered["s1"])
+        assertNull(vm.now().sheet)
+    }
+
+    private fun TestScope.assertRefusedDraftNameStaysEditable(vm: NoteViewModel) {
+        fun name() = (vm.now().sheet as? NoteSheet.NameSpeaker)?.ui?.name
+        assertEquals("Luca", name())
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals("A refused Save must keep the typed name", "Luca", name())
+        assertEquals(NoteDialog.ReadOnly(ReadOnlyReason.DRAFT_CHANGED), vm.now().dialog)
+        send(vm, NoteEvent.DismissDialog, NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca Rossi")))
+        assertNull(vm.now().dialog)
+        assertEquals("Luca Rossi", name())
+        assertTrue(ports.relabels.isEmpty())
+        assertTrue(ports.voiceOps.isEmpty())
     }
 
     @Test fun aDraftOpenedAfterASkippedMatchCanStillSaveTheName() = runTest(dispatcher) {
@@ -1093,7 +1223,8 @@ class NoteViewModelTest {
         advanceUntilIdle()
         assertEquals(RememberReason.NOT_THIS_RUN, (vm.now().sheet as NoteSheet.NameSpeaker).ui.rememberReason)
         send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
-        assertEquals(listOf("draft.rename:s1:Ada", "draft.remember:s1:null"), ports.calls.takeLast(2))
+        assertEquals("Ada", ports.names.value.labels["s1"])
+        assertNull(ports.names.value.remembered["s1"])
     }
 
     @Test fun stoppingKeepsTheExplicitRememberChoiceWhenSavingTheName() = runTest(dispatcher) {
@@ -1114,7 +1245,8 @@ class NoteViewModelTest {
         assertTrue(sheet.remember)
         assertNull(sheet.rememberReason)
         send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
-        assertEquals(listOf("draft.rename:s1:Ada", "draft.remember:s1:"), ports.calls.takeLast(2))
+        assertEquals("Ada", ports.names.value.labels["s1"])
+        assertEquals("", ports.names.value.remembered["s1"])
     }
 
     private fun namingDraft() = DraftState(
@@ -1448,7 +1580,8 @@ class NoteViewModelTest {
             NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
             NoteEvent.NameSheet(NameSheetEvent.Save),
         )
-        assertEquals(listOf("draft.rename:s1:Luca", "draft.remember:s1:"), ports.calls.takeLast(2))
+        assertEquals("Luca", ports.names.value.labels["s1"])
+        assertEquals("", ports.names.value.remembered["s1"])
         assertTrue("a draft never rewrites the document", ports.relabels.isEmpty())
 
         ports.setJob(job(JobState.RUNNING), phase = JobPhase.Transcribing(progress(), draft.copy(namingOpen = false)))
@@ -1477,7 +1610,8 @@ class NoteViewModelTest {
             NoteEvent.NameSheet(NameSheetEvent.RememberChanged(true)),
             NoteEvent.NameSheet(NameSheetEvent.Save),
         )
-        assertEquals(listOf("draft.rename:s2:Luca", "draft.remember:s2:"), ports.calls.takeLast(2))
+        assertEquals("Luca", ports.names.value.labels["s2"])
+        assertEquals("", ports.names.value.remembered["s2"])
         // Publish the stored draft, as the checkpoint observer and processing tracker do after these writes.
         ports.names.value = CheckpointNames(mapOf("s2" to "Luca"), emptyMap(), remembered = mapOf("s2" to ""))
         val named = draft.copy(labels = mapOf("s2" to "Luca"))
@@ -1490,7 +1624,8 @@ class NoteViewModelTest {
             NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca Bianchi")),
             NoteEvent.NameSheet(NameSheetEvent.Save),
         )
-        assertEquals(listOf("draft.rename:s2:Luca Bianchi", "draft.remember:s2:"), ports.calls.takeLast(2))
+        assertEquals("Luca Bianchi", ports.names.value.labels["s2"])
+        assertEquals("", ports.names.value.remembered["s2"])
     }
 
     @Test fun anInlineOnlyDraftSpeakerCanBeNamedAndChosenAsAMergeTarget() = runTest(dispatcher) {
