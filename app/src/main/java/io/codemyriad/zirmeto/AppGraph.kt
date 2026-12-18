@@ -1253,9 +1253,7 @@ class Catalogue internal constructor(
         adopter,
         RunningJobCanceller { noteId -> canceller().cancelAndJoin(noteId) },
         speechChoice = { graph.speech.selected() },
-        styleChoice = { id, kind ->
-            graph.settings.jobStyle(id.takeIf { kind == io.codemyriad.zirmeto.core.library.JobKind.TRANSCRIBE })
-        },
+        styleChoice = { graph.settings.transcriptStyle.first() },
         clock = clock,
     )
     val notes = NoteRepository(database, paths, dispatchers, locks, documents, graph.appScope, jobs, voices, clock)

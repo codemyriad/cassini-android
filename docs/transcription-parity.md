@@ -53,8 +53,8 @@ Each of these needs a follow-up decision or ticket; none is a silent relaxation.
 
 ## Cohere transcript style (D127)
 
-Android takes the explicit style from Settings, or Clean on first use. Phone capture stores the style with the recording ID before starting the microphone. The follower and the initial queue insertion read this snapshot. Transcribe again takes a new snapshot. The queue and Trash store the style suffix with the job identity. A Cohere row without a suffix predates this choice and runs as Verbatim.
+Android takes the explicit style from Settings, or Clean on first use. Phone capture stores the style with the recording ID before starting the microphone. The follower and the automatic handoff at Stop read this snapshot. Manual Transcribe and Transcribe again use the current preference, including after cancellation or an audio-only Stop. The queue and Trash store the style suffix with the job identity. A Cohere row without a suffix predates this choice and runs as Verbatim.
 
 The model pin and recognition profile stay unchanged. Each checkpoint stores the style separately. A mismatch or missing style restarts recognition. Disk cache keys use the Android runtime and weights identity, the PCM hash, the sample count and the style. Both native modes request word timestamps. The old Italian device golden explicitly uses Verbatim.
 
-The portable Opus writer stores the default style in the meeting and other versions by transcript ID. It ignores stale map values for the default. Document info reads the selected version. A missing style stays unspecified. Word-body JSON carries no meeting metadata.
+The portable Opus writer binds each style to its transcript ID and payload SHA-256. Before a native write-down it uses the shared `gocassini.com` extension. A native write-down moves all known styles to `codemyriad.io`. The default comes only from the selected domain’s `writingDown` record. Older unbound Library records retain the original default and alternate lookup rules. Document info reads the selected version. A missing style stays unspecified. Word-body JSON carries no meeting metadata.

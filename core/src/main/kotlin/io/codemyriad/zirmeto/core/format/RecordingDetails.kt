@@ -43,42 +43,8 @@ object RecordingDetails {
         Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     private val LOCAL_PREFIX_PATTERN = Regex("(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2}).*")
 
-    private fun ux(manifest: JSONObject?) = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-        ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
-
-    /** The meeting alone is authoritative for the file default, even when a stale map says otherwise. */
-    fun style(manifest: JSONObject?, id: String, defaultId: String?): TranscriptStyle? {
-        val domain = ux(manifest)
-        val raw = if (id == defaultId) {
-            domain?.optJSONObject("meeting")?.optJSONObject(KEY_RECORDING_DETAILS)
-                ?.optJSONObject(KEY_WRITING_DOWN)?.opt("transcriptStyle")
-        } else {
-            domain?.optJSONObject("transcriptStyles")?.opt(id)
-        }
-        return TranscriptStyle.parse(raw as? String)
-    }
-
-    /** Called on a private manifest copy. Read every old value before replacing the default mirror. */
-    fun mirror(manifest: JSONObject, previous: ZirmetoDocument?, newDefault: String, selected: TranscriptStyle?) {
-        val domain = ux(manifest) ?: return
-        val oldDefault = previous?.defaultId
-        val descriptors = manifest.getJSONArray("transcripts")
-        val styles = JSONObject()
-        if (descriptors.length() > 1) {
-            for (index in 0 until descriptors.length()) {
-                val id = descriptors.getJSONObject(index).getString("id")
-                val value = if (id == newDefault) selected else style(previous?.manifest, id, oldDefault)
-                if (value != null) styles.put(id, value.wire)
-            }
-        }
-        domain.put("transcriptStyles", styles.takeIf { it.length() > 0 })
-        val meeting = domain.optJSONObject("meeting") ?: return
-        if (selected == null) {
-            meeting.optJSONObject(KEY_RECORDING_DETAILS)?.optJSONObject(KEY_WRITING_DOWN)?.remove("transcriptStyle")
-        } else {
-            meeting.child(KEY_RECORDING_DETAILS).child(KEY_WRITING_DOWN).put("transcriptStyle", selected.wire)
-        }
-    }
+    fun style(manifest: JSONObject?, id: String, defaultId: String?) =
+        PortableStyles.styles(manifest, defaultId)[id]
 
     /** Reads `x["codemyriad.io"].meeting.recordingDetails.writingDown.recognitionProfile`, or null if absent. */
     fun recognitionProfile(manifest: JSONObject?): String? {
@@ -224,6 +190,126 @@ object RecordingDetails {
     }
 
     private val VALID_PROVENANCES = setOf("user", "recognised", "unnamed", "source")
+}
+
+/** D127 style metadata across native Library and shared portable files. */
+internal object PortableStyles {
+    private const val X_DOMAIN = MeetingTime.UX_NAMESPACE
+    private const val X_SCHEMA = 1L
+    private const val KEY_RECORDING_DETAILS = "recordingDetails"
+    private const val KEY_WRITING_DOWN = "writingDown"
+
+    private fun ux(manifest: JSONObject?) = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
+        ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+
+    private const val SHARED = "gocassini.com"
+    private const val STYLES = "transcriptStyles"
+    private const val BINDINGS = "transcriptStylePayloads"
+    private const val STYLE = "transcriptStyle"
+    private const val ID = "transcriptId"
+    private val digest = Regex("[0-9a-f]{64}")
+
+    private fun JSONObject.writing() = optJSONObject(KEY_RECORDING_DETAILS)?.optJSONObject(KEY_WRITING_DOWN)
+
+    private fun payloads(manifest: JSONObject?): Map<String, String> = buildMap {
+        val entries = manifest?.optJSONArray("transcripts") ?: return@buildMap
+        for (index in 0 until entries.length()) {
+            val entry = entries.getJSONObject(index)
+            val hash = entry.optJSONObject("payloadRef")?.opt("sha256") as? String
+            if (hash != null && digest.matches(hash)) put(entry.getString("id"), hash)
+        }
+    }
+
+    private fun unbound(library: JSONObject?, native: JSONObject?) =
+        library?.has(BINDINGS) == false && native?.has(ID) != true
+
+    private fun useLegacyMap(library: JSONObject?, shared: JSONObject?) =
+        shared?.has(BINDINGS) != true && library?.has(BINDINGS) == false
+
+    /** Resolve against the original bodies before switching defaults or re-encoding words. */
+    fun styles(manifest: JSONObject?, defaultId: String?): Map<String, TranscriptStyle> {
+        val library = ux(manifest)
+        val native = library?.optJSONObject("meeting")?.writing()
+        val shared = manifest?.optJSONObject("x")?.optJSONObject(SHARED)
+        val domain = if (native != null || useLegacyMap(library, shared)) library else shared
+        val writing = if (domain === library) native else shared?.writing()
+        val legacy = domain === library && unbound(library, native)
+        val bindings = domain?.optJSONObject(BINDINGS)
+        val map = domain?.optJSONObject(STYLES)
+        return buildMap {
+            for ((id, hash) in payloads(manifest)) {
+                if (!legacy && bindings?.opt(id) != hash) continue
+                val raw = when {
+                    id != defaultId -> map?.opt(id)
+                    legacy || writing?.opt(ID) == id -> writing?.opt(STYLE)
+                    else -> null
+                }
+                TranscriptStyle.parse(raw as? String)?.let { put(id, it) }
+            }
+        }
+    }
+
+    /** Private exports omit the entire extension container, including both style domains. */
+    fun stripPrivateData(manifest: JSONObject) {
+        manifest.remove("x")
+    }
+
+    /** A replacement must provide its own style, even when reusing an existing id. */
+    fun mirror(
+        manifest: JSONObject,
+        previous: ZirmetoDocument?,
+        newDefault: String,
+        replacements: Map<String, TranscriptStyle?> = emptyMap(),
+    ) {
+        val hashes = payloads(manifest)
+        val original = payloads(previous?.manifest)
+        val old = styles(previous?.manifest, previous?.defaultId)
+            .filter { (id, _) -> hashes[id] == original[id] }
+        val known = (old + replacements)
+            .filter { (id, value) -> id in hashes && value != null }
+        val library = ux(manifest)
+        val native = library?.optJSONObject("meeting")?.writing()
+        val shared = manifest.optJSONObject("x")?.optJSONObject(SHARED)
+        if (native != null) {
+            shared?.clearStyles()
+            library.writeStyles(native, known, hashes, newDefault)
+        } else {
+            library?.remove(STYLES)
+            library?.remove(BINDINGS)
+            if (shared == null && known.isEmpty()) return
+            val domain = shared ?: manifest.child("x").child(SHARED)
+            val writing = domain.writing() ?: if (newDefault in known) {
+                domain.child(KEY_RECORDING_DETAILS).child(KEY_WRITING_DOWN)
+            } else {
+                null
+            }
+            domain.writeStyles(writing, known, hashes, newDefault)
+        }
+    }
+
+    private fun JSONObject.writeStyles(
+        writing: JSONObject?,
+        known: Map<String, TranscriptStyle?>,
+        hashes: Map<String, String>,
+        defaultId: String,
+    ) {
+        val selected = known[defaultId]
+        writing?.put(STYLE, selected?.wire)
+        writing?.put(ID, defaultId.takeIf { selected != null })
+        put(STYLES, if (hashes.size > 1 && known.isNotEmpty()) JSONObject(known.mapValues { it.value?.wire }) else null)
+        put(BINDINGS, if (known.isEmpty()) null else JSONObject(hashes.filterKeys { it in known }))
+    }
+
+    private fun JSONObject.clearStyles() {
+        remove(STYLES)
+        remove(BINDINGS)
+        val details = optJSONObject(KEY_RECORDING_DETAILS) ?: return
+        val writing = details.optJSONObject(KEY_WRITING_DOWN) ?: return
+        writing.remove(STYLE)
+        writing.remove(ID)
+        if (writing.length() == 0) details.remove(KEY_WRITING_DOWN)
+        if (details.length() == 0) remove(KEY_RECORDING_DETAILS)
+    }
 }
 
 private fun JSONObject.child(key: String) = optJSONObject(key) ?: JSONObject().also { put(key, it) }

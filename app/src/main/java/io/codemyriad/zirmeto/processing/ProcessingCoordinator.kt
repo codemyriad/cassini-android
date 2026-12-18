@@ -11,6 +11,7 @@ import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.ModelPart
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointStatus
 import io.codemyriad.zirmeto.data.db.QueueRow
 import io.codemyriad.zirmeto.data.jobs.ClaimOutcome
@@ -222,6 +223,7 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         kind: JobKind = JobKind.TRANSCRIBE,
         origin: StartOrigin = StartOrigin.SCREEN,
         startService: Boolean = true,
+        recordingStyle: TranscriptStyle? = null,
     ): TranscribeOutcome {
         parts.onPreemptPrecompute()
         graph.ready.await()
@@ -232,7 +234,8 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         if (!graph.transcriptionConsented(noteId)) return queueLock.withLock { needConsent(catalogue, noteId, kind) }
         val resume = catalogue.jobs.job(noteId)?.state == JobState.PAUSED
         clearHold(origin, resume)
-        val outcome = when (val enqueued = queueLock.withLock { catalogue.jobs.enqueue(noteId, kind) }) {
+        val enqueued = queueLock.withLock { catalogue.jobs.enqueue(noteId, kind, recordingStyle) }
+        val outcome = when (enqueued) {
             is EnqueueOutcome.Queued -> TranscribeOutcome.Queued(changed = true)
             is EnqueueOutcome.Unchanged -> TranscribeOutcome.Queued(changed = false)
             is EnqueueOutcome.Refused -> TranscribeOutcome.Refused(enqueued.reason)

@@ -137,42 +137,42 @@
     "cohere/strings.json": {
       "source": "strings/strings.json",
       "sha256": "0ee19a19afb9cb2f68d379e12f1d8d73866faae3fc6a2e1ce03d0c78e2e6a4e6",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/README.md": {
       "source": "vectors/transcription-parity/README.md",
-      "sha256": "d4f319528e31681adc20f0ee1202c464696e9c1de1823985f4d1ca64796ef16c",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "sha256": "abf7d841933adc65c60d0c6f550902366ab3f555851cf540d2bd18a9aaefb487",
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/SHA256SUMS": {
       "source": "vectors/transcription-parity/SHA256SUMS",
-      "sha256": "c1477eda22a31b45877b20f020b1e5729a10a9851ae127446162b2ecac4a3293",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "sha256": "fbc4b195357f711c906c2492374b2cdefeae998412e3be1d947567c9ac12b9a9",
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/cohere-policy-vectors.json": {
       "source": "vectors/transcription-parity/cohere-policy-vectors.json",
-      "sha256": "14beb625f863545cd394a879c8c399eb38950509012a527d65a504bbf584e7ae",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "sha256": "74a84cdb7316821822e6ff072215b8e6f2a2984fabebb62d5a31d66f4df5b3be",
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/formatting-and-language-vectors.json": {
       "source": "vectors/transcription-parity/formatting-and-language-vectors.json",
       "sha256": "8f68e0c0e322766819ae12351e5e8b28bbd64fb6f525271bda0038f5c04977f3",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/parakeet-policy-vectors.json": {
       "source": "vectors/transcription-parity/parakeet-policy-vectors.json",
       "sha256": "97f4e8e9b361f4903ef50ccd5b18e613dc51500cfff63dbe29563eac00da0516",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/vad-and-silence-vectors.json": {
       "source": "vectors/transcription-parity/vad-and-silence-vectors.json",
       "sha256": "6cb73d6d4d06d0fe72800aef5f8c9b1e957e71c84c624e21f69764bf89ce5e6b",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/whistle-policy-vectors.json": {
       "source": "vectors/transcription-parity/whistle-policy-vectors.json",
       "sha256": "9787be9f7be64cc92a4e9f0e9749a32df6e579e19a9528932a2e457c6029aa5f",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "vectors/transcription-parity/cohere-final-v1/policy.json": {
       "source": "vectors/transcription-parity/cohere-final-v1/policy.json",
@@ -192,7 +192,7 @@
     "contract/TRANSCRIPTION-PARITY.md": {
       "source": "contract/TRANSCRIPTION-PARITY.md",
       "sha256": "5fd2101b8f53787c629ab4602a372dd2e05da04b7027ebce6438aaef544daea3",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "contract/SEMANTIC-SEARCH.md": {
       "source": "contract/SEMANTIC-SEARCH.md",
@@ -254,12 +254,12 @@
     "vectors/whistle/pipeline-resampled-16k.f32": {
       "source": "vectors/whistle/pipeline-resampled-16k.f32",
       "sha256": "1fb2707f7556fd1d2431b29cfe15e2118cea334fe55278be8c47298833ff5263",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     },
     "contract/library-v2/MAPPING.md": {
       "source": "contract/library-v2/MAPPING.md",
-      "sha256": "1d0b25d0862f906a52aaae55a10b952433e031f01ac6c73293fba29d88d3356b",
-      "commit": "f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93"
+      "sha256": "fc3684a6158976f915abfc77a2d29c22f94d03cc67bc6f8f27e442ce160be8b3",
+      "commit": "e4808a183ad8fa726d0002183a73678c8fe73a67"
     }
   }
 }

@@ -49,6 +49,11 @@ fun interface ProcessingJobFactory {
 
 /** [TranscriptionJob] over the graph's ports and seams (architecture 5.4). */
 class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactory {
+    internal companion object {
+        // Unqualified Cohere rows were queued by the Verbatim-only build.
+        fun styleFor(identity: String) = TranscriptStyle.fromJob(identity) ?: TranscriptStyle.VERBATIM
+    }
+
     override suspend fun create(noteId: String): ProcessingJob {
         val catalogue = graph.awaitCatalogue()
         val identity = requireNotNull(catalogue.jobs.job(noteId)).speechIdentity
@@ -58,8 +63,7 @@ class TranscriptionJobFactory(private val graph: AppGraph) : ProcessingJobFactor
             throw UserFacingException(Failure.INCLUDED_UNAVAILABLE).apply { initCause(error) }
         }
         val source = catalogue.jobStorage.audioFile(noteId)
-        // Unqualified Cohere rows were queued by the Verbatim-only build.
-        val style = TranscriptStyle.fromJob(identity) ?: TranscriptStyle.VERBATIM
+        val style = styleFor(identity)
         val engines = graph.jobEngines(model, source, catalogue.jobStorage.whistleSegmentCache(noteId), style = style)
         val choices = graph.settings.speakerChoices.first()
         val job = TranscriptionJob(

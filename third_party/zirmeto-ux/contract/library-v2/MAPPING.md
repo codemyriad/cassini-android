@@ -75,6 +75,43 @@ A Nextcloud or hand-copied file is identified by its `opusAudioSha256` until we 
 any kind (rename, title, notes, moments, speakers) is one journaled operation. It creates a `Received-<uuid>` session and
 adds `x["codemyriad.io"]` at `revision: 1`, with `received` filled from the file. Notes-only and moments-only edits go the same way.
 
+### Portable transcript styles before a Library write-down (D127)
+
+A recorder can know the decoder style without having a Library session or a complete native
+`writingDown` record. Never create a partial `x["codemyriad.io"]`, invent session identity,
+or fill in unknown duration, resume or separation facts. A **native write-down** is a
+transcription of the default words with a complete Library schema 1 `writingDown`
+record, including the actual duration, resume and speaker separation facts. Creating a
+Received session, changing the default or adding another version does not itself supply one.
+
+* **With a native write-down**, the presence of `x["codemyriad.io"].meeting.recordingDetails.writingDown`
+  selects the Library mapping above for **all** ids. A missing style stays unspecified even
+  when an older writer left shared data. All five Zirmeto writers, including Nextcloud,
+  maintain these D127 fields on adopted files. Leave unrelated extension members untouched.
+  Carry future Library schemas opaquely.
+* **Without one**, always use `x["gocassini.com"]`, including when a native app changes
+  the default or adds a version. Use `recordingDetails.writingDown` directly in this domain
+  and the same `transcriptStyles` map rule. A first rename that just creates a Received
+  session preserves the shared data verbatim.
+* **In the selected domain**, write `transcriptStylePayloads[id]` equal to that transcript's
+  existing `payloadRef.sha256` for every known style, including a single default. Omit an empty
+  bindings map. Write the known default's `writingDown.transcriptStyle` with
+  `writingDown.transcriptId` (the exact default id). Remove both when unspecified.
+  Read the default only from that field, never from a map. Require the exact id and a matching
+  body digest before showing **or carrying** any bound style. Missing, malformed or stale
+  bindings mean unspecified. For a pre-binding Library record only (no bindings map and
+  no style id), apply the original Library rule above. This also covers a Library map of
+  alternate styles when neither a write-down nor shared bindings exist.
+* **On write**, resolve surviving versions before changing the default or bodies.
+  For a switch, put the former default's style in the map by id and mirror the new default's
+  exact id and style or remove both. Stay in the shared domain until a native write-down.
+  Committing that write-down moves all known styles to the Library domain and removes the
+  shared style fields and bindings. Preserve notes, recovery and unrelated members in both
+  domains. Update bindings when deliberately re-encoding unchanged words. A replacement,
+  even with the same id, requires its actual new decoder style or omission. Never retag
+  stale data with a new digest. Commit all changes with the words. Removing private data
+  removes both domains. See the [reader and writer cases](../../vectors/transcription-parity/README.md#cohere-style-conformance).
+
 ## Rebuilding meeting.json from a file
 
 ```

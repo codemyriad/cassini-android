@@ -572,7 +572,7 @@ data class ZirmetoDocument(
                 "Unknown or unreadable variant"
             }
             val manifest = existing.writeManifest()
-            RecordingDetails.mirror(manifest, existing, variantId, existing.transcriptStyle(variantId))
+            PortableStyles.mirror(manifest, existing, variantId)
             val descriptors = manifest.getJSONArray("transcripts")
             for (i in 0 until descriptors.length()) {
                 val descriptor = descriptors.getJSONObject(i)
@@ -652,7 +652,7 @@ data class ZirmetoDocument(
 
         private fun ZirmetoDocument.writeManifest(): JSONObject {
             val copy = JSONObject(manifest.toString())
-            defaultId?.let { RecordingDetails.mirror(copy, this, it, transcriptStyle(it)) }
+            defaultId?.let { PortableStyles.mirror(copy, this, it) }
             val display = copy.optJSONArray("readableTranscripts")
             if (display != null) {
                 val keys = comments.mapTo(mutableSetOf()) { it.substringBefore('=').uppercase(Locale.ROOT) }
@@ -829,7 +829,7 @@ data class ZirmetoDocument(
             } else if (clearCohereWritingDown) {
                 RecordingDetails.clearCohereWritingDown(manifest)
             }
-            RecordingDetails.mirror(manifest, existing, id, style)
+            PortableStyles.mirror(manifest, existing, id, mapOf(id to style))
             comments += bodyTags
             comments += ZirmetoPayload.encode(MANIFEST_PREFIX, ZirmetoPayload.MIME, manifest.toString()).second
             return comments to digest

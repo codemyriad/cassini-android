@@ -21,15 +21,18 @@ class RecordingDetailsTest {
             val details = JSONObject().put("writingDown", case.getJSONObject("writingDown"))
             val domain = JSONObject().put("schema", 1).put("transcriptStyles", case.optJSONObject("transcriptStyles"))
                 .put("meeting", JSONObject().put("recordingDetails", details))
+            val descriptors = ids.map {
+                JSONObject().put("id", it).put("payloadRef", JSONObject().put("sha256", "a".repeat(64)))
+            }
             val manifest = JSONObject().put("x", JSONObject().put("codemyriad.io", domain))
-                .put("transcripts", JSONArray(ids.map { JSONObject().put("id", it) }))
+                .put("transcripts", JSONArray(descriptors))
             var current = case.getString("defaultId")
             for (next in listOf(current) + ids) {
                 val variants = ids.map {
                     ZirmetoDocument.Variant(it, JSONObject().put("default", it == current), null, null)
                 }
                 val previous = ZirmetoDocument("ok", JSONObject(manifest.toString()), variants)
-                RecordingDetails.mirror(manifest, previous, next, previous.transcriptStyle(next))
+                PortableStyles.mirror(manifest, previous, next)
                 current = next
                 for (id in ids) {
                     val want = expected.opt(id) as? String

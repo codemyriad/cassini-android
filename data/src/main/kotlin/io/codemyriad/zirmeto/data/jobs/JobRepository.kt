@@ -45,7 +45,7 @@ class JobRepository(
     private val adopter: SealedAdopter,
     /** Stops a RUNNING job before its files go (purge step 1); the app passes the coordinator's cancel. */
     private val canceller: RunningJobCanceller,
-    private val styleChoice: suspend (String, JobKind) -> TranscriptStyle = { _, _ -> TranscriptStyle.CLEAN },
+    private val styleChoice: suspend () -> TranscriptStyle = { TranscriptStyle.CLEAN },
     private val speechChoice: suspend () -> SpeechModel = { SpeechModel.PARAKEET },
     private val clock: () -> Long = System::currentTimeMillis,
 ) : JobQueueWriter {
@@ -66,15 +66,19 @@ class JobRepository(
      * is finished first, so a new job never starts over the old output, its checkpoint and its marker. When it
      * still cannot finish, the enqueue is refused with [EnqueueRefusal.ADOPT_PENDING].
      */
-    suspend fun enqueue(noteId: String, kind: JobKind): EnqueueOutcome {
+    suspend fun enqueue(noteId: String, kind: JobKind, recordingStyle: TranscriptStyle? = null): EnqueueOutcome {
         if (NoteIds.isValid(noteId) && jobs.job(noteId) == null && checkpoints.sealedMarker(noteId)) {
             adopter.adopt(noteId)
             if (checkpoints.sealedMarker(noteId)) return EnqueueOutcome.Refused(EnqueueRefusal.ADOPT_PENDING)
         }
-        return enqueueRow(noteId, kind)
+        return enqueueRow(noteId, kind, recordingStyle)
     }
 
-    private suspend fun enqueueRow(noteId: String, kind: JobKind): EnqueueOutcome = database.withTransaction {
+    private suspend fun enqueueRow(
+        noteId: String,
+        kind: JobKind,
+        recordingStyle: TranscriptStyle?,
+    ): EnqueueOutcome = database.withTransaction {
         val note = notes.note(noteId)
         val existing = jobs.job(noteId)
         when {
@@ -85,7 +89,7 @@ class JobRepository(
                 EnqueueOutcome.Refused(EnqueueRefusal.UNKNOWN_FORMAT)
             existing != null && (existing.state == JobState.QUEUED || existing.state == JobState.RUNNING) ->
                 EnqueueOutcome.Unchanged(existing)
-            else -> EnqueueOutcome.Queued(putAtBack(noteId, kind, existing))
+            else -> EnqueueOutcome.Queued(putAtBack(noteId, kind, existing, recordingStyle = recordingStyle))
         }
     }
 
@@ -285,6 +289,7 @@ class JobRepository(
         kind: JobKind,
         existing: JobEntity?,
         speechIdentity: String? = null,
+        recordingStyle: TranscriptStyle? = null,
     ): JobEntity {
         val now = clock()
         val seq = (jobs.maxSeq() ?: 0) + 1
@@ -302,7 +307,7 @@ class JobRepository(
             kind = kind,
             state = JobState.QUEUED,
             speechIdentity = speechIdentity ?: when (val model = speechChoice()) {
-                SpeechModel.COHERE_NANO -> styleChoice(noteId, kind).jobIdentity
+                SpeechModel.COHERE_NANO -> (recordingStyle ?: styleChoice()).jobIdentity
                 else -> model.identity
             },
             enqueuedAt = now,
