@@ -33,7 +33,8 @@ sealed interface ModelDownloadEffect {
     /** Back: the screen pops. */
     data object Close : ModelDownloadEffect
 
-    /** "Where the models come from · Privacy". */
+    data object OpenGuide : ModelDownloadEffect
+
     data object OpenLicenses : ModelDownloadEffect
 
     /** POST_NOTIFICATIONS, once before the first download; the route answers with `onNotificationsAnswered`. */
@@ -87,6 +88,7 @@ class ModelDownloadViewModel(
             ModelDownloadEvent.Close -> close()
             ModelDownloadEvent.Download -> download()
             ModelDownloadEvent.NotNow -> notNow()
+            ModelDownloadEvent.OpenGuide -> effectChannel.trySend(ModelDownloadEffect.OpenGuide)
             ModelDownloadEvent.OpenSources -> effectChannel.trySend(ModelDownloadEffect.OpenLicenses)
             is ModelDownloadEvent.BannerAction ->
                 if (event.action == BannerAction.RETRY || event.action == BannerAction.TRY_AGAIN) download()
@@ -103,7 +105,7 @@ class ModelDownloadViewModel(
     private fun build(local: Local): ModelDownloadUiState? {
         val plan = local.plan?.takeUnless { it.isEmpty && local.banner == null } ?: return null
         return ModelDownloadUiState(
-            parts = plan.missing.map { ModelPartSizeUi(Notices.partUi(it.part), it.downloadBytes) }.toImmutableList(),
+            parts = plan.missing.map { ModelPartSizeUi(Notices.partUi(it.part), it.remainingBytes) }.toImmutableList(),
             requiredFreeBytes = plan.requiredFreeBytes,
             withNote = noteId != null,
             busy = local.busy,

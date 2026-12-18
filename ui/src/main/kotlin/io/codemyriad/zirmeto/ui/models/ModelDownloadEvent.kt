@@ -13,7 +13,8 @@ sealed interface ModelDownloadEvent {
     /** "Not now — keep the audio". */
     data object NotNow : ModelDownloadEvent
 
-    /** "Where the models come from · Privacy": open Licenses. */
+    data object OpenGuide : ModelDownloadEvent
+
     data object OpenSources : ModelDownloadEvent
 
     @Immutable

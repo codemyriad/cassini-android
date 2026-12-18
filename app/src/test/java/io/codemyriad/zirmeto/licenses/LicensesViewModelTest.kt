@@ -104,7 +104,12 @@ class LicensesViewModelTest {
 
     @Test
     fun everyRowHasItsTextFromTheAssets() {
-        val texts = LicenseTexts(read = { File(asset(it)).readText() }, list = ::list)
+        val texts = LicenseTexts(
+            read = { File(asset(it)).readText() },
+            list = ::list,
+            label = { "Label" },
+            size = { "$it" },
+        )
         val gpl = texts.text(LicenseEntry.ZIRMETO)
         assertTrue("GNU GENERAL PUBLIC LICENSE" in gpl)
         assertTrue("THIRD_PARTY notices", texts.text(LicenseEntry.THIRD_PARTY).startsWith("# Licenses and sources"))
@@ -119,12 +124,16 @@ class LicensesViewModelTest {
         assertTrue("nemotron-3-diarization/OpenMDW-1.1.txt" in models)
         assertTrue("the model host's notices", "model-distribution/NOTICE.txt\n\nCassini model distribution" in models)
         val sources = texts.text(LicenseEntry.MODEL_SOURCES)
-        assertTrue(sources.startsWith("Network\n"))
+        assertTrue("Network\n" in sources)
         for (host in ModelCatalog.DOWNLOAD_HOSTS) assertTrue(host, host in sources)
         assertTrue(ModelCatalog.DIST_MANIFEST_URL in sources)
         for (model in ModelCatalog.consented + ModelCatalog.VAD) {
             assertTrue(model.id, "${model.id} ${model.sourceSha256}" in sources)
-            model.artifacts.forEach { assertTrue(it.name, it.download!!.url in sources) }
+            model.artifacts.forEach {
+                assertTrue(it.name, it.download!!.url in sources)
+                assertTrue(it.sha256 in sources)
+                assertTrue(it.download!!.sha256 in sources)
+            }
         }
         assertEquals(File(root, "PRIVACY.md").readText(), texts.text(LicenseEntry.PRIVACY))
     }

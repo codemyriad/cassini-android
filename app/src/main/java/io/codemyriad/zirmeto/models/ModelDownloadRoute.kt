@@ -12,7 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import io.codemyriad.zirmeto.nav.LicensesKey
+import io.codemyriad.zirmeto.nav.ModelGuideKey
 import io.codemyriad.zirmeto.nav.ScreenBackground
 import io.codemyriad.zirmeto.nav.ScreenNavigator
 import io.codemyriad.zirmeto.ui.models.ModelDownloadScreen
@@ -35,7 +35,8 @@ fun ModelDownloadRoute(viewModel: ModelDownloadViewModel, navigator: ScreenNavig
             viewModel.effects.collect { effect ->
                 when (effect) {
                     ModelDownloadEffect.Close -> navigator.close()
-                    ModelDownloadEffect.OpenLicenses -> navigator.open(LicensesKey)
+                    ModelDownloadEffect.OpenGuide -> navigator.open(ModelGuideKey(state?.withNote == true))
+                    ModelDownloadEffect.OpenLicenses -> navigator.open(modelDetails)
                     ModelDownloadEffect.RequestNotifications ->
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)

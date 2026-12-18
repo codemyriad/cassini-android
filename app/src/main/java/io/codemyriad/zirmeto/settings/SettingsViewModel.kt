@@ -13,6 +13,8 @@ import io.codemyriad.zirmeto.data.settings.ExperimentalChoices
 import io.codemyriad.zirmeto.nav.LicenseDetailKey
 import io.codemyriad.zirmeto.nav.LicensesKey
 import io.codemyriad.zirmeto.nav.ModelDownloadKey
+import io.codemyriad.zirmeto.nav.ModelGuideKey
+import io.codemyriad.zirmeto.nav.OptionalDownloadKey
 import io.codemyriad.zirmeto.nav.SavedVoicesKey
 import io.codemyriad.zirmeto.nav.TrashKey
 import io.codemyriad.zirmeto.notices.Notices
@@ -20,6 +22,7 @@ import io.codemyriad.zirmeto.processing.CohereNanoStatus
 import io.codemyriad.zirmeto.ui.format.ModelPartUi
 import io.codemyriad.zirmeto.ui.licenses.LicenseEntry
 import io.codemyriad.zirmeto.ui.licenses.SOURCE_CODE_URL
+import io.codemyriad.zirmeto.ui.models.OptionalModel
 import io.codemyriad.zirmeto.ui.settings.BackupSettingsUi
 import io.codemyriad.zirmeto.ui.settings.LanguageChoice
 import io.codemyriad.zirmeto.ui.settings.ModelRowUi
@@ -205,7 +208,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         when (event) {
             SettingsEvent.CancelCohereNano -> ports.cancelCohereNano()
             SettingsEvent.RemoveCohereNano -> removeCohereNano()
-            SettingsEvent.DownloadSemantic -> ports.downloadSemantic()
+            SettingsEvent.DownloadSemantic -> emit(SettingsEffect.Open(OptionalDownloadKey(OptionalModel.SEARCH)))
             SettingsEvent.CancelSemantic -> ports.cancelSemantic()
             SettingsEvent.RemoveSemantic -> ports.removeSemantic()
             SettingsEvent.DownloadParakeet -> emit(SettingsEffect.Open(ModelDownloadKey(parakeetOnly = true)))
@@ -228,7 +231,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             is SettingsEvent.TranscribeRightAway ->
                 saveChoice("transcribe right away choice") { ports.setTranscribeRightAway(event.enabled) }
             SettingsEvent.OpenPrivacy -> emit(SettingsEffect.Open(LicenseDetailKey(LicenseEntry.PRIVACY.name)))
-            SettingsEvent.OpenSources -> emit(SettingsEffect.Open(LicenseDetailKey(LicenseEntry.MODEL_SOURCES.name)))
+            SettingsEvent.OpenGuide -> emit(SettingsEffect.Open(ModelGuideKey()))
             SettingsEvent.OpenHelp -> emit(SettingsEffect.OpenUrl(HELP_URL))
             SettingsEvent.OpenReportProblem -> emit(SettingsEffect.OpenUrl(REPORT_PROBLEM_URL))
             SettingsEvent.OpenSourceCode -> emit(SettingsEffect.OpenUrl(SOURCE_CODE_URL))
@@ -400,7 +403,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
 
     /**
      * Cohere Transcribe 2 Nano (D-1341): an installed model becomes the choice for new meetings; a missing or failed one
-     * starts its own download (the press is the consent), and it is chosen only by a later press, never by itself.
+     * opens a separate download offer. Only a later press selects the installed model.
      */
     private fun chooseCohereNano() {
         val status = state.value.cohereNano ?: return
@@ -414,7 +417,7 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
                     Log.w(TAG, "Cannot save the model choice", error)
                 }
             }
-            status.canOpenDownload -> ports.downloadCohereNano()
+            status.canOpenDownload -> emit(SettingsEffect.Open(OptionalDownloadKey(OptionalModel.NANO)))
         }
     }
 
@@ -480,7 +483,7 @@ private fun speechUi(model: SpeechModel): SpeechModelUi = when (model) {
 }
 
 /** Cohere Transcribe 2 Nano's row status; null hides its actions on a phone that cannot run it. */
-private fun cohereRow(status: CohereNanoStatus): ModelStatusUi? = when (status) {
+internal fun cohereRow(status: CohereNanoStatus): ModelStatusUi? = when (status) {
     CohereNanoStatus.Unavailable -> null
     CohereNanoStatus.Checking -> ModelStatusUi.Checking
     CohereNanoStatus.NotDownloaded -> ModelStatusUi.NotDownloaded

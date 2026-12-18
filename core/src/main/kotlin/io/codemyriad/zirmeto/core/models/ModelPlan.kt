@@ -11,7 +11,11 @@ import java.io.File
  */
 data class ModelPlan(val missing: List<Item>) {
     /** One missing [part] and the [models] of it still to install. */
-    data class Item(val part: ModelPart, val models: List<ModelDescriptor>) {
+    data class Item(
+        val part: ModelPart,
+        val models: List<ModelDescriptor>,
+        val remainingBytes: Long = models.sumOf { it.downloadBytes },
+    ) {
         /** Bytes fetched over the network. */
         val downloadBytes: Long get() = models.sumOf { it.downloadBytes }
 
@@ -70,5 +74,17 @@ data class ModelPlan(val missing: List<Item>) {
 
         /** The plan for the models installed under [filesDir]. */
         fun of(filesDir: File): ModelPlan = of { it.ready(filesDir) }
+    }
+}
+
+/** Resumable bytes in the pinned directory only. A decoded file can survive an interrupted multi-file install. */
+fun ModelDescriptor.remainingBytes(root: File): Long {
+    val home = directory(root)
+    return artifacts.sumOf { file ->
+        val decoded = File(home, file.name)
+        when {
+            decoded.length() == file.size && ArtifactFetcher.digest(decoded) == file.sha256 -> 0L
+            else -> ArtifactFetcher.bytesToFetch(file.download ?: file, home)
+        }
     }
 }

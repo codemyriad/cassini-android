@@ -67,7 +67,7 @@ internal fun SpeakerSettings(state: SettingsUiState, onEvent: (SettingsEvent) ->
     SpeakerModels(state, onEvent)
 }
 
-/** The On-device models group of Speakers: the speaker model rows and "Where the models come from". */
+/** The On-device models group of Speakers: the speaker model rows and the offline guide. */
 @Composable
 private fun SpeakerModels(state: SettingsUiState, onEvent: (SettingsEvent) -> Unit) {
     SectionHeader(stringResource(R.string.ui_settings_models))
@@ -88,9 +88,9 @@ private fun SpeakerModels(state: SettingsUiState, onEvent: (SettingsEvent) -> Un
         }
         state.semanticModel?.let { SemanticModelRow(it, onEvent) }
         SettingsRow(
-            stringResource(R.string.ui_models_where_from),
+            stringResource(R.string.ui_guide_entry),
             trailing = SettingsTrailing.Chevron,
-            onClick = { onEvent(SettingsEvent.OpenSources) },
+            onClick = { onEvent(SettingsEvent.OpenGuide) },
         )
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
@@ -93,15 +94,46 @@ class SettingsModelDownloadTest {
     @get:Rule val chain: RuleChain =
         RuleChain.outerRule(NoUncaughtCoroutines()).around(mainEvents).around(folder).around(graphRule).around(rule)
 
+    @Test fun readingFromSettingsAndConsentPreservesTheSpeakerPlan() {
+        openSettings()
+        val before = graph.models.status.value
+        tapRow("What can I download?")
+        visitDetails()
+        waitFor("ON-DEVICE MODELS")
+        tapRow("Telling speakers apart")
+        waitFor("Download")
+        rule.onNodeWithText("What can I download?").performFirstLinkClick()
+        visitDetails()
+        waitFor("Download")
+        rule.onNodeWithText("Telling speakers apart").assertExists()
+        rule.onNodeWithText("Speech recognition").assertDoesNotExist()
+        rule.onNodeWithText("Recognising saved voices").assertDoesNotExist()
+        assertEquals(before, graph.models.status.value)
+        assertTrue(fetched.isEmpty())
+    }
+
+    private fun visitDetails() {
+        waitFor("Which model speaks my language?")
+        rule.onNodeWithText("Model credits and file details").performScrollTo().performFirstLinkClick()
+        waitFor("Source")
+        rule.onNodeWithContentDescription("Back").performClick()
+        waitFor("Which model speaks my language?")
+        rule.onNodeWithContentDescription("Back").performClick()
+    }
+
     @Test fun speakerRowDownloadsAndRetriesOnlyTheDiarizer() =
         downloadAndRetry(ModelPart.SPEAKERS, "Telling speakers apart")
 
     @Test fun semanticRowRetriesAndRemovesOnlyTheSearchBundle() {
         openSettings()
         tapRow("Semantic search")
+        waitFor("Download")
+        rule.onNodeWithText("Download").performClick()
         waitFor("Couldn’t download the search model. Search by words still works.")
         completeDownload = true
         tapRow("Semantic search")
+        waitFor("Download")
+        rule.onNodeWithText("Download").performClick()
         val model = ModelCatalog.SEMANTIC_SEARCH
         waitUntil("search bundle installed") {
             rule.onAllNodes(hasContentDescription("Options for Semantic search")).fetchSemanticsNodes().isNotEmpty()

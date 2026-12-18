@@ -40,20 +40,11 @@ import io.codemyriad.zirmeto.ui.components.PrimaryButtonSize
 import io.codemyriad.zirmeto.ui.components.TextButton
 import io.codemyriad.zirmeto.ui.components.TextButtonSize
 import io.codemyriad.zirmeto.ui.components.screenContentWidth
+import io.codemyriad.zirmeto.ui.format.ModelPartUi
 import io.codemyriad.zirmeto.ui.format.Sizes
 import io.codemyriad.zirmeto.ui.theme.Glyph
 import io.codemyriad.zirmeto.ui.theme.ZirmetoTheme
 
-/**
- * The Model download screen (board 05, features.md section 5; ui.md section 8; D106 L-61). A Column on bg with the
- * board's padding 16/20/24 inside the safe drawing insets: Close, then the content (weight 1, scrolls, gap 20): the
- * title, the body with the bold total, the card of missing parts, and the footnote with the inline "Where do the files
- * come from?" link. At the bottom: the banner when there is one, the large primary button ("Download and transcribe"
- * with a meeting, else "Download"), and "Not now — keep the audio".
- *
- * The board's Close is a 44 dp visual at margin -10; its 48 dp layout sits 2 dp higher and 12 dp to the start, and
- * the content's top padding takes the 4 dp back (22 instead of 24), so no pixel moves.
- */
 @Composable
 fun ModelDownloadScreen(
     state: ModelDownloadUiState,
@@ -81,13 +72,13 @@ fun ModelDownloadScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 22.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Android lays a 28 sp line out about 2 dp taller than its 32.2 dp line box (it never goes below the
             // font's own height); 1 dp less above and below the title keeps it and the body on the board's pixels.
             Text(
-                text = stringResource(R.string.ui_models_title),
+                text = stringResource(state.heading()),
                 modifier = Modifier
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
@@ -98,24 +89,27 @@ fun ModelDownloadScreen(
                 style = ZirmetoTheme.type.hero,
                 color = c.ink,
             )
-            if (state.parts.isNotEmpty()) {
-                ModelDownloadBody(state)
+            if (state.parts.isNotEmpty() || state.optional != null) {
+                Benefits(state)
+                GuideLink(R.string.ui_offer_guide_link) { onEvent(ModelDownloadEvent.OpenGuide) }
                 GroupCard(bordered = true) {
-                    state.parts.forEach { PartRow(it) }
+                    state.parts.forEach { PartRow(it.part.label(), it.bytes) }
+                    state.optional?.let { PartRow(stringResource(it.label()), state.optionalBytes) }
                 }
+                Remaining(state.parts.sumOf { it.bytes } + state.optionalBytes)
                 ModelDownloadFootnote(state, onEvent)
+                if (state.withNote) Explanation(R.string.ui_guide_wait)
             }
         }
         ModelDownloadActions(state, onEvent)
     }
 }
 
-/** The free-space caption ending with the "Where do the files come from?" link (D106, L-61). */
 @Composable
 private fun ModelDownloadFootnote(state: ModelDownloadUiState, onEvent: (ModelDownloadEvent) -> Unit) {
     val c = ZirmetoTheme.colors
     val spaceNeeded = stringResource(R.string.ui_models_space_needed, Sizes.storage(state.requiredFreeBytes))
-    val linkLabel = stringResource(R.string.ui_models_where_from_link)
+    val linkLabel = stringResource(R.string.ui_guide_details)
     Text(
         text = buildAnnotatedString {
             append(spaceNeeded)
@@ -139,31 +133,42 @@ private fun ModelDownloadFootnote(state: ModelDownloadUiState, onEvent: (ModelDo
 /** What the title gives back above and below: see the comment at its use. */
 private val TitleTrim = 1.dp
 
-/**
- * "Zirmeto needs a one-time download of **538 MB**. After that, everything happens on this phone, even offline."
- * (`models.offer.body.phone`, D103): `heroBody` in text3 with the total of the missing parts in bold ink. One sentence
- * for any set of missing parts; the single-part wording is gone.
- */
+internal fun OptionalModel.label() = when (this) {
+    OptionalModel.NANO -> R.string.ui_model_cohere_nano
+    OptionalModel.SEARCH -> R.string.ui_semantic_name
+    OptionalModel.TITLE -> R.string.ui_title_label
+}
+
+private fun ModelDownloadUiState.heading(): Int = when {
+    optional != null -> optional.label()
+    parts.any { it.part == ModelPartUi.SPEECH } -> R.string.ui_models_title
+    else -> R.string.ui_speakers_title
+}
+
 @Composable
-private fun ModelDownloadBody(state: ModelDownloadUiState) {
-    val c = ZirmetoTheme.colors
-    // A no-break space keeps the bold figure and its unit on one line.
-    val total = Sizes.totalMegabytes(state.parts.map { it.bytes }).replace(' ', '\u00A0')
-    val full = stringResource(R.string.ui_models_body, total)
-    val at = full.indexOf(total)
-    Text(
-        text = buildAnnotatedString {
-            append(full)
-            if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.W700, color = c.ink), at, at + total.length)
-        },
-        style = ZirmetoTheme.type.heroBody,
-        color = c.text3,
-    )
+private fun Benefits(state: ModelDownloadUiState) {
+    when (state.optional) {
+        OptionalModel.NANO -> Explanation(R.string.ui_guide_nano_offer)
+        OptionalModel.SEARCH -> Explanation(R.string.ui_guide_search)
+        OptionalModel.TITLE -> Explanation(R.string.ui_guide_refine)
+        null -> state.parts.forEach {
+            Explanation(
+                when (it.part) {
+                    ModelPartUi.SPEECH -> R.string.ui_guide_parakeet
+                    ModelPartUi.SPEAKERS -> R.string.ui_tell_apart_description
+                    ModelPartUi.VOICES -> R.string.ui_guide_voices
+                },
+            )
+        }
+    }
+    if (state.optional != OptionalModel.NANO && state.parts.none { it.part == ModelPartUi.SPEECH }) {
+        Explanation(R.string.ui_guide_offline)
+    }
 }
 
 /** One missing part: padding 14/16, the name in `body15` ink and the size in `monoSize` text2 at the end. */
 @Composable
-private fun PartRow(part: ModelPartSizeUi) {
+private fun PartRow(label: String, bytes: Long) {
     val c = ZirmetoTheme.colors
     Row(
         modifier = Modifier
@@ -175,13 +180,13 @@ private fun PartRow(part: ModelPartSizeUi) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = part.part.label(),
+            text = label,
             modifier = Modifier.weight(1f),
             style = ZirmetoTheme.type.body15,
             color = c.ink,
         )
         Text(
-            text = Sizes.megabytes(part.bytes),
+            text = Sizes.storage(bytes),
             style = ZirmetoTheme.type.monoSize,
             color = c.text2,
         )
@@ -205,7 +210,7 @@ private fun ModelDownloadActions(state: ModelDownloadUiState, onEvent: (ModelDow
                 modifier = Modifier.padding(bottom = 6.dp),
             )
         }
-        if (state.parts.isNotEmpty()) {
+        if (state.parts.isNotEmpty() || state.optional != null) {
             PrimaryButton(
                 text = stringResource(
                     if (state.withNote) R.string.ui_models_download_and_transcribe else R.string.ui_models_download,
