@@ -13,6 +13,7 @@ import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointStatus
+import io.codemyriad.zirmeto.data.db.NoteDetails
 import io.codemyriad.zirmeto.data.db.QueueRow
 import io.codemyriad.zirmeto.data.jobs.ClaimOutcome
 import io.codemyriad.zirmeto.data.jobs.EnqueueOutcome
@@ -242,6 +243,32 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
         }
         if (outcome is TranscribeOutcome.Queued && startService) startService()
         return outcome
+    }
+
+    /** A fresh attempt uses the current recognizer and consent, including before the first version. */
+    internal suspend fun replaceStoppedVersion(observed: NoteDetails, kind: JobKind): TranscribeOutcome {
+        val id = observed.note.id
+        parts.onPreemptPrecompute()
+        graph.ready.await()
+        val catalogue = graph.awaitCatalogue()
+        val job = queueLock.withLock {
+            if (active?.noteId == id) return@withLock null
+            catalogue.jobs.replaceStoppedVersion(
+                observed,
+                kind,
+                consented = { identity -> graph.speech.consented(graph.models, identity) },
+                discardPending = { catalogue.voices.discardPending(id) },
+            )
+        }
+        return when (job?.state) {
+            JobState.NEEDS_CONSENT -> TranscribeOutcome.NeedsConsent
+            JobState.QUEUED -> {
+                clearHold(StartOrigin.SCREEN, resume = false)
+                startService()
+                TranscribeOutcome.Queued(changed = true)
+            }
+            else -> TranscribeOutcome.Refused(EnqueueRefusal.VERSION_UNAVAILABLE)
+        }
     }
 
     /** "Stop and keep progress" on the note that runs now (rule 5). False when [noteId] does not run. */

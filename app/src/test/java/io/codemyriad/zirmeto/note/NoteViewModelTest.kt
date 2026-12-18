@@ -1363,6 +1363,35 @@ class NoteViewModelTest {
     }
 
     @Test
+    fun thePlainAudioBannerAndSheetRequestANewAttemptWhileRetryKeepsTheOldPin() = runTest(dispatcher) {
+        ports.details.value = documentNote(audioKind = AudioKind.PLAIN)
+        val waiting = job(JobState.NEEDS_CONSENT)
+        ports.setJob(waiting)
+        val vm = viewModel()
+        send(vm, NoteEvent.BannerAction("PLAIN_AUDIO", BannerAction.TRANSCRIBE))
+        assertEquals(waiting, ports.newVersionOf?.job)
+        val failed = job(JobState.FAILED, failure = "SPACE")
+        ports.setJob(failed)
+        send(vm, NoteEvent.More, NoteEvent.SheetAction(NoteAction.TRANSCRIBE))
+        assertEquals(failed, ports.newVersionOf?.job)
+        send(vm, NoteEvent.BannerAction(BannerKind.TX_FAILED.name, BannerAction.TRY_AGAIN))
+        assertEquals(3, ports.calls.count { it == "transcribe:TRANSCRIBE" })
+        assertNull(ports.newVersionOf)
+    }
+
+    @Test
+    fun aFailedVersionOffersSeparateTranscribeAgainAndTryAgainActions() = runTest(dispatcher) {
+        val failed = job(JobState.FAILED, JobKind.TRANSCRIBE_AGAIN, failure = "SPACE")
+        ports.setJob(failed)
+        val vm = viewModel()
+        send(vm, NoteEvent.More, NoteEvent.SheetAction(NoteAction.TRANSCRIBE_AGAIN))
+        assertEquals(failed, ports.newVersionOf?.job)
+        send(vm, NoteEvent.BannerAction(BannerKind.TX_FAILED.name, BannerAction.TRY_AGAIN))
+        assertEquals(2, ports.calls.count { it == "transcribe:TRANSCRIBE_AGAIN" })
+        assertNull(ports.newVersionOf)
+    }
+
+    @Test
     fun anUnverifiedDocumentOffersNoTranscribeAgainAndItsFailureClears() = runTest(dispatcher) {
         ports.details.value = documentNote(DocumentState.UNVERIFIED)
         val viewModel = viewModel()

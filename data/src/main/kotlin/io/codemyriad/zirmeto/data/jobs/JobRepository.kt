@@ -17,6 +17,8 @@ import io.codemyriad.zirmeto.data.checkpoint.CheckpointLoad
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointRepository
 import io.codemyriad.zirmeto.data.checkpoint.WorkFiles
 import io.codemyriad.zirmeto.data.db.JobEntity
+import io.codemyriad.zirmeto.data.db.NoteDetails
+import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.db.QueueRow
 import io.codemyriad.zirmeto.data.db.ZirmetoDatabase
 import io.codemyriad.zirmeto.data.notes.AdoptOutcome
@@ -73,6 +75,61 @@ class JobRepository(
         }
         return enqueueRow(noteId, kind, recordingStyle)
     }
+
+    /**
+     * Explicit Transcribe or Transcribe again after a failed or consent-blocked attempt. The coordinator holds its
+     * queue lock. Keep the old row non-runnable until the previous work is gone and the new pin can be published.
+     * Resume and Try again go through [enqueue] and keep the original pin and work.
+     */
+    suspend fun replaceStoppedVersion(
+        observed: NoteDetails,
+        kind: JobKind,
+        consented: suspend (String) -> Boolean,
+        discardPending: suspend () -> Boolean,
+    ): JobEntity? {
+        val id = observed.note.id
+        val pin = newSpeechIdentity()
+        val allowed = consented(pin)
+        if (!canReplace(observed, kind) || !clearPreviousWork(id, discardPending)) return null
+        return database.withTransaction {
+            if (!canReplace(observed, kind)) return@withTransaction null
+            val now = clock()
+            val replacement = JobEntity(
+                noteId = id,
+                seq = (jobs.maxSeq() ?: 0) + 1,
+                kind = kind,
+                state = if (allowed) JobState.QUEUED else JobState.NEEDS_CONSENT,
+                speechIdentity = pin,
+                enqueuedAt = now,
+                updatedAt = now,
+            )
+            jobs.update(replacement)
+            replacement
+        }
+    }
+
+    private suspend fun clearPreviousWork(id: String, discardPending: suspend () -> Boolean): Boolean {
+        if (checkpoints.sealedMarker(id) || !discardPending()) return false
+        checkpoints.discard(id)
+        return withContext(dispatchers.io) { !paths.work(id).exists() }
+    }
+
+    private suspend fun canReplace(observed: NoteDetails, kind: JobKind): Boolean {
+        val note = notes.note(observed.note.id) ?: return false
+        val eligible = when (kind) {
+            JobKind.TRANSCRIBE -> note.audioKind == AudioKind.PLAIN
+            JobKind.TRANSCRIBE_AGAIN ->
+                note.audioKind == AudioKind.DOCUMENT && note.documentState != DocumentState.UNKNOWN_FORMAT &&
+                    note.documentState != DocumentState.UNVERIFIED
+        }
+        val stopped = observed.job?.state == JobState.FAILED || observed.job?.state == JobState.NEEDS_CONSENT
+        return eligible && stopped && note.matchesSource(observed.note) && jobs.job(note.id) == observed.job
+    }
+
+    private fun NoteEntity.matchesSource(source: NoteEntity): Boolean =
+        trashedAt == null && audioKind == source.audioKind && audioFile == source.audioFile &&
+            documentSignature == source.documentSignature && documentState == source.documentState &&
+            selectedVariant == source.selectedVariant
 
     private suspend fun enqueueRow(
         noteId: String,
@@ -306,15 +363,17 @@ class JobRepository(
             seq = seq,
             kind = kind,
             state = JobState.QUEUED,
-            speechIdentity = speechIdentity ?: when (val model = speechChoice()) {
-                SpeechModel.COHERE_NANO -> (recordingStyle ?: styleChoice()).jobIdentity
-                else -> model.identity
-            },
+            speechIdentity = speechIdentity ?: newSpeechIdentity(recordingStyle),
             enqueuedAt = now,
             updatedAt = now,
         )
         if (existing == null) jobs.insert(job) else jobs.update(job)
         return job
+    }
+
+    private suspend fun newSpeechIdentity(recordingStyle: TranscriptStyle? = null): String = when (val model = speechChoice()) {
+        SpeechModel.COHERE_NANO -> (recordingStyle ?: styleChoice()).jobIdentity
+        else -> model.identity
     }
 
     private suspend fun change(noteId: String, update: (JobEntity) -> JobEntity): Boolean = database.withTransaction {

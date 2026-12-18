@@ -34,6 +34,9 @@ enum class EnqueueRefusal {
 
     /** An automatic attribution pass requires the current document to be verified. */
     DOCUMENT_NOT_VERIFIED,
+
+    /** The requested version or failed attempt changed, or its previous work could not be retired. */
+    VERSION_UNAVAILABLE,
 }
 
 /** The result of `JobRepository.claimNext`. */
