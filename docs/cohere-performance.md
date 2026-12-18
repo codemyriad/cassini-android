@@ -39,11 +39,33 @@ The two newer devices reported thermal status 0 throughout. The older API
 has no thermal status. These runs measure warm inference on three phones.
 They do not measure battery use, word error rate or sustained thermal behavior.
 
+## Comparing I8MM with SDOT
+
+On a Pixel 8 running Android 15, I compared the shared engine at `7c5a8f5`
+with a prototype that used Arm's I8MM instructions for the Q4_K and Q5_K
+matrix tiles. The two builds used the same JNI wrapper, four threads and
+the clips above. A probe outside the timer confirmed I8MM execution.
+All 12 pairs returned the same words and timestamps. Thermal status was 0.
+
+| Clip | Faster with I8MM | Median paired time reduction |
+| --- | ---: | ---: |
+| 2.50 s Clean | 3/4 | 4.0% |
+| 5.64 s Verbatim | 3/4 | 5.1% |
+| 15.84 s Clean | 4/4 | 1.9% |
+| All | 10/12 | 3.0% |
+
+I8MM won five of six pairs in each run order. Removing the first pair for
+each clip gave a 2.6% median reduction. The prototype ran on one handset.
+Repeat the test on the target device before extrapolating the result.
+The integrated kernel checks for both dot product and I8MM support at
+runtime. Single-token operations still use SDOT on those devices.
+
 ## Reproduce the comparison
 
 Run `scripts/setup.sh` first. The model-free check uses the NDK and
 `qemu-aarch64` or `qemu-aarch64-static`. It runs the C adapter and compares
-the optimized CPU kernels against the baseline. Emulation checks correctness.
+the optimized CPU kernels against the baseline. It checks which kernel ran
+on emulated Cortex-A53 (NEON), Cortex-A76 (SDOT) and max (I8MM) CPUs.
 Use a real arm64 handset for timing.
 
 ```sh
@@ -94,8 +116,14 @@ ran the two paths in 12.23 ms and 4.36 ms respectively (median). This
 measures sample handling and finalization on the host. It excludes ASR.
 
 `benchmark` builds an extra portable reference into the instrumentation APK
-only. A fresh run compares the same JNI and session glue with and without the
-optimized kernels. To compare against a particular historical release as
+only. To measure just the effect of I8MM, run
+`scripts/cohere-cpu-check.sh benchmark-sdot` in place of the `benchmark`
+command above on a phone that supports both instructions. This retains
+the SDOT and convolution optimizations in the reference and omits only
+the I8MM object. The test checks both CPU features before loading the
+weights and rejects an unsupported SDOT comparison. The JSON records
+`i8mmAvailable` and the `referenceBuild` value `portable` or `dotprod`.
+To compare against a historical release as
 above, retain that revision's reference APK. Keep the fixture and native
 method signatures compatible. The candidate is always the application APK.
 The test emits `cohere-paired-v1` JSON with microsecond timings, counts and

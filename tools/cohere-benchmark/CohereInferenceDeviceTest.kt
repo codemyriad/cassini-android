@@ -10,6 +10,7 @@ import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelCheck
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.engine.asr.WhistleDeviceCapability
+import io.codemyriad.zirmeto.engine.cohere.COHERE_REFERENCE_BUILD
 import io.codemyriad.zirmeto.engine.cohere.ReferenceNative
 import io.codemyriad.zirmeto.engine.cohere.TranscribeNative
 import io.codemyriad.zirmeto.engine.cohere.TranscribeSession
@@ -35,8 +36,14 @@ class CohereInferenceDeviceTest {
     private val power = context.getSystemService(PowerManager::class.java)
     private val args = InstrumentationRegistry.getArguments()
 
+    private external fun hasI8mm(): Boolean
+
     @Test
     fun pairedInference() {
+        check(ReferenceNative.available && TranscribeNative.available)
+        check(ReferenceNative.version() == TranscribeNative.version())
+        val i8mm = hasI8mm()
+        check(COHERE_REFERENCE_BUILD != "dotprod" || i8mm) { "benchmark-sdot requires ASIMDDP and I8MM" }
         val path = modelPath()
         val checks = if (args.getString("cohereMeasureChecks").toBoolean()) measureModelChecks(File(path)) else JSONArray()
         val cancellation = JSONObject()
@@ -49,8 +56,6 @@ class CohereInferenceDeviceTest {
             Clip(short, true),
             Clip(long, false),
         )
-        check(ReferenceNative.available && TranscribeNative.available)
-        check(ReferenceNative.version() == TranscribeNative.version())
         val rows = JSONArray()
         ReferenceNative.open(path, threads).use { reference ->
             TranscribeNative.open(path, threads).use { candidate ->
@@ -91,6 +96,8 @@ class CohereInferenceDeviceTest {
         }
         val report = JSONObject()
             .put("benchmark", "cohere-paired-v1")
+            .put("referenceBuild", COHERE_REFERENCE_BUILD)
+            .put("i8mmAvailable", i8mm)
             .put("device", Build.MODEL)
             .put("api", Build.VERSION.SDK_INT)
             .put("cpu", WhistleDeviceCapability.cpu().name)
