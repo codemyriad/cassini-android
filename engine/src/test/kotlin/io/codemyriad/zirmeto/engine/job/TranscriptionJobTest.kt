@@ -4,6 +4,8 @@ package io.codemyriad.zirmeto.engine.job
 
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
+import io.codemyriad.zirmeto.core.asr.CohereRawCache
+import io.codemyriad.zirmeto.core.asr.CohereWords
 import io.codemyriad.zirmeto.core.asr.TranscriptionProgress.Stage
 import io.codemyriad.zirmeto.core.audio.Limits
 import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
@@ -453,6 +455,50 @@ class TranscriptionJobTest {
         assertEquals(checkpoint, h.storage.checkpointJson)
     }
 
+    @Test fun cancellingBatchCohereSignalsTheOpenSessionBeforeReleasingIt() = runBlocking {
+        val entered = CountDownLatch(1)
+        val leave = Semaphore(0)
+        val runtime = FakeTranscribe(
+            runStatus = CohereWords.STATUS_ABORTED,
+            onRun = {
+                entered.countDown()
+                leave.acquireUninterruptibly()
+            },
+        )
+        val scratch = temp.newFolder("cohere-scratch")
+        val h = Harness(totalMs = 3_000L, speechModel = SpeechModel.COHERE_NANO)
+        h.recognizerFactory = CohereRecognizers(
+            model = { temp.newFile().absolutePath },
+            detector = { "fake-vad" },
+            runtime = runtime,
+            expectedModelSha256 = null,
+            openVad = { speechVad() },
+            scratchDir = scratch,
+            cache = { recording ->
+                assertFalse(recording)
+                CohereRawCache.Empty
+            },
+        )
+        val job = h.job()
+        val running = async(Dispatchers.Default) { job.run() }
+        try {
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            assertTrue(scratch.listFiles()!!.single().isFile)
+            running.cancel()
+            assertEquals(1, runtime.aborts)
+            assertEquals(0, runtime.closes)
+            assertTrue(NativeBudget.isHeld)
+        } finally {
+            leave.release()
+        }
+        withTimeout(10_000) { running.join() }
+        assertEquals(JobEvent.Ended(JobOutcome.Cancelled), job.events.toList().last())
+        assertEquals(1, runtime.closes)
+        assertTrue(scratch.listFiles()!!.isEmpty())
+        assertTrue(h.storage.saved.isEmpty())
+        assertFalse(NativeBudget.isHeld)
+    }
+
     @Test fun cancelInsideASlowNativeCallKeepsThePreviousCheckpointAndReleasesHandles() = runBlocking {
         val h = Harness()
         val entered = CountDownLatch(1)
@@ -647,6 +693,12 @@ class TranscriptionJobTest {
         assertEquals(listOf(26_000L), h.script.windows.toList())
     }
 
+    private fun speechVad() = object : FrameProbabilityVad {
+        override fun probability(frame512: FloatArray) = 0.95f
+        override fun reset() = Unit
+        override fun close() = Unit
+    }
+
     @Test fun cohereFinalizationCountsEachWordOnceAndRejectsTheFirstOversizedSpan() = runBlocking {
         var reads = 0
         val factory = CohereRecognizers(
@@ -654,13 +706,7 @@ class TranscriptionJobTest {
             detector = { "fake-vad" },
             runtime = FakeTranscribe(),
             expectedModelSha256 = null,
-            openVad = {
-                object : FrameProbabilityVad {
-                    override fun probability(frame512: FloatArray) = 0.95f
-                    override fun reset() = Unit
-                    override fun close() = Unit
-                }
-            },
+            openVad = { speechVad() },
         )
         fun harness(limit: Long) = Harness(
             totalMs = 46_000L,

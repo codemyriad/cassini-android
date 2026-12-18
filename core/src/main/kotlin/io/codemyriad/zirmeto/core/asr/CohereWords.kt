@@ -12,8 +12,9 @@ import io.codemyriad.zirmeto.core.requireUser
  * start of the buffer that was decoded, so [WordGate.offsetDecoderWords] places them like Parakeet's.
  */
 object CohereWords {
-    /** `TRANSCRIBE_OK`, `TRANSCRIBE_ERR_OUTPUT_TRUNCATED` and `TRANSCRIBE_ERR_OUTPUT_REPETITION` (`transcribe.h`). */
+    /** Run statuses shared by transcribe.cpp and zirmeto-inference (`inference.h`). */
     const val STATUS_OK = 0
+    const val STATUS_ABORTED = 13
     const val STATUS_OUTPUT_TRUNCATED = 18
     const val STATUS_OUTPUT_REPETITION = 19
 
