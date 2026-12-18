@@ -35,9 +35,12 @@ import io.codemyriad.zirmeto.testing.NoUncaughtCoroutines
 import io.codemyriad.zirmeto.ui.note.SummaryStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -70,7 +73,7 @@ class MeetingSummariesTest {
         override val visible = MutableStateFlow(false)
     }
     private val session = BlockingSession()
-    private val delays = Channel<Long>()
+    private val delays = Channel<Pair<Long, Job>>()
     private val retry = Channel<Unit>()
 
     @Before fun setup() = runBlocking(Dispatchers.IO) {
@@ -80,7 +83,7 @@ class MeetingSummariesTest {
             dispatchers = ZirmetoDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.Unconfined),
             summaryPreview = true,
             summaryDelay = {
-                delays.send(it)
+                delays.send(it to currentCoroutineContext().job)
                 retry.receive()
             },
             modelCheck = ModelCheck { phoneModels.first().sourceSha256 },
@@ -281,7 +284,7 @@ class MeetingSummariesTest {
         withTimeout(TIMEOUT) {
             graph.recording.state.first { it is RecordingState.Active }
             summaries.start("id")
-            assertEquals(5_000L, delays.receive())
+            awaitDelay(5_000L)
             assertEquals(SummaryStatus.PREPARING, summaries.status.value["id"])
             assertEquals(0, session.verifications.get())
             graph.recording.finish()
@@ -347,29 +350,45 @@ class MeetingSummariesTest {
     }
 
     @Test fun automaticPressureBacksOffAcrossReloads() = runBlocking(Dispatchers.IO) {
+        session.verificationGate = CompletableDeferred()
         summaries.enqueue("id")
         visibility.visible.value = true
         withTimeout(TIMEOUT) {
             var current = session
             for (interval in listOf(5_000L, 15_000L, 60_000L)) {
-                current.entered.await()
-                summaries.pressure()
-                summaries.status.first { it.isEmpty() }
-                assertTrue(current.closed)
-                assertEquals(interval, delays.receive())
-                current = BlockingSession()
+                pressureAfterReload(current, interval)
+                current = BlockingSession().apply { verificationGate = CompletableDeferred() }
                 summaries.runtime = current
                 summaries.resumePending()
                 assertFalse(summaries.busy)
                 assertTrue(summaries.cooling.value)
                 retry.send(Unit)
             }
-            current.entered.await()
-            summaries.pressure()
-            summaries.status.first { it.isEmpty() }
+            pressureAfterReload(current)
             assertTrue(summaries.cooling.value)
             assertEquals(listOf("id"), graph.ready.await().database.summaries().pending())
         }
+    }
+
+    private suspend fun pressureAfterReload(current: BlockingSession, cooldown: Long? = null) {
+        // The foreground probe and the first pressure cooldown both wait five seconds.
+        // Hold verification until the probe starts. It must leave the retry channel
+        // before we release the cooldown, even if cancellation arrives after pressure.
+        val probe = awaitDelay(5_000L)
+        requireNotNull(current.verificationGate).complete(Unit)
+        current.entered.await()
+        summaries.pressure()
+        summaries.status.first { it.isEmpty() }
+        assertTrue(current.closed)
+        if (cooldown != null) awaitDelay(cooldown)
+        probe.join()
+        assertTrue(probe.isCancelled)
+    }
+
+    private suspend fun awaitDelay(expected: Long): Job {
+        val (interval, timer) = delays.receive()
+        assertEquals(expected, interval)
+        return timer
     }
 
     @Test fun backgroundWorkSurvivesPressureUntilVisibleAndCancelClearsPending() = runBlocking(Dispatchers.IO) {
@@ -420,7 +439,7 @@ class MeetingSummariesTest {
         assertDeferred()
         withTimeout(TIMEOUT) {
             retry.send(Unit)
-            assertEquals(15_000L, delays.receive())
+            awaitDelay(15_000L)
             assertEquals(0, session.verifications.get())
             session.available = true
             retry.send(Unit)
@@ -435,7 +454,7 @@ class MeetingSummariesTest {
         summaries.enqueue("id")
         withTimeout(TIMEOUT) {
             visibility.visible.value = true
-            assertEquals(5_000L, delays.receive())
+            awaitDelay(5_000L)
         }
         assertNull(summaries.status.value["id"])
         assertEquals(0, session.opens.get())
