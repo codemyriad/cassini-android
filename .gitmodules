@@ -1,3 +1,3 @@
 [submodule "third_party/zirmeto-format"]
 	path = third_party/zirmeto-format
-	url = https://github.com/codemyriad/cassini-format
+	url = https://github.com/codemyriad/zirmeto-format

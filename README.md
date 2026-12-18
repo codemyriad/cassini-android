@@ -4,7 +4,7 @@ Zirmeto records audio and makes the transcript on your phone. It labels the spea
 
 Whistle comes with the app on compatible arm64 phones running Android 10 or later, so you can start offline. Settings › Transcription lets you download Cohere Transcribe 2 Nano and Parakeet Ultra from `dist.gocassini.com`. Your choice takes priority. With no saved choice, new transcriptions use Cohere when it is installed and ready, then Parakeet if installed, then Whistle where available. Devices without Whistle need a downloaded model. The Parakeet model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, a further-trained NVIDIA Parakeet TDT 0.6B v3 for 25 European languages.
 
-**[Download the latest release](https://github.com/codemyriad/cassini-android/releases/latest)** · [Changelog](CHANGELOG.md)
+**[Download the latest release](https://github.com/codemyriad/zirmeto-android/releases/latest)** · [Changelog](CHANGELOG.md)
 
 ## Privacy
 
@@ -29,7 +29,7 @@ These screenshots are the phone goldens of the `:ui` screenshot tests ([`docs/de
 ## Build
 
 ```sh
-git clone --recurse-submodules https://github.com/codemyriad/cassini-android zirmeto-android
+git clone --recurse-submodules https://github.com/codemyriad/zirmeto-android zirmeto-android
 cd zirmeto-android
 ./scripts/setup.sh
 ./gradlew :app:assembleDebug
@@ -76,7 +76,7 @@ bench, baselineprofile -(instrument)-> app
 - [`scripts/README.md`](scripts/README.md): the helper scripts, grouped by task.
 - [`SECURITY.md`](SECURITY.md), [`PRIVACY.md`](PRIVACY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
-The [zirmeto-format](https://github.com/codemyriad/cassini-format) repository gives the specification of the portable format. The desktop pipeline and the web viewer are in [gocassini](https://github.com/codemyriad/gocassini).
+The [zirmeto-format](https://github.com/codemyriad/zirmeto-format) repository gives the specification of the portable format. The desktop pipeline and the web viewer are in [gocassini](https://github.com/codemyriad/gocassini).
 
 ## License
 

@@ -68,7 +68,7 @@ def upload_job(conclusion):
     ]}
 
 
-def workflow_run(status='completed', conclusion='success', sha=SHA, repo='codemyriad/cassini-android',
+def workflow_run(status='completed', conclusion='success', sha=SHA, repo='codemyriad/zirmeto-android',
                  event='push', branch='main', identifier=1):
     return {'id': identifier, 'status': status, 'conclusion': conclusion, 'head_sha': sha,
             'head_branch': branch, 'head_repository': {'full_name': repo}, 'event': event}
@@ -204,7 +204,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_github_ci_state_classifies_queued_and_in_progress_trusted_runs_as_pending(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         for event in ('push', 'workflow_dispatch', 'schedule'):
             for status in ('queued', 'in_progress', 'waiting'):
                 api.request = Mock(return_value={'workflow_runs': [
@@ -369,7 +369,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_latest_ci_must_be_finished_green_for_the_exact_main_sha(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         for status, conclusion, sha in [('completed', 'success', SHA), ('in_progress', None, SHA),
                                          ('completed', 'failure', SHA), ('completed', 'success', OLD)]:
             api.request = lambda _, s=status, c=conclusion, h=sha: {'workflow_runs': [
@@ -379,7 +379,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_pr_runs_at_the_same_sha_cannot_hide_red_main_or_block_green_main(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         for trusted_green in (True, False):
             for repository in (api.repo, 'attacker/zirmeto-android'):
                 api.request = Mock(return_value={'workflow_runs': [
@@ -395,7 +395,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_latest_nightly_blocks_or_clears_an_older_push_for_the_same_main_sha(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         for status, conclusion, expected in [('completed', 'success', True), ('completed', 'failure', False),
                                              ('in_progress', None, False), ('completed', 'cancelled', False)]:
             with self.subTest(status=status, conclusion=conclusion):
@@ -408,7 +408,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_scheduled_runs_require_same_repository_sha_and_main_branch(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         for trusted_green in (True, False):
             for changed in ({'repo': 'attacker/zirmeto-android'}, {'sha': OLD}, {'branch': 'feature'}):
                 with self.subTest(trusted_green=trusted_green, changed=changed):
@@ -420,7 +420,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_foreign_push_at_the_same_sha_cannot_hide_red_main(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         api.request = Mock(return_value={'workflow_runs': [
             workflow_run(repo='attacker/zirmeto-android'), workflow_run(conclusion='failure'),
         ]})
@@ -428,7 +428,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_ci_lookup_paginates_past_fork_and_pr_runs(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         for conclusion in ('success', 'failure'):
             api.request = Mock(side_effect=[
                 {'workflow_runs': [workflow_run(repo='attacker/zirmeto-android', event='pull_request')] * 100},
@@ -440,7 +440,7 @@ class DailyReleaseTests(unittest.TestCase):
 
     def test_manual_baseline_only_accepts_this_repositories_push_run(self):
         api = object.__new__(DAILY.GitHub)
-        api.repo = 'codemyriad/cassini-android'
+        api.repo = 'codemyriad/zirmeto-android'
         tag = 'v0.4.2-beta.3'
         def request(path, data=None):
             if path.startswith('releases?'):

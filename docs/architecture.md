@@ -633,7 +633,7 @@ The step `models` (between steps 1 and 2) reads the readiness of the models.
 
 `CatalogueRepository.rebuild()` is idempotent and never deletes audio. It adds only the notes that have no row. Thus a second run finishes a rebuild that stopped. An I/O or SQLite error in one directory does not stop the other directories. The function logs the error (`RebuildReport.failed`). For each `notes/<id>/`, it does these steps:
 
-- `document.opus`: `readChecked`, then a row and the cache rows. The origin is `RECORDED` if the vendor is zirmeto-android or cassini-android, else `IMPORTED_DOCUMENT`. The title comes from `meeting.title`.
+- `document.opus`: `readChecked`, then a row and the cache rows. The origin is `RECORDED` if the vendor is zirmeto-android or zirmeto-android, else `IMPORTED_DOCUMENT`. The title comes from `meeting.title`.
 - `capture.*` or `source.*`: it repairs a `capture.opus` that does not end correctly. The row gets `PLAIN` (`UNPLAYABLE` for an m4a file that does not open), `title = "Recovered recording <d MMM>"` and `origin = RECOVERED`.
 - A `work/checkpoint.json` that decodes: a PAUSED job with `pause_reason = INTERRUPTED`. The rebuild reads the checkpoint before it writes the row. It writes the row and the job in one Room transaction. Thus a crash or an SQLite error cannot leave a row without its job. Without this rule, the next rebuild does not see the note, and `reconcileOnStart` deletes the checkpoint as orphaned work.
 - A `work/sealed` marker: after the row, the rebuild finishes the adopt (`SealedAdopter.of`). The adopt removes the job row. If the rebuild cannot read the sealed output, the PAUSED job stays.

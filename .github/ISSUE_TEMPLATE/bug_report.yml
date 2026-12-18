@@ -7,7 +7,7 @@ body:
       value: |
         **Do not attach private recordings, transcripts, voiceprints or `.opus` documents of real conversations.** An issue is public. If the problem needs audio, use audio that you can share in public, for example the FLEURS clip in `fixtures/audio/`.
 
-        To report a security problem, do not use this form. Read [SECURITY.md](https://github.com/codemyriad/cassini-android/blob/main/SECURITY.md).
+        To report a security problem, do not use this form. Read [SECURITY.md](https://github.com/codemyriad/zirmeto-android/blob/main/SECURITY.md).
   - type: input
     id: app-version
     attributes:

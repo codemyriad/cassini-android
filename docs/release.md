@@ -198,12 +198,12 @@ Nobody tested this recipe. It shows the build from source with `scripts/setup.sh
 Categories:
   - Multimedia
 License: GPL-3.0-only  # TODO(owner): GPL-3.0-only or GPL-3.0-or-later
-SourceCode: https://github.com/codemyriad/cassini-android
-IssueTracker: https://github.com/codemyriad/cassini-android/issues
-Changelog: https://github.com/codemyriad/cassini-android/blob/main/CHANGELOG.md
+SourceCode: https://github.com/codemyriad/zirmeto-android
+IssueTracker: https://github.com/codemyriad/zirmeto-android/issues
+Changelog: https://github.com/codemyriad/zirmeto-android/blob/main/CHANGELOG.md
 
 RepoType: git
-Repo: https://github.com/codemyriad/cassini-android.git
+Repo: https://github.com/codemyriad/zirmeto-android.git
 
 Builds:
   - versionName: 0.2.0

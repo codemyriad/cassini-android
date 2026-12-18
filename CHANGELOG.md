@@ -306,19 +306,19 @@ Version 0.2.0 is a new build of the app. It keeps the speech engine and the port
 - A one-time model download in Settings: INT8 (about 640 MiB) or FP32 (about 2.37 GiB).
 - Recordings of up to 2:59 and imports of up to 3 minutes.
 
-[Unreleased]: https://github.com/codemyriad/cassini-android/compare/v0.4.2...HEAD
-[0.4.2]: https://github.com/codemyriad/cassini-android/compare/v0.4.1...v0.4.2
-[0.4.2-beta.3]: https://github.com/codemyriad/cassini-android/compare/v0.4.2-beta.2...v0.4.2-beta.3
-[0.4.2-beta.2]: https://github.com/codemyriad/cassini-android/compare/v0.4.2-beta.1...v0.4.2-beta.2
-[0.4.2-beta.1]: https://github.com/codemyriad/cassini-android/compare/v0.4.1...v0.4.2-beta.1
-[0.4.1]: https://github.com/codemyriad/cassini-android/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/codemyriad/cassini-android/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/codemyriad/cassini-android/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/codemyriad/cassini-android/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/codemyriad/cassini-android/compare/v0.0.6-beta...v0.1.0
-[0.0.6-beta]: https://github.com/codemyriad/cassini-android/compare/v0.0.5-beta...v0.0.6-beta
-[0.0.5-beta]: https://github.com/codemyriad/cassini-android/compare/v0.0.4-beta...v0.0.5-beta
-[0.0.4-beta]: https://github.com/codemyriad/cassini-android/compare/v0.0.3-beta...v0.0.4-beta
-[0.0.3-beta]: https://github.com/codemyriad/cassini-android/compare/v0.0.2-beta...v0.0.3-beta
-[0.0.2-beta]: https://github.com/codemyriad/cassini-android/compare/v0.0.1-beta...v0.0.2-beta
-[0.0.1-beta]: https://github.com/codemyriad/cassini-android/releases/tag/v0.0.1-beta
+[Unreleased]: https://github.com/codemyriad/zirmeto-android/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/codemyriad/zirmeto-android/compare/v0.4.1...v0.4.2
+[0.4.2-beta.3]: https://github.com/codemyriad/zirmeto-android/compare/v0.4.2-beta.2...v0.4.2-beta.3
+[0.4.2-beta.2]: https://github.com/codemyriad/zirmeto-android/compare/v0.4.2-beta.1...v0.4.2-beta.2
+[0.4.2-beta.1]: https://github.com/codemyriad/zirmeto-android/compare/v0.4.1...v0.4.2-beta.1
+[0.4.1]: https://github.com/codemyriad/zirmeto-android/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/codemyriad/zirmeto-android/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/codemyriad/zirmeto-android/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/codemyriad/zirmeto-android/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/codemyriad/zirmeto-android/compare/v0.0.6-beta...v0.1.0
+[0.0.6-beta]: https://github.com/codemyriad/zirmeto-android/compare/v0.0.5-beta...v0.0.6-beta
+[0.0.5-beta]: https://github.com/codemyriad/zirmeto-android/compare/v0.0.4-beta...v0.0.5-beta
+[0.0.4-beta]: https://github.com/codemyriad/zirmeto-android/compare/v0.0.3-beta...v0.0.4-beta
+[0.0.3-beta]: https://github.com/codemyriad/zirmeto-android/compare/v0.0.2-beta...v0.0.3-beta
+[0.0.2-beta]: https://github.com/codemyriad/zirmeto-android/compare/v0.0.1-beta...v0.0.2-beta
+[0.0.1-beta]: https://github.com/codemyriad/zirmeto-android/releases/tag/v0.0.1-beta

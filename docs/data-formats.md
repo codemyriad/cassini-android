@@ -168,7 +168,7 @@ A voice file can have a `version` that is newer than the codec. The app then rea
 
 ## The portable document
 
-The specification of the format is `SPEC.md` and the `spec/` directory in the `third_party/zirmeto-format` submodule. The submodule is pinned to the revision that this app conforms to. The [zirmeto-format repository](https://github.com/codemyriad/cassini-format) and a sibling `../zirmeto-format` checkout can hold a newer revision.
+The specification of the format is `SPEC.md` and the `spec/` directory in the `third_party/zirmeto-format` submodule. The submodule is pinned to the revision that this app conforms to. The [zirmeto-format repository](https://github.com/codemyriad/zirmeto-format) and a sibling `../zirmeto-format` checkout can hold a newer revision.
 
 A Zirmeto document is an Ogg Opus file at 48 kHz. Any audio player plays it. The OpusTags header holds two layers of metadata:
 

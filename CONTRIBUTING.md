@@ -18,7 +18,7 @@ All people in this project obey the [Code of Conduct](CODE_OF_CONDUCT.md). To re
 1. Clone the repository with its submodules:
 
    ```sh
-   git clone --recurse-submodules https://github.com/codemyriad/cassini-android zirmeto-android
+   git clone --recurse-submodules https://github.com/codemyriad/zirmeto-android zirmeto-android
    cd zirmeto-android
    ```
 
@@ -206,7 +206,7 @@ The test inputs that we commit are in [`fixtures/`](fixtures/README.md). The FLE
 
 ## The portable format
 
-The `.opus` document format is an external contract. It must stay compatible with [zirmeto-format](https://github.com/codemyriad/cassini-format) and the desktop app [gocassini](https://github.com/codemyriad/gocassini). If Android does a thing in a different way from the desktop app, write the difference in the documentation. A word-body JSON export (words and speaker labels only) is not the same as a complete portable `.opus` document (audio, timed words, provenance and integrity data). Keep the two names separate in code and documentation.
+The `.opus` document format is an external contract. It must stay compatible with [zirmeto-format](https://github.com/codemyriad/zirmeto-format) and the desktop app [gocassini](https://github.com/codemyriad/gocassini). If Android does a thing in a different way from the desktop app, write the difference in the documentation. A word-body JSON export (words and speaker labels only) is not the same as a complete portable `.opus` document (audio, timed words, provenance and integrity data). Keep the two names separate in code and documentation.
 
 ## Sign off your commits
 

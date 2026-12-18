@@ -16,7 +16,7 @@ import java.security.MessageDigest
 
 /**
  * Golden parity test against the pinned `cohere-final-v1` fixtures, promoted from
- * `codemyriad/cassini-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9/tests/fixtures/cohere-final-v1` into zirmeto-ux
+ * `codemyriad/zirmeto-gnome@c555771345984cd1cd4d2a4b66906658ea5324e9/tests/fixtures/cohere-final-v1` into zirmeto-ux
  * `vectors/transcription-parity/cohere-final-v1/` (D-1353) and vendored in `third_party/zirmeto-ux` (D-1357).
  *
  * Always verifies the pinned WAV/VAD/model hashes and replays the exact reference `italian.wav` audio through
