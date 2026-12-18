@@ -50,9 +50,14 @@ import subprocess
 import sys
 
 since, package, component = sys.argv[1:]
-fully_drawn = f"Fully drawn {component}:"
+# Android can shorten a class inside the APK's package to /.MainActivity.
+# The debug application ID has a suffix, so that spelling would name a different class there.
+fully_drawn = (f"Fully drawn {component}:",)
+activity = component.partition("/")[2]
+if activity.startswith(package + "."):
+    fully_drawn += (f"Fully drawn {package}/{activity.removeprefix(package)}:",)
 crashed = f"Process: {package}, PID:"
-pattern = f"^({re.escape(fully_drawn)}|{re.escape(crashed)})"
+pattern = "^(" + "|".join(re.escape(event) for event in (*fully_drawn, crashed)) + ")"
 try:
     result = subprocess.run(
         ["adb", "logcat", "-b", "main", "-b", "system", "-b", "crash", "-v", "raw",
