@@ -1339,10 +1339,14 @@ class NoteViewModel(
         }
     }
 
-    private fun canMatchDraft(note: NoteJobState?): Boolean = when (val phase = note?.phase) {
-        is JobPhase.Transcribing -> phase.draft.namingOpen && !phase.progress.matchingSkipped
-        is JobPhase.Stopping -> false
-        else -> note != null
+    private fun canMatchDraft(note: NoteJobState?): Boolean {
+        // While Stop saves a checkpoint the open form still belongs to the last published draft.
+        val run = when (val phase = note?.phase) {
+            is JobPhase.Transcribing -> phase
+            is JobPhase.Stopping -> phase.last
+            else -> null
+        }
+        return if (run == null) note != null else run.draft.namingOpen && !run.progress.matchingSkipped
     }
 
     /** Opens the Name sheet for [speakerId], or the read-only message when renaming is not allowed now. */

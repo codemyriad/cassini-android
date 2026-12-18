@@ -84,6 +84,12 @@ data class VoiceOptionUi(
 
 /** Why Remember is disabled (features.md section 4, item 7). */
 enum class RememberReason {
+    /** This transcription did not collect voice clips. Saving the name is still possible. */
+    NOT_THIS_RUN,
+
+    /** The transcript contains enough speech but no saved voiceprint for this speaker. */
+    NO_PRINT,
+
     /** "Too little speech to remember this voice." (under 4 s). */
     TOO_LITTLE_SPEECH,
 

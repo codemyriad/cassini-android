@@ -171,13 +171,19 @@ class SpeakerNamingTest {
         assertTrue(ui.voices.none { it.likely })
         assertNull(ui.samePerson)
         assertFalse(ui.rememberEnabled)
-        assertEquals(RememberReason.TOO_LITTLE_SPEECH, ui.rememberReason)
+        assertEquals(RememberReason.NO_PRINT, ui.rememberReason)
+        val short = input(print = null).copy(speakingMs = 3_999)
+        assertEquals(RememberReason.TOO_LITTLE_SPEECH, SpeakerNaming.rememberReason(short))
+        assertEquals(RememberReason.NO_PRINT, SpeakerNaming.rememberReason(short.copy(speakingMs = 4_000)))
     }
 
     @Test
     fun rememberIsDisabledWithTooLittleSpeechOrWithoutTheModel() {
         val short = SpeakerNaming.ui(SpeakerNaming.open(input(seconds = 2.0)))
         assertEquals(RememberReason.TOO_LITTLE_SPEECH, short.rememberReason)
+        val shortDraft = input(draft = true).copy(speakingMs = 2_000)
+        assertEquals(RememberReason.TOO_LITTLE_SPEECH, SpeakerNaming.rememberReason(shortDraft))
+        assertEquals(RememberReason.NOT_THIS_RUN, SpeakerNaming.rememberReason(shortDraft.copy(willHavePrint = false)))
         val noModel = SpeakerNaming.ui(SpeakerNaming.open(input(modelReady = false)))
         assertEquals(RememberReason.NO_MODEL, noModel.rememberReason)
         assertFalse(noModel.remember)

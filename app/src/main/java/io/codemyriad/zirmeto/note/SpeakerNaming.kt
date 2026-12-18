@@ -559,6 +559,8 @@ object SpeakerNaming {
         val speech = if (input.draft) input.speakingMs else (input.printSeconds * MS_PER_SECOND).toLong()
         return when {
             !input.voiceModelReady -> RememberReason.NO_MODEL
+            input.draft && !input.willHavePrint -> RememberReason.NOT_THIS_RUN
+            !input.hasPrint && input.speakingMs >= MIN_REMEMBER_MS -> RememberReason.NO_PRINT
             !input.hasPrint || speech < MIN_REMEMBER_MS -> RememberReason.TOO_LITTLE_SPEECH
             else -> null
         }

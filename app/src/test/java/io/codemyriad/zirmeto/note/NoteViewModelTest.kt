@@ -1034,7 +1034,7 @@ class NoteViewModelTest {
 
         // Speaker c has no voiceprint. Installing the model cannot create one for a finished transcript.
         assertEquals("Luca", sheet().name)
-        assertEquals(RememberReason.TOO_LITTLE_SPEECH, sheet().rememberReason)
+        assertEquals(RememberReason.NO_PRINT, sheet().rememberReason)
         assertFalse(sheet().rememberEnabled)
         send(vm, NoteEvent.NameSheet(NameSheetEvent.SelectSpeaker("b")))
         assertEquals("Marta", sheet().name)
@@ -1048,14 +1048,7 @@ class NoteViewModelTest {
 
     @Test fun aDraftKeepsItsNameWhenTheVoiceModelFinishesDownloadingAfterBack() = runTest(dispatcher) {
         ports.voiceModelReady.value = false
-        val draft = DraftState(
-            words = listOf(Word("s1", 0, 5_000, "One"), Word("s2", 5_000, 6_000, "Two")),
-            labels = emptyMap(),
-            automatic = emptySet(),
-            suggestions = emptyList(),
-            tentativeFromMs = 6_000,
-            namingOpen = true,
-        )
+        val draft = namingDraft()
         val running = job(JobState.RUNNING)
         ports.setJob(running, phase = JobPhase.Transcribing(progress().copy(matchingSkipped = true), draft))
         val vm = viewModel()
@@ -1072,7 +1065,7 @@ class NoteViewModelTest {
         advanceUntilIdle()
         // A running job that skipped voice matching cannot start collecting voice clips halfway through.
         val skipped = (vm.now().sheet as NoteSheet.NameSpeaker).ui
-        assertEquals(RememberReason.TOO_LITTLE_SPEECH, skipped.rememberReason)
+        assertEquals(RememberReason.NOT_THIS_RUN, skipped.rememberReason)
         assertFalse(skipped.rememberEnabled)
         // Once the job resumes with the model, it can collect clips.
         ports.setJob(job(JobState.PAUSED))
@@ -1086,6 +1079,52 @@ class NoteViewModelTest {
         send(vm, NoteEvent.NameSheet(NameSheetEvent.RememberChanged(true)), NoteEvent.NameSheet(NameSheetEvent.Save))
         assertEquals(listOf("draft.rename:s1:Luca", "draft.remember:s1:"), ports.calls.takeLast(2))
     }
+
+    @Test fun aDraftOpenedAfterASkippedMatchCanStillSaveTheName() = runTest(dispatcher) {
+        val draft = namingDraft()
+        val phase = JobPhase.Transcribing(progress().copy(matchingSkipped = true), draft)
+        ports.setJob(job(JobState.RUNNING), phase = phase)
+        val vm = viewModel()
+        send(vm, NoteEvent.SpeakerTap("s1"), NoteEvent.NameSheet(NameSheetEvent.NameChanged("Ada")))
+        val sheet = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        assertEquals(RememberReason.NOT_THIS_RUN, sheet.rememberReason)
+        assertFalse(sheet.rememberEnabled)
+        ports.setJob(job(JobState.RUNNING), phase = JobPhase.Stopping(phase))
+        advanceUntilIdle()
+        assertEquals(RememberReason.NOT_THIS_RUN, (vm.now().sheet as NoteSheet.NameSpeaker).ui.rememberReason)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals(listOf("draft.rename:s1:Ada", "draft.remember:s1:null"), ports.calls.takeLast(2))
+    }
+
+    @Test fun stoppingKeepsTheExplicitRememberChoiceWhenSavingTheName() = runTest(dispatcher) {
+        ports.rememberVoices.value = false
+        val phase = JobPhase.Transcribing(progress(), namingDraft())
+        val running = job(JobState.RUNNING)
+        ports.setJob(running, phase = phase)
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("s1"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Ada")),
+            NoteEvent.NameSheet(NameSheetEvent.RememberChanged(true)),
+        )
+        ports.setJob(running, phase = JobPhase.Stopping(phase))
+        advanceUntilIdle()
+        val sheet = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        assertTrue(sheet.remember)
+        assertNull(sheet.rememberReason)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals(listOf("draft.rename:s1:Ada", "draft.remember:s1:"), ports.calls.takeLast(2))
+    }
+
+    private fun namingDraft() = DraftState(
+        words = listOf(Word("s1", 0, 5_000, "One"), Word("s2", 5_000, 6_000, "Two")),
+        labels = emptyMap(),
+        automatic = emptySet(),
+        suggestions = emptyList(),
+        tentativeFromMs = 6_000,
+        namingOpen = true,
+    )
 
     @Test fun changingModelAvailabilityKeepsAnExplicitOptOutAndCannotEnrolOnSave() = runTest(dispatcher) {
         val vm = viewModel()
