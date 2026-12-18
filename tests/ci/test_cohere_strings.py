@@ -41,6 +41,8 @@ class CohereStringsTest(unittest.TestCase):
         content = dict(COHERE.generated(self.root))[self.root / 'ui/src/main/res/values/cohere_nano.xml']
         strings = {e.get('name'): e.text for e in ET.fromstring(content).iter('string')}
         self.assertEqual('Cohere Transcribe 2 Nano', strings['ui_model_cohere_nano'])
+        self.assertEqual('Clean', strings['ui_transcript_style_clean'])
+        self.assertEqual('Verbatim', strings['ui_transcript_style_verbatim'])
         self.assertTrue(strings['ui_model_cohere_nano_short'].startswith('Compact, lower memory, tighter word timing.'))
         self.assertTrue(strings['ui_model_cohere_nano_tradeoff'].startswith('Compared with Parakeet Ultra:'))
 
@@ -51,7 +53,7 @@ class CohereStringsTest(unittest.TestCase):
 
     def test_catalog_names_its_own_commit(self):
         entry = self.pin['files'][COHERE.SOURCE]
-        self.assertEqual('aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7', entry['commit'])
+        self.assertEqual('f7694b828a4f7f3cfa7f2943a5063c55bc7fcf93', entry['commit'])
         del entry['commit']
         self.pin_path.write_text(json.dumps(self.pin))
         with self.assertRaisesRegex(ValueError, 'own commit'):

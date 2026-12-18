@@ -296,6 +296,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     // One active phone recording. Keep the handoff durable through Stop, recovery and queue insertion.
     suspend fun freezeRecordingStyle(id: String) {
+        // Record-only capture has no job. A later manual transcription is a new choice.
+        if (!transcriptionMode.first().autoEnqueueOnStop) return
         store.edit {
             it[Keys.RECORDING_ID] = id
             it[Keys.RECORDING_STYLE] = style(it).wire

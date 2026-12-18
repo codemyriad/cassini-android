@@ -80,7 +80,6 @@ object RecordingDetails {
         }
     }
 
-
     /** Reads `x["codemyriad.io"].meeting.recordingDetails.writingDown.recognitionProfile`, or null if absent. */
     fun recognitionProfile(manifest: JSONObject?): String? {
         val ux = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)

@@ -73,10 +73,9 @@ enum class SpeechModel(val setting: String, val identity: String) {
             "Unsupported persisted recognizer identity"
         }
 
-        fun identityOrNull(value: String): SpeechModel? = entries.firstOrNull { it.identity == value } ?: when (value) {
-            in RETIRED_INCLUDED -> INCLUDED
-            in RETIRED_COHERE_NANO -> COHERE_NANO
-            in TranscriptStyle.entries.map { it.jobIdentity } -> COHERE_NANO
+        fun identityOrNull(value: String): SpeechModel? = entries.firstOrNull { it.identity == value } ?: when {
+            value in RETIRED_INCLUDED -> INCLUDED
+            value in RETIRED_COHERE_NANO || TranscriptStyle.fromJob(value) != null -> COHERE_NANO
             else -> null
         }
 

@@ -304,7 +304,7 @@ class TranscriptionJob(
     }
 
     private fun restoreAndDecode(prepared: Prepared): Decoded {
-        val candidate = validatePrecomputeCompatibility(discardRetiredCohereProgress(prepared))
+        val candidate = validatePrecomputeCompatibility(discardIncompatibleCohereProgress(prepared))
         return try {
             runDecodeAttempt(candidate)
         } catch (error: RecognitionCheckpointMismatch) {
@@ -317,11 +317,11 @@ class TranscriptionJob(
     }
 
     /**
-     * D-1394: progress saved under the retired `cohere-final-v1` selective context profile planned joined groups that
+     * Unknown or different styles cannot reuse words. The retired `cohere-final-v1` profile planned joined groups that
      * the single `cohere-vad-final-v1` path cannot continue. It is discarded so the note is transcribed again from the
      * start, instead of failing with "Saved progress no longer matches".
      */
-    private fun discardRetiredCohereProgress(prepared: Prepared): Prepared {
+    private fun discardIncompatibleCohereProgress(prepared: Prepared): Prepared {
         val cohere = prepared.resumed?.recognition?.cohere
         val profile = cohere?.profile
         val compatible = cohere != null && cohere.transcriptStyle == style.wire && CohereFinalProfile.of(cohere.profile) != null
@@ -330,7 +330,7 @@ class TranscriptionJob(
             "Saved Cohere progress has an incompatible profile or style ($profile); transcribing from the start",
             RecognitionCheckpointMismatch("Incompatible Cohere progress: $profile"),
         )
-        bestEffort("Could not discard retired Cohere progress", Unit) { storage.discardWorkBlocking(noteId) }
+        bestEffort("Could not discard incompatible Cohere progress", Unit) { storage.discardWorkBlocking(noteId) }
         return prepared.withoutResume()
     }
 

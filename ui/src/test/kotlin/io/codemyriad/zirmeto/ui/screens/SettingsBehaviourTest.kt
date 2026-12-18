@@ -34,6 +34,7 @@ import io.codemyriad.zirmeto.ui.licenses.LicensesEvent
 import io.codemyriad.zirmeto.ui.licenses.LicensesScreen
 import io.codemyriad.zirmeto.ui.models.ModelDownloadEvent
 import io.codemyriad.zirmeto.ui.models.ModelDownloadScreen
+import io.codemyriad.zirmeto.ui.note.DocumentInfoDialogContent
 import io.codemyriad.zirmeto.ui.settings.LanguageChoice
 import io.codemyriad.zirmeto.ui.settings.ModelStatusUi
 import io.codemyriad.zirmeto.ui.settings.SettingsEvent
@@ -294,6 +295,12 @@ class SettingsBehaviourTest {
         rule.runOnIdle {
             assertEquals(listOf(SettingsEvent.ChooseSpeech(SpeechModelUi.INCLUDED)), events)
         }
+    }
+
+    @Test fun documentInfoShowsTheSavedStyle() {
+        setThemed { DocumentInfoDialogContent(VariantFixtures.info.copy(verbatim = true), onDismiss = {}) }
+        rule.onNodeWithText("Verbatim").assertExists()
+        rule.onNodeWithText("Clean").assertDoesNotExist()
     }
 
     @Test fun styleFollowsCohereAndSendsAnExplicitChoice() {
