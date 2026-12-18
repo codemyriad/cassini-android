@@ -201,14 +201,21 @@ object RecordingDetails {
     private val VALID_PROVENANCES = setOf("user", "recognised", "unnamed", "source")
 }
 
+private val JSONObject.library get() = optJSONObject("x")?.optJSONObject(MeetingTime.UX_NAMESPACE)
+    ?.takeIf { it.isLibrarySchemaOne() }
+
+private val JSONObject.hasUnfinishedLibraryRecord: Boolean get() =
+    optJSONObject("x")?.has(MeetingTime.UX_NAMESPACE) == true &&
+        library?.optJSONObject("meeting")?.optJSONObject("transcript")?.opt("status") != "done"
+
+/** Moving the default of an unfinished document would turn a saved silent alternate into the placeholder. */
+val ZirmetoDocument.hasUnfinishedDefault: Boolean get() =
+    allTranscriptsEmpty && manifest?.hasUnfinishedLibraryRecord == true
+
 /** D127 style metadata across native Library and shared portable files. */
 internal object PortableStyles {
-    private const val X_DOMAIN = MeetingTime.UX_NAMESPACE
     private const val KEY_RECORDING_DETAILS = "recordingDetails"
     private const val KEY_WRITING_DOWN = "writingDown"
-
-    private val JSONObject.library get() = optJSONObject("x")?.optJSONObject(X_DOMAIN)
-        ?.takeIf { it.isLibrarySchemaOne() }
 
     private const val SHARED = "gocassini.com"
     private const val STYLES = "transcriptStyles"
@@ -236,8 +243,7 @@ internal object PortableStyles {
     fun styles(document: ZirmetoDocument, carryAlternates: Boolean = false): Map<String, TranscriptStyle> {
         val manifest = document.manifest
         val empty = document.allTranscriptsEmpty
-        val unfinished = empty && manifest?.optJSONObject("x")?.has(X_DOMAIN) == true &&
-            manifest.library?.optJSONObject("meeting")?.optJSONObject("transcript")?.opt("status") != "done"
+        val unfinished = empty && manifest?.hasUnfinishedLibraryRecord == true
         if (unfinished && !carryAlternates) return emptyMap()
         val defaultId = document.defaultId
         val known = styles(manifest, defaultId, requireBinding = empty)

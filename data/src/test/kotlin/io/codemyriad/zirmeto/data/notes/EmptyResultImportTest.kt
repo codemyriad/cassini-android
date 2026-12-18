@@ -10,6 +10,7 @@ import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.WritingDownFacts
 import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.ZirmetoPayload
+import io.codemyriad.zirmeto.core.format.hasUnfinishedDefault
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
@@ -205,6 +206,50 @@ class EmptyResultImportTest {
         assertEquals(hash, claims.getJSONObject("transcriptStylePayloads").getString("t2"))
     }
 
+    @Test fun selectingAnotherVersionBeforeRenameAndRetryKeepsItsVerifiedStyle() = runTest {
+        for (case in listOf("native-failed", "adopted-failed")) {
+            val id = importCase(cases.getValue(case))
+            val original = h.document(id).readBytes()
+            assertTrue(h.notes.selectVariant(id, "t2"))
+            assertArrayEquals(original, h.document(id).readBytes())
+            assertEquals("t2", h.row(id).selectedVariant)
+            assertEquals(RenameOutcome.Renamed, h.notes.rename(id, "Still working"))
+            h.awaitBackground()
+            assertEquals("t2", h.row(id).selectedVariant)
+            val retried = finishSilentRetry(id)
+            assertEquals(TranscriptStyle.CLEAN, retried.transcriptStyle())
+            assertEquals(TranscriptStyle.VERBATIM, retried.transcriptStyle("t2"))
+            assertNull(retried.transcriptStyle("t1"))
+            verifyCarriedAlternate(h.readFile(id), case)
+
+            val renamed = h.document(id).readBytes()
+            assertTrue(h.notes.selectVariant(id, "t1"))
+            assertArrayEquals(renamed, h.document(id).readBytes())
+            assertEquals("t1", h.row(id).selectedVariant)
+            verifyCarriedAlternate(h.readFile(id), case)
+            assertEquals(TranscriptStyle.VERBATIM, finishSilentRetry(id).transcriptStyle("t2"))
+        }
+    }
+
+    private suspend fun finishSilentRetry(id: String): ZirmetoDocument {
+        val bytes = ZirmetoDocument.create(
+            h.document(id).readBytes(),
+            Transcript(emptyList()),
+            "Retry",
+            JSONObject().put("engine", "Cohere"),
+            h.readFile(id),
+            writingDown = WritingDownFacts(
+                50,
+                false,
+                CohereFinalProfile.VAD_FINAL,
+                false,
+                0,
+                transcriptStyle = TranscriptStyle.CLEAN,
+            ),
+        )
+        return ZirmetoDocument.read(bytes)
+    }
+
     @Test fun ordinaryRenameOfUnfinishedRecordingKeepsBoundAlternateHidden() = runTest {
         val id = importCase(cases.getValue("native-failed"))
         assertEquals(RenameOutcome.Renamed, h.notes.rename(id, "New name"))
@@ -238,6 +283,7 @@ class EmptyResultImportTest {
             val renamed = ZirmetoDocument.retitle(source, original, "New name", folder.newFile())
             assertNull(renamed.completedEmptyIds)
             assertFalse(renamed.hasStalePlaceholderStyle)
+            assertFalse(renamed.hasUnfinishedDefault)
             assertTrue(renamed.selected("t1")!!.transcript!!.words.isEmpty())
             assertEquals(1, renamed.selected("t2")!!.transcript!!.words.size)
             assertEquals(TranscriptStyle.CLEAN, renamed.transcriptStyle("t1"))
@@ -265,22 +311,8 @@ class EmptyResultImportTest {
         previous.put("etaMinutes", if (status == "failed") JSONObject.NULL else 3)
         previous.put("title", "Keep this title")
         val id = importCase(failed)
-        val bytes = ZirmetoDocument.create(
-            h.document(id).readBytes(),
-            Transcript(emptyList()),
-            "Retry",
-            JSONObject().put("engine", "Cohere"),
-            h.readFile(id),
-            writingDown = WritingDownFacts(
-                50,
-                false,
-                CohereFinalProfile.VAD_FINAL,
-                false,
-                0,
-                transcriptStyle = TranscriptStyle.CLEAN,
-            ),
-        )
-        val document = ZirmetoDocument.read(bytes)
+        val document = finishSilentRetry(id)
+        assertFalse(document.hasUnfinishedDefault)
         assertEquals(TranscriptStyle.CLEAN, document.transcriptStyle())
         assertEquals(setOf(document.defaultId, "t2"), document.completedEmptyIds)
         assertEquals(TranscriptStyle.VERBATIM, document.transcriptStyle("t2"))
