@@ -165,7 +165,7 @@ internal class FakeLibrary : RecorderLibrary {
 @Suppress("LongParameterList") // test factory with defaults for each collaborator
 internal fun recorderSync(
     root: File,
-    radio: FakeRadio,
+    radio: RecorderRadio,
     library: RecorderLibrary,
     clock: () -> Long = { NOW },
     stallMillis: Long = RecorderSync.DEFAULT_STALL_MS,
