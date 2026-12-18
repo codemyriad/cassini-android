@@ -8,6 +8,7 @@ import android.util.Log
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan
 import io.codemyriad.zirmeto.core.models.ParakeetSuggestion
+import io.codemyriad.zirmeto.core.models.SpeechModel
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.models.ModelRepository
 import io.codemyriad.zirmeto.data.models.ModelStatus
@@ -41,10 +42,12 @@ class ParakeetRecommendation(
         models.status,
         settings.parakeetSuggestionDismissed,
         settings.firstWhistleNote,
+        settings.speechModel,
         refreshes,
-    ) { status, dismissed, first, _ ->
+    ) { status, dismissed, first, selected, _ ->
         val speech = status[ModelPart.SPEECH]
-        if (dismissed || speech !is ModelStatus.Missing && speech !is ModelStatus.Failed) {
+        val canSuggest = speech is ModelStatus.Missing || speech is ModelStatus.Failed
+        if (dismissed || selected == SpeechModel.COHERE_NANO || !canSuggest) {
             ParakeetRecommendationState()
         } else {
             withContext(io) {
