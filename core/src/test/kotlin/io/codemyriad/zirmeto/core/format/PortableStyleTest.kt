@@ -65,6 +65,40 @@ class PortableStyleTest {
         }
     }
 
+    @Test fun nonObjectExtensionContainersSurviveANewDecode() {
+        for (bad in listOf("private", 42, JSONArray(), JSONObject.NULL)) {
+            for (root in listOf(false, true)) {
+                val doc = nextcloud()
+                val manifest = requireNotNull(doc.manifest)
+                val container = if (root) manifest else manifest.getJSONObject("x")
+                val key = if (root) "x" else "gocassini.com"
+                container.put(key, bad)
+                PortableStyles.mirror(manifest, doc, "t2", mapOf("t2" to TranscriptStyle.CLEAN))
+                assertEquals(bad, container.get(key))
+                val facts = WritingDownFacts(50, false, CohereFinalProfile.VAD_FINAL, false, 1)
+                RecordingDetails.applyWritingDown(manifest, facts)
+                assertEquals(bad, container.get(key))
+                MarkedMoments.apply(manifest, listOf(MarkedMoment("m1", 0)))
+                assertEquals(bad, container.get(key))
+            }
+        }
+    }
+
+    @Test fun clearingTheDefaultPrunesOnlyEmptySharedContainers() {
+        for (keepSibling in listOf(false, true)) {
+            val doc = nextcloud()
+            val manifest = requireNotNull(doc.manifest)
+            val shared = manifest.getJSONObject("x").getJSONObject("gocassini.com")
+            val details = shared.getJSONObject("recordingDetails")
+            if (keepSibling) details.put("extra", "saved")
+            PortableStyles.mirror(manifest, doc, "t2", mapOf("t2" to null))
+            assertEquals(keepSibling, shared.has("recordingDetails"))
+            assertTrue(!details.has("writingDown"))
+            if (keepSibling) assertEquals("saved", details.getString("extra"))
+            assertTrue(shared.has("transcriptStylePayloads"))
+        }
+    }
+
     @Test fun malformedNativeWritingDownBlocksSharedFallback() {
         for (bad in listOf("invalid", 0, JSONArray(), JSONObject.NULL)) {
             val doc = nextcloud()

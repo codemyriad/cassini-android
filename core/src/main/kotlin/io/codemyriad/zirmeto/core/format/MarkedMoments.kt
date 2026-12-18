@@ -131,6 +131,7 @@ object MarkedMoments {
         newId: () -> String = { UUID.randomUUID().toString() },
     ) {
         val x = manifest.optJSONObject("x")
+        if (x == null && manifest.has("x")) return
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
             existingUx != null && existingUx.isLibrarySchemaOne() -> {

@@ -61,6 +61,7 @@ object RecordingDetails {
     fun applyWritingDown(manifest: JSONObject, facts: WritingDownFacts?) {
         if (facts == null) return
         val x = manifest.optJSONObject("x")
+        if (x == null && manifest.has("x")) return
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
             existingUx != null && existingUx.isLibrarySchemaOne() -> {
@@ -232,7 +233,7 @@ internal object PortableStyles {
         val shared = manifest?.optJSONObject("x")?.optJSONObject(SHARED)
         val portable = library?.hasNativeWriting() != true && shared?.has(BINDINGS) == true
         val domain = if (portable) shared else library
-        val writing = if (portable) shared?.writing() else native
+        val writing = if (portable) shared.writing() else native
         val legacy = !portable && unbound(library, native)
         val bindings = domain?.optJSONObject(BINDINGS)
         val map = domain?.optJSONObject(STYLES)
@@ -269,11 +270,15 @@ internal object PortableStyles {
             .filter { (id, value) -> id in hashes && value != null }
         val library = ux(manifest)
         val native = library?.optJSONObject("meeting")?.writing()
-        val shared = manifest.optJSONObject("x")?.optJSONObject(SHARED)
+        val x = manifest.optJSONObject("x")
+        val shared = x?.optJSONObject(SHARED)
         if (library != null && library.hasNativeWriting()) {
-            shared?.clearStyles()
+            shared?.writeStyles(shared.writing(), emptyMap(), hashes, newDefault)
+            shared?.pruneEmptyWriting()
             library.writeStyles(native, known, hashes, newDefault)
         } else {
+            // A present private value of a different type is opaque. Never replace it with an object.
+            if (shared == null && (x?.has(SHARED) ?: manifest.has("x"))) return
             library?.remove(STYLES)
             library?.remove(BINDINGS)
             if (shared == null && known.isEmpty()) return
@@ -284,6 +289,7 @@ internal object PortableStyles {
                 null
             }
             domain.writeStyles(writing, known, hashes, newDefault)
+            domain.pruneEmptyWriting()
         }
     }
 
@@ -300,14 +306,9 @@ internal object PortableStyles {
         put(BINDINGS, if (known.isEmpty()) null else JSONObject(hashes.filterKeys { it in known }))
     }
 
-    private fun JSONObject.clearStyles() {
-        remove(STYLES)
-        remove(BINDINGS)
+    private fun JSONObject.pruneEmptyWriting() {
         val details = optJSONObject(KEY_RECORDING_DETAILS) ?: return
-        val writing = details.optJSONObject(KEY_WRITING_DOWN) ?: return
-        writing.remove(STYLE)
-        writing.remove(ID)
-        if (writing.length() == 0) details.remove(KEY_WRITING_DOWN)
+        if (details.optJSONObject(KEY_WRITING_DOWN)?.length() == 0) details.remove(KEY_WRITING_DOWN)
         if (details.length() == 0) remove(KEY_RECORDING_DETAILS)
     }
 }
