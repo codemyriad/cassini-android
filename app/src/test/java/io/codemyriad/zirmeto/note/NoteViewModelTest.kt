@@ -60,6 +60,7 @@ import io.codemyriad.zirmeto.ui.note.NoteSubtitleUi
 import io.codemyriad.zirmeto.ui.note.NoteUiState
 import io.codemyriad.zirmeto.ui.note.PlaybackAnchor
 import io.codemyriad.zirmeto.ui.note.ReadOnlyReason
+import io.codemyriad.zirmeto.ui.note.RememberReason
 import io.codemyriad.zirmeto.ui.note.SaveState
 import io.codemyriad.zirmeto.ui.note.TranscribeRowUi
 import io.codemyriad.zirmeto.ui.note.TrustUi
@@ -1008,6 +1009,117 @@ class NoteViewModelTest {
         send(viewModel, NoteEvent.SpeakerTap("b"), NoteEvent.NameSheet(NameSheetEvent.OpenSettings))
         assertEquals(NoteEffect.OpenSettings, effects.last())
         assertTrue(viewModel.now().sheet is NoteSheet.NameSpeaker)
+    }
+
+    @Test fun downloadingTheVoiceModelInSettingsRefreshesEveryEditedSpeaker() = runTest(dispatcher) {
+        ports.voiceModelReady.value = false
+        val vm = viewModel()
+        fun sheet() = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        send(
+            vm,
+            NoteEvent.SpeakerTap("b"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Marta")),
+            NoteEvent.NameSheet(NameSheetEvent.SelectSpeaker("c")),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
+            NoteEvent.NameSheet(NameSheetEvent.OpenSettings),
+        )
+        assertEquals(NoteEffect.OpenSettings, effects.last())
+        assertEquals(RememberReason.NO_MODEL, sheet().rememberReason)
+        vm.onVisible(false)
+        advanceUntilIdle()
+        ports.voiceModelReady.value = true
+        vm.onVisible(true)
+        vm.onResume()
+        advanceUntilIdle()
+
+        // Speaker c has no voiceprint. Installing the model cannot create one for a finished transcript.
+        assertEquals("Luca", sheet().name)
+        assertEquals(RememberReason.TOO_LITTLE_SPEECH, sheet().rememberReason)
+        assertFalse(sheet().rememberEnabled)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.SelectSpeaker("b")))
+        assertEquals("Marta", sheet().name)
+        assertTrue(sheet().rememberEnabled)
+        assertFalse("The download alone must not opt in", sheet().remember)
+        assertTrue(ports.voiceOps.isEmpty())
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.RememberChanged(true)), NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals(listOf(mapOf("b" to "Marta", "c" to "Luca")), ports.relabels)
+        assertEquals(listOf("enrol:v1:b:null:Marta"), ports.voiceOps)
+    }
+
+    @Test fun aDraftKeepsItsNameWhenTheVoiceModelFinishesDownloadingAfterBack() = runTest(dispatcher) {
+        ports.voiceModelReady.value = false
+        val draft = DraftState(
+            words = listOf(Word("s1", 0, 5_000, "One"), Word("s2", 5_000, 6_000, "Two")),
+            labels = emptyMap(),
+            automatic = emptySet(),
+            suggestions = emptyList(),
+            tentativeFromMs = 6_000,
+            namingOpen = true,
+        )
+        val running = job(JobState.RUNNING)
+        ports.setJob(running, phase = JobPhase.Transcribing(progress().copy(matchingSkipped = true), draft))
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("s1"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Luca")),
+            NoteEvent.NameSheet(NameSheetEvent.OpenSettings),
+        )
+        vm.onResume()
+        advanceUntilIdle()
+        assertEquals(RememberReason.NO_MODEL, (vm.now().sheet as NoteSheet.NameSpeaker).ui.rememberReason)
+        ports.voiceModelReady.value = true
+        advanceUntilIdle()
+        // A running job that skipped voice matching cannot start collecting voice clips halfway through.
+        val skipped = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        assertEquals(RememberReason.TOO_LITTLE_SPEECH, skipped.rememberReason)
+        assertFalse(skipped.rememberEnabled)
+        // Once the job resumes with the model, it can collect clips.
+        ports.setJob(job(JobState.PAUSED))
+        advanceUntilIdle()
+        ports.setJob(running, phase = JobPhase.Transcribing(progress(), draft))
+        advanceUntilIdle()
+        val sheet = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        assertEquals("Luca", sheet.name)
+        assertTrue(sheet.rememberEnabled)
+        assertFalse(sheet.remember)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.RememberChanged(true)), NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals(listOf("draft.rename:s1:Luca", "draft.remember:s1:"), ports.calls.takeLast(2))
+    }
+
+    @Test fun changingModelAvailabilityKeepsAnExplicitOptOutAndCannotEnrolOnSave() = runTest(dispatcher) {
+        val vm = viewModel()
+        send(
+            vm,
+            NoteEvent.SpeakerTap("b"),
+            NoteEvent.NameSheet(NameSheetEvent.NameChanged("Marta")),
+            NoteEvent.NameSheet(NameSheetEvent.RememberChanged(false)),
+        )
+        ports.voiceModelReady.value = false
+        advanceUntilIdle()
+        assertEquals(RememberReason.NO_MODEL, (vm.now().sheet as NoteSheet.NameSpeaker).ui.rememberReason)
+        ports.voiceModelReady.value = true
+        advanceUntilIdle()
+        val sheet = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        assertTrue(sheet.rememberEnabled)
+        assertFalse(sheet.remember)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals(listOf(mapOf("b" to "Marta")), ports.relabels)
+        assertTrue(ports.voiceOps.isEmpty())
+    }
+
+    @Test fun removingTheVoiceModelBeforeSavePreventsEnrolmentButStillSavesTheName() = runTest(dispatcher) {
+        val vm = viewModel()
+        send(vm, NoteEvent.SpeakerTap("b"), NoteEvent.NameSheet(NameSheetEvent.NameChanged("Marta")))
+        assertTrue((vm.now().sheet as NoteSheet.NameSpeaker).ui.remember)
+        ports.voiceModelReady.value = false
+        advanceUntilIdle()
+        val sheet = (vm.now().sheet as NoteSheet.NameSpeaker).ui
+        assertFalse(sheet.rememberEnabled)
+        assertFalse(sheet.remember)
+        send(vm, NoteEvent.NameSheet(NameSheetEvent.Save))
+        assertEquals(listOf(mapOf("b" to "Marta")), ports.relabels)
+        assertTrue(ports.voiceOps.isEmpty())
     }
 
     @Test

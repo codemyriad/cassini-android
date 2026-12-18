@@ -125,6 +125,17 @@ data class NamingSession(
     fun show(state: NamingState): NamingSession =
         copy(forms = forms + (state.input.speakerId to state), active = state.input.speakerId)
 
+    /** Refresh eligibility on every visited form without changing its name, choices or saved voice binding. */
+    fun withVoiceModel(ready: Boolean, canMatch: Boolean): NamingSession = copy(
+        forms = forms.mapValues { (_, state) ->
+            val input = state.input.copy(
+                voiceModelReady = ready,
+                willHavePrint = state.input.draft && ready && canMatch,
+            )
+            state.copy(input = input)
+        },
+    )
+
     companion object {
         fun of(state: NamingState, chips: List<SessionChip>): NamingSession =
             NamingSession(chips, mapOf(state.input.speakerId to state), state.input.speakerId)
