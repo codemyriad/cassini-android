@@ -11,18 +11,23 @@ import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.JobDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.withLock
+
+/** An empty draft can replace another empty draft. The generation belongs only to the open work directory. */
+data class DraftNamesState(val names: CheckpointNames, val generation: String?)
 
 /**
  * The one owner of the draft speaker state of every running or paused note (docs/architecture.md, section 3.6).
@@ -49,12 +54,13 @@ class NamesStore internal constructor(
 ) {
     private class Entry(initial: CheckpointNames) {
         val ref = AtomicReference(initial)
+        val generation = UUID.randomUUID().toString()
     }
 
     private val open = ConcurrentHashMap<String, Entry>()
 
     /** One flow per note for the life of the process: a collector keeps getting values after [release]. */
-    private val states = ConcurrentHashMap<String, MutableStateFlow<CheckpointNames>>()
+    private val states = ConcurrentHashMap<String, MutableStateFlow<DraftNamesState>>()
 
     /** The current draft names of [noteId], loading `names.json` once per process. */
     @WorkerThread
@@ -66,10 +72,12 @@ class NamesStore internal constructor(
     suspend fun current(noteId: String): CheckpointNames = withContext(dispatchers.io) { entry(noteId).ref.get() }
 
     /** The draft names of [noteId] after every write; the first value is the current one. */
-    fun observe(noteId: String): Flow<CheckpointNames> = flow<CheckpointNames> {
-        entry(noteId) // Loads names.json, which sets the first value.
-        val state: StateFlow<CheckpointNames> = stateOf(noteId)
-        emitAll(state)
+    fun observe(noteId: String): Flow<CheckpointNames> = observeDraft(noteId).map { it.names }.distinctUntilChanged()
+
+    /** Emit even a same-job restart whose names happen to be identical. */
+    fun observeDraft(noteId: String): Flow<DraftNamesState> = flow {
+        entry(noteId)
+        emitAll(stateOf(noteId))
     }.flowOn(dispatchers.io)
 
     /**
@@ -80,6 +88,23 @@ class NamesStore internal constructor(
     fun mutateBlocking(noteId: String, reducer: (CheckpointNames) -> CheckpointNames): CheckpointNames {
         Threads.assertOffMain("NamesStore.mutateBlocking")
         return mutateNow(noteId, reducer)
+    }
+
+    /**
+     * A form may outlive its work directory, including a restart during the same job. Validate the original
+     * entry under the lock shared with discard and the final attribution snapshot. Only confirm a durable save.
+     */
+    suspend fun mutateForJob(
+        noteId: String,
+        enqueuedAt: Long,
+        generation: String,
+        namingOpen: () -> Boolean,
+        reducer: (CheckpointNames) -> CheckpointNames,
+    ): CheckpointNames? = locks.withNoteLock(noteId, dispatchers.io) {
+        val entry = open[noteId]?.takeIf { it.generation == generation } ?: return@withNoteLock null
+        if (jobs.jobBlocking(noteId)?.enqueuedAt != enqueuedAt || !namingOpen()) return@withNoteLock null
+        val updated = entry.ref.updateAndGet(reducer)
+        updated.takeIf { publishLocked(noteId, entry) }
     }
 
     /** [mutateBlocking] for coroutine callers: the same lock, taken on the IO dispatcher. */
@@ -126,32 +151,35 @@ class NamesStore internal constructor(
     internal fun releaseLocked(noteId: String) {
         check(locks.lockFor(noteId).isHeldByCurrentThread) { "The lock of $noteId is not held" }
         open.remove(noteId)
-        states[noteId]?.value = EMPTY
+        states[noteId]?.value = DraftNamesState(EMPTY, null)
     }
 
     private fun mutateNow(noteId: String, reducer: (CheckpointNames) -> CheckpointNames): CheckpointNames {
         val entry = entry(noteId)
         val result = entry.ref.updateAndGet(reducer)
         locks.lockFor(noteId).withLock {
-            // A change to a draft that was released meanwhile is dropped: it must not bring the old names back.
-            if (open[noteId] !== entry) return result
-            // Read inside the lock: a later change that already wrote is never overwritten by an older value.
-            val latest = entry.ref.get()
-            if (writable(noteId)) {
-                try {
-                    WorkFiles.write(File(paths.work(noteId), WorkFiles.NAMES), CheckpointNames.encode(latest))
-                } catch (error: IOException) {
-                    // The value in memory stays the truth; the next change writes it again.
-                    Log.w(NAMES_TAG, "Cannot write the draft names of $noteId", error)
-                }
-            }
-            stateOf(noteId).value = latest
+            if (open[noteId] === entry) publishLocked(noteId, entry)
         }
         return result
     }
 
-    private fun stateOf(noteId: String): MutableStateFlow<CheckpointNames> =
-        states.computeIfAbsent(noteId) { MutableStateFlow(EMPTY) }
+    /** Read inside the lock. A later change that already wrote must never be overwritten by an older value. */
+    private fun publishLocked(noteId: String, entry: Entry): Boolean {
+        val latest = entry.ref.get()
+        val written = writable(noteId) && try {
+            WorkFiles.write(File(paths.work(noteId), WorkFiles.NAMES), CheckpointNames.encode(latest))
+            true
+        } catch (error: IOException) {
+            // The value in memory stays the truth. A form can retry without losing the text.
+            Log.w(NAMES_TAG, "Cannot write the draft names of $noteId", error)
+            false
+        }
+        stateOf(noteId).value = DraftNamesState(latest, entry.generation)
+        return written
+    }
+
+    private fun stateOf(noteId: String): MutableStateFlow<DraftNamesState> =
+        states.computeIfAbsent(noteId) { MutableStateFlow(DraftNamesState(EMPTY, null)) }
 
     /** Every work directory is created after its job row (architecture 5.3). */
     private fun writable(noteId: String): Boolean =
@@ -164,8 +192,7 @@ class NamesStore internal constructor(
         return locks.lockFor(noteId).withLock {
             open.getOrPut(noteId) {
                 val names = readNames(file, noteId)
-                stateOf(noteId).value = names
-                Entry(names)
+                Entry(names).also { stateOf(noteId).value = DraftNamesState(names, it.generation) }
             }
         }
     }

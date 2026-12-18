@@ -18,6 +18,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -64,6 +65,81 @@ class NamesStoreTest {
 
     /** A new repository over the same files: the in-memory names of the earlier process are gone. */
     private fun restarted() = CheckpointRepository(h.db, h.paths, h.dispatchers, h.locks)
+
+    @Test fun aSheetSaveNeedsItsOriginalJobAndCannotRecreateAdoptedNames() = runTest {
+        val store = repo.names
+        val generation = checkNotNull(store.observeDraft(id).first().generation)
+        assertNull(store.mutateForJob(id, 2, generation, { true }) { error("different job") })
+        assertNull(store.mutateForJob(id, 1, generation, { false }) { error("naming closed") })
+        assertFalse(namesFile.exists())
+        val accepted = store.mutateForJob(id, 1, generation, { true }) { names ->
+            names.rename("S1", "Luca").remember("S1", "", 0).confirm("S2", "v2", "Ada", 0, 1f)
+        }
+        assertEquals(mapOf("S1" to "Luca", "S2" to "Ada"), accepted?.labels)
+        assertEquals(mapOf("S1" to "", "S2" to "v2"), accepted?.remembered)
+        assertEquals(accepted, restarted().names.current(id))
+        h.db.jobs().delete(id)
+        store.release(id)
+        h.paths.work(id).deleteRecursively()
+        assertNull(store.mutateForJob(id, 1, generation, { true }) { error("job finished") })
+        assertFalse(namesFile.exists())
+        assertTrue(store.current(id).labels.isEmpty())
+    }
+
+    @Test fun aDiscardedDraftCannotWriteIntoAnEmptyReplacementWithTheSameEnqueueTime() = runTest {
+        val store = repo.names
+        val before = store.observeDraft(id).first()
+        val old = checkNotNull(before.generation)
+        assertEquals(NamesStore.EMPTY, before.names)
+        // A rejected precompute checkpoint starts a fresh decode under the same job row.
+        repo.discard(id)
+        assertNull(store.mutateForJob(id, 1, old, { true }) { error("released draft") })
+        assertFalse(h.paths.work(id).exists())
+
+        val after = store.observeDraft(id).first()
+        val current = checkNotNull(after.generation)
+        assertEquals(before.names, after.names)
+        assertTrue(old != current)
+        assertNull(store.mutateForJob(id, 1, old, { true }) { error("replacement draft") })
+        assertFalse(h.paths.work(id).exists())
+        val saved = store.mutateForJob(id, 1, current, { true }) { it.rename("S1", "Ada") }
+        assertEquals(mapOf("S1" to "Ada"), saved?.labels)
+        assertEquals(saved, restarted().names.current(id))
+    }
+
+    @Test fun aFailedSheetWriteKeepsTheLastFileAndTheSameEditCanBeRetried() = runTest {
+        val store = repo.names
+        val generation = checkNotNull(store.observeDraft(id).first().generation)
+        suspend fun save(name: String) = store.mutateForJob(id, 1, generation, { true }) { it.rename("S1", name) }
+        assertEquals("Ada", save("Ada")?.labels?.get("S1"))
+        val original = namesFile.readText()
+        // AtomicFile cannot open its temporary file when that path is a directory.
+        val blocker = File(namesFile.path + ".new")
+        assertTrue(blocker.mkdir())
+        assertNull(save("Luca"))
+        assertEquals(original, namesFile.readText())
+        assertTrue(blocker.delete())
+        assertEquals("Luca", save("Luca")?.labels?.get("S1"))
+        assertEquals("Luca", restarted().names.current(id).labels["S1"])
+    }
+
+    @Test fun attributionCannotTakeTheNoteLockDuringASheetEdit() = runTest {
+        val store = repo.names
+        val generation = checkNotNull(store.observeDraft(id).first().generation)
+        val saved = store.mutateForJob(id, 1, generation, { true }) { names ->
+            // Probe from a different thread because the note lock is reentrant.
+            val acquired = offMain {
+                val lock = h.locks.lockFor(id)
+                lock.tryLock().also { if (it) lock.unlock() }
+            }
+            assertFalse("Attribution must wait for the complete edit", acquired)
+            names.rename("S1", "Ada").remember("S1", "", 0)
+        }
+        val snapshot = offMain { h.locks.withNoteLockBlocking(id) { store.currentBlocking(id) } }
+        assertEquals("Ada", snapshot.labels["S1"])
+        assertEquals("", snapshot.remembered["S1"])
+        assertEquals(saved, snapshot)
+    }
 
     @Test fun namesWithoutTheNewMembersLoadAsEmpty() = runTest {
         // names.json as 0.1.0 wrote it: no live, no rejected.
