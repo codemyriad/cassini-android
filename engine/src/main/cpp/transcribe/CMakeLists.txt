@@ -9,27 +9,14 @@ if(NOT TRANSCRIBE_SOURCE OR NOT EXISTS "${TRANSCRIBE_SOURCE}/include/transcribe.
   message(STATUS "transcribe.cpp source not found; libzirmeto_transcribe is not built")
   return()
 endif()
-# A portable static CPU build (zirmeto-ux POC doc, section 2, step 1): no -march=native, no OpenMP (ggml's own pool),
-# no GPU backend and no dynamic backend modules, only what the library needs.
-set(TRANSCRIBE_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_METAL OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_VULKAN OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_CUDA OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_HIP OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_INSTALL OFF CACHE BOOL "" FORCE)
-set(TRANSCRIBE_USE_OPENMP OFF CACHE BOOL "" FORCE)
-set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
-set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
-add_subdirectory("${TRANSCRIBE_SOURCE}" transcribe-cpp EXCLUDE_FROM_ALL)
-# transcribe.cpp names its public headers from CMAKE_SOURCE_DIR, which is this project's, not its own.
-target_include_directories(transcribe PUBLIC "${TRANSCRIBE_SOURCE}/include")
+# The two apps build the same C11 session API and CPU optimizations. Keep
+# JNI and the Android packaging rules here, outside the private static library.
+set(ZI_TRANSCRIBE_SOURCE "${TRANSCRIBE_SOURCE}" CACHE PATH "" FORCE)
+set(ZI_PORTABLE_REFERENCE "${ZIRMETO_COHERE_REFERENCE}" CACHE BOOL "" FORCE)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../../../third_party/zirmeto-inference" inference)
 
 add_library(zirmeto_transcribe SHARED transcribe-jni.cpp)
-target_link_libraries(zirmeto_transcribe PRIVATE transcribe)
+target_link_libraries(zirmeto_transcribe PRIVATE Zirmeto::Inference)
 target_compile_features(zirmeto_transcribe PRIVATE cxx_std_17)
 target_compile_options(zirmeto_transcribe PRIVATE -Wall -Wextra -fvisibility=hidden)
 target_link_options(zirmeto_transcribe PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--no-undefined" "-Wl,--exclude-libs,ALL")
