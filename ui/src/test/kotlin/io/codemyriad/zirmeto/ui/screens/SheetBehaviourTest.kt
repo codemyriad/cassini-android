@@ -164,6 +164,14 @@ class SheetBehaviourTest {
         }
     }
 
+    @Test fun tappingPauseWhileSamplingSendsStopSample() {
+        val events = mutableListOf<NameSheetEvent>()
+        val sampling = BoardFixtures.nameSpeaker.copy(sampling = true)
+        setThemed { NameSpeakerSheetContent(sampling, onEvent = { events += it }) }
+        rule.onNodeWithContentDescription("Stop the sample").performClick()
+        rule.runOnIdle { assertEquals(listOf(NameSheetEvent.StopSample), events) }
+    }
+
     @Test fun saveSavesWhenEnabledAndNotWhenDisabled() {
         val events = mutableListOf<NameSheetEvent>()
         val draft = VariantFixtures.nameSheet.getValue("name-draft")

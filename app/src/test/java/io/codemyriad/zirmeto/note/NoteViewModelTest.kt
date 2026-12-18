@@ -1069,6 +1069,65 @@ class NoteViewModelTest {
         assertEquals("Speaker 2", ports.relabels.last()["b"])
     }
 
+    /** D-1613: tapping Pause or switching speakers mid-sample silences audio and keeps the icon in sync. */
+    @Test
+    fun nameSheetPauseStopsSampleAndSwitchingSpeakersSilencesPreviousSample() = runTest(dispatcher) {
+        val s1 = SpeakerEntity(
+            NOTE, "v1", "s1", 0, "Speaker 1", isPlaceholder = true, placeholderNumber = 1,
+            speakingMs = 6_000, wordCount = 2, sampleStartMs = 1_000, sampleEndMs = 6_000,
+        )
+        val s2 = SpeakerEntity(
+            NOTE, "v1", "s2", 1, "Speaker 2", isPlaceholder = true, placeholderNumber = 2,
+            speakingMs = 6_000, wordCount = 2, sampleStartMs = 10_000, sampleEndMs = 16_000,
+        )
+        ports.details.value = documentNote().copy(speakers = listOf(s1, s2))
+        ports.wordRows.value = listOf(
+            WordEntity(NOTE, "v1", 0, 1_000, 1_500, "s1", "hello"),
+            WordEntity(NOTE, "v1", 1, 10_000, 10_500, "s2", "world"),
+        )
+        val viewModel = viewModel()
+
+        // Open sheet on Speaker 2 and start its sample.
+        send(viewModel, NoteEvent.SpeakerTap("s2"), NoteEvent.NameSheet(NameSheetEvent.PlaySample))
+        assertTrue((viewModel.now().sheet as NoteSheet.NameSpeaker).ui.sampling)
+        assertTrue(ports.playback.value.playing)
+        assertEquals("playRange:10000-16000", ports.calls.last())
+
+        // Tapping Pause silences the sample, restores Play icon, and keeps the meeting player silent.
+        send(viewModel, NoteEvent.NameSheet(NameSheetEvent.StopSample))
+        assertFalse((viewModel.now().sheet as NoteSheet.NameSpeaker).ui.sampling)
+        assertFalse(ports.playback.value.playing)
+        assertFalse(ports.playback.value.sample)
+        assertEquals("stopSample", ports.calls.last())
+
+        // A second PlaySample while already sampling also stops instead of restarting.
+        send(viewModel, NoteEvent.NameSheet(NameSheetEvent.PlaySample), NoteEvent.NameSheet(NameSheetEvent.PlaySample))
+        assertFalse((viewModel.now().sheet as NoteSheet.NameSpeaker).ui.sampling)
+        assertFalse(ports.playback.value.playing)
+        assertEquals("stopSample", ports.calls.last())
+
+        // Play Speaker 2 again without closing the sheet, then switch to Speaker 1 mid-sample.
+        send(
+            viewModel,
+            NoteEvent.NameSheet(NameSheetEvent.PlaySample),
+            NoteEvent.NameSheet(NameSheetEvent.SelectSpeaker("s1")),
+        )
+        val s1Sheet = (viewModel.now().sheet as NoteSheet.NameSpeaker).ui
+        assertEquals("s1", s1Sheet.speakerId)
+        assertFalse(s1Sheet.sampling)
+        assertFalse(ports.playback.value.playing)
+        assertFalse(ports.playback.value.sample)
+
+        // Playing Speaker 1 starts Speaker 1's sample cleanly; Cancel stops it.
+        send(viewModel, NoteEvent.NameSheet(NameSheetEvent.PlaySample))
+        assertTrue((viewModel.now().sheet as NoteSheet.NameSpeaker).ui.sampling)
+        assertEquals("playRange:1000-6000", ports.calls.last())
+        send(viewModel, NoteEvent.NameSheet(NameSheetEvent.Cancel))
+        assertNull(viewModel.now().sheet)
+        assertFalse(ports.playback.value.playing)
+        assertFalse(ports.playback.value.sample)
+    }
+
     /** Round-1 review #3: Undo restores a sole-enrolment voice through the dedicated rollback operation. */
     @Test
     fun undoRestoresAnUnenrolledSoleEnrolmentVoiceViaItsCapturedRollback() = runTest(dispatcher) {

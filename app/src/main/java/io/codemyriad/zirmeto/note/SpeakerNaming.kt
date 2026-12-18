@@ -181,6 +181,8 @@ sealed interface NamingEvent {
 
     data object PlaySample : NamingEvent
 
+    data object StopSample : NamingEvent
+
     /** "Merge into…": the list of the other speakers. */
     data object MergeInto : NamingEvent
 
@@ -251,6 +253,9 @@ sealed interface NamingEffect {
     /** Play the speaker sample. */
     data class PlayRange(val startMs: Long, val endMs: Long) : NamingEffect
 
+    /** Stop the playing speaker sample. */
+    data object StopSample : NamingEffect
+
     /** Save was pressed with a question open: focus the question and say "Answer the question above first". */
     data object FocusQuestion : NamingEffect
 
@@ -312,6 +317,7 @@ object SpeakerNaming {
         is NamingEvent.BackgroundToggled ->
             NamingResult(state.copy(background = event.background && state.input.canBackground))
         NamingEvent.PlaySample -> NamingResult(state, playSample(state))
+        NamingEvent.StopSample -> NamingResult(state, listOf(NamingEffect.StopSample))
         NamingEvent.MergeInto ->
             NamingResult(if (canMerge(state) && !state.background) state.copy(merge = MergeStep()) else state)
         is NamingEvent.MergeTarget -> NamingResult(mergeTarget(state, event.speakerId))

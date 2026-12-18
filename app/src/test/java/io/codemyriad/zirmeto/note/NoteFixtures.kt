@@ -254,7 +254,15 @@ internal open class FakeNotePorts : NotePorts {
 
     override fun playRange(id: String, startMs: Long, endMs: Long): Boolean {
         calls += "playRange:$startMs-$endMs"
+        playback.value = playback.value.copy(playing = true, sample = true)
         return true
+    }
+
+    override fun stopSample() {
+        calls += "stopSample"
+        if (playback.value.sample) {
+            playback.value = playback.value.copy(playing = false, sample = false)
+        }
     }
 
     override fun leavePlayer(id: String) {

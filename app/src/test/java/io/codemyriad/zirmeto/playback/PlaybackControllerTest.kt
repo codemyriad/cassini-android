@@ -357,6 +357,40 @@ class PlaybackControllerTest {
         assertEquals(Save(NOTE, 5_000, final = true), saves.single())
     }
 
+    @Test fun stopSampleSilencesActiveSampleAndIgnoresNormalPlayback() = runTest {
+        val playback = controller()
+        playback.open(NOTE, audio, positionMs = 10_000)
+        playback.play()
+        advanceTimeBy(500)
+        val before = players.single().positionMs
+
+        // Active sample: stopSample silences it, restores position, and leaves the meeting player silent.
+        assertTrue(playback.playRange(NOTE, startMs = 30_000, endMs = 35_000))
+        advanceTimeBy(300)
+        playback.stopSample()
+        runCurrent()
+        assertFalse(playback.state.value.playing)
+        assertFalse(playback.state.value.sample)
+        assertEquals(before, playback.state.value.positionMs)
+        assertFalse(platform.focused)
+
+        // Another sample can still be played right afterward.
+        assertTrue(playback.playRange(NOTE, startMs = 40_000, endMs = 42_000))
+        assertTrue(playback.state.value.playing)
+        assertTrue(playback.state.value.sample)
+        playback.stopSample()
+        runCurrent()
+        assertFalse(playback.state.value.playing)
+        assertFalse(playback.state.value.sample)
+
+        // Normal playback without an active sample: stopSample is a no-op.
+        playback.play()
+        playback.stopSample()
+        runCurrent()
+        assertTrue(playback.state.value.playing)
+        assertFalse(playback.state.value.sample)
+    }
+
     @Test fun aReplacementPublishesItsNewEpochOnlyAfterPreparationCompletes() = runTest {
         val playback = controller()
         playback.open(NOTE, audio, positionMs = 0)

@@ -368,6 +368,7 @@ class SpeakerNamingTest {
     fun theSamplePlaysOnlyWithAPlayer() {
         val state = SpeakerNaming.open(input())
         assertEquals(listOf(NamingEffect.PlayRange(10_000, 20_000)), state.effects(NamingEvent.PlaySample))
+        assertEquals(listOf(NamingEffect.StopSample), state.effects(NamingEvent.StopSample))
         val noPlayer = SpeakerNaming.open(input().copy(canSample = false))
         assertTrue(noPlayer.effects(NamingEvent.PlaySample).isEmpty())
         assertFalse(SpeakerNaming.ui(noPlayer).canSample)
