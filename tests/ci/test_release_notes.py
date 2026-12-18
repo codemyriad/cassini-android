@@ -103,14 +103,18 @@ class ReleaseNotesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 NOTES.curated(root, '../1.0.0')
 
+    def init_repo(self, root):
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+        git('init', '-q')
+        git('config', 'user.name', 'English Sample')
+        git('config', 'user.email', 'sample@example.invalid')
+        return git
+
     def test_publication_commit_consumes_unchanged_not_new_or_edited_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            def git(*args):
-                return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
-            git('init', '-q')
-            git('config', 'user.name', 'English Sample')
-            git('config', 'user.email', 'sample@example.invalid')
+            git = self.init_repo(root)
             self.write(root, 'first', 'new', 'You can export notes together.')
             git('add', '.')
             git('commit', '-qm', 'Published build')
@@ -127,6 +131,50 @@ class ReleaseNotesTests(unittest.TestCase):
             git('add', '.')
             git('commit', '-qm', 'Next successful publication')
             self.assertEqual([], NOTES.fragments(root, git('rev-parse', 'HEAD')))
+
+    def test_only_the_app_rename_is_silent_for_an_existing_fragment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = self.init_repo(root)
+            self.write(root, 'sync', 'new', 'Open Cassini, then connect your Cassini recorder.')
+            self.write(root, 'copy', 'better', 'Cassini saves your notes.')
+            self.write(root, 'kind', 'new', 'Cassini keeps your changes.')
+            self.write(root, 'word', 'new', 'Open CaféCassini files.')
+            self.write(root, 'prefix', 'new', 'Open CassiniPlus files.')
+            self.write(root, 'case', 'new', 'Open CASSINI files.')
+            git('add', '.')
+            git('commit', '-qm', 'Published build')
+            baseline = git('rev-parse', 'HEAD')
+            self.write(root, 'sync', 'new', 'Open Zirmeto, then connect your Zirmeto recorder.')
+            self.assertEqual([], NOTES.fragments(root, baseline))
+            self.assertIn(('new', 'Open Zirmeto, then connect your Zirmeto recorder.'), NOTES.fragments(root))
+            self.write(root, 'copy', 'better', 'Zirmeto saves your notes faster.')
+            self.write(root, 'kind', 'fixed', 'Zirmeto keeps your changes.')
+            self.write(root, 'word', 'new', 'Open CaféZirmeto files.')
+            self.write(root, 'prefix', 'new', 'Open ZirmetoPlus files.')
+            self.write(root, 'case', 'new', 'Open Zirmeto files.')
+            self.write(root, 'fresh', 'fixed', 'Zirmeto opens your last note.')
+            self.assertEqual([
+                ('new', 'Open Zirmeto files.'),
+                ('better', 'Zirmeto saves your notes faster.'),
+                ('fixed', 'Zirmeto opens your last note.'),
+                ('fixed', 'Zirmeto keeps your changes.'),
+                ('new', 'Open ZirmetoPlus files.'),
+                ('new', 'Open CaféZirmeto files.'),
+            ], NOTES.fragments(root, baseline))
+
+    def test_rename_only_edits_still_validate_the_current_fragment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = self.init_repo(root)
+            for text in ('Cassini fixes CI.', 'Cassini ' + '😀' * 222):
+                with self.subTest(text=text[:16]):
+                    self.write(root, 'entry', 'new', text)
+                    git('add', '.')
+                    git('commit', '-qm', 'Previous copy')
+                    self.write(root, 'entry', 'new', text.replace('Cassini', 'Zirmeto'))
+                    with self.assertRaises(ValueError):
+                        NOTES.fragments(root, git('rev-parse', 'HEAD'))
 
     def test_malformed_or_linked_fragments_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:

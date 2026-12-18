@@ -11,9 +11,12 @@ python3 -c 'import sys; sys.path.insert(0, "scripts"); import release_notes as n
 ```
 
 Scheduled builds compare fragments with the source commit of the last successful Play upload, using the existing
-release deployment ledger. A failed upload keeps that baseline. New or changed fragments are announced once;
-unchanged ones are omitted. This also works when the previous build predates fragments. English notes fit 500
-UTF-16 units, preserving complete sentences and putting new features first. Empty changes use the agreed short
+release deployment ledger. A failed upload keeps that baseline. The planner skips unchanged fragments.
+It also skips an existing fragment if its only edit replaces the standalone name “Cassini” with “Zirmeto”.
+New fragments and changes to the wording or category still count. If the previous build predates fragments,
+all fragments are new.
+
+English notes fit 500 UTF-16 units. They use complete sentences and put new features first. Empty changes use the short
 “under the hood” text. Only after Play succeeds does the workflow create a GitHub prerelease, with signed APKs,
 user notes first and the developer list folded below. Its `android-internal-<versionCode>` tag points to the exact
 main commit; the workspace version injected for that build is recorded in its title and release plan. These tags

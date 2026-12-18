@@ -50,16 +50,22 @@ def fragments(root: Path, baseline: str | None = None) -> list[tuple[str, str]]:
             raise ValueError(f'Invalid fragment path: {file.name}')
         raw = file.read_bytes()
         relative = file.relative_to(root).as_posix()
+        renamed_previous = None
         if relative in previous:
             old = subprocess.check_output(['git', 'show', f'{baseline}:{relative}'], cwd=root, timeout=60)
             if old == raw:
                 continue
-        header, separator, body = raw.decode('utf-8').partition('\n---\n')
+            renamed_previous = re.sub(r'\bCassini\b', 'Zirmeto', old.decode('utf-8', 'surrogateescape'))
+        current = raw.decode('utf-8')
+        header, separator, body = current.partition('\n---\n')
         if not separator or header not in {f'kind: {kind}' for kind in KINDS}:
             raise ValueError(f'Invalid fragment header: {file.name}')
         text = validate(' '.join(body.split()))
         if utf16_units(text) > 450:
             raise ValueError(f'Fragment is too long: {file.name}')
+        # Validate edits first. Compare the whole file so a change of kind or wording still counts.
+        if current == renamed_previous:
+            continue
         result.append((header.removeprefix('kind: '), text))
     return result
 
