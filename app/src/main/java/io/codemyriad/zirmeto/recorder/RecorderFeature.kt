@@ -208,7 +208,8 @@ object RecorderNotes {
     fun info(row: LibraryRow): NoteSyncInfo {
         val words = row.wordCount ?: 0
         val transcribed = row.audioKind == AudioKind.DOCUMENT && words > 0
-        val noSpeech = words == 0 && NoteStatus.of(NoteFacts(row.audioKind, row.documentState)) == NoteStatus.TRANSCRIBED
+        val facts = NoteFacts(row.audioKind, row.documentState, placeholder = row.placeholder)
+        val noSpeech = words == 0 && NoteStatus.of(facts) == NoteStatus.TRANSCRIBED
         return NoteSyncInfo(row.title, row.jobState, transcribed, noSpeech)
     }
 

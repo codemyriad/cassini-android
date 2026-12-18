@@ -290,7 +290,7 @@ The table `variants` has the primary key `note_id, variant_id` and cascades from
 - `ordinal`: the sequence in the manifest.
 - `is_default`, `created_at_utc`.
 - `language`: `""` when the language is not identified.
-- `kind`: `TRANSCRIBED | MERGED`. It is MERGED when the provenance has `x-speakerMerges`.
+- `kind` stores `TRANSCRIBED` or `MERGED` (when the provenance has `x-speakerMerges`). For verified imports with only empty bodies, each version stores `NO_SPEECH` for a completed result or `PLACEHOLDER` for a recording awaiting transcription. Startup rechecks older all-empty imports once. Both kinds remain readable and selectable. A completed local job also establishes its own result, including when its decoder has no style setting.
 - `derived_from`: `x-derivedFromTranscript`.
 - `word_count`, `speaker_count`.
 - `speakers_told_apart`: true when the provenance has `x-speakerDiarization`.

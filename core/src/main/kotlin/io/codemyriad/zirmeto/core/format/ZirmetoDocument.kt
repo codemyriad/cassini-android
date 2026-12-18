@@ -46,7 +46,17 @@ data class ZirmetoDocument(
         else -> null
     }
     val title get() = manifest?.optJSONObject("meeting")?.optString("title").orEmpty()
-    fun transcriptStyle(id: String? = defaultId) = id?.let { RecordingDetails.style(manifest, it, defaultId) }
+
+    /** Missing or damaged timed bodies are not evidence of an empty recording. */
+    val allTranscriptsEmpty: Boolean get() = documentState == DocumentState.OK && variants.isNotEmpty() &&
+        variants.all { it.transcript?.words?.isEmpty() == true }
+
+    fun transcriptStyle(id: String? = defaultId) = id?.let { PortableStyles.styles(this)[it] }
+
+    /** Keys of the completed versions in an all-empty file. A mixed or damaged document keeps its usual handling. */
+    val completedEmptyIds: Set<String>? get() = if (allTranscriptsEmpty) PortableStyles.styles(this).keys else null
+
+    val hasStalePlaceholderStyle: Boolean get() = PortableStyles.placeholderCopy(this) != null
 
     fun selected(id: String?) = variants.firstOrNull { it.id == (id ?: defaultId) }
     fun speakerLabel(id: String): String? {
@@ -463,6 +473,21 @@ data class ZirmetoDocument(
             require(existing.documentState == DocumentState.OK && existing.manifest != null)
             val manifest = existing.writeManifest()
             MarkedMoments.apply(manifest, moments, newId)
+            return copyMetadata(source, existing, manifest, target)
+        }
+
+        /** Stage a copy of an unfinished document, keeping its other versions and the original file intact. */
+        fun withoutPlaceholderStyle(source: File, existing: ZirmetoDocument, target: File): ZirmetoDocument {
+            val cleaned = requireNotNull(PortableStyles.placeholderCopy(existing))
+            return copyMetadata(source, existing, existing.writeManifest(cleaned), target)
+        }
+
+        private fun copyMetadata(
+            source: File,
+            existing: ZirmetoDocument,
+            manifest: JSONObject,
+            target: File,
+        ): ZirmetoDocument {
             val digest = manifest.getJSONObject("integrity").getString("opusAudioSha256")
             val kept = existing.writeComments(manifest).filterNot(::isManifestComment)
             val comments = kept + ZirmetoPayload.encode(MANIFEST_PREFIX, ZirmetoPayload.MIME, manifest.toString()).second
@@ -470,7 +495,7 @@ data class ZirmetoDocument(
             try {
                 writeWithTags(source, comments, digest, target)
                 val sealed = read(target)
-                require(sealed.state == "ok" && same(sealed.manifest, manifest)) { "Moments manifest differs" }
+                require(sealed.state == "ok" && same(sealed.manifest, manifest)) { "Updated manifest differs" }
                 require(sealed.variants.map { it.id to it.body } == existing.variants.map { it.id to it.body })
                 written = true
                 return sealed
@@ -650,9 +675,9 @@ data class ZirmetoDocument(
                 .map { if (isTitle(it)) "TITLE=$title" else it }
         }
 
-        private fun ZirmetoDocument.writeManifest(): JSONObject {
-            val copy = JSONObject(manifest.toString())
-            defaultId?.let { PortableStyles.mirror(copy, this, it) }
+        private fun ZirmetoDocument.writeManifest(resolved: JSONObject? = null): JSONObject {
+            val copy = resolved ?: JSONObject(manifest.toString())
+            if (resolved == null) defaultId?.let { PortableStyles.mirror(copy, this, it) }
             val display = copy.optJSONArray("readableTranscripts")
             if (display != null) {
                 val keys = comments.mapTo(mutableSetOf()) { it.substringBefore('=').uppercase(Locale.ROOT) }
@@ -832,7 +857,8 @@ data class ZirmetoDocument(
             val parent = processing.opt("x-derivedFromTranscript") as? String
             val style = writingDown?.transcriptStyle ?: parent?.let { existing?.transcriptStyle(it) }
             if (writingDown != null) {
-                RecordingDetails.applyWritingDown(manifest, writingDown)
+                val empty = style != null && transcript.words.isEmpty() && (existing == null || existing.allTranscriptsEmpty)
+                RecordingDetails.applyWritingDown(manifest, writingDown, completedEmpty = empty)
             } else if (clearCohereWritingDown) {
                 RecordingDetails.clearCohereWritingDown(manifest)
             }

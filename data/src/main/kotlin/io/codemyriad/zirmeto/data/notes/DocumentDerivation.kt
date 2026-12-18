@@ -7,6 +7,7 @@ import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.backgroundSpeakers
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind
+import io.codemyriad.zirmeto.core.library.Origin
 import io.codemyriad.zirmeto.core.library.PreviewText
 import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.core.speakers.DefaultLabels
@@ -39,6 +40,7 @@ internal object DocumentDerivation {
         now: Long,
         select: String? = null,
         clearMomentsDirty: Boolean = false,
+        localResults: Set<String> = emptySet(),
     ): NoteCache {
         // Readable variants as (id, words), in manifest order.
         val readable = document.variants.mapNotNull { variant -> variant.transcript?.let { variant.id to it.words } }
@@ -78,9 +80,7 @@ internal object DocumentDerivation {
         )
         return NoteCache(
             note = note,
-            variants = document.variants.mapIndexed { ordinal, variant ->
-                variantRow(row.id, document, variant, ordinal)
-            },
+            variants = variantRows(row, document, localResults),
             speakers = readable.flatMap { (id, words) -> speakerRows(row.id, document, id, words, background) },
             words = readable.flatMap { (id, words) ->
                 words.mapIndexed { index, word ->
@@ -117,7 +117,24 @@ internal object DocumentDerivation {
         else -> null
     }
 
-    private fun variantRow(noteId: String, document: ZirmetoDocument, variant: ZirmetoDocument.Variant, ordinal: Int): VariantEntity {
+    private fun variantRows(row: NoteEntity, document: ZirmetoDocument, localResults: Set<String>): List<VariantEntity> {
+        val completed = if (row.origin == Origin.IMPORTED_DOCUMENT) {
+            document.completedEmptyIds?.plus(localResults)
+        } else {
+            null
+        }
+        return document.variants.mapIndexed { ordinal, variant ->
+            variantRow(row.id, document, variant, ordinal, completed)
+        }
+    }
+
+    private fun variantRow(
+        noteId: String,
+        document: ZirmetoDocument,
+        variant: ZirmetoDocument.Variant,
+        ordinal: Int,
+        completed: Set<String>?,
+    ): VariantEntity {
         val words = variant.transcript?.words
         val processing = processingOf(document, variant.id)
         return VariantEntity(
@@ -127,7 +144,11 @@ internal object DocumentDerivation {
             isDefault = variant.id == document.defaultId,
             createdAtUtc = variant.descriptor.optString("createdAtUtc").ifEmpty { null },
             language = variant.transcript?.language ?: variant.descriptor.optString("language"),
-            kind = if (processing?.has(MERGES) == true) VariantKind.MERGED else VariantKind.TRANSCRIBED,
+            kind = when {
+                completed != null -> if (variant.id in completed) VariantKind.NO_SPEECH else VariantKind.PLACEHOLDER
+                processing?.has(MERGES) == true -> VariantKind.MERGED
+                else -> VariantKind.TRANSCRIBED
+            },
             derivedFrom = processing?.optString(DERIVED_FROM)?.ifEmpty { null },
             wordCount = words?.size ?: variant.descriptor.optInt("wordCount"),
             speakerCount = words?.mapTo(HashSet()) { it.speaker }?.size ?: 0,

@@ -11,6 +11,7 @@ import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
+import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.speakers.Match
@@ -285,6 +286,29 @@ class NoteViewModelTest {
             .let { d -> d.copy(variants = d.variants.map { it.copy(wordCount = 0, readable = false) }) }
         advanceUntilIdle()
         assertFalse("A transcript that cannot be read", viewModel().now().noWords)
+    }
+
+    @Test
+    fun anEmptyPlaceholderKeepsTheVersionPickerAndWaitsForExplicitTranscription() = runTest(dispatcher) {
+        ports.wordRows.value = emptyList()
+        val note = documentNote()
+        val pending = note.variants.first().copy(kind = VariantKind.PLACEHOLDER, wordCount = 0, speakerCount = 0)
+        val done = pending.copy(variantId = "v2", ordinal = 1, isDefault = false, kind = VariantKind.NO_SPEECH)
+        ports.details.value = note.copy(variants = listOf(pending, done))
+        val viewModel = viewModel()
+        val state = viewModel.now()
+        assertEquals(NoteMode.Reading, state.mode)
+        assertEquals(2, state.chips?.version?.count)
+        assertFalse(state.noWords)
+        assertTrue(ports.calls.none { it.startsWith("transcribe:") })
+        val banner = state.banners.single { it.kind == BannerKind.PLAIN_AUDIO }
+        assertEquals(listOf(BannerAction.TRANSCRIBE_AGAIN), banner.actions)
+        send(viewModel, NoteEvent.More, NoteEvent.SheetAction(NoteAction.SAVE_TEXT))
+        viewModel.onExportTarget("content://picked/placeholder")
+        advanceUntilIdle()
+        assertEquals("No transcript yet", ports.exports.single().emptyText)
+        send(viewModel, NoteEvent.BannerAction(banner.id, BannerAction.TRANSCRIBE_AGAIN))
+        assertTrue("transcribe:TRANSCRIBE_AGAIN" in ports.calls)
     }
 
     @Test

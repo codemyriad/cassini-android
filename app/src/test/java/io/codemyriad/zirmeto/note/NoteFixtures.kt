@@ -432,7 +432,7 @@ internal open class FakeNotePorts : NotePorts {
 
     override fun exportSubtitle(recordedAt: MeetingTime?, durationMs: Long, speakers: Int): String = "8 Oct 2026 · $speakers"
 
-    override fun exportEmptyText(): String = "No words"
+    override fun exportEmptyText(placeholder: Boolean): String = if (placeholder) "No transcript yet" else "No words"
 
     var markdownTime: MeetingTime? = null
 

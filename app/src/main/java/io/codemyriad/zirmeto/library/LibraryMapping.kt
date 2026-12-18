@@ -74,6 +74,7 @@ object LibraryMapping {
             documentState = row.documentState,
             jobState = row.jobState,
             isActiveCapture = row.id == context.activeNoteId,
+            placeholder = row.placeholder,
         )
         return when (NoteStatus.of(facts)) {
             NoteStatus.RECORDING -> NoteStatusUi.Recording

@@ -23,6 +23,8 @@ import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.backgroundSpeakers
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind
+import io.codemyriad.zirmeto.core.library.Origin
+import io.codemyriad.zirmeto.core.library.VariantKind
 import io.codemyriad.zirmeto.core.llm.RecurringTitle
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.DocumentSignature
@@ -147,7 +149,9 @@ class DocumentRepository(
 
     /** Refresh the finite invalidated set on IO; unchanged files are not re-scanned on subsequent starts. */
     suspend fun refreshInvalidatedMetadata(): List<String> = withContext(dispatchers.io) {
-        notes.invalidatedDocuments().also { ids -> ids.forEach { refreshIfStale(it) } }
+        notes.invalidatedDocuments().also { ids ->
+            ids.forEach { id -> locks.withNoteLock(id, dispatchers.io) { refreshLocked(id, invalidated = true) } }
+        }
     }
 
     /**
@@ -451,6 +455,9 @@ class DocumentRepository(
             ?.let { row.captureProvenance(it).start?.let(Instant::ofEpochMilli) }
         val storedMoments = notes.momentsBlocking(row.id).map { it.toMarkedMoment() }
         val pendingMoments = storedMoments.takeIf { it != doc.markedMoments || hasPassthroughMoments(doc) }
+        if (doc.hasStalePlaceholderStyle) {
+            add { src, current, out -> ZirmetoDocument.withoutPlaceholderStyle(src, current, out) }
+        }
         if (pendingTitle != null) {
             add { src, current, out -> ZirmetoDocument.retitle(src, current, pendingTitle, out) }
         }
@@ -576,7 +583,7 @@ class DocumentRepository(
     private fun readLocked(file: File, signature: String): ZirmetoDocument =
         lru.get(signature) ?: reader.read(file).also { lru.put(signature, it) }
 
-    private fun refreshLocked(noteId: String): RefreshOutcome {
+    private fun refreshLocked(noteId: String, invalidated: Boolean = false): RefreshOutcome {
         val row = notes.noteBlocking(noteId)
         val file = documentFile(noteId)
         val signature = DocumentSignature.of(file)
@@ -584,7 +591,7 @@ class DocumentRepository(
             row == null -> RefreshOutcome.NoNote
             row.audioKind != AudioKind.DOCUMENT && signature == null -> RefreshOutcome.NotDocument
             row.audioKind == AudioKind.DOCUMENT && signature != null && signature == row.documentSignature &&
-                cacheComplete(noteId, row) -> RefreshOutcome.Fresh
+                !invalidated && cacheComplete(noteId, row) -> RefreshOutcome.Fresh
             else -> {
                 val document = if (signature == null) missing(file) else readLocked(file, signature)
                 writeCache(noteId, document, signature)
@@ -602,6 +609,7 @@ class DocumentRepository(
      * Derives the cache of [document] (the file with [signature]) from the current row and writes it, in one
      * transaction, so a rename that commits meanwhile is never lost. Null when the row is gone.
      */
+    @Suppress("LongParameterList") // file identity and options for adoption, external changes and local edits
     private fun writeCache(
         noteId: String,
         document: ZirmetoDocument,
@@ -609,6 +617,7 @@ class DocumentRepository(
         select: String? = null,
         removeJob: Boolean = false,
         clearMomentsDirty: Boolean = false,
+        sourceSignature: String? = signature,
     ): NoteCache? {
         // Only a newly adopted transcription. Count outside Room while the note lock pins the sealed file.
         val transcript = if (removeJob && select != null && document.documentState == DocumentState.OK) {
@@ -628,6 +637,7 @@ class DocumentRepository(
                         clock(),
                         select,
                         clearMomentsDirty,
+                        localResults(row, document, sourceSignature, removeJob),
                     )
                     val result = if (transcript == null || row.trashedAt != null) {
                         derived
@@ -679,6 +689,21 @@ class DocumentRepository(
             sealed.delete()
         }
         return ok
+    }
+
+    /** A local worker can confirm silence even on an engine without styles. Never transfer it to a replaced file. */
+    private fun localResults(
+        row: NoteEntity,
+        document: ZirmetoDocument,
+        sourceSignature: String?,
+        adopting: Boolean,
+    ): Set<String> = buildSet {
+        if (row.origin == Origin.IMPORTED_DOCUMENT && document.allTranscriptsEmpty) {
+            if (adopting || (sourceSignature != null && sourceSignature == row.documentSignature)) {
+                cache.variantsBlocking(row.id).filter { it.kind == VariantKind.NO_SPEECH }.mapTo(this) { it.variantId }
+            }
+            if (adopting) document.defaultId?.let(::add)
+        }
     }
 
     private fun finishAdopt(noteId: String, dir: File, selectNewDefault: Boolean): AdoptOutcome {
@@ -813,6 +838,7 @@ class DocumentRepository(
         var moved = false
         try {
             val document = write(file, tmp)
+            val sourceSignature = if (document.allTranscriptsEmpty) DocumentSignature.of(file) else null
             NoteFiles.syncFile(tmp)
             NoteFiles.replace(tmp, file)
             moved = true
@@ -825,6 +851,7 @@ class DocumentRepository(
                 signature,
                 if (selectDefault) document.defaultId else null,
                 clearMomentsDirty = clearMomentsDirty,
+                sourceSignature = sourceSignature,
             )
             return document
         } finally {

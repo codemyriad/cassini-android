@@ -11,6 +11,7 @@ data class NoteFacts(
     val documentState: DocumentState? = null,
     val jobState: JobState? = null,
     val isActiveCapture: Boolean = false,
+    val placeholder: Boolean = false,
 )
 
 /** The Library status chip (features.md section 1). [of] applies the table rows in order; the first match wins. */
@@ -38,6 +39,7 @@ enum class NoteStatus {
             facts.jobState == JobState.PAUSED -> PAUSED
             facts.jobState == JobState.FAILED -> FAILED
             facts.audioKind == AudioKind.UNPLAYABLE -> UNPLAYABLE
+            facts.placeholder && facts.documentState == DocumentState.OK -> AUDIO_ONLY
             else -> ofDocument(facts.documentState)
         }
 

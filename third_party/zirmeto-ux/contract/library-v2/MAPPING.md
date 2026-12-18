@@ -112,6 +112,33 @@ Received session, changing the default or adding another version does not itself
   stale data with a new digest. Commit all changes with the words. Removing private data
   removes both domains. See the [reader and writer cases](../../vectors/transcription-parity/README.md#cohere-style-conformance).
 
+#### Empty results and recordings awaiting transcription
+
+An empty timed body can mean the recorder has yet to run transcription (D12) or a
+completed job returned no words (D127). Clean, for example, can omit every word.
+On open or import, when **all** timed bodies are empty, use the selected version
+to distinguish the two cases.
+
+1. Apply the usual audio and body integrity checks first. Preserve existing
+   damage handling, outstanding writes and explicit local job states.
+2. If the file contains `x["codemyriad.io"]`, require integer schema 1 and
+   `x["codemyriad.io"].meeting.transcript.status` equal to
+   [`done`](../meeting.schema.json). A Nextcloud-only file needs no Library record.
+3. In the D127 domain selected above, require a known style for the selected id
+   and a matching `transcriptStylePayloads[id]` for its verified body digest.
+   The default also requires `writingDown.transcriptId` equal to the exact default
+   id. For an alternate, use its exact map entry. **Never** use the pre-binding
+   Library fallback to prove completion. Empty versions can share a digest.
+
+With that evidence keep the completed no-speech result, version and style.
+Otherwise retain D12's `none` behavior for valid empty placeholders. Keep manual
+retry available. Merely opening the file starts no work.
+
+When exporting a D12 placeholder for unfinished work, clear the default
+`transcriptStyle`, `transcriptId`, style map entry and digest binding from the
+export, even if the body digest is unchanged. Preserve valid alternate versions.
+Do not change a prior saved result in the source Library.
+
 ## Rebuilding meeting.json from a file
 
 ```
