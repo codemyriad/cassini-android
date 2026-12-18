@@ -484,8 +484,8 @@ class LibraryViewModel(
         transcribe(id, job?.kind ?: JobKind.TRANSCRIBE)
     }
 
-    private suspend fun transcribe(id: String, kind: JobKind) {
-        if (ports.transcribe(id, kind) == TranscribeOutcome.NeedsConsent) {
+    private suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails? = null) {
+        if (ports.transcribe(id, kind, newVersionOf) == TranscribeOutcome.NeedsConsent) {
             emit(LibraryEffect.OpenModelDownload(ModelDownloadKey(id)))
         }
     }
@@ -593,7 +593,7 @@ class LibraryViewModel(
                 } else if (LibraryMapping.needsFreshConfirmation(details)) {
                     saved[KEY_DIALOG] = dialogKey(DIALOG_TRANSCRIBE_FRESH, id)
                 } else {
-                    transcribe(id, JobKind.TRANSCRIBE_AGAIN)
+                    transcribe(id, JobKind.TRANSCRIBE_AGAIN, newVersionOf = details)
                 }
             }
             NoteAction.STOP -> {
@@ -657,7 +657,9 @@ class LibraryViewModel(
                 DIALOG_START_OVER -> if (ports.startOver(id) == TranscribeOutcome.NeedsConsent) {
                     emit(LibraryEffect.OpenModelDownload(ModelDownloadKey(id)))
                 }
-                DIALOG_TRANSCRIBE_FRESH -> transcribe(id, JobKind.TRANSCRIBE_AGAIN)
+                DIALOG_TRANSCRIBE_FRESH -> ports.details(id).first()?.let {
+                    transcribe(id, JobKind.TRANSCRIBE_AGAIN, newVersionOf = it)
+                }
                 DIALOG_STOP_AND_TRASH -> {
                     val title = ports.details(id).first()?.note?.title.orEmpty()
                     moveToTrash(id, title)

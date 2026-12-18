@@ -1338,6 +1338,18 @@ class NoteViewModelTest {
     }
 
     @Test
+    fun aFailedVersionOffersSeparateTranscribeAgainAndTryAgainActions() = runTest(dispatcher) {
+        val failed = job(JobState.FAILED, JobKind.TRANSCRIBE_AGAIN, failure = "SPACE")
+        ports.setJob(failed)
+        val vm = viewModel()
+        send(vm, NoteEvent.More, NoteEvent.SheetAction(NoteAction.TRANSCRIBE_AGAIN))
+        assertEquals(failed, ports.newVersionOf?.job)
+        send(vm, NoteEvent.BannerAction(BannerKind.TX_FAILED.name, BannerAction.TRY_AGAIN))
+        assertEquals(2, ports.calls.count { it == "transcribe:TRANSCRIBE_AGAIN" })
+        assertNull(ports.newVersionOf)
+    }
+
+    @Test
     fun anUnverifiedDocumentOffersNoTranscribeAgainAndItsFailureClears() = runTest(dispatcher) {
         ports.details.value = documentNote(DocumentState.UNVERIFIED)
         val viewModel = viewModel()

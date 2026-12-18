@@ -159,7 +159,7 @@ interface NotePorts {
     fun leavePlayer(id: String)
 
     // The queue.
-    suspend fun transcribe(id: String, kind: JobKind): TranscribeOutcome
+    suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails? = null): TranscribeOutcome
 
     suspend fun startOver(id: String): TranscribeOutcome
 
@@ -373,7 +373,8 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
 
     // The queue. ---------------------------------------------------------------------------------------------------
 
-    override suspend fun transcribe(id: String, kind: JobKind): TranscribeOutcome = library.transcribe(id, kind)
+    override suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails?): TranscribeOutcome =
+        library.transcribe(id, kind, newVersionOf)
 
     override suspend fun startOver(id: String): TranscribeOutcome = library.startOver(id)
 

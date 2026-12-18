@@ -149,7 +149,10 @@ internal class FakeLibraryPorts : LibraryPorts {
 
     override fun details(id: String): Flow<NoteDetails?> = detailsById.map { it[id] }
 
-    override suspend fun transcribe(id: String, kind: JobKind): TranscribeOutcome {
+    var newVersionOf: NoteDetails? = null
+
+    override suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails?): TranscribeOutcome {
+        this.newVersionOf = newVersionOf
         actions += "transcribe $id $kind"
         return transcribeOutcome
     }

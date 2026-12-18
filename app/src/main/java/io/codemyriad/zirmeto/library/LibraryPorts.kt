@@ -70,7 +70,8 @@ interface LibraryPorts {
     /** The voiceprint model is installed: speaker names can carry over to a new version. */
     val voiceModelReady: Flow<Boolean>
 
-    suspend fun transcribe(id: String, kind: JobKind): TranscribeOutcome
+    /** Only the explicit Transcribe again action supplies [newVersionOf]. A retry can have the same [kind]. */
+    suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails? = null): TranscribeOutcome
 
     suspend fun startOver(id: String): TranscribeOutcome
 
@@ -246,8 +247,11 @@ class GraphLibraryPorts(private val graph: AppGraph, context: Context) : Library
     override val voiceModelReady: Flow<Boolean>
         get() = graph.models.status.map { it[ModelPart.VOICES] == ModelStatus.Ready }.distinctUntilChanged()
 
-    override suspend fun transcribe(id: String, kind: JobKind): TranscribeOutcome =
-        graph.processing.transcribe(id, kind)
+    override suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails?): TranscribeOutcome {
+        if (newVersionOf?.job == null) return graph.processing.transcribe(id, kind)
+        require(kind == JobKind.TRANSCRIBE_AGAIN && newVersionOf.note.id == id)
+        return graph.processing.replaceStoppedVersion(newVersionOf)
+    }
 
     override suspend fun startOver(id: String): TranscribeOutcome = graph.processing.startOver(id)
 

@@ -1015,7 +1015,9 @@ class NoteViewModel(
         local.update { it.copy(dialog = null) }
         when (dialog) {
             NoteDialog.StartOver -> launch { consentOrDone(ports.startOver(noteId)) }
-            NoteDialog.TranscribeFresh -> launch { transcribe(JobKind.TRANSCRIBE_AGAIN) }
+            NoteDialog.TranscribeFresh -> details.value?.details?.let { document ->
+                launch { transcribe(JobKind.TRANSCRIBE_AGAIN, newVersionOf = document) }
+            }
             NoteDialog.StopAndTrash -> launch { moveToTrash() }
             is NoteDialog.Rename, is NoteDialog.ReadOnly, is NoteDialog.SetDateTime -> Unit
         }
@@ -1114,12 +1116,12 @@ class NoteViewModel(
     // Queue actions. -------------------------------------------------------------------------------------------------
 
     /** Transcribe, Transcribe again and Resume: POST_NOTIFICATIONS once first, then the queue. */
-    private suspend fun transcribe(kind: JobKind) {
+    private suspend fun transcribe(kind: JobKind, newVersionOf: NoteDetails? = null) {
         if (ports.shouldAskNotifications()) {
             ports.markNotificationsAsked()
             emit(NoteEffect.RequestNotifications)
         }
-        consentOrDone(ports.transcribe(noteId, kind))
+        consentOrDone(ports.transcribe(noteId, kind, newVersionOf))
     }
 
     private fun consentOrDone(outcome: TranscribeOutcome) {
@@ -1150,7 +1152,7 @@ class NoteViewModel(
         } else if (LibraryMapping.needsFreshConfirmation(details)) {
             local.update { it.copy(dialog = NoteDialog.TranscribeFresh) }
         } else {
-            transcribe(JobKind.TRANSCRIBE_AGAIN)
+            transcribe(JobKind.TRANSCRIBE_AGAIN, newVersionOf = details)
         }
     }
 

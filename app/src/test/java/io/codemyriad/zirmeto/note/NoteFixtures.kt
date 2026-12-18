@@ -261,7 +261,10 @@ internal open class FakeNotePorts : NotePorts {
         calls += "leavePlayer"
     }
 
-    override suspend fun transcribe(id: String, kind: JobKind): TranscribeOutcome {
+    var newVersionOf: NoteDetails? = null
+
+    override suspend fun transcribe(id: String, kind: JobKind, newVersionOf: NoteDetails?): TranscribeOutcome {
+        this.newVersionOf = newVersionOf
         calls += "transcribe:$kind"
         return transcribeOutcome
     }

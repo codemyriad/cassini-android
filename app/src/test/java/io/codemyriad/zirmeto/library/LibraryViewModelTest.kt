@@ -717,6 +717,22 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun aFailedVersionOffersSeparateTranscribeAgainAndTryAgainActions() = runTest(dispatcher) {
+        val failed = jobOf("d", JobState.FAILED, JobKind.TRANSCRIBE_AGAIN).copy(failure = "SPACE")
+        ports.add(docRow("d", DocumentState.OK, words = 3), failed)
+        val vm = viewModel()
+        vm.onEvent(LibraryEvent.LongPress("d"))
+        advanceUntilIdle()
+        vm.onEvent(LibraryEvent.SheetAction(NoteAction.TRANSCRIBE_AGAIN))
+        advanceUntilIdle()
+        assertEquals(failed, ports.newVersionOf?.job)
+        vm.onEvent(LibraryEvent.TryAgain("d"))
+        advanceUntilIdle()
+        assertEquals(List(2) { "transcribe d TRANSCRIBE_AGAIN" }, ports.actions)
+        assertNull(ports.newVersionOf)
+    }
+
+    @Test
     fun transcribeAgainOnAChangedDocumentConfirmsAFreshOne() = runTest(dispatcher) {
         ports.add(docRow("s", DocumentState.STALE_AUDIO, words = 3))
         val viewModel = viewModel()
