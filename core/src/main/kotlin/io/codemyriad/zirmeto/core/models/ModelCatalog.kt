@@ -47,11 +47,17 @@ data class ModelDescriptor(val id: String, val sourceSha256: String, val artifac
         return hasMarker(filesDir) && artifacts.all { it.installedIn(home) }
     }
 
+    /** Check before creating directories too, so a linked parent cannot redirect the install. */
+    fun hasSafeInstallPath(filesDir: File): Boolean = try {
+        !Files.isSymbolicLink(filesDir.toPath()) && directory(filesDir).canonicalFile == directory(filesDir.canonicalFile)
+    } catch (_: IOException) {
+        false
+    }
+
     /** Only the app's own install directory and a regular file can supply the completion marker. */
     internal fun hasMarker(filesDir: File): Boolean = try {
-        val home = directory(filesDir)
-        val marker = File(home, markerFile)
-        marker.readableFile() && home.canonicalFile == directory(filesDir.canonicalFile) &&
+        val marker = File(directory(filesDir), markerFile)
+        marker.readableFile() && hasSafeInstallPath(filesDir) &&
             marker.length() == markerValue.length.toLong() && marker.readText() == markerValue
     } catch (_: IOException) {
         false

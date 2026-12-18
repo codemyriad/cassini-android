@@ -30,6 +30,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.io.RandomAccessFile
+import java.nio.file.Files
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 
@@ -134,7 +135,7 @@ class ModelRepositoryTest {
     @Test fun refreshRetiresAnOldInstallLeftAfterACommittedReplacementWithoutFollowingLinks() = runTest {
         val previous = previousParakeet()
         val outside = folder.newFile("outside").apply { writeText("keep") }
-        java.nio.file.Files.createSymbolicLink(File(previous.parentFile, "link").toPath(), outside.toPath())
+        Files.createSymbolicLink(File(previous.parentFile, "link").toPath(), outside.toPath())
         install(ModelCatalog.PARAKEET)
         repository().refresh()
         assertFalse(previous.parentFile!!.parentFile!!.exists())
@@ -360,6 +361,34 @@ class ModelRepositoryTest {
         assertFalse(called)
         assertEquals("Keep this", blocker.readText())
         assertFalse(ModelCatalog.VOICEPRINT.ready(paths.modelRoot))
+    }
+
+    @Test fun aLinkedParentCannotRedirectModelDirectoryCreation() = runTest {
+        val outside = folder.newFolder("outside")
+        val link = File(paths.modelRoot, ModelDescriptor.MODELS_DIRECTORY)
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        val error = runCatching {
+            offMain { repository().installModelBlocking(ModelCatalog.COHERE_NANO) { _, _ -> } }
+        }.exceptionOrNull()
+        assertEquals(Failure.INSTALL, ((error?.cause ?: error) as UserFacingException).failure)
+        assertTrue(fetched.isEmpty())
+        assertTrue(outside.listFiles()!!.isEmpty())
+    }
+
+    @Test fun aLinkedRootCannotSupplyOrReplaceTheMarker() = runTest {
+        val model = ModelCatalog.PARAKEET
+        install(model)
+        val marker = File(model.directory(paths.modelRoot), model.markerFile)
+        val link = File(folder.root, "linked-root")
+        Files.createSymbolicLink(link.toPath(), paths.modelRoot.toPath())
+        paths = AppPaths(paths.root, paths.cache, modelRoot = link)
+        assertFalse(model.ready(link))
+        val error = runCatching {
+            offMain { repository().installModelBlocking(model) { _, _ -> } }
+        }.exceptionOrNull()
+        assertEquals(Failure.INSTALL, ((error?.cause ?: error) as UserFacingException).failure)
+        assertTrue(fetched.isEmpty())
+        assertEquals(model.markerValue, marker.readText())
     }
 
     @Test fun anInterruptedSocketErrorIsCancellationWithoutAFailedStatus() = runTest {
