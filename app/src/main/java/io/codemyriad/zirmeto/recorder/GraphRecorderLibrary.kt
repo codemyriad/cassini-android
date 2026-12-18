@@ -9,6 +9,7 @@ import io.codemyriad.zirmeto.data.db.NoteDetails
 import io.codemyriad.zirmeto.data.notes.ImportOutcome
 import io.codemyriad.zirmeto.data.notes.NoteRepository
 import io.codemyriad.zirmeto.data.notes.recordingTime
+import io.codemyriad.zirmeto.note.NoteMapping
 import io.codemyriad.zirmeto.processing.StartOrigin
 import io.codemyriad.zirmeto.processing.TranscribeOutcome
 import kotlinx.coroutines.flow.first
@@ -98,14 +99,7 @@ class GraphRecorderLibrary(
         if (notes.note(noteId).first()?.takeIf(live) == null) return null
         notes.refreshIfStale(noteId)
         val details = notes.note(noteId).first()?.takeIf(live) ?: return null
-        val readable = details.variants.filter { it.readable }
-        val withWords = readable.filter { it.wordCount > 0 }
-        val finished = readable.firstOrNull { it.variantId == details.note.selectedVariant }
-            ?: withWords.firstOrNull { it.isDefault }
-            ?: withWords.firstOrNull()
-            ?: readable.firstOrNull { it.isDefault }
-            ?: readable.firstOrNull()
-            ?: return null
+        val finished = NoteMapping.selected(details) ?: return null
         val words = if (finished.wordCount > 0) notes.words(noteId, finished.variantId) else emptyList()
         if (finished.wordCount > 0 && words.isEmpty()) return null
         val speakers = if (words.isEmpty()) emptyList() else details.speakers.filter { it.variantId == finished.variantId }

@@ -3,11 +3,14 @@ package io.codemyriad.zirmeto.recorder
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.codemyriad.zirmeto.AppGraph
+import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.format.OggOpus
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.format.WritingDownFacts
 import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.library.JobState
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.NoteCache
@@ -103,7 +106,7 @@ class GraphRecorderLibraryTest {
         assertEquals(listOf("Hello", "world"), refreshed.cwx.words.map { it.text })
 
         // If selectedVariant names an unreadable variant (and no variant is marked default), fall back to the first
-        // readable variant with words, matching NoteRepository.selectedVariant.
+        // readable variant, matching NoteRepository.selectedVariant.
         val details = graph.awaitCatalogue().notes.note(noteId).first()!!
         val good = details.variants.single().copy(isDefault = false, ordinal = 1)
         val unreadable = good.copy(variantId = "broken", ordinal = 0, readable = false, isDefault = false)
@@ -146,6 +149,51 @@ class GraphRecorderLibraryTest {
         val info = RecorderNotes.info(row)
         assertEquals(NoteSyncInfo("REC_0031", null, transcribed = false, noSpeech = true), info)
         assertEquals(setOf(noteId), RecorderNotes.pushable(mapOf(noteId to info)))
+    }
+
+    @Test fun aSilentDefaultDoesNotSendAnEarlierVersionsWordsToTheRecorder() = runBlocking {
+        val paths = AppPaths(folder.newFolder(), folder.newFolder(), modelRoot = folder.newFolder())
+        graph = AppGraph(
+            context,
+            AppGraph.Config(
+                paths = paths,
+                dispatchers = ZirmetoDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.Unconfined),
+                fetcher = ModelFetcher { _, _, _ -> fail("No model is fetched in this test") },
+                network = { false },
+            ),
+        )
+        val library = GraphRecorderLibrary(graph) { "Speaker $it" }
+        val opus = sealedDocument("REC_0032", listOf("Earlier"))
+        val previous = ZirmetoDocument.read(opus)
+        val empty = ZirmetoDocument.create(
+            opus.readBytes(),
+            Transcript(emptyList()),
+            "REC_0032",
+            JSONObject().put("engine", "Cohere"),
+            previous,
+            writingDown = WritingDownFacts(
+                wallDurationMs = 50,
+                resumed = false,
+                recognitionProfile = CohereFinalProfile.VAD_FINAL,
+                diarizationRan = false,
+                speakersFound = 0,
+                transcriptStyle = TranscriptStyle.CLEAN,
+            ),
+        )
+        opus.writeBytes(empty)
+        val current = ZirmetoDocument.read(opus)
+        assertEquals(TranscriptStyle.CLEAN, current.transcriptStyle())
+        val imported = withTimeout(TIMEOUT_MS) { library.import(opus, "REC_0032.opus") } as LibraryImport.Created
+        val id = imported.noteId
+        val notes = graph.awaitCatalogue().notes
+        assertNull(notes.note(id).first()!!.note.selectedVariant)
+        assertFalse(library.needsTranscription(id))
+        val shown = library.transcripts(listOf(id)).getValue(id)
+        assertEquals(current.defaultId, shown.variantId)
+        assertTrue(shown.cwx.words.isEmpty())
+        assertTrue(notes.selectVariant(id, checkNotNull(previous.defaultId)))
+        val earlier = library.transcripts(listOf(id)).getValue(id)
+        assertEquals(listOf("Earlier"), earlier.cwx.words.map { it.text })
     }
 
     @Test fun setRecordingStartIfAbsentPopulatesDateUnknownNoteWithoutOverwritingExistingStart() = runBlocking {
