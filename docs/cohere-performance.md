@@ -126,7 +126,12 @@ weights and rejects an unsupported SDOT comparison. The JSON records
 To compare against a historical release as
 above, retain that revision's reference APK. Keep the fixture and native
 method signatures compatible. The candidate is always the application APK.
-The test emits `cohere-paired-v1` JSON with microsecond timings, counts and
-thermal samples between the handset qualification markers. The Device Farm
+The test emits `cohere-paired-v1` JSON with wall time in microseconds, counts
+and thermal samples between the handset qualification markers. It also
+samples [process CPU time](https://developer.android.com/reference/android/os/Process#getElapsedCpuTime())
+just outside each wall timer. The `referenceCpuMs` and `candidateCpuMs`
+fields count work on all process threads, including other app activity.
+Compare their sums over many pairs because the timer is coarse. Measuring
+battery drain requires separate instrumentation. The Device Farm
 qualification script accepts the same test class, `--skip-build`,
-`--no-whistle`, `--no-parakeet` and the two `--arg` options.
+`--no-whistle`, `--no-parakeet` and the `--arg` options.

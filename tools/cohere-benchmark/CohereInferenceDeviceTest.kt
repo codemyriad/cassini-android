@@ -3,6 +3,7 @@ package io.codemyriad.zirmeto
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.core.asr.CohereWords
@@ -78,6 +79,8 @@ class CohereInferenceDeviceTest {
                                 .put("referenceFirst", first)
                                 .put("referenceUs", if (first) a.us else b.us)
                                 .put("candidateUs", if (first) b.us else a.us)
+                                .put("referenceCpuMs", if (first) a.cpuMs else b.cpuMs)
+                                .put("candidateCpuMs", if (first) b.cpuMs else a.cpuMs)
                                 .put("thermal", if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else -1),
                         )
                     }
@@ -171,7 +174,7 @@ class CohereInferenceDeviceTest {
         return path
     }
 
-    private class Result(val words: TranscribeWords, val us: Long) {
+    private class Result(val words: TranscribeWords, val us: Long, val cpuMs: Long) {
         fun checkSame(expected: TranscribeWords) {
             check(words.texts.isNotEmpty())
             check(words.texts.contentEquals(expected.texts)) { "Word mismatch" }
@@ -182,11 +185,13 @@ class CohereInferenceDeviceTest {
 
     private class Clip(val samples: FloatArray, val verbatim: Boolean) {
         fun run(session: TranscribeSession): Result {
+            val cpuStart = Process.getElapsedCpuTime()
             val start = SystemClock.elapsedRealtimeNanos()
             val status = session.run(samples, samples.size, null, verbatim)
             check(status == 0) { session.describe(status) }
             val words = session.words()
-            return Result(words, (SystemClock.elapsedRealtimeNanos() - start) / 1_000)
+            val us = (SystemClock.elapsedRealtimeNanos() - start) / 1_000
+            return Result(words, us, Process.getElapsedCpuTime() - cpuStart)
         }
     }
 
