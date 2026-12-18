@@ -21,6 +21,7 @@ import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.format.ZirmetoDocument
 import io.codemyriad.zirmeto.core.format.backgroundSpeakers
+import io.codemyriad.zirmeto.core.format.hasUnfinishedDefault
 import io.codemyriad.zirmeto.core.format.markedMoments
 import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.Origin
@@ -308,13 +309,15 @@ class DocumentRepository(
     /**
      * Makes [variantId] the document's default version (`ZirmetoDocument.setDefault`) and selects it, so the file
      * opens on it in every Zirmeto app and its byte-for-byte copy shares it (coordination D53, D53.3). Refused while a
-     * job row exists or unless OK, like every edit; `Done` without a write when it already is the default.
+     * job row exists, unless OK, or if the default identifies unfinished work in an all-empty document.
+     * Returns `Done` without a write when the requested version is already the default.
      */
     suspend fun selectDefault(noteId: String, variantId: String): EditOutcome = edit(noteId) { _, document ->
         when {
             document.variants.none { it.id == variantId && it.transcript != null } ->
                 EditOutcome.Invalid("unknown or unreadable variant")
             document.defaultId == variantId -> EditOutcome.Done(variantId)
+            document.hasUnfinishedDefault -> EditOutcome.NotEditable(document.documentState)
             else -> {
                 rewrite(noteId, selectDefault = true) { source, target ->
                     ZirmetoDocument.setDefault(source, document, variantId, target)

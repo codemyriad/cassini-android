@@ -347,7 +347,7 @@ class NoteRepository(
     suspend fun selectVariant(id: String, variantId: String): Boolean {
         // An OK document records the choice in the file: it becomes the default that every app opens and that a
         // copy carries (D53). A document that is not OK, or the audio of a running job, is never rewritten; the
-        // choice then stays in Room only, as the version this phone shows.
+        // choice then stays in Room only. The same applies when the file default identifies unfinished work.
         val recorded = when (documents.selectDefault(id, variantId)) {
             is EditOutcome.Done, EditOutcome.JobPending, is EditOutcome.NotEditable -> true
             is EditOutcome.Invalid, EditOutcome.NoNote, is EditOutcome.Failed -> false
