@@ -11,7 +11,6 @@ import io.codemyriad.zirmeto.core.checkpoint.CheckpointState
 import io.codemyriad.zirmeto.core.checkpoint.CommittedPrefix
 import io.codemyriad.zirmeto.core.format.Transcript
 import io.codemyriad.zirmeto.core.format.Word
-import io.codemyriad.zirmeto.core.format.WordBodyBudget
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
@@ -261,8 +260,7 @@ class RecordingPrecomputer(
     )
 
     private fun callbacks(state: Session, worker: Job): Recognizer.Callbacks {
-        // Cohere appends closed spans. Other recognizers may revise the preceding seam.
-        val budget = if (speechModel == SpeechModel.COHERE_NANO) WordBodyBudget.AppendOnly() else null
+        val checkProgress = env.progressLimit(speechModel)
         return Recognizer.Callbacks(
             recordingJob = worker,
             checkReplayActive = { checkPrecomputeActive() },
@@ -270,8 +268,7 @@ class RecordingPrecomputer(
             onStage = { _, _, _ -> checkPrecomputeActive() },
             onProgress = { progress ->
                 checkPrecomputeActive()
-                val bytes = budget?.bytes(progress.words) ?: WordBodyBudget.bytes(progress.words)
-                requireUser(bytes <= env.maxBodyBytes, Failure.LONG)
+                checkProgress(progress.words)
                 onWords(progress.doneMs, progress.words, state.labels)
             },
         )

@@ -1,7 +1,11 @@
 package io.codemyriad.zirmeto.engine.job
 
+import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.audio.Limits
+import io.codemyriad.zirmeto.core.format.Word
 import io.codemyriad.zirmeto.core.format.WordBodyBudget
+import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.requireUser
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -43,3 +47,15 @@ class JobEnvironment(
     /** Runs [block] at background thread priority for recording-time precomputation, restoring priority afterward. */
     val runAtBackgroundPriority: (() -> Unit) -> Unit = { it() },
 )
+
+/**
+ * One check per recognizer attempt, including a fresh one on fallback. Only Cohere appends closed spans.
+ * The others can change the preceding seam even when the word count stays the same.
+ */
+internal fun JobEnvironment.progressLimit(model: SpeechModel): (List<Word>) -> Unit {
+    val budget = if (model == SpeechModel.COHERE_NANO) WordBodyBudget.AppendOnly() else null
+    return { words ->
+        val bytes = budget?.bytes(words) ?: WordBodyBudget.bytes(words)
+        requireUser(bytes <= maxBodyBytes, Failure.LONG)
+    }
+}
