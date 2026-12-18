@@ -102,21 +102,37 @@ The same pass that recognizes the words also encodes the Opus audio with libopus
 
 Each variant, debug included, compiles with the CMake Release flags (`-O3 -DNDEBUG`). Thus the encoder gives the same output in each build. If the source is not there, the `checkOpusSource` task stops the build with the message "Missing libopus source … Run scripts/setup.sh."
 
-## transcribe.cpp (Cohere Transcribe 2 Nano)
+## Cohere Transcribe 2 Nano
 
-The optional Cohere Transcribe 2 Nano model (D-1341) runs on [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0 (commit `fcdf11ce`, MIT, with ggml 1.1.0). `scripts/fetch-transcribe-source.sh` downloads the source that the `transcribe.cpp` entry of `scripts/native-dependencies.json` pins into `.tools/transcribe/source`, and `scripts/setup.sh` runs it. `engine/src/main/cpp/transcribe/` compiles it with a small JNI shim into `libzirmeto_transcribe.so`, for arm64-v8a only: a static, portable CPU build (no `-march=native`, no OpenMP, no GPU or dynamic backend modules) with Release flags. Without the source, or on x86_64, the library is not built and Settings shows the model as unavailable. The build does not fail.
+The JNI bridge in `engine/src/main/cpp/transcribe` links the static
+[Zirmeto Inference library](../third_party/zirmeto-inference/README.md)
+and [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0
+(`fcdf11ce`, MIT, with ggml 1.1.0) into `libzirmeto_transcribe.so` on arm64-v8a.
+`scripts/setup.sh` runs `scripts/fetch-transcribe-source.sh` to verify the
+source against `scripts/native-dependencies.json` and apply the app's alignment
+patch and the shared CPU patches. The extraction stamp includes all patches.
+Without the source, or on x86_64, Settings shows the model as unavailable.
 
-transcribe.cpp names its public headers from `CMAKE_SOURCE_DIR`, so the CMake file adds `include/` to its `transcribe` target when it builds as a subdirectory. The shim follows the C API call order of zirmeto-ux `docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md`, section 2. It uses the CPU backend and memory-maps the weights. It runs with `n_threads = min(4, physical cores)`, word timestamps and the job’s transcript style (Clean by default, or Verbatim). A process-wide lock allows one `transcribe_run` at a time. It treats statuses 18 (truncated) and 19 (repetition) as partial results. Word texts cross JNI as UTF-8 bytes.
+The shared C API owns the memory-mapped session, decoder thread pool, result
+lifetime and cancellation. The Android bridge serializes inference, passes word
+texts as UTF-8 bytes and uses up to four threads. Statuses 18 (truncation) and
+19 (repetition) carry partial results. The engine is CPU-only. Its baseline
+ARMv8-A code checks ASIMDDP before calling specialized Q4_K and Q5_K kernels.
+Older phones keep the baseline kernels. Both paths use the fused NEON first
+convolution. See the [paired phone measurements](cohere-performance.md).
 
-On the JVM, `CohereDecoder` is a `WordDecoder`. A final transcription follows the D-1352 profiles (`CohereFinalRecognizer`, `CohereFinalPipeline`): desktop SpeechGate spans over Silero VAD v6.3 on the canonical FIR-resampled PCM, and an offline `lid.176.ftz` language label ([transcription-parity.md](transcription-parity.md)). JVM tests use a fake `TranscribeRuntime`, so CI never loads the library or the model.
+`CohereDecoder` remains a `WordDecoder`. The app uses the D-1352
+[transcription profiles](transcription-parity.md), Silero VAD v6.3 and
+`lid.176.ftz`. With no saved choice, a ready Cohere installation takes
+precedence for new jobs. Parakeet Ultra keeps its sherpa-onnx runtime.
+Queued jobs retain their model identity.
 
-These are the differences from the desktop runtime (GNOME loads a shared `libtranscribe` through ctypes):
+### Android behavior
 
 - The phone passes no language hint. The transcript language comes from the offline `lid.176.ftz` labeler, as on the desktop.
-- The source carries one patch, `scripts/transcribe-mixed-script.patch` (D-1483), which `scripts/fetch-transcribe-source.sh` applies after unpacking. Upstream groups the CTC alignment by spaces unless the language hint is `zh` or `ja`, so without a hint a Mandarin passage between English words became one "word" of 10 s or more. The patched grouping gives each Han or kana piece its own word, starts a new word at a lettered piece after one, and keeps punctuation with the word before it. A run without Han or kana is grouped as upstream, so English timings do not change. The Cohere job identity names the patch (`align=mixed-script-1`), so raw results cached by the unpatched runtime are not reused. `scripts/cohere-grouping-check.sh <model.gguf> <text>...` builds the patched grouping on the host and prints the word texts it aligns for each text. It needs only the model's tokenizer, cmake and a C++17 compiler. The rows of `core/src/test/resources/asr/cohere-supplementary-han.json` come from it: a supplementary-plane character such as 𠮷 becomes a word of its own, so `CohereWords` judges letters by code point, not by UTF-16 unit.
+- The app's `scripts/transcribe-mixed-script.patch` (D-1483) handles mixed scripts. Upstream groups the CTC alignment by spaces unless the language hint is `zh` or `ja`, so without a hint a Mandarin passage between English words became one "word" of 10 s or more. The patched grouping gives each Han or kana piece its own word, starts a new word at a lettered piece after one, and keeps punctuation with the word before it. A run without Han or kana is grouped as upstream, so English timings do not change. The Cohere job identity names the patch (`align=mixed-script-1`), so raw results cached by the unpatched runtime are not reused. `scripts/cohere-grouping-check.sh <model.gguf> <text>...` builds the patched grouping on the host and prints the word texts it aligns for each text. It needs only the model's tokenizer, cmake and a C++17 compiler. The rows of `core/src/test/resources/asr/cohere-supplementary-han.json` come from it: a supplementary-plane character such as 𠮷 becomes a word of its own, so `CohereWords` judges letters by code point, not by UTF-16 unit.
 - On API 29 and later, phone recordings can show provisional words from closed SpeechGate spans. A background worker follows flushed Opus pages and keeps 16 seconds of raw PCM. It leaves the open span for Stop. AAC and external recorder sessions still wait for Stop.
 - The worker writes up to 4096 checksummed raw span records of at most 16 KiB each under `work/cohere-segments/`. After a pause or at Stop, the app runs the gate from the start. Only complete results with the same model, runtime, settings, sample count and float PCM digest can replace inference. The final job assigns speakers, labels the language and formats the transcript again.
-- ggml builds for baseline armv8-a, without dotprod or i8mm kernels, so the library runs on every arm64 phone.
 - The model is a separate download from Settings › Transcription (Download on its row) and is never part of the model download consent screen. It brings the Silero VAD detector with it when that is missing.
 
 ## Resumable encoding
