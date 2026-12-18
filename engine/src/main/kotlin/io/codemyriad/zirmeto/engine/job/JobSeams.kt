@@ -57,6 +57,7 @@ interface Recognizer : AutoCloseable {
      * on the recording clock and its words) and returns the words to keep, with speakers. [onStage] reports a window's
      * span and whether the model is still loading for it. [onProgress] follows each window with every word so far.
      */
+    @Suppress("LongParameterList") // Keep native cancellation independent of recording mode.
     class Callbacks(
         val onChunk: (PcmAudio, Long, Transcript) -> Transcript,
         val onStage: (Long, Long, Boolean) -> Unit,
@@ -64,6 +65,8 @@ interface Recognizer : AutoCloseable {
         val checkReplayActive: () -> Unit = {},
         val onCheckpoint: () -> Unit = {},
         val recordingJob: Job? = null,
+        // Both modes can abort a native call. Only recordingJob selects live audio and cache writes.
+        val cancellationJob: Job? = recordingJob,
     )
 }
 

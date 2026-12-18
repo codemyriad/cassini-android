@@ -167,6 +167,8 @@
     <string name="ui_note_more_actions">Altre azioni</string>
     <string name="ui_note_wait_for_transcription">Attendi la fine della trascrizione</string>
     <string name="ui_note_naming_closed">Salvataggio — potrai rinominare alla fine</string>
+    <string name="ui_note_naming_changed">Controlla i nomi delle voci</string>
+    <string name="ui_note_naming_changed_body">Le modifiche potrebbero non essere state salvate. Copia i nomi dal modulo, poi seleziona di nuovo le voci nella trascrizione aggiornata.</string>
     <string name="ui_note_fix_transcript_first">Prima sistema la trascrizione: Trascrivi di nuovo</string>
     <string name="ui_note_queued">In coda</string>
     <string name="ui_note_queued_after_current">Parte dopo la trascrizione in corso.</string>

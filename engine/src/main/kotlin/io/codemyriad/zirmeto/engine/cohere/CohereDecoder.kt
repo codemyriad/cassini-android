@@ -30,7 +30,7 @@ class CohereDecoder(
     private val language: String? = null,
     private val warn: (String) -> Unit = {},
     expectedSha256: String? = ModelCatalog.COHERE_NANO_REVISION,
-    recordingJob: Job? = null,
+    cancellationJob: Job? = null,
     private val style: TranscriptStyle = TranscriptStyle.CLEAN,
 ) : NativeWordDecoder {
     private val session: TranscribeSession
@@ -53,8 +53,8 @@ class CohereDecoder(
     private var closed = false
 
     // A child with no work observes cancellation even while the parent is blocked in JNI.
-    // Complete it on normal teardown so it never holds up the recording worker.
-    private val cancellation = recordingJob?.let { parent ->
+    // Complete it on normal teardown so it never holds up the worker.
+    private val cancellation = cancellationJob?.let { parent ->
         Job(parent).also { signal ->
             signal.invokeOnCompletion { cause -> if (cause != null) abort() }
         }
@@ -75,7 +75,10 @@ class CohereDecoder(
         requireUser(!Thread.currentThread().isInterrupted, Failure.CANCELLED)
         if (pcm.isEmpty()) return CohereDecode(emptyList(), complete = true)
         val status = session.run(pcm, pcm.size, language, style == TranscriptStyle.VERBATIM)
-        requireUser(cancellation?.isCancelled != true && !Thread.currentThread().isInterrupted, Failure.CANCELLED)
+        requireUser(
+            status != CohereWords.STATUS_ABORTED && cancellation?.isCancelled != true && !Thread.currentThread().isInterrupted,
+            Failure.CANCELLED,
+        )
         if (!CohereWords.resultBearing(status)) {
             throw UserFacingException(Failure.UNKNOWN, "transcribe_run: ${session.describe(status)} ($status)")
         }

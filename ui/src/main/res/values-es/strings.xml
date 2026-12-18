@@ -169,6 +169,8 @@
     <string name="ui_note_more_actions">Más acciones</string>
     <string name="ui_note_wait_for_transcription">Espera a que termine la transcripción</string>
     <string name="ui_note_naming_closed">Guardando — podrás renombrar cuando termine</string>
+    <string name="ui_note_naming_changed">Comprueba los nombres de los hablantes</string>
+    <string name="ui_note_naming_changed_body">Es posible que no se hayan guardado los cambios. Copia los nombres del formulario y vuelve a seleccionar a los hablantes en la transcripción actualizada.</string>
     <string name="ui_note_fix_transcript_first">Primero corrige la transcripción: Volver a transcribir</string>
     <string name="ui_note_queued">En cola</string>
     <string name="ui_note_queued_after_current">Empieza después de la transcripción actual.</string>

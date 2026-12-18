@@ -11,6 +11,7 @@ import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.core.speakers.Voice
+import io.codemyriad.zirmeto.data.checkpoint.DraftNamesState
 import io.codemyriad.zirmeto.data.checkpoint.DraftTranscript
 import io.codemyriad.zirmeto.data.db.JobEntity
 import io.codemyriad.zirmeto.data.db.NoteDetails
@@ -41,6 +42,7 @@ import io.codemyriad.zirmeto.recording.RecordingState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 
 internal const val NOTE = "11111111-2222-4333-8444-555555555555"
 
@@ -160,6 +162,7 @@ internal open class FakeNotePorts : NotePorts {
     override val playback = MutableStateFlow(PlaybackState())
     val names = MutableStateFlow(CheckpointNames(emptyMap(), emptyMap()))
     var draft: DraftTranscript? = null
+    var beforeDraftSave: suspend () -> Boolean = { true }
 
     val calls = mutableListOf<String>()
     val voiceOps = mutableListOf<String>()
@@ -210,7 +213,9 @@ internal open class FakeNotePorts : NotePorts {
 
     override fun people(): Flow<SavedVoices> = saved
 
-    override fun draftNames(id: String): Flow<CheckpointNames> = names
+    val workGeneration = MutableStateFlow("first")
+
+    override fun draftNames(id: String): Flow<DraftNamesState> = combine(names, workGeneration, ::DraftNamesState)
 
     override suspend fun loadDraft(id: String): DraftTranscript? = draft
 
@@ -411,18 +416,15 @@ internal open class FakeNotePorts : NotePorts {
             return true
         }
 
-        override suspend fun rename(speakerId: String, name: String): Boolean {
-            calls += "draft.rename:$speakerId:$name"
+        override suspend fun save(enqueuedAt: Long, generation: String, edits: List<NamingEffect.DraftName>): Boolean {
+            calls += "draft.save:$enqueuedAt"
+            if (!beforeDraftSave() || generation != workGeneration.value) return false
+            names.value = edits.fold(names.value) { current, edit -> edit.applyTo(current, 1) }
             return true
         }
 
         override suspend fun merge(source: String, target: String, targetLabel: String?): Boolean {
             calls += "draft.merge:$source>$target"
-            return true
-        }
-
-        override suspend fun remember(speakerId: String, voiceId: String?): Boolean {
-            calls += "draft.remember:$speakerId:$voiceId"
             return true
         }
     }

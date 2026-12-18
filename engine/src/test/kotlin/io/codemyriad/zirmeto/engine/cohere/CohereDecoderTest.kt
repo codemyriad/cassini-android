@@ -3,9 +3,11 @@ package io.codemyriad.zirmeto.engine.cohere
 import io.codemyriad.zirmeto.core.Failure
 import io.codemyriad.zirmeto.core.UserFacingException
 import io.codemyriad.zirmeto.core.asr.CohereSegmentKey
+import io.codemyriad.zirmeto.core.asr.CohereWords
 import io.codemyriad.zirmeto.core.asr.FileCohereRawCache
 import io.codemyriad.zirmeto.core.audio.PcmAudio
 import io.codemyriad.zirmeto.core.models.TranscriptStyle
+import kotlinx.coroutines.Job
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -141,12 +143,27 @@ class CohereDecoderTest {
     }
 
     @Test fun closeIsSafeTwiceAndAbortReachesTheSession() {
-        val runtime = FakeTranscribe()
+        val runtime = FakeTranscribe(runStatus = CohereWords.STATUS_ABORTED)
         val decoder = CohereDecoder(model(), runtime, threads = 1, expectedSha256 = null)
         decoder.abort()
+        val failure = assertThrows(UserFacingException::class.java) {
+            decoder.decode(audio, 0, audio.samples.size, 0, 0)
+        }
+        assertEquals(Failure.CANCELLED, failure.failure)
         decoder.close()
         decoder.close()
         assertEquals(1, runtime.aborts)
+        assertEquals(1, runtime.closes)
+    }
+
+    @Test fun aClosedDecoderReleasesItsWorkerAndIgnoresLaterCancellation() {
+        val worker = Job()
+        val runtime = FakeTranscribe()
+        val decoder = CohereDecoder(model(), runtime, threads = 1, expectedSha256 = null, cancellationJob = worker)
+        decoder.close()
+        assertTrue(worker.children.none())
+        worker.cancel()
+        assertEquals(0, runtime.aborts)
         assertEquals(1, runtime.closes)
     }
 

@@ -115,6 +115,9 @@ enum class ReadOnlyReason {
      * addition to ui.md section 7 (features.md section 3.1).
      */
     SAVING,
+
+    /** The name sheet outlived its draft or the job could no longer accept the edit. */
+    DRAFT_CHANGED,
 }
 
 /** The chips row of Read & listen: trust chip, version chip (2 or more readable variants) and the speaker count. */

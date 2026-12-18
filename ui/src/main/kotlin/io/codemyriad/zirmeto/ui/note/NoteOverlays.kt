@@ -110,7 +110,14 @@ internal fun noteConfirmSpec(dialog: NoteDialog): ConfirmSpec = when (dialog) {
     NoteDialog.StartOver -> startOverSpec()
     NoteDialog.TranscribeFresh -> transcribeFreshSpec()
     NoteDialog.StopAndTrash -> stopAndTrashSpec()
-    is NoteDialog.ReadOnly -> ConfirmSpec(title = readOnlyMessage(dialog.reason))
+    is NoteDialog.ReadOnly -> ConfirmSpec(
+        title = readOnlyMessage(dialog.reason),
+        body = if (dialog.reason == ReadOnlyReason.DRAFT_CHANGED) {
+            stringResource(R.string.ui_note_naming_changed_body)
+        } else {
+            null
+        },
+    )
     // Rename and Set date and time have their own windows; this copy is never shown.
     is NoteDialog.Rename -> ConfirmSpec(title = stringResource(R.string.ui_actions_rename_title))
     is NoteDialog.SetDateTime -> ConfirmSpec(title = stringResource(R.string.ui_meeting_set_date_time_title))
@@ -149,5 +156,6 @@ internal fun readOnlyMessage(reason: ReadOnlyReason): String = stringResource(
         ReadOnlyReason.JOB_PENDING -> R.string.ui_note_wait_for_transcription
         ReadOnlyReason.TRUST -> R.string.ui_note_fix_transcript_first
         ReadOnlyReason.SAVING -> R.string.ui_note_naming_closed
+        ReadOnlyReason.DRAFT_CHANGED -> R.string.ui_note_naming_changed
     },
 )

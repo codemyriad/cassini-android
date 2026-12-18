@@ -169,6 +169,8 @@
     <string name="ui_note_more_actions">Plus d’actions</string>
     <string name="ui_note_wait_for_transcription">Attendez la fin de la transcription</string>
     <string name="ui_note_naming_closed">Sauvegarde — vous pourrez renommer ensuite</string>
+    <string name="ui_note_naming_changed">Vérifiez les noms des intervenants</string>
+    <string name="ui_note_naming_changed_body">Vos modifications n’ont peut-être pas été enregistrées. Copiez les noms depuis le formulaire, puis sélectionnez à nouveau les intervenants dans la transcription à jour.</string>
     <string name="ui_note_fix_transcript_first">Corrigez d’abord la transcription\u00A0: Transcrire à nouveau</string>
     <string name="ui_note_queued">En attente</string>
     <string name="ui_note_queued_after_current">Commence après la transcription en cours.</string>

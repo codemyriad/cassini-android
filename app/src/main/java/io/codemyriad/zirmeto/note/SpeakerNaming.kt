@@ -1,5 +1,6 @@
 package io.codemyriad.zirmeto.note
 
+import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.NameMatch
@@ -120,6 +121,9 @@ data class NamingSession(
     val chips: List<SessionChip>,
     val forms: Map<String, NamingState>,
     val active: String,
+    /** Identity of the draft that supplied the speaker IDs. Resume may move its queue position. */
+    val draftEnqueuedAt: Long? = null,
+    val draftGeneration: String? = null,
 ) {
     val form: NamingState get() = forms.getValue(active)
 
@@ -301,7 +305,14 @@ sealed interface NamingEffect {
         val voiceId: String?,
         val confirm: Boolean,
         val score: Float,
-    ) : NamingEffect
+    ) : NamingEffect {
+        fun applyTo(names: CheckpointNames, generation: Long): CheckpointNames =
+            if (confirm && voiceId != null) {
+                names.confirm(speakerId, voiceId, name, generation, score)
+            } else {
+                names.rename(speakerId, name).remember(speakerId, voiceId, generation)
+            }
+    }
 
     /** Play the speaker sample. */
     data class PlayRange(val startMs: Long, val endMs: Long) : NamingEffect

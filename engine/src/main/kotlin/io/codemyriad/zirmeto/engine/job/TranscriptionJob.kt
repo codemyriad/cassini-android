@@ -48,6 +48,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -77,8 +78,8 @@ import java.util.concurrent.atomic.AtomicReference
  * directly, never uses `runBlocking`, and sends [events] with `trySend`. [stop] sets a flag the loop checks at each
  * sample block: the job saves a checkpoint (once a window is done) and ends [JobOutcome.Paused]; after the decode a
  * stop keeps the final checkpoint and is honoured at the next check. Cancelling the coroutine that runs [run]
- * interrupts the inference thread: a native call in flight finishes first, then the native handles are released and
- * the job ends [JobOutcome.Cancelled] with the previous checkpoint. A Java OutOfMemoryError ends
+ * interrupts the inference thread and asks Cohere to abort. After any native call returns, the job releases its
+ * handles and ends [JobOutcome.Cancelled] with the previous checkpoint. A Java OutOfMemoryError ends
  * `Paused(MEMORY)` with the checkpoint intact.
  *
  * The job writes only in `work/`, `voices/pending/` and through [JobStorage.mutateNames]; never `document.opus`.
@@ -300,19 +301,20 @@ class TranscriptionJob(
     /** Steps 3 to 5 while holding [NativeBudget]; every native handle is released before it returns. */
     private suspend fun decode(prepared: Prepared): Decoded {
         if (NativeBudget.isHeld) emit(JobEvent.WaitingForPrevious)
-        return NativeBudget.withBudget { onInference { restoreAndDecode(prepared) } }
+        val worker = currentCoroutineContext().job
+        return NativeBudget.withBudget { onInference { restoreAndDecode(prepared, worker) } }
     }
 
-    private fun restoreAndDecode(prepared: Prepared): Decoded {
+    private fun restoreAndDecode(prepared: Prepared, worker: Job): Decoded {
         val candidate = validatePrecomputeCompatibility(discardIncompatibleCohereProgress(prepared))
         return try {
-            runDecodeAttempt(candidate)
+            runDecodeAttempt(candidate, worker)
         } catch (error: RecognitionCheckpointMismatch) {
             if (candidate.resumed?.origin != CheckpointOrigin.PRECOMPUTE) throw error
             // D109 §5.2 rule 4: a precompute checkpoint mismatch MUST silently discard and fall back to full batch decode.
             env.warn("Precompute checkpoint rejected at replay; falling back to full batch decode", error)
             bestEffort("Could not discard stale precompute work", Unit) { storage.discardWorkBlocking(noteId) }
-            runDecodeAttempt(candidate.withoutResume())
+            runDecodeAttempt(candidate.withoutResume(), worker)
         }
     }
 
@@ -358,13 +360,13 @@ class TranscriptionJob(
         }
     }
 
-    private fun runDecodeAttempt(prepared: Prepared): Decoded {
+    private fun runDecodeAttempt(prepared: Prepared, worker: Job): Decoded {
         val run = openRun(prepared)
         var decoded: Decoded? = null
         try {
             restore(run)
             var activeRecognizer: Recognizer? = null
-            val callbacks = callbacks(run) { activeRecognizer?.let { saveCheckpoint(run, it) } }
+            val callbacks = callbacks(run, worker) { activeRecognizer?.let { saveCheckpoint(run, it) } }
             decoded = engines.recognizers.open(run.resumed?.recognition, callbacks).use { recognizer ->
                 activeRecognizer = recognizer
                 finish(run, recognizer, decodeLoop(run, recognizer))
@@ -442,9 +444,10 @@ class TranscriptionJob(
         emit(JobEvent.Started(run.initialTotalMs, restored, speakers, run.printsReady, lowMemory, matching))
     }
 
-    private fun callbacks(run: Run, onCheckpoint: () -> Unit = {}): Recognizer.Callbacks {
+    private fun callbacks(run: Run, worker: Job, onCheckpoint: () -> Unit): Recognizer.Callbacks {
         val checkProgress = env.progressLimit(speechModel)
         return Recognizer.Callbacks(
+            cancellationJob = worker,
             checkReplayActive = {
                 checkActive()
                 if (stopReason.get() != null) throw ProcessingPaused()

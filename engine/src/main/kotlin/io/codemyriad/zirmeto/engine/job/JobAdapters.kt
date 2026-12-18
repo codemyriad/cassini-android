@@ -99,7 +99,7 @@ class CohereRecognizers(
                     warn = warn,
                     expectedSha256 = expectedModelSha256,
                     style = style,
-                    recordingJob = callbacks.recordingJob,
+                    cancellationJob = callbacks.cancellationJob,
                 )
             },
             openVad = { openVad(detectorModel) },
