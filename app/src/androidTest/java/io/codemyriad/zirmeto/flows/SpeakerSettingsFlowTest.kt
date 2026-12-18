@@ -7,13 +7,13 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.background.Background
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.data.models.ModelStatus
-import io.codemyriad.zirmeto.flows.Flows.tapWord
 import io.codemyriad.zirmeto.flows.Flows.text
 import io.codemyriad.zirmeto.flows.Flows.waitForUi
 import io.codemyriad.zirmeto.flows.Flows.waitGone
@@ -63,7 +63,8 @@ class SpeakerSettingsFlowTest {
         val link = hasText(rule.text(UiR.string.ui_name_voices_off, settings))
         val voices = hasText(rule.text(UiR.string.ui_settings_voices)) and hasClickAction()
         fun followLink() {
-            rule.onNode(link, useUnmergedTree = true).performScrollTo().tapWord(settings)
+            // The keyboard can move the sheet between measuring a glyph and tapping it.
+            rule.onNode(link, useUnmergedTree = true).performScrollTo().performFirstLinkClick()
             rule.waitShown(voices)
             rule.waitGone(draft)
             rule.waitForUi("Settings never took focus") { rule.activity.hasWindowFocus() }
