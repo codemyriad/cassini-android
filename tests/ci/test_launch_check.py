@@ -25,7 +25,7 @@ elif args[:4] == ["shell", "log", "-p", "i"]:
     pass
 elif args[:4] == ["logcat", "-d", "-b", "main"]:
     print(since, "launch marker")
-elif args == ["shell", "am", "start", "-W", "-n", app + "/io.codemyriad.zirmeto.MainActivity"]:
+elif args == ["shell", "am", "start", "-S", "-W", "-n", app + "/io.codemyriad.zirmeto.MainActivity"]:
     print("Status: ok")
 elif args[:2] == ["logcat", "-b"]:
     assert args[args.index("-T") + 1] == since

@@ -37,7 +37,10 @@ if [ -z "$since" ]; then
     printf 'Could not find the launch marker in logcat.\n' >&2
     exit 1
 fi
-start=$(adb shell am start -W -n "$component" | tr -d '\r')
+# On Android 17, System UI can restart a foreground app after the force-stop
+# above during package replacement. Force a fresh start at the launch itself
+# so the intent cannot go to an existing activity with no new draw event.
+start=$(adb shell am start -S -W -n "$component" | tr -d '\r')
 printf '%s\n' "$start"
 if [[ "$start" != *'Status: ok'* ]]; then
     printf 'The app did not start.\n' >&2
