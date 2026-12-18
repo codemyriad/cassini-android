@@ -55,7 +55,7 @@ object CohereFinalPipeline {
      * Finalizes one track from its detected [originalSpans], decoding each span on its own.
      *
      * [readSlice] reads `[startSample, endSample)` of the exact unmodified 16 kHz float32 PCM.
-     * [decodeRaw] runs `transcribe.cpp` (`VERBATIM`, word timestamps, `language = null`, zero padding = 0)
+     * [decodeRaw] runs `transcribe.cpp` (frozen job style, word timestamps, `language = null`, zero padding = 0)
      * and returns segment-relative words. [skipGroups] spans were already finalized into [initialWords] (resume).
      */
     @Suppress("LongParameterList", "LongMethod")

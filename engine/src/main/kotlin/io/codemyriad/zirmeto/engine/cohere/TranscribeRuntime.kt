@@ -21,10 +21,10 @@ interface TranscribeRuntime {
 /** One loaded model and its session. Single-threaded: one [run] at a time, on the inference thread. */
 interface TranscribeSession : AutoCloseable {
     /**
-     * Transcribes the first [count] samples of [pcm] (16 kHz mono float) with word timestamps, verbatim, in
+     * Transcribes the first [count] samples of [pcm] (16 kHz mono float) with word timestamps and the job style, in
      * [language] (a short code such as `it`), or detecting it when null. Returns the native status.
      */
-    fun run(pcm: FloatArray, count: Int, language: String?): Int
+    fun run(pcm: FloatArray, count: Int, language: String?, verbatim: Boolean): Int
 
     /** The words of the last [run]. */
     fun words(): TranscribeWords

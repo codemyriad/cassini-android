@@ -33,6 +33,21 @@ class ModelRemovalScreenshotTest : BoardTest() {
 
     private val state = BoardFixtures.settings.copy(speechChecking = false, speechModel = SpeechModelUi.PARAKEET)
 
+    @Test fun styleLight() = style(false)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun styleDark() = style(true)
+
+    private fun style(dark: Boolean) {
+        val ready = state.copy(cohereNano = ModelStatusUi.Ready, speechModel = SpeechModelUi.COHERE_NANO)
+        show(dark) { SettingsScreen(ready, {}, initialPage = SettingsPage.TRANSCRIPTION) }
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithText("AFTER RECORDING").performScrollTo()
+        settle()
+        capture(if (dark) "dark" else "light", "d127-style")
+    }
+
     @Test fun cohereConfirmLight() = cohereConfirm(dark = false)
 
     @Test

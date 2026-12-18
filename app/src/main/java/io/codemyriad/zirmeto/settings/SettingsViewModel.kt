@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.NavKey
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.models.ModelStatus
 import io.codemyriad.zirmeto.data.settings.ExperimentalChoices
 import io.codemyriad.zirmeto.nav.LicenseDetailKey
@@ -183,7 +184,8 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             meetings = totals.first,
             audioDurationMs = totals.second,
         )
-    }.combine(ports.semanticModel) { base, semantic -> base.copy(semanticModel = semantic) }
+    }.combine(ports.style) { base, style -> base.copy(verbatim = style == TranscriptStyle.VERBATIM) }
+        .combine(ports.semanticModel) { base, semantic -> base.copy(semanticModel = semantic) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initial())
 
     init {
@@ -212,6 +214,9 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
             is SettingsEvent.Transfer, is SettingsEvent.Cloud, is SettingsEvent.IncludeVoices -> backupChoice(event)
             SettingsEvent.Back -> emit(SettingsEffect.Close)
             is SettingsEvent.Language -> choose(event.language)
+            is SettingsEvent.ChooseStyle -> saveChoice("Transcript style") {
+                ports.chooseStyle(if (event.verbatim) TranscriptStyle.VERBATIM else TranscriptStyle.CLEAN)
+            }
             is SettingsEvent.ChooseSpeech -> chooseSpeech(event.model)
             is SettingsEvent.OpenModel -> openModel(event)
             is SettingsEvent.SpeakerChoice -> speakerChoice(event)

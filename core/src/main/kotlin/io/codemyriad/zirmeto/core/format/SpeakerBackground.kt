@@ -23,7 +23,6 @@ import org.json.JSONObject
 object SpeakerBackground {
     const val KEY = "background"
     private const val X_DOMAIN = "codemyriad.io"
-    private const val X_SCHEMA = 1L
 
     /** The ids marked as background voices in [manifest]. */
     fun of(manifest: JSONObject?): Set<String> {
@@ -55,7 +54,7 @@ object SpeakerBackground {
     /** `x["codemyriad.io"].meeting.speakers` of a schema 1 object; a newer schema is kept as it is, unread. */
     private fun sharedSpeakers(manifest: JSONObject): JSONArray? =
         manifest.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.takeIf { it.isLibrarySchemaOne() }
             ?.optJSONObject("meeting")?.optJSONArray("speakers")
 
     /** id to flag for each record with an id; only the literal JSON `true` marks a background voice. */

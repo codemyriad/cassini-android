@@ -58,6 +58,7 @@ class SpeechSelection(
     }
 
     val state: Flow<SpeechChoice> = flow {
+        settings.initializeStyleNotice()
         val cohereStatus = cohere?.status ?: flowOf(CohereNanoStatus.Unavailable)
         emitAll(combine(settings.speechModel, models.status, cohereStatus) { _, _, _ -> resolveChoice() })
     }.distinctUntilChanged().shareIn(scope, SharingStarted.Eagerly, replay = 1)

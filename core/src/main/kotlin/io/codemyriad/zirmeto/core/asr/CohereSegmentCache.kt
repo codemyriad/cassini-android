@@ -1,6 +1,7 @@
 package io.codemyriad.zirmeto.core.asr
 
 import io.codemyriad.zirmeto.core.format.Word
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -13,7 +14,7 @@ import java.security.MessageDigest
 /**
  * Raw PCM-keyed segment cache for Cohere finalization (`docs/cohere-final.md` step 3, D-1352).
  *
- * A cache hit replaces ONLY raw `transcribe_run` inference under the exact `(modelIdentity, pcmSha256, sampleCount)`
+ * A cache hit replaces ONLY raw `transcribe_run` inference under the exact `(modelIdentity, pcmSha256, sampleCount, style)`
  * key; placement, clamping, presence filtering, candidate acceptance/rejection, and final text language labeling
  * always run on the result. Corrupt or stale entries (e.g. another model/runtime identity) are ignored as misses.
  */
@@ -52,6 +53,11 @@ object CohereSegmentKey {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    fun key(model: String, hash: String, samples: Int, style: TranscriptStyle): String {
+        val input = "cassini.recognition-cache.v2\n$model\n$hash\n$samples\n${style.wire}"
+        return MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
     fun isValidKey(modelIdentity: String, pcmSha256: String, sampleCount: Int): Boolean =
         modelIdentity.isNotBlank() && SHA_HEX.matches(pcmSha256) && sampleCount > 0
 
@@ -83,12 +89,17 @@ class InMemoryCohereRawCache : CohereRawCache {
  * One checksummed record per closed span in the note's work directory. The native budget serializes writers.
  * A failed write loses at most one hit. Batch only reads, so cold jobs never create recording work.
  */
-class FileCohereRawCache(private val directory: File, private val recording: Boolean = false) : CohereRawCache {
+class FileCohereRawCache(
+    private val directory: File,
+    private val recording: Boolean = false,
+    private val style: TranscriptStyle = TranscriptStyle.CLEAN,
+) : CohereRawCache {
+    private val format = "cassini.recognition-cache.v2/cohere-vad-final-v1/${style.wire}/auto/word-timestamps/no-padding"
     private var entries = -1
 
     override fun get(modelIdentity: String, pcmSha256: String, sampleCount: Int): List<Word>? {
         if (!CohereSegmentKey.isValidKey(modelIdentity, pcmSha256, sampleCount)) return null
-        val file = File(directory, pcmSha256)
+        val file = File(directory, CohereSegmentKey.key(modelIdentity, pcmSha256, sampleCount, style))
         return try {
             if (file.length() in (DIGEST_BYTES + 1L)..MAX_BYTES) {
                 read(file.readBytes(), modelIdentity, pcmSha256, sampleCount)
@@ -105,7 +116,7 @@ class FileCohereRawCache(private val directory: File, private val recording: Boo
         val payload = bytes.copyOfRange(DIGEST_BYTES, bytes.size)
         val intact = digest(payload).contentEquals(bytes.copyOf(DIGEST_BYTES))
         return DataInputStream(payload.inputStream()).use { input ->
-            if (!intact || input.readUTF() != FORMAT || input.readUTF() != model) return@use null
+            if (!intact || input.readUTF() != format || input.readUTF() != model) return@use null
             if (input.readUTF() != hash || input.readInt() != samples) return@use null
             val count = input.readInt()
             if (count !in 0..MAX_WORDS) return@use null
@@ -119,7 +130,10 @@ class FileCohereRawCache(private val directory: File, private val recording: Boo
         try {
             if (hasSpace()) {
                 val payload = encode(modelIdentity, pcmSha256, sampleCount, words)
-                if (payload.size + DIGEST_BYTES <= MAX_BYTES) publish(File(directory, pcmSha256), payload)
+                if (payload.size + DIGEST_BYTES <= MAX_BYTES) {
+                    val key = CohereSegmentKey.key(modelIdentity, pcmSha256, sampleCount, style)
+                    publish(File(directory, key), payload)
+                }
             }
         } catch (_: IOException) {
             // The finalized recording is authoritative.
@@ -135,7 +149,7 @@ class FileCohereRawCache(private val directory: File, private val recording: Boo
     private fun encode(model: String, hash: String, samples: Int, words: List<Word>): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { output ->
-            output.writeUTF(FORMAT)
+            output.writeUTF(format)
             output.writeUTF(model)
             output.writeUTF(hash)
             output.writeInt(samples)
@@ -171,7 +185,6 @@ class FileCohereRawCache(private val directory: File, private val recording: Boo
     private fun digest(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
     private companion object {
-        const val FORMAT = "cassini.recognition-cache.v2/cohere-vad-final-v1/verbatim/auto/word-timestamps/no-padding"
         const val MS_PER_SECOND = 1000L
         const val MAX_ENTRIES = 4096
         const val MAX_BYTES = 16 * 1024L

@@ -275,7 +275,13 @@ class ProcessingHandoff(
 ) : TranscriptionHandoff {
     override suspend fun handOff(noteId: String): Boolean {
         val processing = coordinator()
-        val outcome = processing.transcribe(noteId, JobKind.TRANSCRIBE, StartOrigin.AUTOMATIC, startService = false)
+        val outcome = processing.transcribe(
+            noteId,
+            JobKind.TRANSCRIBE,
+            StartOrigin.AUTOMATIC,
+            startService = false,
+            recordingStyle = settings.jobStyle(noteId),
+        )
         if (outcome !is TranscribeOutcome.Queued) return false
         // A held queue keeps the note QUEUED; Continue starts it. The starter posts "Ready to transcribe" itself
         // when Android refuses the start.

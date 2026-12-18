@@ -8,11 +8,18 @@ import io.codemyriad.zirmeto.core.asr.TranscriptionMode
 import io.codemyriad.zirmeto.core.audio.Limits
 import io.codemyriad.zirmeto.core.audio.RecordingPolicy
 import io.codemyriad.zirmeto.core.library.AudioKind
+import io.codemyriad.zirmeto.core.library.JobKind
+import io.codemyriad.zirmeto.core.models.ModelDescriptor
+import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.data.ZirmetoDispatchers
 import io.codemyriad.zirmeto.data.db.NoteEntity
 import io.codemyriad.zirmeto.data.models.ModelFetcher
 import io.codemyriad.zirmeto.engine.capture.MicrophoneCapture
+import io.codemyriad.zirmeto.processing.CohereNanoStore
+import io.codemyriad.zirmeto.processing.ServiceStarter
+import io.codemyriad.zirmeto.processing.TranscriptionJobFactory
 import io.codemyriad.zirmeto.testing.NoUncaughtCoroutines
 import io.codemyriad.zirmeto.ui.components.WaveformLevels
 import kotlinx.coroutines.CompletableDeferred
@@ -58,6 +65,7 @@ class RecordingControllerTest {
     private val capture = FakeCaptureSource()
     private val platform = FakePlatform()
     private val consent = FakeConsent()
+    private var queueRecording = false
     private val handoffs = CopyOnWriteArrayList<String>()
     private val renames = AtomicInteger()
     private lateinit var paths: AppPaths
@@ -74,7 +82,12 @@ class RecordingControllerTest {
             handoff = {
                 TranscriptionHandoff { noteId ->
                     handoffs += noteId
-                    true
+                    !queueRecording || ProcessingHandoff(
+                        { graph.processing },
+                        graph.settings,
+                        ServiceStarter { false },
+                        Dispatchers.Unconfined,
+                    ).handOff(noteId)
                 }
             },
             consent = consent,
@@ -91,6 +104,7 @@ class RecordingControllerTest {
             fetcher = ModelFetcher { _, _, _ -> fail("No model is fetched in this test") },
             network = { true },
             recording = hooks,
+            cohereStore = { InstalledCohere },
         )
         graph = AppGraph(context, config)
         platform.controller = { graph.recording }
@@ -100,6 +114,48 @@ class RecordingControllerTest {
     @After fun tearDown() = graph.close()
 
     // Finish and the title. ---------------------------------------------------------------------------------------
+
+    private object InstalledCohere : CohereNanoStore {
+        override val runtimeAvailable = true
+        override fun ready(model: ModelDescriptor) = true
+        override fun usableBytes() = Long.MAX_VALUE
+        override fun installBlocking(model: ModelDescriptor, progress: (Long, Boolean) -> Unit) = error("Installed")
+    }
+
+    @Test fun onlyStopUsesTheStyleFrozenBeforeCapture() = runBlocking {
+        queueRecording = true
+        graph.speech.choose(SpeechModel.COHERE_NANO)
+        graph.settings.chooseStyle(TranscriptStyle.VERBATIM)
+        capture.beforeStart = { runBlocking { graph.settings.chooseStyle(TranscriptStyle.CLEAN) } }
+        val id = startRecording("Meeting").noteId
+        controller.finish("Meeting")
+        awaitEnded()
+        assertEquals(listOf(id), handoffs.toList())
+        val jobs = graph.awaitCatalogue().jobs
+        assertEquals(TranscriptStyle.VERBATIM.jobIdentity, jobs.job(id)?.speechIdentity)
+        for (kind in listOf(JobKind.TRANSCRIBE, JobKind.TRANSCRIBE_AGAIN)) {
+            jobs.cancelAndRemove(id)
+            graph.processing.transcribe(id, kind, startService = false)
+            assertEquals(TranscriptStyle.CLEAN.jobIdentity, jobs.job(id)?.speechIdentity)
+        }
+    }
+
+    @Test fun manualTranscribeAfterAudioOnlyStopReadsCurrentStyle() = runBlocking {
+        graph.speech.choose(SpeechModel.COHERE_NANO)
+        val id = startRecording("Meeting").noteId
+        graph.settings.setTranscriptionMode(TranscriptionMode.RECORD_ONLY)
+        controller.finish("Meeting")
+        assertEquals(RecordingOutcome.Saved(AfterFinish.AUDIO_ONLY), awaitEnded().outcome)
+        graph.settings.chooseStyle(TranscriptStyle.VERBATIM)
+        graph.processing.transcribe(id, startService = false)
+        val job = graph.awaitCatalogue().jobs.job(id)
+        assertEquals(TranscriptStyle.VERBATIM.jobIdentity, job?.speechIdentity)
+    }
+
+    @Test fun legacyCohereJobsDecodeVerbatim() {
+        assertEquals(TranscriptStyle.VERBATIM, TranscriptionJobFactory.styleFor(SpeechModel.COHERE_NANO.identity))
+        assertEquals(TranscriptStyle.CLEAN, TranscriptionJobFactory.styleFor(TranscriptStyle.CLEAN.jobIdentity))
+    }
 
     @Test fun finishNeverRunsOnTheMainThread() = runBlocking {
         val main = Looper.getMainLooper().thread
@@ -531,7 +587,10 @@ class FakeCaptureSource : CaptureSource {
 
     override suspend fun format(): CaptureFormat = format
 
+    var beforeStart: () -> Unit = {}
+
     override fun start(file: File, onError: () -> Unit): MicrophoneCapture {
+        beforeStart()
         check(!refuse) { "Microphone unavailable" }
         return FakeCapture(file, onError).also { latest = it }
     }

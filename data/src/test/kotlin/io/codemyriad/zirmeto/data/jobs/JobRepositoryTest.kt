@@ -7,6 +7,7 @@ import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.checkpoint.CheckpointRepository
 import io.codemyriad.zirmeto.data.checkpoint.noteId
 import io.codemyriad.zirmeto.data.db.Converters
@@ -94,10 +95,12 @@ class JobRepositoryTest {
             jobs.enqueue(id, JobKind.TRANSCRIBE)
             assertTrue(repository.moveToTrash(id))
             assertNull(jobs.job(id))
-            assertEquals(original.identity, h.row(id).trashedJob?.speechIdentity)
+            val pin = if (original == SpeechModel.COHERE_NANO) TranscriptStyle.CLEAN.jobIdentity else original.identity
+            assertEquals(pin, h.row(id).trashedJob?.speechIdentity)
             choice = SpeechModel.entries.first { it != original }
             assertTrue(repository.restore(id))
-            assertEquals(original.identity, job(id).speechIdentity)
+            assertEquals(pin, job(id).speechIdentity)
+            assertEquals(original.identity, SpeechModel.current(pin))
             assertEquals(JobState.QUEUED, job(id).state)
         }
     }

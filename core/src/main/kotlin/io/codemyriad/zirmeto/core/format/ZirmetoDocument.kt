@@ -46,6 +46,8 @@ data class ZirmetoDocument(
         else -> null
     }
     val title get() = manifest?.optJSONObject("meeting")?.optString("title").orEmpty()
+    fun transcriptStyle(id: String? = defaultId) = id?.let { RecordingDetails.style(manifest, it, defaultId) }
+
     fun selected(id: String?) = variants.firstOrNull { it.id == (id ?: defaultId) }
     fun speakerLabel(id: String): String? {
         val speakers = manifest?.optJSONArray("speakers") ?: return null
@@ -570,6 +572,7 @@ data class ZirmetoDocument(
                 "Unknown or unreadable variant"
             }
             val manifest = existing.writeManifest()
+            PortableStyles.mirror(manifest, existing, variantId)
             val descriptors = manifest.getJSONArray("transcripts")
             for (i in 0 until descriptors.length()) {
                 val descriptor = descriptors.getJSONObject(i)
@@ -649,6 +652,7 @@ data class ZirmetoDocument(
 
         private fun ZirmetoDocument.writeManifest(): JSONObject {
             val copy = JSONObject(manifest.toString())
+            defaultId?.let { PortableStyles.mirror(copy, this, it) }
             val display = copy.optJSONArray("readableTranscripts")
             if (display != null) {
                 val keys = comments.mapTo(mutableSetOf()) { it.substringBefore('=').uppercase(Locale.ROOT) }
@@ -818,11 +822,14 @@ data class ZirmetoDocument(
             val date = started ?: utc ?: start?.takeIf { it.source == MeetingTime.DATE }?.value
             comments += "DATE=${date ?: meeting.getString("createdAtUtc")}"
             if (moments != null) MarkedMoments.apply(manifest, moments)
+            val parent = processing.opt("x-derivedFromTranscript") as? String
+            val style = writingDown?.transcriptStyle ?: parent?.let { existing?.transcriptStyle(it) }
             if (writingDown != null) {
                 RecordingDetails.applyWritingDown(manifest, writingDown)
             } else if (clearCohereWritingDown) {
                 RecordingDetails.clearCohereWritingDown(manifest)
             }
+            PortableStyles.mirror(manifest, existing, id, mapOf(id to style))
             comments += bodyTags
             comments += ZirmetoPayload.encode(MANIFEST_PREFIX, ZirmetoPayload.MIME, manifest.toString()).second
             return comments to digest

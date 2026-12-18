@@ -14,6 +14,7 @@ import io.codemyriad.zirmeto.core.library.AudioKind
 import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.models.ModelPart
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SampleWindow
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
@@ -610,6 +611,7 @@ class NoteViewModel(
             processingMs = inference,
             realtimeFactor = inference?.let { note.durationMs.toDouble() / it }?.takeIf { it > 0 },
             model = facts?.model,
+            verbatim = facts?.style?.let { it == TranscriptStyle.VERBATIM },
             speakersToldApart = selected?.speakersToldApart,
             namesFromVoices = facts?.namesFromVoices ?: 0,
             resumedFromMs = facts?.resumedFromMs,

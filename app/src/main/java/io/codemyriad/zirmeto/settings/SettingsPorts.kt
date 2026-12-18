@@ -8,6 +8,7 @@ import io.codemyriad.zirmeto.BuildConfig
 import io.codemyriad.zirmeto.core.backup.BackupChoices
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.models.ModelStatus
 import io.codemyriad.zirmeto.data.settings.ExperimentalChoices
 import io.codemyriad.zirmeto.data.settings.SpeakerChoices
@@ -86,6 +87,8 @@ interface SettingsPorts {
 
     val speech: Flow<SpeechChoice>
 
+    val style: Flow<TranscriptStyle> get() = flowOf(TranscriptStyle.CLEAN)
+    suspend fun chooseStyle(style: TranscriptStyle) = Unit
     suspend fun chooseSpeech(model: SpeechModel)
 
     /** The status of each model part. */
@@ -174,6 +177,8 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
 
     override val speech: Flow<SpeechChoice> get() = graph.speech.state
 
+    override val style get() = graph.settings.transcriptStyle
+    override suspend fun chooseStyle(style: TranscriptStyle) = graph.settings.chooseStyle(style)
     override suspend fun chooseSpeech(model: SpeechModel) = graph.speech.choose(model)
 
     override val models: Flow<Map<ModelPart, ModelStatus>> get() = graph.models.status

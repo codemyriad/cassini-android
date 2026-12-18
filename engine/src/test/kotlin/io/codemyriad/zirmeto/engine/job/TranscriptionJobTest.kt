@@ -19,6 +19,7 @@ import io.codemyriad.zirmeto.core.library.PauseReason
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.engine.asr.NativeWordDecoder
@@ -103,9 +104,15 @@ class TranscriptionJobTest {
      * D-1394: progress paused under the retired `cohere-final-v1` profile is discarded and the note transcribed again
      * from the start with `cohere-vad-final-v1`, instead of failing with "Saved progress no longer matches".
      */
-    @Suppress("LongMethod") // End-to-end job pause, retired-profile checkpoint, restart, and seal provenance assertion.
     @Test
-    fun pausedCohereJobWithRetiredProfileCheckpointStartsOverWithVadFinal() = runBlocking {
+    fun retiredProfileRestartsBatch() = restartCohere { it.put("profile", "cohere-final-v1") }
+
+    @Test fun differentStyleRestartsBatch() = restartCohere { it.put("transcriptStyle", "verbatim") }
+
+    @Test fun unspecifiedStyleRestartsBatch() = restartCohere { it.remove("transcriptStyle") }
+
+    @Suppress("LongMethod") // Pause, mutate the checkpoint, restart and verify the sealed document.
+    private fun restartCohere(change: (JSONObject) -> Unit) = runBlocking {
         val jobRef = AtomicReference<TranscriptionJob?>()
         val pauseAfterFirstCheckpoint = AtomicBoolean(true)
         val groupWords = listOf(
@@ -186,7 +193,8 @@ class TranscriptionJobTest {
         val cohere = saved.getJSONObject("recognition").getJSONObject("cohere")
         assertEquals(CohereFinalProfile.VAD_FINAL.id, cohere.getString("profile"))
         assertEquals(1, cohere.getInt("completedGroups"))
-        cohere.put("profile", "cohere-final-v1")
+        assertEquals("clean", cohere.getString("transcriptStyle"))
+        change(cohere)
         h.storage.checkpointJson = saved.toString()
 
         val resumedJob = h.job()
@@ -198,6 +206,7 @@ class TranscriptionJobTest {
 
         val sealed = h.sealed()
         assertEquals(groupWords.flatten().map { it.text }, sealed.selected(null)!!.transcript!!.words.map { it.text })
+        assertEquals(TranscriptStyle.CLEAN, sealed.transcriptStyle())
         assertEquals(CohereFinalProfile.VAD_FINAL.id, RecordingDetails.recognitionProfile(sealed.manifest))
         assertEquals(CohereFinalProfile.VAD_FINAL.id, h.provenance().getString("x-recognitionProfile"))
     }
@@ -825,6 +834,39 @@ class TranscriptionJobTest {
         assertEquals(start, document.meetingTime?.instant)
         assertTrue(document.comments.contains("DATE=$start"))
         assertTrue(document.comments.contains("CASSINI_RECORDED_AT_UTC=$start"))
+    }
+
+    @Test fun sharedRetryCasesPublishWordsAndStyleTogether() = runBlocking {
+        val file = File("../third_party/zirmeto-ux/vectors/transcription-parity/cohere-policy-vectors.json")
+        val cases = JSONObject(file.readText()).getJSONArray("retryCases")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val h = Harness(source = "document.opus", speechModel = SpeechModel.COHERE_NANO)
+            val facts = io.codemyriad.zirmeto.core.format.WritingDownFacts(
+                50,
+                false,
+                CohereFinalProfile.VAD_FINAL,
+                false,
+                1,
+                transcriptStyle = TranscriptStyle.parse(case.getString("prior")),
+            )
+            val prior = Transcript(listOf(Word("old", 0, 500, "prior")))
+            val bytes = ZirmetoDocument.create(h.audio.readBytes(), prior, "Test", JSONObject(), writingDown = facts)
+            h.audio.writeBytes(bytes)
+            h.storage.existing = ZirmetoDocument.read(h.audio)
+            val job = h.job()
+            when (case.getString("outcome")) {
+                "cancel" -> h.storage.duringSeal = { job.stop() }
+                "failure" -> h.storage.duringSeal = { throw java.io.IOException("write refused") }
+            }
+            val result = h.run(job).first
+            val success = case.getString("expectedWords") == "new"
+            assertEquals(success, result == JobOutcome.Done)
+            val doc = if (success) h.sealed() else ZirmetoDocument.read(h.audio)
+            assertEquals(case.getString("expectedStyle"), doc.transcriptStyle()?.wire)
+            assertEquals(!success, doc.selected(null)!!.transcript!!.words == prior.words)
+            if (!success) assertFalse(h.storage.marker.exists())
+        }
     }
 
     @Test fun transcribeAgainOnAStaleDocumentSealsAFreshDocument() = runBlocking {

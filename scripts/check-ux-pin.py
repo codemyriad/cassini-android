@@ -20,6 +20,8 @@ OWN_COMMIT = {
     'strings/strings.json',  # D123 local summaries (D-1491)
     'd112/strings.json',
     'cohere/strings.json',
+    'vectors/whistle/pipeline-resampled-16k.f32',
+    'contract/library-v2/MAPPING.md',
     'semantic/strings.json',
     'contract/MODELS.md',
     'wave5/strings.json',

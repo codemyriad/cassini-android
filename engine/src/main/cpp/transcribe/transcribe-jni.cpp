@@ -1,6 +1,6 @@
 // JNI shim over transcribe.cpp 0.6.0 (MIT) for Cohere Transcribe 2 Nano Q4_K_M (D-1341). It follows the C API call
 // sequence of zirmeto-ux docs/COHERE-TRANSCRIBE-2.0-NANO-Q4-POC.md section 2: CPU backend, memory-mapped weights,
-// n_threads chosen by the caller (min(4, physical cores)), word timestamps, verbatim style, one run at a time.
+// n_threads chosen by the caller (min(4, physical cores)), word timestamps, job style, one run at a time.
 // Word texts cross as UTF-8 byte arrays: NewStringUTF takes modified UTF-8 and would refuse supplementary characters.
 #include <jni.h>
 
@@ -74,7 +74,7 @@ Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeLoad(
 
 extern "C" JNIEXPORT jint JNICALL
 Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeRun(
-        JNIEnv * env, jobject, jlong ptr, jfloatArray pcm, jint count, jstring language) {
+        JNIEnv * env, jobject, jlong ptr, jfloatArray pcm, jint count, jstring language, jboolean verbatim) {
     Handle * handle = from(ptr);
     if (handle == nullptr || count <= 0 || count > env->GetArrayLength(pcm)) return TRANSCRIBE_ERR_INVALID_ARG;
     std::vector<float> samples(static_cast<size_t>(count));
@@ -90,7 +90,7 @@ Java_io_codemyriad_zirmeto_engine_cohere_TranscribeNative_nativeRun(
     transcribe_run_params_init(&rp);
     rp.timestamps = TRANSCRIBE_TIMESTAMPS_WORD;
     rp.language = lang.empty() ? nullptr : lang.c_str();
-    rp.transcript_style = TRANSCRIBE_TRANSCRIPT_STYLE_VERBATIM;
+    rp.transcript_style = verbatim ? TRANSCRIBE_TRANSCRIPT_STYLE_VERBATIM : TRANSCRIBE_TRANSCRIPT_STYLE_CLEAN;
     std::lock_guard<std::mutex> lock(g_run);
     return transcribe_run(handle->session, samples.data(), count, &rp);
 }

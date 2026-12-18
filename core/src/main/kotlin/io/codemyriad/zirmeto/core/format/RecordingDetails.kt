@@ -2,6 +2,7 @@ package io.codemyriad.zirmeto.core.format
 
 import io.codemyriad.zirmeto.core.asr.CohereFinalProfile
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.DefaultLabels
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,6 +19,7 @@ data class WritingDownFacts(
     val diarizationRan: Boolean,
     val speakersFound: Int,
     val diarizationFailed: Boolean = false,
+    val transcriptStyle: TranscriptStyle? = null,
 )
 
 /**
@@ -30,7 +32,6 @@ data class WritingDownFacts(
  */
 object RecordingDetails {
     private const val X_DOMAIN = MeetingTime.UX_NAMESPACE
-    private const val X_SCHEMA = 1L
     private const val KEY_RECORDING_DETAILS = "recordingDetails"
     private const val KEY_WRITING_DOWN = "writingDown"
     private const val KEY_RECOGNITION_PROFILE = "recognitionProfile"
@@ -41,10 +42,13 @@ object RecordingDetails {
         Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     private val LOCAL_PREFIX_PATTERN = Regex("(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2}).*")
 
+    fun style(manifest: JSONObject?, id: String, defaultId: String?) =
+        PortableStyles.styles(manifest, defaultId)[id]
+
     /** Reads `x["codemyriad.io"].meeting.recordingDetails.writingDown.recognitionProfile`, or null if absent. */
     fun recognitionProfile(manifest: JSONObject?): String? {
         val ux = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.takeIf { it.isLibrarySchemaOne() }
             ?: return null
         val raw = ux.optJSONObject("meeting")
             ?.optJSONObject(KEY_RECORDING_DETAILS)
@@ -59,13 +63,13 @@ object RecordingDetails {
         val x = manifest.optJSONObject("x")
         val existingUx = x?.optJSONObject(X_DOMAIN)
         when {
-            existingUx != null && (existingUx.opt("schema") as? Number)?.toLong() == X_SCHEMA -> {
+            existingUx != null && existingUx.isLibrarySchemaOne() -> {
                 val meeting = existingUx.optJSONObject("meeting") ?: JSONObject().also { existingUx.put("meeting", it) }
                 val details = meeting.optJSONObject(KEY_RECORDING_DETAILS)
                     ?: JSONObject().also { meeting.put(KEY_RECORDING_DETAILS, it) }
                 details.put(KEY_WRITING_DOWN, JSONObject().also { writeFacts(it, facts) })
             }
-            existingUx == null -> {
+            x?.has(X_DOMAIN) != true -> {
                 val container = x ?: JSONObject().also { manifest.put("x", it) }
                 container.put(X_DOMAIN, buildSchemaOneUx(manifest, facts))
             }
@@ -75,7 +79,7 @@ object RecordingDetails {
     /** Clears stale Cohere `writingDown` when re-transcribing with a non-Cohere engine; preserves all other `x` data. */
     fun clearCohereWritingDown(manifest: JSONObject) {
         val meeting = manifest.optJSONObject("x")?.optJSONObject(X_DOMAIN)
-            ?.takeIf { (it.opt("schema") as? Number)?.toLong() == X_SCHEMA }
+            ?.takeIf { it.isLibrarySchemaOne() }
             ?.optJSONObject("meeting")
         val details = meeting?.optJSONObject(KEY_RECORDING_DETAILS)
         val writingDown = details?.optJSONObject(KEY_WRITING_DOWN)
@@ -88,6 +92,7 @@ object RecordingDetails {
     private fun writeFacts(writingDown: JSONObject, facts: WritingDownFacts) {
         writingDown.put("wallDurationMs", maxOf(0L, facts.wallDurationMs))
         writingDown.put("resumed", facts.resumed)
+        writingDown.put("transcriptStyle", facts.transcriptStyle?.wire)
         writingDown.put(KEY_RECOGNITION_PROFILE, facts.recognitionProfile.id)
         val separation = JSONObject()
         when {
@@ -185,3 +190,126 @@ object RecordingDetails {
 
     private val VALID_PROVENANCES = setOf("user", "recognised", "unnamed", "source")
 }
+
+/** D127 style metadata across native Library and shared portable files. */
+internal object PortableStyles {
+    private const val X_DOMAIN = MeetingTime.UX_NAMESPACE
+    private const val KEY_RECORDING_DETAILS = "recordingDetails"
+    private const val KEY_WRITING_DOWN = "writingDown"
+
+    private fun ux(manifest: JSONObject?) = manifest?.optJSONObject("x")?.optJSONObject(X_DOMAIN)
+        ?.takeIf { it.isLibrarySchemaOne() }
+
+    private const val SHARED = "gocassini.com"
+    private const val STYLES = "transcriptStyles"
+    private const val BINDINGS = "transcriptStylePayloads"
+    private const val STYLE = "transcriptStyle"
+    private const val ID = "transcriptId"
+    private val digest = Regex("[0-9a-f]{64}")
+
+    private fun JSONObject.writing() = optJSONObject(KEY_RECORDING_DETAILS)?.optJSONObject(KEY_WRITING_DOWN)
+
+    private fun payloads(manifest: JSONObject?): Map<String, String> = buildMap {
+        val entries = manifest?.optJSONArray("transcripts") ?: return@buildMap
+        for (index in 0 until entries.length()) {
+            val entry = entries.getJSONObject(index)
+            val hash = entry.optJSONObject("payloadRef")?.opt("sha256") as? String
+            if (hash != null && digest.matches(hash)) put(entry.getString("id"), hash)
+        }
+    }
+
+    private fun unbound(library: JSONObject?, native: JSONObject?) =
+        library?.has(BINDINGS) == false && native?.has(ID) != true
+
+    // Key presence, including a malformed value, prevents an older shared style from resurfacing.
+    private fun JSONObject.hasNativeWriting() =
+        optJSONObject("meeting")?.optJSONObject(KEY_RECORDING_DETAILS)?.has(KEY_WRITING_DOWN) == true
+
+    /** Resolve against the original bodies before switching defaults or re-encoding words. */
+    fun styles(manifest: JSONObject?, defaultId: String?): Map<String, TranscriptStyle> {
+        val library = ux(manifest)
+        val native = library?.optJSONObject("meeting")?.writing()
+        val shared = manifest?.optJSONObject("x")?.optJSONObject(SHARED)
+        val portable = library?.hasNativeWriting() != true && shared?.has(BINDINGS) == true
+        val domain = if (portable) shared else library
+        val writing = if (portable) shared?.writing() else native
+        val legacy = !portable && unbound(library, native)
+        val bindings = domain?.optJSONObject(BINDINGS)
+        val map = domain?.optJSONObject(STYLES)
+        return buildMap {
+            for ((id, hash) in payloads(manifest)) {
+                if (!legacy && bindings?.opt(id) != hash) continue
+                val raw = when {
+                    id != defaultId -> map?.opt(id)
+                    legacy || writing?.opt(ID) == id -> writing?.opt(STYLE)
+                    else -> null
+                }
+                TranscriptStyle.parse(raw as? String)?.let { put(id, it) }
+            }
+        }
+    }
+
+    /** Private exports omit the entire extension container, including both style domains. */
+    fun stripPrivateData(manifest: JSONObject) {
+        manifest.remove("x")
+    }
+
+    /** A replacement must provide its own style, even when reusing an existing id. */
+    fun mirror(
+        manifest: JSONObject,
+        previous: ZirmetoDocument?,
+        newDefault: String,
+        replacements: Map<String, TranscriptStyle?> = emptyMap(),
+    ) {
+        val hashes = payloads(manifest)
+        val original = payloads(previous?.manifest)
+        val old = styles(previous?.manifest, previous?.defaultId)
+            .filter { (id, _) -> hashes[id] == original[id] }
+        val known = (old + replacements)
+            .filter { (id, value) -> id in hashes && value != null }
+        val library = ux(manifest)
+        val native = library?.optJSONObject("meeting")?.writing()
+        val shared = manifest.optJSONObject("x")?.optJSONObject(SHARED)
+        if (library != null && library.hasNativeWriting()) {
+            shared?.clearStyles()
+            library.writeStyles(native, known, hashes, newDefault)
+        } else {
+            library?.remove(STYLES)
+            library?.remove(BINDINGS)
+            if (shared == null && known.isEmpty()) return
+            val domain = shared ?: manifest.child("x").child(SHARED)
+            val writing = domain.writing() ?: if (newDefault in known) {
+                domain.child(KEY_RECORDING_DETAILS).child(KEY_WRITING_DOWN)
+            } else {
+                null
+            }
+            domain.writeStyles(writing, known, hashes, newDefault)
+        }
+    }
+
+    private fun JSONObject.writeStyles(
+        writing: JSONObject?,
+        known: Map<String, TranscriptStyle?>,
+        hashes: Map<String, String>,
+        defaultId: String,
+    ) {
+        val selected = known[defaultId]
+        writing?.put(STYLE, selected?.wire)
+        writing?.put(ID, defaultId.takeIf { selected != null })
+        put(STYLES, if (hashes.size > 1 && known.isNotEmpty()) JSONObject(known.mapValues { it.value?.wire }) else null)
+        put(BINDINGS, if (known.isEmpty()) null else JSONObject(hashes.filterKeys { it in known }))
+    }
+
+    private fun JSONObject.clearStyles() {
+        remove(STYLES)
+        remove(BINDINGS)
+        val details = optJSONObject(KEY_RECORDING_DETAILS) ?: return
+        val writing = details.optJSONObject(KEY_WRITING_DOWN) ?: return
+        writing.remove(STYLE)
+        writing.remove(ID)
+        if (writing.length() == 0) details.remove(KEY_WRITING_DOWN)
+        if (details.length() == 0) remove(KEY_RECORDING_DETAILS)
+    }
+}
+
+private fun JSONObject.child(key: String) = optJSONObject(key) ?: JSONObject().also { put(key, it) }

@@ -50,3 +50,11 @@ Each of these needs a follow-up decision or ticket; none is a silent relaxation.
 5. **`writingDown` and D56 (Stages 1.4 and 6).** Android writes `recordingDetails.writingDown` only for Cohere, and does not implement D56 silent-track exclusion or `silentTracks`. A phone note has one physical microphone track; a silent one gives no words either way, but the metadata differs.
 6. **Cache file formats.** Android's work-directory caches (`zirmeto.whistle-segment-cache.v1` and the Cohere raw segment cache) are not `zirmeto.recognition-cache.v2` files. They never leave the device and use the same `(model, pcmF32Sha256, sampleCount)` identity, so the saved transcript is unaffected.
 7. **Cross-architecture.** Cohere runs only on arm64-v8a. The JVM golden uses the recorded raw decode, so the section 6 tolerance of 10 ms on raw word boundaries between arm64 and x86_64 has not yet been exercised on Android.
+
+## Cohere transcript style (D127)
+
+Android takes the explicit style from Settings, or Clean on first use. Phone capture stores the style with the recording ID before starting the microphone. The follower and the automatic handoff at Stop read this snapshot. Manual Transcribe and Transcribe again use the current preference, including after cancellation or an audio-only Stop. The queue and Trash store the style suffix with the job identity. A Cohere row without a suffix predates this choice and runs as Verbatim.
+
+The model pin and recognition profile stay unchanged. Each checkpoint stores the style separately. A mismatch or missing style restarts recognition. Disk cache keys use the Android runtime and weights identity, the PCM hash, the sample count and the style. Both native modes request word timestamps. The old Italian device golden explicitly uses Verbatim.
+
+The portable Opus writer binds each style to its transcript ID and payload SHA-256. Before a native write-down it uses the shared `gocassini.com` extension. A native write-down moves all known styles to `codemyriad.io`. The default comes only from the selected domain’s `writingDown` record. Older unbound Library records retain the original default and alternate lookup rules. Document info reads the selected version. A missing style stays unspecified. Word-body JSON carries no meeting metadata.

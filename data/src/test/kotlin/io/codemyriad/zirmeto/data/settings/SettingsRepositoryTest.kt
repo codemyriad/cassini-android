@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import io.codemyriad.zirmeto.core.asr.TranscriptionMode
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +26,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 /** The DataStore settings of architecture 3.4 at AppPaths.settings. */
 @RunWith(RobolectricTestRunner::class)
@@ -42,6 +45,57 @@ class SettingsRepositoryTest {
             return block(SettingsRepository.create(paths, CoroutineScope(Dispatchers.IO + job)))
         } finally {
             job.cancelAndJoin()
+        }
+    }
+
+    @Test fun sharedStylePreferencesAndUpgradeNotices() = runTest {
+        val file = File("../third_party/zirmeto-ux/vectors/transcription-parity/cohere-policy-vectors.json")
+        val cases = JSONObject(file.readText()).getJSONArray("styleCases")
+        for (index in 0 until cases.length()) {
+            paths = AppPaths(root = folder.newFolder(), cache = folder.newFolder())
+            val case = cases.getJSONObject(index)
+            val events = case.getJSONArray("events")
+            val expected = case.getJSONObject("expected")
+            withStore { store ->
+                if (events.getString(0) == "upgrade") store.setSpeechModel(SpeechModel.COHERE_NANO)
+                TranscriptStyle.parse(case.opt("preference") as? String)?.let { store.chooseStyle(it) }
+                store.initializeStyleNotice()
+                assertEquals(expected.getBoolean("showUpgrade"), store.styleNotice.first())
+                store.dismissStyleNotice()
+                store.setSpeechModel(SpeechModel.COHERE_NANO)
+                if (events.getString(0) == "live") {
+                    store.freezeRecordingStyle("phone")
+                    store.chooseStyle(TranscriptStyle.CLEAN)
+                }
+            }
+            withStore { store ->
+                store.initializeStyleNotice()
+                assertFalse(store.styleNotice.first())
+                val saved = expected.getJSONObject("writingDown").getString("transcriptStyle")
+                assertEquals(saved, store.jobStyle("phone").wire)
+            }
+        }
+    }
+
+    @Test fun recordingAndExplicitChoiceSurviveRecreationIndependently() = runTest {
+        withStore {
+            it.setSpeechModel(SpeechModel.COHERE_NANO)
+            it.initializeStyleNotice()
+            assertTrue(it.styleNotice.first())
+            it.dismissStyleNotice()
+            assertEquals(TranscriptStyle.CLEAN, it.jobStyle(null))
+            it.chooseStyle(TranscriptStyle.VERBATIM)
+            it.freezeRecordingStyle("phone")
+            it.chooseStyle(TranscriptStyle.CLEAN)
+            it.setSpeechModel(SpeechModel.INCLUDED)
+        }
+        withStore {
+            it.setSpeechModel(SpeechModel.COHERE_NANO)
+            it.initializeStyleNotice()
+            assertFalse(it.styleNotice.first())
+            assertEquals(TranscriptStyle.VERBATIM, it.jobStyle("phone"))
+            assertEquals(TranscriptStyle.CLEAN, it.jobStyle(null))
+            assertEquals(SpeechModel.COHERE_NANO, it.speechModel.first())
         }
     }
 

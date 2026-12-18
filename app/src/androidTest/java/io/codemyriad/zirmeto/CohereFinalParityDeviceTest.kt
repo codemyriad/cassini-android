@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.core.asr.CohereFinal
 import io.codemyriad.zirmeto.core.models.ModelCatalog
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.engine.cohere.CohereDecoder
 import io.codemyriad.zirmeto.engine.cohere.CohereFinalRecognizer
@@ -72,9 +73,11 @@ class CohereFinalParityDeviceTest {
         val durationMs = pcm.size * MILLIS_PER_SECOND / CohereFinal.RATE
 
         val recognizer = CohereFinalRecognizer(
+            style = TranscriptStyle.VERBATIM,
             openDecoder = {
                 CohereDecoder(
                     model = modelPath,
+                    style = TranscriptStyle.VERBATIM,
                     runtime = TranscribeNative,
                     expectedSha256 = ModelCatalog.COHERE_NANO_REVISION,
                 )

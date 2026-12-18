@@ -484,6 +484,7 @@ class CohereFinalPipelineTest {
             ),
             cohere = io.codemyriad.zirmeto.core.checkpoint.CohereResume(
                 profile = CohereFinalProfile.VAD_FINAL.id,
+                transcriptStyle = "clean",
                 finished = false,
                 completedGroups = 0,
                 language = Transcript.UNDETERMINED,
@@ -637,6 +638,7 @@ class CohereFinalPipelineTest {
             chunks = IncrementalState(samples, samples, FloatArray(0), words),
             cohere = CohereResume(
                 profile = CohereFinalProfile.VAD_FINAL.id,
+                transcriptStyle = "clean",
                 finished = false,
                 completedGroups = 1,
                 language = Transcript.UNDETERMINED,

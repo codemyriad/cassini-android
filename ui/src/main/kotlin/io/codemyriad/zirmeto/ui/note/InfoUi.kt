@@ -37,4 +37,5 @@ data class InfoUi(
     val readError: String? = null,
     val recordedLabel: String? = null,
     val recordingTimeKnown: Boolean = true,
+    val verbatim: Boolean? = null,
 )

@@ -50,6 +50,7 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
     // D-1341: the tradeoffs of the optional Cohere Transcribe 2 Nano against Parakeet Ultra (shared draft copy).
     HelperText(stringResource(R.string.ui_model_cohere_nano_tradeoff))
     HelperText(stringResource(R.string.ui_models_keep_transcript))
+    if (state.speechModel == SpeechModelUi.COHERE_NANO) TranscriptStyleSettings(state.verbatim, onEvent)
     SectionHeader(stringResource(R.string.ui_transcription_after_recording), topPadding = 30.dp)
     SettingsGroup {
         BackupSwitch(
@@ -69,6 +70,32 @@ internal fun TranscriptionSettings(state: SettingsUiState, onEvent: (SettingsEve
         )
     }
     HelperText(stringResource(R.string.ui_transcription_online))
+}
+
+@Composable
+private fun TranscriptStyleSettings(verbatim: Boolean, onEvent: (SettingsEvent) -> Unit) {
+    SectionHeader(stringResource(R.string.ui_transcript_style), topPadding = 30.dp)
+    SettingsGroup(Modifier.selectableGroup()) {
+        for (choice in listOf(false, true)) {
+            val selected = verbatim == choice
+            Row(
+                Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
+                    onEvent(SettingsEvent.ChooseStyle(choice))
+                }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Radio(selected)
+                val label = if (choice) R.string.ui_transcript_style_verbatim else R.string.ui_transcript_style_clean
+                Text(
+                    stringResource(label),
+                    Modifier.padding(start = 12.dp),
+                    style = ZirmetoTheme.type.button,
+                    color = ZirmetoTheme.colors.ink,
+                )
+            }
+        }
+    }
+    HelperText(stringResource(R.string.ui_transcript_style_help))
 }
 
 /** The bold name of each speech model (Cohere Transcribe 2 Nano is a proper name, never translated). */

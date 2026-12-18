@@ -71,6 +71,7 @@ class RecordingController(private val parts: Parts) {
         val timing: Timing = Timing(),
         val transcribeRightAway: suspend () -> Boolean = { true },
         val onPreemptPrecompute: () -> Unit = {},
+        val freezeStyle: suspend (String) -> Unit = {},
         val onStopping: suspend () -> Unit = {},
     )
 
@@ -272,6 +273,7 @@ class RecordingController(private val parts: Parts) {
                 notes.createNamed(name, createdAt, format)
             }
             noteId = id
+            parts.freezeStyle(id)
             active.value = id
             enterForeground()
             val mic = parts.capture.start(File(notes.directory(id), "capture.${format.extension}")) {

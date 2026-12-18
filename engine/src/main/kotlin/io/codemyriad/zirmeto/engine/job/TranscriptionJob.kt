@@ -26,6 +26,7 @@ import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.requireUser
 import io.codemyriad.zirmeto.core.speakers.DefaultLabels
 import io.codemyriad.zirmeto.core.speakers.Diarization
@@ -98,6 +99,7 @@ class TranscriptionJob(
     private val env: JobEnvironment,
     private val speechModel: SpeechModel = SpeechModel.PARAKEET,
     private val autoNameVoices: Boolean = true,
+    private val style: TranscriptStyle = TranscriptStyle.CLEAN,
 ) {
     private val channel = Channel<JobEvent>(Channel.UNLIMITED)
     private val stopReason = AtomicReference<PauseReason?>(null)
@@ -302,7 +304,7 @@ class TranscriptionJob(
     }
 
     private fun restoreAndDecode(prepared: Prepared): Decoded {
-        val candidate = validatePrecomputeCompatibility(discardRetiredCohereProgress(prepared))
+        val candidate = validatePrecomputeCompatibility(discardIncompatibleCohereProgress(prepared))
         return try {
             runDecodeAttempt(candidate)
         } catch (error: RecognitionCheckpointMismatch) {
@@ -315,18 +317,20 @@ class TranscriptionJob(
     }
 
     /**
-     * D-1394: progress saved under the retired `cohere-final-v1` selective context profile planned joined groups that
+     * Unknown or different styles cannot reuse words. The retired `cohere-final-v1` profile planned joined groups that
      * the single `cohere-vad-final-v1` path cannot continue. It is discarded so the note is transcribed again from the
      * start, instead of failing with "Saved progress no longer matches".
      */
-    private fun discardRetiredCohereProgress(prepared: Prepared): Prepared {
-        val profile = prepared.resumed?.recognition?.cohere?.profile
-        if (profile == null || CohereFinalProfile.of(profile) != null) return prepared
+    private fun discardIncompatibleCohereProgress(prepared: Prepared): Prepared {
+        val cohere = prepared.resumed?.recognition?.cohere
+        val profile = cohere?.profile
+        val compatible = cohere != null && cohere.transcriptStyle == style.wire && CohereFinalProfile.of(cohere.profile) != null
+        if (prepared.resumed == null || speechModel != SpeechModel.COHERE_NANO || compatible) return prepared
         env.warn(
-            "Saved Cohere progress uses the retired profile $profile; transcribing from the start",
-            RecognitionCheckpointMismatch("Retired or unknown Cohere profile: $profile"),
+            "Saved Cohere progress has an incompatible profile or style ($profile); transcribing from the start",
+            RecognitionCheckpointMismatch("Incompatible Cohere progress: $profile"),
         )
-        bestEffort("Could not discard retired Cohere progress", Unit) { storage.discardWorkBlocking(noteId) }
+        bestEffort("Could not discard incompatible Cohere progress", Unit) { storage.discardWorkBlocking(noteId) }
         return prepared.withoutResume()
     }
 
@@ -810,6 +814,7 @@ class TranscriptionJob(
                 wallDurationMs = ((env.nanoTime() - decoded.run.began) / NANOS_PER_MS).coerceAtLeast(0L),
                 resumed = decoded.run.resumed != null,
                 recognitionProfile = CohereFinalProfile.VAD_FINAL,
+                transcriptStyle = style,
                 diarizationRan = draft.diarization != null,
                 speakersFound = speakersFound,
                 diarizationFailed = decoded.run.speakerFailure && models.ready(ModelPart.SPEAKERS),
