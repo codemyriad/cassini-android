@@ -157,8 +157,25 @@ class EmptyResultImportTest {
         assertEquals(hash, library.getJSONObject("transcriptStylePayloads").getString("t2"))
     }
 
-    @Test fun successfulStyledRetryOverAFailedPlaceholderRecordsOnlyTheNewResult() = runTest {
-        val id = importCase(cases.getValue("native-failed"))
+    @Test fun successfulStyledRetryRecordsOnlyTheNewResult() = runTest {
+        for (status in listOf("failed", "queued", "running")) verifyCompletedRetry(status)
+    }
+
+    private suspend fun verifyCompletedRetry(status: String) {
+        val failed = JSONObject(cases.getValue("native-failed").toString())
+        failed.put("id", "retry-$status")
+        val original = failed.getJSONObject("x").getJSONObject("codemyriad.io")
+        original.put("sessionId", "8b7d3c2e-5f1a-4c9e-9a6b-1d2e3f4a5b6c")
+        original.put("origin", "Recording").put("revision", 7).put("namePrefix", "2026-10-30--18.02-")
+        val previous = original.getJSONObject("meeting")
+        previous.put("version", 1).put("titleSource", "user").put("speakers", JSONArray())
+        previous.put("quoteOverride", JSONObject.NULL).put("received", JSONObject.NULL)
+        previous.getJSONObject("transcript").put("status", status).put("reference", JSONObject.NULL)
+        val error = JSONObject().put("id", "transcribe-failed").put("action", "Try again")
+        previous.put("error", if (status == "failed") error else JSONObject.NULL)
+        previous.put("etaMinutes", if (status == "failed") JSONObject.NULL else 3)
+        previous.put("title", "Keep this title")
+        val id = importCase(failed)
         val bytes = ZirmetoDocument.create(
             h.document(id).readBytes(),
             Transcript(emptyList()),
@@ -177,6 +194,20 @@ class EmptyResultImportTest {
         val document = ZirmetoDocument.read(bytes)
         assertEquals(TranscriptStyle.CLEAN, document.transcriptStyle())
         assertEquals(setOf(document.defaultId), document.completedEmptyIds)
+        val library = checkNotNull(document.manifest).getJSONObject("x").getJSONObject("codemyriad.io")
+        val meeting = library.getJSONObject("meeting")
+        assertEquals("done", meeting.getJSONObject("transcript").getString("status"))
+        assertEquals(JSONObject.NULL, meeting.get("error"))
+        assertEquals(JSONObject.NULL, meeting.get("etaMinutes"))
+        assertEquals("Keep this title", meeting.getString("title"))
+        val saved = checkNotNull(h.readFile(id).manifest).getJSONObject("x").getJSONObject("codemyriad.io")
+        val source = saved.getJSONObject("meeting")
+        assertEquals(status, source.getJSONObject("transcript").getString("status"))
+        if (status == "failed") {
+            assertEquals("transcribe-failed", source.getJSONObject("error").getString("id"))
+        } else {
+            assertEquals(3, source.getInt("etaMinutes"))
+        }
     }
 
     @Test fun aLocalUnstyledCompletionSurvivesRenameAndVersionSelectionButNotAnExternalReplacement() = runTest {

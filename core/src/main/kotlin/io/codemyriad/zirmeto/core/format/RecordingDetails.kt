@@ -82,6 +82,8 @@ object RecordingDetails {
         val transcript = meeting.writableChild("transcript") ?: return
         transcript.put("status", "done")
         if (!transcript.has("reference")) transcript.put("reference", JSONObject.NULL)
+        meeting.put("error", JSONObject.NULL)
+        meeting.put("etaMinutes", JSONObject.NULL)
     }
 
     /** Clears stale Cohere `writingDown` when re-transcribing with a non-Cohere engine; preserves all other `x` data. */
