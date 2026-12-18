@@ -52,6 +52,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
@@ -522,30 +523,31 @@ class RecorderLivePrecomputerTest {
         val events = CopyOnWriteArrayList<String>()
         val deleting = CountDownLatch(1)
         val releaseDelete = CountDownLatch(1)
-        val checkpointed = CompletableDeferred<Long>()
         val pre = PrecomputeRig(partFile, stagingDir, storage, engines, env, deleteStaging = { dir ->
             events += "delete-start"
             deleting.countDown()
             awaitIgnoringInterrupts(releaseDelete)
             dir.deleteRecursively()
             events += "delete-end"
-        }).start { if (it > 0L) checkpointed.complete(it) }
-        withTimeout(TIMEOUT_MS) { checkpointed.await() }
-        pre.discard()
-        // The worker has finished (its job already counts as completed) and the deletion is now blocked mid-way.
-        assertTrue(deleting.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
-        // Undispatched: with a bare job join the reopen would pass straight through before this launch returns.
-        val reopen = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-            pre.awaitStopped()
-            events += "reopen"
-        }
+        }).discardAtCheckpoint()
         val handled = CompletableDeferred<Unit>()
-        pre.invokeOnStopped {
-            events += "stopped-handler"
-            handled.complete(Unit)
+        val reopen: Job
+        try {
+            // The worker has finished (its job already counts as completed) and the deletion is now blocked mid-way.
+            assertTrue(deleting.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+            // Undispatched: with a bare job join the reopen would pass straight through before this launch returns.
+            reopen = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                pre.awaitStopped()
+                events += "reopen"
+            }
+            pre.invokeOnStopped {
+                events += "stopped-handler"
+                handled.complete(Unit)
+            }
+            assertEquals(listOf("delete-start"), events.toList())
+        } finally {
+            releaseDelete.countDown()
         }
-        assertEquals(listOf("delete-start"), events.toList())
-        releaseDelete.countDown()
         withTimeout(TIMEOUT_MS) { reopen.join() }
         withTimeout(TIMEOUT_MS) { handled.await() }
         assertEquals("delete-end", events[1])
@@ -559,26 +561,49 @@ class RecorderLivePrecomputerTest {
         val pre2 = PrecomputeRig(partFile, stagingDir, storage, engines, env)
             .start { if (it > 0L) secondCheckpoint.complete(it) }
         withTimeout(TIMEOUT_MS) { secondCheckpoint.await() }
-        pre2.awaitStopped()
+        withTimeout(TIMEOUT_MS) { pre2.awaitStopped() }
         assertTrue(stagingDir.isDirectory)
         pre2.discard()
         pre2.invokeOnStopped { second.countDown() }
-        pre2.awaitStopped()
+        withTimeout(TIMEOUT_MS) { pre2.awaitStopped() }
         assertTrue(second.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
         assertFalse(stagingDir.exists())
     }
 
+    private suspend fun PrecomputeRig.discardAtCheckpoint(): RecorderLivePrecomputer {
+        val checkpointed = CompletableDeferred<Long>()
+        val releaseCheckpoint = CountDownLatch(1)
+        val pre = start {
+            if (it > 0L) {
+                checkpointed.complete(it)
+                awaitIgnoringInterrupts(releaseCheckpoint)
+            }
+        }
+        try {
+            withTimeout(TIMEOUT_MS) { checkpointed.await() }
+            // Keep the worker in its save until discard has registered the request. Otherwise a fast
+            // worker can finish during close(), making this thread run the deletion it must release.
+            pre.discard()
+            return pre
+        } finally {
+            releaseCheckpoint.countDown()
+        }
+    }
+
     private fun awaitIgnoringInterrupts(latch: CountDownLatch) {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS)
         var interrupted = false
+        var released: Boolean
         while (true) {
             try {
-                latch.await()
+                released = latch.await(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
                 break
             } catch (_: InterruptedException) {
                 interrupted = true
             }
         }
         if (interrupted) Thread.currentThread().interrupt()
+        assertTrue("Timed out waiting for the test to release the worker", released)
     }
 
     @Test fun mutatedPcmDiscardsStaleStagedPrecomputeCleanly() = runBlocking {
