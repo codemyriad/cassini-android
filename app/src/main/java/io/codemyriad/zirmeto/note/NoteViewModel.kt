@@ -328,9 +328,7 @@ class NoteViewModel(
         launch { followPlayer() }
         launch { announcePlayerFailures() }
         saved.get<String>(KEY_NAME_SHEET)?.let { speaker -> launch { openNaming(speaker, restoring = true) } }
-        if (local.value.sheet == SheetKind.INFO) {
-            launch { details.filterNotNull().first().details?.let { openInfo(it) } }
-        }
+        launch { loadDocumentInfo() }
         launch { saveOverlays() }
         launch { loadActionsBytes() }
         launch { askVoicesQuestion() }
@@ -351,7 +349,7 @@ class NoteViewModel(
         val dismissed: Set<String> = emptySet(),
         val sheet: SheetKind? = null,
         val naming: NamingSession? = null,
-        val info: DocumentFacts? = null,
+        val info: LoadedInfo? = null,
         val actionsBytes: Long? = null,
         val dialog: NoteDialog? = null,
         val snackbar: SnackbarSpec? = null,
@@ -366,6 +364,15 @@ class NoteViewModel(
     private data class Loaded(val details: NoteDetails?)
 
     private data class WordsKey(val variantId: String, val signature: String?, val words: Int)
+
+    private data class InfoKey(val signature: String?, val variantId: String?) {
+        constructor(details: NoteDetails) : this(
+            details.note.documentSignature,
+            NoteMapping.selected(details)?.variantId,
+        )
+    }
+
+    private data class LoadedInfo(val key: InfoKey, val facts: DocumentFacts)
 
     private class SealedShown(val transcript: NoteTranscript, val prints: Map<String, SpeakerPrint>)
 
@@ -591,7 +598,8 @@ class NoteViewModel(
             }
         }
 
-    private fun info(details: NoteDetails, facts: DocumentFacts?): InfoUi {
+    private fun info(details: NoteDetails, loaded: LoadedInfo?): InfoUi {
+        val facts = loaded?.takeIf { it.key == InfoKey(details) }?.facts
         val note = details.note
         val recording = note.recordingTime()
         val at = (recording?.instant ?: Instant.EPOCH).atZone(clock.zone)
@@ -1072,7 +1080,7 @@ class NoteViewModel(
                 closeSheet()
                 local.update { it.copy(dialog = NoteDialog.StartOver) }
             }
-            NoteAction.DOCUMENT_INFO -> openInfo(details)
+            NoteAction.DOCUMENT_INFO -> openSheet(SheetKind.INFO)
             NoteAction.MOVE_TO_TRASH -> {
                 closeSheet()
                 trash(details)
@@ -1080,22 +1088,26 @@ class NoteViewModel(
         }
     }
 
-    private suspend fun openInfo(details: NoteDetails) {
-        local.update { it.copy(sheet = SheetKind.INFO, info = null) }
-        val facts = try {
-            ports.documentFacts(noteId, NoteMapping.selected(details)?.variantId)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            Log.w(TAG, "Document info cannot be read", error)
-            null
+    /** A job can finish or the file can refresh while Document info is open. Read only the version on screen. */
+    private suspend fun loadDocumentInfo() {
+        combine(local.map { it.sheet == SheetKind.INFO }.distinctUntilChanged(), details) { open, loaded ->
+            if (open) loaded?.details?.let(::InfoKey) else null
+        }.distinctUntilChanged().collectLatest { key ->
+            val info = try {
+                key?.let { LoadedInfo(it, ports.documentFacts(noteId, it.variantId)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                Log.w(TAG, "Document info cannot be read", error)
+                null
+            }
+            local.update { it.copy(info = info) }
         }
-        local.update { if (it.sheet == SheetKind.INFO) it.copy(info = facts) else it }
     }
 
     /** The Library's actions sheet row that opened this screen (NoteKey.start), once. */
     private suspend fun startRow(row: NoteStart) {
-        val details = details.filterNotNull().first().details ?: return
+        if (details.filterNotNull().first().details == null) return
         when (row) {
             NoteStart.SAVE_DOCUMENT -> requestExport(ExportKind.DOCUMENT)
             NoteStart.SAVE_TEXT -> requestExport(ExportKind.TEXT)
@@ -1107,7 +1119,7 @@ class NoteViewModel(
             NoteStart.SHARE_MARKDOWN -> share(ExportKind.MARKDOWN)
             NoteStart.SHARE_SRT -> share(ExportKind.SRT)
             NoteStart.SHARE_VTT -> share(ExportKind.VTT)
-            NoteStart.DOCUMENT_INFO -> openInfo(details)
+            NoteStart.DOCUMENT_INFO -> openSheet(SheetKind.INFO)
         }
     }
 

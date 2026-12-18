@@ -13,6 +13,7 @@ import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.library.JobState
 import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelPart
+import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.core.speakers.Voice
@@ -1386,6 +1387,62 @@ class NoteViewModelTest {
         assertEquals("Parakeet", info.model)
         assertEquals(3, info.speakers)
         assertEquals(10.0, info.realtimeFactor!!, 0.001)
+    }
+
+    @Test
+    fun documentInfoFollowsTheAdoptedVersionAndTheFileOnDisk() = runTest(dispatcher) {
+        val source = object : FakeNotePorts() {
+            override suspend fun documentFacts(id: String, variantId: String?): DocumentFacts = when {
+                variantId == "v1" -> DocumentFacts(1, "Cohere", style = TranscriptStyle.VERBATIM)
+                details.value?.note?.documentSignature == "other" -> DocumentFacts(2, "Parakeet")
+                else -> DocumentFacts(3, "Cohere", style = TranscriptStyle.CLEAN)
+            }
+        }
+        val vm = viewModel(start = NoteStart.DOCUMENT_INFO, notePorts = source)
+        fun info() = (vm.now().sheet as NoteSheet.Info).ui
+        assertEquals(true, info().verbatim)
+
+        // A re-transcription finishes while the previous version's info is open. The new one found no speech.
+        val both = documentNote(variants = 2)
+        val done = both.copy(
+            note = both.note.copy(selectedVariant = "v2", documentSignature = "new"),
+            variants = both.variants.map { if (it.variantId == "v2") it.copy(wordCount = 0, speakerCount = 0) else it },
+        )
+        source.details.value = done
+        advanceUntilIdle()
+        assertEquals(0, info().speakers)
+        assertEquals(false, info().verbatim)
+
+        // A file refresh can keep the same variant ID while replacing the decoder and payload.
+        source.details.value = done.copy(note = done.note.copy(documentSignature = "other"))
+        advanceUntilIdle()
+        assertEquals("Parakeet", info().model)
+        assertNull(info().verbatim)
+    }
+
+    @Test
+    fun dismissedDocumentInfoCannotSupplyTheStyleForAReopenedVersion() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val source = object : FakeNotePorts() {
+            override suspend fun documentFacts(id: String, variantId: String?): DocumentFacts {
+                if (variantId == "v1") {
+                    gate.await()
+                    return DocumentFacts(1, "Cohere", style = TranscriptStyle.CLEAN)
+                }
+                return DocumentFacts(2, "Parakeet")
+            }
+        }
+        val both = documentNote(variants = 2)
+        source.details.value = both
+        val vm = viewModel(start = NoteStart.DOCUMENT_INFO, notePorts = source)
+        send(vm, NoteEvent.DismissSheet)
+        source.details.value = both.copy(note = both.note.copy(selectedVariant = "v2"))
+        send(vm, NoteEvent.More, NoteEvent.SheetAction(NoteAction.DOCUMENT_INFO))
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val info = (vm.now().sheet as NoteSheet.Info).ui
+        assertEquals("Parakeet", info.model)
+        assertNull(info.verbatim)
     }
 
     @Test
