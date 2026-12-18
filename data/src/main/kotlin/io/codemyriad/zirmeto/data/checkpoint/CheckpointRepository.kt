@@ -72,7 +72,12 @@ class CheckpointRepository(
     @WorkerThread
     fun openWorkBlocking(noteId: String): File {
         Threads.assertOffMain("CheckpointRepository.openWorkBlocking")
-        return locks.withNoteLockBlocking(noteId) { work(noteId).apply { mkdirs() } }
+        return locks.withNoteLockBlocking(noteId) { openWorkLocked(noteId) }
+    }
+
+    private fun openWorkLocked(noteId: String): File = work(noteId).also { directory ->
+        directory.mkdirs()
+        names.bindWorkLocked(noteId, directory)
     }
 
     /** Loads and validates the checkpoint of [noteId] against [expected] and the on-disk file lengths. */
@@ -124,7 +129,7 @@ class CheckpointRepository(
         Threads.assertOffMain("CheckpointRepository.saveBlocking")
         require(state.version == CheckpointState.VERSION) { "Checkpoint version ${state.version}" }
         locks.withNoteLockBlocking(noteId) {
-            val work = work(noteId).apply { mkdirs() }
+            val work = openWorkLocked(noteId)
             listOf(WorkFiles.AUDIO_PART, WorkFiles.CLIPS).map { File(work, it) }.filter { it.isFile }
                 .forEach(syncFile)
             val log = wordLog.save(noteId, work, state)

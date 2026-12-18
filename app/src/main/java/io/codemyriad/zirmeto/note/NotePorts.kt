@@ -13,7 +13,6 @@ import io.codemyriad.zirmeto.AppGraph
 import io.codemyriad.zirmeto.R
 import io.codemyriad.zirmeto.adapters.InstalledEngines
 import io.codemyriad.zirmeto.core.Failure
-import io.codemyriad.zirmeto.core.checkpoint.CheckpointNames
 import io.codemyriad.zirmeto.core.export.MarkdownOptions
 import io.codemyriad.zirmeto.core.format.DocumentState
 import io.codemyriad.zirmeto.core.library.JobKind
@@ -23,6 +22,7 @@ import io.codemyriad.zirmeto.core.models.TranscriptStyle
 import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.core.speakers.Voice
+import io.codemyriad.zirmeto.data.checkpoint.DraftNamesState
 import io.codemyriad.zirmeto.data.checkpoint.DraftTranscript
 import io.codemyriad.zirmeto.data.db.NoteDetails
 import io.codemyriad.zirmeto.data.db.WordEntity
@@ -72,11 +72,9 @@ interface DraftNaming {
 
     suspend fun reject(speakerId: String, voiceId: String, voiceName: String?): Boolean
 
-    suspend fun rename(speakerId: String, name: String): Boolean
+    suspend fun save(enqueuedAt: Long, generation: String, edits: List<NamingEffect.DraftName>): Boolean
 
     suspend fun merge(source: String, target: String, targetLabel: String?): Boolean
-
-    suspend fun remember(speakerId: String, voiceId: String?): Boolean
 }
 
 /**
@@ -124,7 +122,7 @@ interface NotePorts {
     val recording: StateFlow<RecordingState>
     val notices: Flow<NoticeFacts>
 
-    fun draftNames(id: String): Flow<CheckpointNames>
+    fun draftNames(id: String): Flow<DraftNamesState>
 
     suspend fun loadDraft(id: String): DraftTranscript?
 
@@ -308,8 +306,8 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
             facts.copy(speakerSeparationEnabled = choices.tellApart)
         }
 
-    override fun draftNames(id: String): Flow<CheckpointNames> =
-        flow { emitAll(graph.awaitCatalogue().checkpoints.names.observe(id)) }
+    override fun draftNames(id: String): Flow<DraftNamesState> =
+        flow { emitAll(graph.awaitCatalogue().checkpoints.names.observeDraft(id)) }
 
     override suspend fun loadDraft(id: String): DraftTranscript? = graph.awaitCatalogue().checkpoints.loadDraft(id)
 
@@ -457,14 +455,13 @@ class GraphNotePorts(private val graph: AppGraph, context: Context) : NotePorts 
         override suspend fun reject(speakerId: String, voiceId: String, voiceName: String?) =
             actions.reject(speakerId, voiceId, voiceName) is DraftOutcome.Changed
 
-        override suspend fun rename(speakerId: String, name: String) =
-            actions.rename(speakerId, name) is DraftOutcome.Changed
+        override suspend fun save(enqueuedAt: Long, generation: String, edits: List<NamingEffect.DraftName>) =
+            actions.save(enqueuedAt, generation) { names, voicesGeneration ->
+                edits.fold(names) { current, edit -> edit.applyTo(current, voicesGeneration) }
+            } is DraftOutcome.Changed
 
         override suspend fun merge(source: String, target: String, targetLabel: String?) =
             actions.merge(source, target, targetLabel) is DraftOutcome.Changed
-
-        override suspend fun remember(speakerId: String, voiceId: String?) =
-            actions.remember(speakerId, voiceId) is DraftOutcome.Changed
     }
 
     // Exports. -----------------------------------------------------------------------------------------------------

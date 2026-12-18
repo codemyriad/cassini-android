@@ -169,6 +169,8 @@
     <string name="ui_note_more_actions">Mais ações</string>
     <string name="ui_note_wait_for_transcription">Aguarde o fim da transcrição</string>
     <string name="ui_note_naming_closed">A guardar — poderá mudar o nome quando terminar</string>
+    <string name="ui_note_naming_changed">Verifique os nomes dos oradores</string>
+    <string name="ui_note_naming_changed_body">As alterações podem não ter sido guardadas. Copie os nomes do formulário e volte a selecionar os oradores na transcrição atualizada.</string>
     <string name="ui_note_fix_transcript_first">Corrija primeiro a transcrição: Transcrever novamente</string>
     <string name="ui_note_queued">Em fila</string>
     <string name="ui_note_queued_after_current">Começa após a transcrição atual.</string>

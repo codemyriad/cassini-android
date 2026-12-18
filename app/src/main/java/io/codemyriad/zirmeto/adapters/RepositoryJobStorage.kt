@@ -63,9 +63,10 @@ class RepositoryJobStorage(
 
     override fun openNames(noteId: String) = gate.open(noteId)
 
-    override fun closeNames(noteId: String): CheckpointNames {
+    /** Take the final snapshot either before or after a complete sheet save. */
+    override fun closeNames(noteId: String): CheckpointNames = locks.withNoteLockBlocking(noteId) {
         gate.close(noteId)
-        return checkpoints.names.currentBlocking(noteId)
+        checkpoints.names.currentBlocking(noteId)
     }
 
     override suspend fun audioFile(noteId: String): File = withContext(io) {

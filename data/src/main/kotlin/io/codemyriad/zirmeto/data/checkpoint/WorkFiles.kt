@@ -8,6 +8,7 @@ import java.io.File
 internal object WorkFiles {
     const val CHECKPOINT = "checkpoint.json"
     const val NAMES = "names.json"
+    const val NAMES_ID = "names-id.json"
     const val AUDIO_PART = "audio.opus.part"
     const val CLIPS = "clips.pcm"
     const val WORD_LOG = "words.log"

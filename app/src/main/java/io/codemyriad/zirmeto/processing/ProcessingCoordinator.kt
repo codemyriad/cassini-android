@@ -529,6 +529,22 @@ class ProcessingCoordinator internal constructor(private val graph: AppGraph, pr
      * by the naming gate; the running job's tracker publishes at once afterwards.
      */
     inner class DraftActions internal constructor(val noteId: String) {
+        /** Apply every edited form and Remember choice as one change, before any saved voice is renamed. */
+        suspend fun save(
+            enqueuedAt: Long,
+            draftGeneration: String,
+            edit: (CheckpointNames, Long) -> CheckpointNames,
+        ): DraftOutcome {
+            val catalogue = graph.awaitCatalogue()
+            val generation = catalogue.voices.generation()
+            val store = catalogue.checkpoints.names
+            val names = store.mutateForJob(noteId, enqueuedAt, draftGeneration, { graph.namingGate.isOpen(noteId) }) {
+                edit(it, generation)
+            } ?: return DraftOutcome.Closed
+            active?.takeIf { it.noteId == noteId }?.tracker?.refresh()
+            return DraftOutcome.Changed(names)
+        }
+
         /** "Yes, Luca": the label, the Remember choice with the voices generation, and the live match CONFIRMED. */
         suspend fun confirm(speakerId: String, voiceId: String, name: String, score: Float): DraftOutcome {
             val generation = graph.awaitCatalogue().voices.generation()

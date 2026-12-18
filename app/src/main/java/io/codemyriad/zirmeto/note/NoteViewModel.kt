@@ -20,6 +20,7 @@ import io.codemyriad.zirmeto.core.speakers.Match
 import io.codemyriad.zirmeto.core.speakers.SampleWindow
 import io.codemyriad.zirmeto.core.speakers.SpeakerPrint
 import io.codemyriad.zirmeto.core.speakers.SpeakerStats
+import io.codemyriad.zirmeto.data.checkpoint.DraftNamesState
 import io.codemyriad.zirmeto.data.db.NoteDetails
 import io.codemyriad.zirmeto.data.db.WordEntity
 import io.codemyriad.zirmeto.data.notes.EditOutcome
@@ -103,6 +104,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
@@ -388,6 +391,7 @@ class NoteViewModel(
         val scores: Map<String, Float>,
         val namingOpen: Boolean,
         val names: CheckpointNames,
+        val generation: String?,
     ) {
         val live: Map<String, Match> get() = names.live
 
@@ -950,7 +954,10 @@ class NoteViewModel(
 
     private fun closeSheet() {
         if (local.value.sheet == SheetKind.NAME) ports.stopSample()
+        savingNames = null
         saved[KEY_NAME_SHEET] = null
+        saved[KEY_NAME_DRAFT] = null
+        saved[KEY_NAME_GENERATION] = null
         local.update { it.copy(sheet = null, naming = null, busyRow = null, actionsBytes = null) }
     }
 
@@ -1366,7 +1373,21 @@ class NoteViewModel(
         }
         saved[KEY_NAME_SHEET] = speakerId
         saved[KEY_NAME_TEXT] = naming.name
-        val session = NamingSession.of(naming, core.shown().rowSpeakers)
+        // Speaker IDs are local to the transcript. A finished transcript can reuse the same IDs.
+        val originalJob = if (restoring) saved.get<Long>(KEY_NAME_DRAFT) else null
+        val draftJob = originalJob ?: core.job?.job?.enqueuedAt?.takeIf { input.draft }
+        val generation = if (originalJob != null) {
+            saved.get<String>(KEY_NAME_GENERATION)
+        } else {
+            core.draft?.generation?.takeIf { input.draft }
+        }
+        saved[KEY_NAME_DRAFT] = draftJob
+        saved[KEY_NAME_GENERATION] = generation
+        val session = NamingSession.of(naming, core.shown().rowSpeakers).copy(
+            draftEnqueuedAt = draftJob,
+            draftGeneration = generation,
+        )
+        savingNames = null
         local.update { it.copy(sheet = SheetKind.NAME, naming = session) }
     }
 
@@ -1384,10 +1405,18 @@ class NoteViewModel(
         val next = session.forms[speakerId]?.let(session::show) ?: run {
             val core = core.filterNotNull().first()
             val details = core.details ?: return
+            if (!core.sameTranscript(session)) return keepNamingEdit()
             val input = namingInput(core, details, speakerId) ?: return
-            local.value.naming?.show(SpeakerNaming.open(input)) ?: return
+            if (local.value.naming !== session) return
+            session.show(SpeakerNaming.open(input))
         }
-        saved[KEY_NAME_SHEET] = speakerId
+        editNaming(next)
+    }
+
+    /** A new edit or a speaker switch keeps the sheet open. Refreshing models or saved voices does not. */
+    private fun editNaming(next: NamingSession) {
+        if (next != local.value.naming) savingNames?.edited = true
+        saved[KEY_NAME_SHEET] = next.active
         saved[KEY_NAME_TEXT] = next.form.name
         local.update { it.copy(naming = next) }
     }
@@ -1509,16 +1538,31 @@ class NoteViewModel(
         },
     )
 
+    private fun mayApply(session: NamingSession, event: NamingEvent): Boolean = when (event) {
+        NamingEvent.Save, NamingEvent.ConfirmMerge, NamingEvent.NotThisPerson -> when {
+            savingNames != null -> false
+            core.value?.sameTranscript(session) == true -> true
+            else -> {
+                keepNamingEdit()
+                false
+            }
+        }
+        else -> true
+    }
+
     private fun naming(event: NamingEvent) {
         val naming = local.value.naming ?: return
+        if (!mayApply(naming, event)) return
         val result = SpeakerNaming.reduce(naming, event)
         val next = result.session
+        if (next == null && event == NamingEvent.Save && naming.form.input.draft) {
+            saveDraft(naming, result.effects)
+            return
+        }
         if (next == null) {
             closeSheet()
         } else {
-            saved[KEY_NAME_SHEET] = next.active
-            saved[KEY_NAME_TEXT] = next.form.name
-            local.update { it.copy(naming = next) }
+            editNaming(next)
         }
         val effects = result.effects.filter { it != NamingEffect.Close && it != NamingEffect.FocusQuestion }
         val (playback, edits) = effects.partition { it is NamingEffect.PlayRange || it is NamingEffect.StopSample }
@@ -1626,7 +1670,7 @@ class NoteViewModel(
         }
     }
 
-    /** The effects that never refuse: voice files, draft names and the sample. */
+    /** The remaining effects, after the draft or sealed names have been handled. */
     private suspend fun applyOther(
         effect: NamingEffect,
         variant: String?,
@@ -1649,7 +1693,7 @@ class NoteViewModel(
                 }
             }
             is NamingEffect.MergeDraft -> draft.merge(effect.source, effect.target, effect.targetLabel)
-            is NamingEffect.DraftName -> draftName(effect, draft)
+            is NamingEffect.DraftName -> error("Draft names must be saved together")
             is NamingEffect.PlayRange, NamingEffect.StopSample, is NamingEffect.Relabel, is NamingEffect.Reject,
             is NamingEffect.MergeSealed, is NamingEffect.Background, NamingEffect.FocusQuestion,
             NamingEffect.Close -> Unit
@@ -1702,13 +1746,50 @@ class NoteViewModel(
         return refusal(outcome)
     }
 
-    private suspend fun draftName(effect: NamingEffect.DraftName, draft: DraftNaming) {
-        val voiceId = effect.voiceId
-        if (effect.confirm && voiceId != null) {
-            draft.confirm(effect.speakerId, voiceId, effect.name, effect.score)
-        } else {
-            draft.rename(effect.speakerId, effect.name)
-            draft.remember(effect.speakerId, voiceId)
+    private fun Core.sameTranscript(session: NamingSession): Boolean {
+        val draftForm = session.form.input.draft
+        if (NoteMapping.showsDraft(mode) != draftForm) return false
+        if (!draftForm) return session.draftEnqueuedAt == null
+        // Stop prevents opening a new sheet. The last published draft can still accept an existing edit.
+        return draft?.namingOpen == true && draft.generation == session.draftGeneration &&
+            job != null && job.job.enqueuedAt == session.draftEnqueuedAt
+    }
+
+    private fun keepNamingEdit() {
+        local.update { it.copy(dialog = NoteDialog.ReadOnly(ReadOnlyReason.DRAFT_CHANGED)) }
+    }
+
+    private class PendingNameSave(var edited: Boolean = false)
+
+    private var savingNames: PendingNameSave? = null
+    private val draftWrites = Mutex()
+
+    /** Keep the sheet and its saved text until the job accepts the whole edit. */
+    private fun saveDraft(session: NamingSession, effects: List<NamingEffect>) {
+        val enqueuedAt = session.draftEnqueuedAt ?: return keepNamingEdit()
+        val generation = session.draftGeneration ?: return keepNamingEdit()
+        val edits = effects.filterIsInstance<NamingEffect.DraftName>()
+        val pending = PendingNameSave()
+        savingNames = pending
+        launch {
+            var accepted = false
+            try {
+                // Dismiss and reopen can overlap an earlier Save. Keep both writes and voice effects in tap order.
+                draftWrites.withLock {
+                    accepted = ports.draft(noteId).save(enqueuedAt, generation, edits)
+                    if (accepted) {
+                        effects.filterIsInstance<NamingEffect.RenameVoice>().forEach {
+                            ports.renameVoice(it.voiceId, it.name)
+                        }
+                    }
+                }
+            } finally {
+                // A dismissed/reopened sheet and text typed during the write belong to the user.
+                if (savingNames === pending) {
+                    savingNames = null
+                    if (!accepted) keepNamingEdit() else if (!pending.edited) closeSheet()
+                }
+            }
         }
     }
 
@@ -1764,9 +1845,12 @@ class NoteViewModel(
         if (draft == null) savedDraft() else liveDraft(draft)
     }
 
+    private fun draftNames(): Flow<DraftNamesState> = ports.draftNames(noteId)
+        .catch { emit(DraftNamesState(CheckpointNames(emptyMap(), emptyMap()), null)) }
+
     private fun liveDraft(state: DraftState): Flow<DraftShown?> = combine(
         people,
-        ports.draftNames(noteId).catch { emit(CheckpointNames(emptyMap(), emptyMap())) },
+        draftNames(),
     ) { people, names ->
         val voiceNames = people.voices.associate { it.id to it.name }
         val suggestions = state.suggestions.filter { it.voiceId in voiceNames }
@@ -1785,15 +1869,17 @@ class NoteViewModel(
             state.words,
             state.suggestions.associate { it.speakerId to it.score },
             state.namingOpen,
-            names,
+            names.names,
+            names.generation,
         )
     }
 
     private fun savedDraft(): Flow<DraftShown?> = combine(
-        ports.draftNames(noteId).catch { emit(CheckpointNames(emptyMap(), emptyMap())) },
+        draftNames(),
         people,
     ) { names, people -> names to people }
-        .mapLatest { (names, people) ->
+        .mapLatest { (snapshot, people) ->
+            val names = snapshot.names
             val draft = runCatching { ports.loadDraft(noteId) }.getOrNull() ?: return@mapLatest null
             val voiceNames = people.voices.associate { it.id to it.name }
             val suggestions = names.live.filterValues { it.state == Match.State.SUGGESTED && it.voiceId in voiceNames }
@@ -1815,6 +1901,7 @@ class NoteViewModel(
                 names.live.mapValues { it.value.score },
                 namingOpen = true,
                 names = names,
+                generation = snapshot.generation,
             )
         }
 
@@ -1869,6 +1956,8 @@ class NoteViewModel(
         private const val KEY_EXPORT = "export"
         private const val KEY_NAME_SHEET = "nameSheet"
         private const val KEY_NAME_TEXT = "nameText"
+        private const val KEY_NAME_DRAFT = "nameDraft"
+        private const val KEY_NAME_GENERATION = "nameDraftGeneration"
         private const val KEY_STARTED = "started"
         private const val KEY_SHEET = "sheet"
         private const val KEY_DIALOG = "dialog"

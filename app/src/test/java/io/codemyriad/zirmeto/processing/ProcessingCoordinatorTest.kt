@@ -724,8 +724,18 @@ class ProcessingCoordinatorTest {
         val onDisk = File(paths.work(a), "names.json").takeIf { it.isFile }?.readText().orEmpty()
         assertTrue("names.json holds the confirmed label", onDisk.contains("Luca"))
 
+        val enqueued = checkNotNull(catalogue().jobs.job(a)).enqueuedAt
+        val work = checkNotNull(catalogue().checkpoints.names.observeDraft(a).first().generation)
+        val saved = coordinator.draft(a).save(enqueued, work) { old, generation ->
+            old.rename("S4", "Ada").remember("S4", "", generation)
+        }
+        assertTrue(saved is DraftOutcome.Changed)
+        assertEquals("", catalogue().checkpoints.names.current(a).remembered["S4"])
+
         // From the attribute step naming is closed: the UI change is refused.
         withContext(Dispatchers.IO) { storage.closeNames(a) }
+        val refused = coordinator.draft(a).save(enqueued, work) { _, _ -> error("gate closed") }
+        assertEquals(DraftOutcome.Closed, refused)
         assertEquals(DraftOutcome.Closed, coordinator.draft(a).rename("S2", "Paolo"))
         assertNull(catalogue().checkpoints.names.current(a).labels["S2"])
     }
@@ -766,18 +776,6 @@ class ProcessingCoordinatorTest {
         checkpoints.saveBlocking(noteId, state)
     }
 
-    private fun row(id: String, seq: Long, state: JobState, attempts: Int = 0, doneMs: Long = 0) = JobEntity(
-        noteId = id,
-        seq = seq,
-        kind = JobKind.TRANSCRIBE,
-        state = state,
-        pauseReason = if (state == JobState.PAUSED) PauseReason.USER else null,
-        doneMs = doneMs,
-        attempts = attempts,
-        enqueuedAt = 1,
-        updatedAt = 1,
-    )
-
     private suspend fun runningRows(): List<String> =
         catalogue().jobs.queue().first().filter { it.job.state == JobState.RUNNING }.map { it.job.noteId }
 
@@ -810,3 +808,15 @@ class ProcessingCoordinatorTest {
         )
     }
 }
+
+private fun row(id: String, seq: Long, state: JobState, attempts: Int = 0, doneMs: Long = 0) = JobEntity(
+    noteId = id,
+    seq = seq,
+    kind = JobKind.TRANSCRIBE,
+    state = state,
+    pauseReason = if (state == JobState.PAUSED) PauseReason.USER else null,
+    doneMs = doneMs,
+    attempts = attempts,
+    enqueuedAt = 1,
+    updatedAt = 1,
+)
