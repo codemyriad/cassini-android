@@ -20,7 +20,8 @@ real run differs from the dry run (or from ZIRMETO_EXPECTED_TESTS, when that is 
 Options:
   --annotation NAME   A test annotation in io.codemyriad.zirmeto.test: CiSmoke, NeedsModels, NeedsMicrophone or Manual.
                       A Manual test skips without its inputs, and a skip fails the run. Thus do not select
-                      Manual. Run each Manual test as follows:
+                      Manual. CiSmoke uses an empty scratch model directory, even on a phone with models.
+                      Run each Manual test as follows:
                       - AcceptanceWalkTest: use scripts/acceptance-walk.sh.
                       - NoteOpeningTimingTest: use scripts/note-opening-timing.sh.
                       - ModelDownloadFlowTest: use --class with --arg emptyModelRoot=true.
@@ -84,6 +85,7 @@ if [ -z "$annotation" ] && [ "${#classes[@]}" -eq 0 ]; then
 fi
 selection=()
 if [ -n "$annotation" ]; then selection+=(-e annotation "io.codemyriad.zirmeto.test.$annotation"); fi
+if [ "$annotation" = CiSmoke ]; then selection+=(-e emptyModelRoot true); fi
 if [ "${#classes[@]}" -gt 0 ]; then
     joined=$(IFS=,; printf '%s' "${classes[*]}")
     selection+=(-e class "$joined")

@@ -30,7 +30,12 @@ import io.codemyriad.zirmeto.ui.settings.SettingsScreen
 /** The Settings destination (architecture 6): [SettingsScreen] over [viewModel], and its [SettingsEffect]s. */
 @Composable
 @Suppress("FunctionNaming") // Composables are nouns in PascalCase.
-fun SettingsRoute(viewModel: SettingsViewModel, navigator: ScreenNavigator, modifier: Modifier = Modifier) {
+fun SettingsRoute(
+    viewModel: SettingsViewModel,
+    navigator: ScreenNavigator,
+    openedFromNote: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -64,6 +69,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, navigator: ScreenNavigator, modi
             state,
             viewModel::onEvent,
             modifier,
+            openedFromNote = openedFromNote,
             exportEnabled = enabled,
             onExport = onExport,
             extraRow = recorderRow,
