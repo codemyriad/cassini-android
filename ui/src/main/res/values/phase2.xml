@@ -1,6 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
+<!-- Generated from zirmeto-ux cca4ae9917661d0e6fec01e2a26384140cd57722; do not edit. -->
 <resources>
+    <string name="ui_included">Included</string>
+    <string name="ui_status_downloaded">Downloaded</string>
+    <string name="ui_status_in_use">In use for new meetings</string>
+    <string name="ui_status_needs_tell_apart">Needs “Tell speakers apart” first</string>
+    <string name="ui_status_not_downloaded">Not downloaded</string>
+    <string name="ui_status_off_until_tell_apart">Off until “Tell speakers apart” is downloaded</string>
+    <string name="ui_tell_apart_description">Labels each voice in a meeting: Speaker 1, Speaker 2 and so on.</string>
+    <string name="ui_guide_entry">What can I download?</string>
+    <string name="ui_offer_guide_link">What can I download?</string>
+    <string name="ui_guide_title">What can I download?</string>
+    <string name="ui_guide_nano_question">Can I transcribe a meeting in Chinese?</string>
+    <string name="ui_guide_nano">With Cohere Transcribe 2 Nano, you can transcribe in Chinese even offline.</string>
+    <string name="ui_guide_ready_question">What can I use right away?</string>
+    <string name="ui_guide_whistle">Whistle comes with Zirmeto on this device. You can transcribe offline without a download.</string>
+    <string name="ui_guide_speech_question">Which model speaks my language?</string>
+    <string name="ui_guide_parakeet">Parakeet Ultra lets you transcribe offline in 25 European languages, including Greek and Ukrainian.</string>
+    <string name="ui_guide_whistle_languages">Dutch, English, French, German, Italian, Polish, Spanish</string>
+    <string name="ui_guide_parakeet_languages">Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian</string>
+    <string name="ui_guide_nano_languages">Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese</string>
+    <string name="ui_guide_speakers_question">Who said what?</string>
+    <string name="ui_guide_voices">Once Zirmeto can tell speakers apart, it can also recognise a voice you’ve saved and suggest a name in later meetings.</string>
+    <string name="ui_guide_search_question">What if I forget the exact words?</string>
+    <string name="ui_guide_words">You can already search for words in a transcript.</string>
+    <string name="ui_guide_search">Search by meaning can find a passage even if you use different words.</string>
+    <string name="ui_guide_titles_question">Do titles need a download?</string>
+    <string name="ui_guide_draft">After transcription, Zirmeto can draft a title without another download.</string>
+    <string name="ui_guide_refine">If you choose, a model on this device can refine the draft. Titles you write stay as you wrote them.</string>
+    <string name="ui_guide_wifi_question">Can I wait for Wi-Fi?</string>
+    <string name="ui_guide_wait">You can download later on Wi-Fi. Zirmeto keeps your recording.</string>
+    <string name="ui_guide_remaining">%1$s left to download</string>
+    <string name="ui_guide_offline">Once installed, this works offline.</string>
+    <string name="ui_guide_details">Model credits and file details</string>
+    <string name="ui_guide_nano_offer">Cohere Transcribe 2 Nano lets you transcribe offline in 14 languages.</string>
+    <string name="ui_guide_details_credits">Credits</string>
+    <string name="ui_guide_details_source">Source</string>
+    <string name="ui_guide_details_address">File address</string>
+    <string name="ui_guide_details_checksum">Checksum</string>
+    <string name="ui_guide_details_licence">Licence</string>
+    <string name="ui_guide_details_installed">Installed size</string>
     <string name="ui_settings_voices">Saved voices</string>
     <string name="ui_settings_trash">Trash</string>
     <string name="ui_settings_language_phone">Phone</string>

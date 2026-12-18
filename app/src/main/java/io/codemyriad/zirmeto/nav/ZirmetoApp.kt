@@ -44,8 +44,10 @@ import io.codemyriad.zirmeto.licenses.AssetLicensesPorts
 import io.codemyriad.zirmeto.licenses.LicensesRoute
 import io.codemyriad.zirmeto.licenses.LicensesViewModel
 import io.codemyriad.zirmeto.models.GraphModelDownloadPorts
+import io.codemyriad.zirmeto.models.GuideRoute
 import io.codemyriad.zirmeto.models.ModelDownloadRoute
 import io.codemyriad.zirmeto.models.ModelDownloadViewModel
+import io.codemyriad.zirmeto.models.OptionalDownloadRoute
 import io.codemyriad.zirmeto.note.GraphNotePorts
 import io.codemyriad.zirmeto.note.NoteRoute
 import io.codemyriad.zirmeto.note.NoteViewModel
@@ -187,6 +189,8 @@ private fun EntryProviderScope<NavKey>.screenEntries(
     backStack: NavBackStack<NavKey>,
     context: Context,
 ) {
+    entry<ModelGuideKey> { key -> GuideRoute(graph, key.pending, screenNavigator(backStack, key)) }
+    entry<OptionalDownloadKey> { key -> OptionalDownloadRoute(graph, key.model, screenNavigator(backStack, key)) }
     entry<ModelDownloadKey> { key ->
         val viewModel = viewModel {
             ModelDownloadViewModel(

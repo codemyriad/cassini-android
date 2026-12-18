@@ -78,19 +78,25 @@ internal fun ModelFiles.problem(): SummaryStatus? = when {
 }
 
 @Composable
-internal fun SummarySettings(models: SummaryModels, preview: Boolean) {
+internal fun SummarySettings(models: SummaryModels, preview: Boolean, download: () -> Unit) {
     val files by models.state.collectAsStateWithLifecycle()
     LaunchedEffect(models) { models.refresh() }
     Column(Modifier.padding(20.dp)) {
         Text(stringResource(if (preview) R.string.ui_summary_heading else R.string.ui_title_label))
         Text(stringResource(if (preview) R.string.ui_summary_automatic else R.string.ui_title_refinement))
         files.error?.let { Text(stringResource(it)) }
-        models.offered(files).forEach { model -> ModelRow(model, files, models, preview) }
+        models.offered(files).forEach { model -> ModelRow(model, files, models, preview, download) }
     }
 }
 
 @Composable
-private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryModels, preview: Boolean) {
+private fun ModelRow(
+    model: ModelDescriptor,
+    files: ModelFiles,
+    models: SummaryModels,
+    preview: Boolean,
+    download: () -> Unit,
+) {
     val context = LocalContext.current
     val artifact = model.artifacts.single()
     val name = if (model == titleModel) TITLE_MODEL_NAME else artifact.name
@@ -119,7 +125,7 @@ private fun ModelRow(model: ModelDescriptor, files: ModelFiles, models: SummaryM
         if (model.id !in files.eligible) {
             Text(stringResource(limit(model, files, preview)))
         } else if (model.id !in files.installed) {
-            InstallAction(model, models)
+            InstallAction(model, models, download)
         }
     }
 }
@@ -135,7 +141,7 @@ private fun limit(model: ModelDescriptor, files: ModelFiles, preview: Boolean): 
 
 /** Download a published model, or import the exact file of one that has no published download. */
 @Composable
-private fun InstallAction(model: ModelDescriptor, models: SummaryModels) {
+private fun InstallAction(model: ModelDescriptor, models: SummaryModels, download: () -> Unit) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -144,7 +150,7 @@ private fun InstallAction(model: ModelDescriptor, models: SummaryModels) {
         }
     }
     if (model.artifacts.single().download != null) {
-        TextButton(stringResource(R.string.ui_action_download), { models.install(model) })
+        TextButton(stringResource(R.string.ui_action_download), download)
     } else {
         Text(stringResource(R.string.ui_summary_import))
         TextButton(stringResource(R.string.ui_action_import), { picker.launch(arrayOf("*/*")) })

@@ -245,7 +245,9 @@ class TitleModelTest {
     }
 
     @Test fun settingsRowShowsSizesDownloadsAndRemoves() {
-        rule.setContent { ZirmetoTheme(darkTheme = false) { SummarySettings(models, preview = false) } }
+        rule.setContent {
+            ZirmetoTheme(darkTheme = false) { SummarySettings(models, preview = false) { models.install(titleModel) } }
+        }
         waitForText("Download")
         rule.onNodeWithText("Qwen3.5 0.8B").assertIsDisplayed()
         rule.onNodeWithText("520 MB download · 533 MB installed").assertIsDisplayed()
@@ -266,7 +268,9 @@ class TitleModelTest {
 
     @Test fun settingsRowExplainsWhyThePhoneCannotDownload() {
         models.probe = { PhoneMemory(5.5, 2.0, 0.5) }
-        rule.setContent { ZirmetoTheme(darkTheme = false) { SummarySettings(models, preview = false) } }
+        rule.setContent {
+            ZirmetoTheme(darkTheme = false) { SummarySettings(models, preview = false) { models.install(titleModel) } }
+        }
         waitForText("Not enough storage space to download the title model.")
         rule.onAllNodesWithText("Download").assertCountEquals(0)
         models.probe = { PhoneMemory(3.5, 0.5, 4.0) }
@@ -286,7 +290,9 @@ class TitleModelTest {
             R.string.ui_summary_disk,
         ).map(context::getString)
         val name = gemma.artifacts.single().name
-        rule.setContent { ZirmetoTheme(darkTheme = false) { SummarySettings(models, preview = false) } }
+        rule.setContent {
+            ZirmetoTheme(darkTheme = false) { SummarySettings(models, preview = false) { models.install(titleModel) } }
+        }
         waitForText(name)
         // Too little memory, too little storage, then enough of both to import.
         for ((ram, disk) in listOf(2.0 to 40.0, 10.0 to 2.0, 10.0 to 40.0)) {

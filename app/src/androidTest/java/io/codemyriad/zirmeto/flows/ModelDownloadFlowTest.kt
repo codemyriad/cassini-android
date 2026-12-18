@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.ZirmetoTestRunner
 import io.codemyriad.zirmeto.flows.Flows.awaitUi
@@ -20,7 +22,7 @@ import io.codemyriad.zirmeto.ui.R as UiR
 
 /**
  * Settings, Model download and Licenses on an empty model root (features.md sections 5 and 11): the missing Parakeet
- * row opens speech-only consent, its sources row opens Licenses with a plain Back, and "Not now" goes back to
+ * row opens speech-only consent, its guide opens file details, and "Not now" goes back to
  * Settings. Nothing is downloaded. Run it with `-e emptyModelRoot true`; without that argument it is skipped, so it is
  * Manual (docs/development.md, Device flow tests).
  */
@@ -39,9 +41,8 @@ class ModelDownloadFlowTest {
     @Test
     fun notDownloadedRowOpensTheConsentAndNotNowGoesBack() {
         compose.onNodeWithContentDescription(text(UiR.string.ui_library_settings)).performClick()
-        compose.awaitUi(TIMEOUT_MS) {
-            shows(text(UiR.string.ui_settings_model_not_downloaded))
-        }
+        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_transcription_title)) }
+        compose.onNodeWithText(text(UiR.string.ui_transcription_title)).performClick()
         val speech = hasText("Parakeet Ultra") and hasClickAction()
         compose.awaitUi(TIMEOUT_MS) { compose.onAllNodes(speech).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(speech).performClick()
@@ -51,15 +52,17 @@ class ModelDownloadFlowTest {
         compose.onNodeWithText(text(UiR.string.ui_part_speech)).assertIsDisplayed()
         compose.onNodeWithText(text(UiR.string.ui_part_speakers)).assertDoesNotExist()
 
-        compose.onNodeWithText(text(UiR.string.ui_models_where_from), substring = true).performClick()
-        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_about_licences)) }
+        compose.onNodeWithText(text(UiR.string.ui_offer_guide_link)).performFirstLinkClick()
+        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_guide_speech_question)) }
+        compose.onNodeWithText(text(UiR.string.ui_guide_details)).performScrollTo().performFirstLinkClick()
+        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_guide_details_source)) }
+        compose.onNodeWithContentDescription(text(UiR.string.ui_back)).performClick()
+        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_guide_speech_question)) }
         compose.onNodeWithContentDescription(text(UiR.string.ui_back)).performClick()
 
-        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_action_not_now)) }
-        compose.onNodeWithText(text(UiR.string.ui_action_not_now)).performClick()
-        compose.awaitUi(TIMEOUT_MS) {
-            shows(text(UiR.string.ui_settings_model_not_downloaded))
-        }
+        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_models_not_now)) }
+        compose.onNodeWithText(text(UiR.string.ui_models_not_now)).performClick()
+        compose.awaitUi(TIMEOUT_MS) { shows(text(UiR.string.ui_guide_entry)) }
     }
 
     private companion object {

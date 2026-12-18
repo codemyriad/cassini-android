@@ -1,6 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
+<!-- Generated from zirmeto-ux cca4ae9917661d0e6fec01e2a26384140cd57722; do not edit. -->
 <resources>
+    <string name="ui_included">Incluído</string>
+    <string name="ui_status_downloaded">Transferido</string>
+    <string name="ui_status_in_use">Em uso para novas reuniões</string>
+    <string name="ui_status_needs_tell_apart">Requer primeiro «Distinguir oradores»</string>
+    <string name="ui_status_not_downloaded">Não transferido</string>
+    <string name="ui_status_off_until_tell_apart">Desativado até transferir «Distinguir oradores»</string>
+    <string name="ui_tell_apart_description">Identifica cada voz de uma reunião: Orador 1, Orador 2 e assim por diante.</string>
+    <string name="ui_guide_entry">O que posso transferir?</string>
+    <string name="ui_offer_guide_link">O que posso transferir?</string>
+    <string name="ui_guide_title">O que posso transferir?</string>
+    <string name="ui_guide_nano_question">Posso transcrever uma reunião em chinês?</string>
+    <string name="ui_guide_nano">Com o Cohere Transcribe 2 Nano, pode transcrever em chinês mesmo sem ligação à Internet.</string>
+    <string name="ui_guide_ready_question">O que posso usar já?</string>
+    <string name="ui_guide_whistle">Neste dispositivo, o Whistle vem com o Zirmeto. Pode transcrever sem ligação à Internet e sem transferir nada.</string>
+    <string name="ui_guide_speech_question">Que modelo fala a minha língua?</string>
+    <string name="ui_guide_parakeet">Com o Parakeet Ultra, pode transcrever sem ligação à Internet em 25 línguas europeias, incluindo grego e ucraniano.</string>
+    <string name="ui_guide_whistle_languages">Alemão, espanhol, francês, inglês, italiano, neerlandês, polaco</string>
+    <string name="ui_guide_parakeet_languages">Alemão, búlgaro, checo, croata, dinamarquês, eslovaco, esloveno, espanhol, estónio, finlandês, francês, grego, húngaro, inglês, italiano, letão, lituano, maltês, neerlandês, polaco, português, romeno, russo, sueco, ucraniano</string>
+    <string name="ui_guide_nano_languages">Alemão, árabe, chinês, coreano, espanhol, francês, grego, inglês, italiano, japonês, neerlandês, polaco, português, vietnamita</string>
+    <string name="ui_guide_speakers_question">Quem disse o quê?</string>
+    <string name="ui_guide_voices">Depois de distinguir os oradores, o Zirmeto também pode reconhecer uma voz que guardou e sugerir um nome em reuniões futuras.</string>
+    <string name="ui_guide_search_question">E se me esquecer das palavras exatas?</string>
+    <string name="ui_guide_words">Já pode pesquisar palavras numa transcrição.</string>
+    <string name="ui_guide_search">A pesquisa por significado pode encontrar um excerto mesmo que use outras palavras.</string>
+    <string name="ui_guide_titles_question">Tenho de transferir algo para os títulos?</string>
+    <string name="ui_guide_draft">Após a transcrição, o Zirmeto pode sugerir um título inicial sem transferir mais nada.</string>
+    <string name="ui_guide_refine">Se quiser, um modelo neste dispositivo pode aperfeiçoar a sugestão. Os títulos que escrever ficam como estão.</string>
+    <string name="ui_guide_wifi_question">Posso esperar pelo Wi-Fi?</string>
+    <string name="ui_guide_wait">Pode transferir mais tarde por Wi-Fi. O Zirmeto guarda a sua gravação.</string>
+    <string name="ui_guide_remaining">Faltam %1$s para transferir</string>
+    <string name="ui_guide_offline">Após a instalação, funciona sem ligação à Internet.</string>
+    <string name="ui_guide_details">Créditos dos modelos e detalhes dos ficheiros</string>
+    <string name="ui_guide_nano_offer">Com o Cohere Transcribe 2 Nano, pode transcrever sem ligação à Internet em 14 línguas.</string>
+    <string name="ui_guide_details_credits">Créditos</string>
+    <string name="ui_guide_details_source">Fonte</string>
+    <string name="ui_guide_details_address">Endereço do ficheiro</string>
+    <string name="ui_guide_details_checksum">Soma de verificação</string>
+    <string name="ui_guide_details_licence">Licença</string>
+    <string name="ui_guide_details_installed">Tamanho após a instalação</string>
     <string name="ui_settings_voices">Vozes guardadas</string>
     <string name="ui_settings_trash">Lixo</string>
     <string name="ui_settings_language_phone">Telemóvel</string>

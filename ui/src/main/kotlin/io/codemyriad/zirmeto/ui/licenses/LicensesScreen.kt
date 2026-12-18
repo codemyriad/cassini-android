@@ -100,7 +100,11 @@ private fun LicenseTextPane(open: LicenseText, onEvent: (LicensesEvent) -> Unit,
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(modifier) {
         ZirmetoTopBar(
-            title = open.entry.title(),
+            title = if (open.entry == LicenseEntry.MODEL_SOURCES) {
+                stringResource(R.string.ui_guide_details)
+            } else {
+                open.entry.title()
+            },
             onBack = { onEvent(LicensesEvent.CloseText) },
             backLabel = stringResource(R.string.ui_back),
         )

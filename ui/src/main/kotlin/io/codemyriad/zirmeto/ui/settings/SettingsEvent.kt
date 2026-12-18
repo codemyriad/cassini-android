@@ -64,7 +64,7 @@ sealed interface SettingsEvent {
 
     data object OpenPrivacy : SettingsEvent
 
-    data object OpenSources : SettingsEvent
+    data object OpenGuide : SettingsEvent
 
     data object OpenHelp : SettingsEvent
 

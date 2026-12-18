@@ -11,6 +11,7 @@ import io.codemyriad.zirmeto.core.library.JobKind
 import io.codemyriad.zirmeto.core.models.ModelPart
 import io.codemyriad.zirmeto.core.models.ModelPlan
 import io.codemyriad.zirmeto.core.models.SpeechModel
+import io.codemyriad.zirmeto.core.models.remainingBytes
 import io.codemyriad.zirmeto.data.jobs.EnqueueRefusal
 import io.codemyriad.zirmeto.processing.TranscribeOutcome
 import kotlinx.coroutines.flow.first
@@ -54,7 +55,14 @@ class GraphModelDownloadPorts(
     private val app = context.applicationContext
     private val speakerRemediation: Boolean get() = noteId != null && part == ModelPart.SPEAKERS
 
-    override suspend fun plan(): ModelPlan = when {
+    override suspend fun plan(): ModelPlan = withContext(graph.dispatchers.io) {
+        val items = requestedPlan().missing.map { item ->
+            item.copy(remainingBytes = item.models.sumOf { it.remainingBytes(graph.paths.modelRoot) })
+        }
+        ModelPlan(items)
+    }
+
+    private suspend fun requestedPlan(): ModelPlan = when {
         speakerRemediation -> {
             val model = targetModel()
             val missing = graph.models.plan().missing.filter {

@@ -71,3 +71,9 @@ data object LicensesKey : NavKey
 /** A third-layer text reached directly from Settings. */
 @Serializable
 data class LicenseDetailKey(val entry: String) : NavKey
+
+@Serializable
+data class ModelGuideKey(val pending: Boolean = false) : NavKey
+
+@Serializable
+data class OptionalDownloadKey(val model: io.codemyriad.zirmeto.ui.models.OptionalModel) : NavKey

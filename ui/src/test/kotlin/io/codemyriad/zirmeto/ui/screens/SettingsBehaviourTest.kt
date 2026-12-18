@@ -83,16 +83,18 @@ class SettingsBehaviourTest {
         val events = mutableListOf<ModelDownloadEvent>()
         setThemed { ModelDownloadScreen(BoardFixtures.modelDownload, onEvent = { events += it }) }
         rule.onNodeWithContentDescription("Close").performClick()
-        rule.onNodeWithText("Where do the files come from?", substring = true).performFirstLinkClick()
+        rule.onNodeWithText("What can I download?").performFirstLinkClick()
+        rule.onNodeWithText("Model credits and file details", substring = true).performFirstLinkClick()
         rule.onNodeWithText("Download and transcribe").performClick()
         rule.onNodeWithText("Not now — keep the audio").performClick()
         rule.onAllNodesWithText("Your recording is kept either way.").assertCountEquals(0)
         // The figure keeps its unit on its line with a no-break space.
-        rule.onNodeWithText("730\u00A0MB", substring = true).assertExists()
+        rule.onNodeWithText("730 MB left to download", substring = true).assertExists()
         rule.runOnIdle {
             assertEquals(
                 listOf(
                     ModelDownloadEvent.Close,
+                    ModelDownloadEvent.OpenGuide,
                     ModelDownloadEvent.OpenSources,
                     ModelDownloadEvent.Download,
                     ModelDownloadEvent.NotNow,
@@ -109,12 +111,12 @@ class SettingsBehaviourTest {
     }
 
     /** features.md section 0: the body total is the sum of the rounded rows (640 + 62), not the rounded byte sum (700). */
-    @Test fun modelDownloadTotalIsTheSumOfTheRoundedRows() {
+    @Test fun modelDownloadRoundsTheActualRemainingBytes() {
         val state = VariantFixtures.modelDownload.getValue("models-speech-speakers")
         setThemed { ModelDownloadScreen(state, onEvent = {}) }
         rule.onNodeWithText("640 MB").assertExists()
         rule.onNodeWithText("62 MB").assertExists()
-        rule.onNodeWithText("download of 702\u00A0MB", substring = true).assertExists()
+        rule.onNodeWithText("700 MB left to download", substring = true).assertExists()
     }
 
     @Test fun modelDownloadWithoutANoteOnlyDownloads() {
@@ -124,11 +126,11 @@ class SettingsBehaviourTest {
     }
 
     /** D103 (L-61): one body for any set of missing parts; the single-part wording is gone. */
-    @Test fun singlePartUsesTheSameOneTimeDownloadBody() {
+    @Test fun speakerPartExplainsOfflineUse() {
         val sample = VariantFixtures.modelDownload.getValue("models-without-note")
         val state = sample.copy(parts = persistentListOf(sample.parts.last()))
         setThemed { ModelDownloadScreen(state, onEvent = {}) }
-        rule.onNodeWithText("Zirmeto needs a one-time download of", substring = true).assertExists()
+        rule.onNodeWithText("Once installed, this works offline.", substring = true).assertExists()
         rule.onAllNodesWithText("Optional download", substring = true).assertCountEquals(0)
     }
 

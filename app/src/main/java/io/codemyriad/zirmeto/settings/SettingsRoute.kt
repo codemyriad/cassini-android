@@ -16,6 +16,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.codemyriad.zirmeto.R
 import io.codemyriad.zirmeto.ZirmetoApplication
 import io.codemyriad.zirmeto.library.notificationSettings
+import io.codemyriad.zirmeto.nav.OptionalDownloadKey
 import io.codemyriad.zirmeto.nav.RecorderKey
 import io.codemyriad.zirmeto.nav.ScreenNavigator
 import io.codemyriad.zirmeto.nav.startSystemScreen
@@ -24,6 +25,7 @@ import io.codemyriad.zirmeto.recorder.RecorderFeature
 import io.codemyriad.zirmeto.recorder.RecorderTexts
 import io.codemyriad.zirmeto.transfer.BulkTransferControls
 import io.codemyriad.zirmeto.transfer.BulkTransfers
+import io.codemyriad.zirmeto.ui.models.OptionalModel
 import io.codemyriad.zirmeto.ui.settings.SettingsExtraRow
 import io.codemyriad.zirmeto.ui.settings.SettingsScreen
 
@@ -74,7 +76,9 @@ fun SettingsRoute(
             onExport = onExport,
             extraRow = recorderRow,
             summary = {
-                io.codemyriad.zirmeto.summary.SummarySettings(graph.summaries.models, graph.config.summaryPreview)
+                io.codemyriad.zirmeto.summary.SummarySettings(graph.summaries.models, graph.config.summaryPreview) {
+                    navigator.open(OptionalDownloadKey(OptionalModel.TITLE))
+                }
             },
             onExtraRow = { navigator.open(RecorderKey) },
         )

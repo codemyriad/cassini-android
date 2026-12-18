@@ -1,6 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from zirmeto-ux aa6a1aa4d63e3b8b57ec3a4fe08fdee4a312c5e7; do not edit. -->
+<!-- Generated from zirmeto-ux cca4ae9917661d0e6fec01e2a26384140cd57722; do not edit. -->
 <resources>
+    <string name="ui_included">Inclus</string>
+    <string name="ui_status_downloaded">Téléchargé</string>
+    <string name="ui_status_in_use">Utilisé pour les nouvelles réunions</string>
+    <string name="ui_status_needs_tell_apart">Nécessite d’abord « Distinguer les intervenants »</string>
+    <string name="ui_status_not_downloaded">Non téléchargé</string>
+    <string name="ui_status_off_until_tell_apart">Désactivé tant que « Distinguer les intervenants » n’est pas téléchargé</string>
+    <string name="ui_tell_apart_description">Identifie chaque voix d’une réunion : Intervenant 1, Intervenant 2, etc.</string>
+    <string name="ui_guide_entry">Que puis-je télécharger ?</string>
+    <string name="ui_offer_guide_link">Que puis-je télécharger ?</string>
+    <string name="ui_guide_title">Que puis-je télécharger ?</string>
+    <string name="ui_guide_nano_question">Puis-je transcrire une réunion en chinois ?</string>
+    <string name="ui_guide_nano">Avec Cohere Transcribe 2 Nano, vous pouvez transcrire en chinois même hors ligne.</string>
+    <string name="ui_guide_ready_question">Que puis-je utiliser dès maintenant ?</string>
+    <string name="ui_guide_whistle">Sur cet appareil, Whistle est inclus dans Zirmeto. Vous pouvez transcrire hors ligne sans rien télécharger.</string>
+    <string name="ui_guide_speech_question">Quel modèle parle ma langue ?</string>
+    <string name="ui_guide_parakeet">Avec Parakeet Ultra, vous pouvez transcrire hors ligne dans 25 langues européennes, dont le grec et l’ukrainien.</string>
+    <string name="ui_guide_whistle_languages">Allemand, anglais, espagnol, français, italien, néerlandais, polonais</string>
+    <string name="ui_guide_parakeet_languages">Allemand, anglais, bulgare, croate, danois, espagnol, estonien, finnois, français, grec, hongrois, italien, letton, lituanien, maltais, néerlandais, polonais, portugais, roumain, russe, slovaque, slovène, suédois, tchèque, ukrainien</string>
+    <string name="ui_guide_nano_languages">Allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais, vietnamien</string>
+    <string name="ui_guide_speakers_question">Qui a dit quoi ?</string>
+    <string name="ui_guide_voices">Une fois les intervenants distingués, Zirmeto peut aussi reconnaître une voix que vous avez mémorisée et suggérer un nom lors des réunions suivantes.</string>
+    <string name="ui_guide_search_question">Et si j’oublie les mots exacts ?</string>
+    <string name="ui_guide_words">Vous pouvez déjà rechercher des mots dans une transcription.</string>
+    <string name="ui_guide_search">La recherche par sens peut retrouver un passage même si vous utilisez d’autres mots.</string>
+    <string name="ui_guide_titles_question">Faut-il un téléchargement pour les titres ?</string>
+    <string name="ui_guide_draft">Après la transcription, Zirmeto peut proposer un premier titre sans téléchargement supplémentaire.</string>
+    <string name="ui_guide_refine">Si vous le souhaitez, un modèle sur cet appareil peut affiner la proposition. Les titres que vous écrivez restent inchangés.</string>
+    <string name="ui_guide_wifi_question">Puis-je attendre d’avoir du Wi-Fi ?</string>
+    <string name="ui_guide_wait">Vous pouvez télécharger plus tard en Wi-Fi. Zirmeto conserve votre enregistrement.</string>
+    <string name="ui_guide_remaining">Il reste %1$s à télécharger</string>
+    <string name="ui_guide_offline">Après l’installation, cette fonction est disponible hors ligne.</string>
+    <string name="ui_guide_details">Crédits des modèles et détails des fichiers</string>
+    <string name="ui_guide_nano_offer">Avec Cohere Transcribe 2 Nano, vous pouvez transcrire hors ligne dans 14 langues.</string>
+    <string name="ui_guide_details_credits">Crédits</string>
+    <string name="ui_guide_details_source">Source</string>
+    <string name="ui_guide_details_address">Adresse du fichier</string>
+    <string name="ui_guide_details_checksum">Somme de contrôle</string>
+    <string name="ui_guide_details_licence">Licence</string>
+    <string name="ui_guide_details_installed">Taille après installation</string>
     <string name="ui_settings_voices">Voix mémorisées</string>
     <string name="ui_settings_trash">Corbeille</string>
     <string name="ui_settings_language_phone">Téléphone</string>

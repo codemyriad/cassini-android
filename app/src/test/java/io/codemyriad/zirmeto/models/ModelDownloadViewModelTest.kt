@@ -280,10 +280,16 @@ class ModelDownloadViewModelTest {
     @Test
     fun closeOnlyPopsAndSourcesOpenLicenses() = runTest(dispatcher) {
         val viewModel = viewModel()
+        viewModel.onEvent(ModelDownloadEvent.OpenGuide)
         viewModel.onEvent(ModelDownloadEvent.OpenSources)
         viewModel.onEvent(ModelDownloadEvent.Close)
         advanceUntilIdle()
-        assertEquals(listOf(ModelDownloadEffect.OpenLicenses, ModelDownloadEffect.Close), effects)
+        val expected = listOf(
+            ModelDownloadEffect.OpenGuide,
+            ModelDownloadEffect.OpenLicenses,
+            ModelDownloadEffect.Close,
+        )
+        assertEquals(expected, effects)
         assertEquals(0, ports.declines)
         assertEquals(0, ports.consents)
     }

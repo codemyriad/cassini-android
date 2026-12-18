@@ -94,16 +94,12 @@ interface SettingsPorts {
     /** The status of each model part. */
     val models: Flow<Map<ModelPart, ModelStatus>>
 
-    /** The optional Cohere Transcribe 2 Nano download (D-1341); unavailable unless the phone can run it. */
     val semanticModel: Flow<SemanticModelUi?> get() = flowOf(null)
-    fun downloadSemantic() {}
     fun cancelSemantic() {}
     fun removeSemantic() {}
 
     val cohereNano: Flow<CohereNanoStatus> get() = flowOf(CohereNanoStatus.Unavailable)
 
-    /** Download on the Cohere Transcribe 2 Nano row: the press is the consent for this one model. */
-    fun downloadCohereNano() {}
     fun cancelCohereNano() {}
     suspend fun removeCohereNano() {}
 
@@ -184,7 +180,6 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
     override val models: Flow<Map<ModelPart, ModelStatus>> get() = graph.models.status
 
     override val semanticModel get() = graph.semantic.status
-    override fun downloadSemantic() = graph.semantic.download()
     override fun cancelSemantic() = graph.semantic.cancel()
     override fun removeSemantic() = graph.semantic.remove()
 
@@ -198,10 +193,6 @@ class GraphSettingsPorts(private val graph: AppGraph) : SettingsPorts {
         } finally {
             graph.cohere.refresh()
         }
-    }
-
-    override fun downloadCohereNano() {
-        graph.cohere.install()
     }
 
     override suspend fun refreshModels() {

@@ -793,6 +793,7 @@ At step 9, the job writes the final prints and matches to `voices/pending/<id>.j
 
 ### 5.6 Models and consent
 
+- Settings and the download screen open the same offline guide. It reads `SpeechSelection.state` and the local install status. Its file details page uses the bundled notices and file pins. Back returns to the same offer. Only the download button sends a request to the installer. Nano, semantic search and title refinement have separate offers and installers.
 - The primary button of Model download records consent for each shown part. Installed Parakeet authorizes speech only. Legacy `models.consentAt` still authorizes both optional parts on older installations.
 - Standalone requests wait for the current install. Settings shows a waiting row at 0% and does not start it twice. Cancel stops the active and waiting requests. Retry keeps unfinished requested parts and drops installed parts.
 - The app enforces consent two times: in `ProcessingCoordinator.transcribe`, and again in `TranscriptionJob.installModels` through `ModelAccess.consented`. Without consent, the job ends in NEEDS_CONSENT and makes no network call. JVM tests make sure that no code calls `ArtifactFetcher` in this case.

@@ -13,11 +13,13 @@ import io.codemyriad.zirmeto.data.settings.SpeakerChoices
 import io.codemyriad.zirmeto.models.SpeechChoice
 import io.codemyriad.zirmeto.nav.LicensesKey
 import io.codemyriad.zirmeto.nav.ModelDownloadKey
+import io.codemyriad.zirmeto.nav.OptionalDownloadKey
 import io.codemyriad.zirmeto.nav.SavedVoicesKey
 import io.codemyriad.zirmeto.nav.TrashKey
 import io.codemyriad.zirmeto.notices.NoticeFacts
 import io.codemyriad.zirmeto.processing.CohereNanoStatus
 import io.codemyriad.zirmeto.ui.format.ModelPartUi
+import io.codemyriad.zirmeto.ui.models.OptionalModel
 import io.codemyriad.zirmeto.ui.settings.LanguageChoice
 import io.codemyriad.zirmeto.ui.settings.ModelStatusUi
 import io.codemyriad.zirmeto.ui.settings.SettingsEvent
@@ -411,26 +413,31 @@ class SettingsViewModelTest {
     }
 
     @Test fun cohereNanoDownloadsOnItsOwnAndIsChosenOnlyByALaterPress() = runTest(dispatcher) {
-        // D-1341: unavailable on this phone, nothing happens; missing, the press downloads; installed, it is chosen.
+        // D-1341: unavailable on this phone, nothing happens; missing, the press opens the offer; installed, it is chosen.
         val viewModel = viewModel()
         advanceUntilIdle()
         assertNull(viewModel.now().cohereNano)
         viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
         advanceUntilIdle()
-        assertEquals(0, ports.cohereDownloads)
+        assertTrue(effects.isEmpty())
         ports.cohereNano.value = CohereNanoStatus.NotDownloaded
         advanceUntilIdle()
         assertEquals(ModelStatusUi.NotDownloaded, viewModel.now().cohereNano)
         assertEquals(297_453_684L, viewModel.now().cohereNanoBytes)
         viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
         advanceUntilIdle()
-        assertEquals(1, ports.cohereDownloads)
+        assertEquals(SettingsEffect.Open(OptionalDownloadKey(OptionalModel.NANO)), effects.single())
+        effects.clear()
+        assertTrue(effects.isEmpty())
+        ports.cohereNano.value = CohereNanoStatus.Downloading(0)
+        advanceUntilIdle()
+        assertTrue(effects.isEmpty())
         assertEquals(ModelStatusUi.Downloading(0), viewModel.now().cohereNano)
         assertEquals(SpeechModel.PARAKEET, ports.speech.value.selected)
         // A press while it downloads does nothing.
         viewModel.onEvent(SettingsEvent.ChooseSpeech(SpeechModelUi.COHERE_NANO))
         advanceUntilIdle()
-        assertEquals(1, ports.cohereDownloads)
+        assertTrue(effects.isEmpty())
         ports.cohereNano.value = CohereNanoStatus.Ready
         advanceUntilIdle()
         assertEquals(SpeechModel.PARAKEET, ports.speech.value.selected)
@@ -837,11 +844,6 @@ class SettingsViewModelTest {
         override val cohereNano = MutableStateFlow<CohereNanoStatus>(CohereNanoStatus.Unavailable)
         override suspend fun removeCohereNano() {
             cohereNano.value = CohereNanoStatus.NotDownloaded
-        }
-        var cohereDownloads = 0
-        override fun downloadCohereNano() {
-            cohereDownloads++
-            cohereNano.value = CohereNanoStatus.Downloading(0)
         }
         val voices = MutableStateFlow(0)
         val trash = MutableStateFlow(0)
