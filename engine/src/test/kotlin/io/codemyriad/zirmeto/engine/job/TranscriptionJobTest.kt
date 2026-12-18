@@ -925,6 +925,20 @@ class TranscriptionJobTest {
         assertTrue(sameJson(x, sealed.manifest!!.getJSONObject("x")))
     }
 
+    @Test fun replacingStaleAudioPreservesOpaqueExtensionValues() = runBlocking {
+        val values = listOf("private", 42, JSONArray().put("kept"), JSONObject.NULL)
+        for ((index, value) in values.withIndex()) {
+            val h = Harness(source = "document.opus")
+            val old = oldDocument("opaque-$index.tmp")
+            File(temp.root, "opaque-$index.tmp").copyTo(h.audio, overwrite = true)
+            requireNotNull(old.manifest).put("x", value)
+            h.storage.existing = old.copy(state = "stale-audio")
+            assertEquals(JobOutcome.Done, h.run().first)
+            val manifest = requireNotNull(h.sealed().manifest)
+            assertTrue(sameJson(value, manifest.get("x")))
+        }
+    }
+
     @Test fun transcribeAgainOnAnUnverifiedOrNewerDocumentIsRefusedBeforeAnyWork() = runBlocking {
         for (state in listOf(DocumentState.UNVERIFIED, DocumentState.UNKNOWN_FORMAT)) {
             val h = Harness(source = "document.opus")

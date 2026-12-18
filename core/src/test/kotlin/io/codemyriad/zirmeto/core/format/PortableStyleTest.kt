@@ -67,14 +67,21 @@ class PortableStyleTest {
 
     @Test fun nonObjectExtensionContainersSurviveANewDecode() {
         for (bad in listOf("private", 42, JSONArray(), JSONObject.NULL)) {
-            for (root in listOf(false, true)) {
+            for (key in listOf("x", "gocassini.com", "recordingDetails", "writingDown")) {
                 val doc = nextcloud()
                 val manifest = requireNotNull(doc.manifest)
-                val container = if (root) manifest else manifest.getJSONObject("x")
-                val key = if (root) "x" else "gocassini.com"
+                val x = manifest.getJSONObject("x")
+                val shared = x.getJSONObject("gocassini.com")
+                val container = when (key) {
+                    "x" -> manifest
+                    "gocassini.com" -> x
+                    "recordingDetails" -> shared
+                    else -> shared.getJSONObject("recordingDetails")
+                }
                 container.put(key, bad)
                 PortableStyles.mirror(manifest, doc, "t2", mapOf("t2" to TranscriptStyle.CLEAN))
                 assertEquals(bad, container.get(key))
+                assertEquals(null, RecordingDetails.style(manifest, "t2", "t2"))
                 val facts = WritingDownFacts(50, false, CohereFinalProfile.VAD_FINAL, false, 1)
                 RecordingDetails.applyWritingDown(manifest, facts)
                 assertEquals(bad, container.get(key))

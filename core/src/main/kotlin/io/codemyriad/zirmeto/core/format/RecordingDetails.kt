@@ -283,10 +283,10 @@ internal object PortableStyles {
             library?.remove(BINDINGS)
             if (shared == null && known.isEmpty()) return
             val domain = shared ?: manifest.child("x").child(SHARED)
-            val writing = domain.writing() ?: if (newDefault in known) {
-                domain.child(KEY_RECORDING_DETAILS).child(KEY_WRITING_DOWN)
+            val writing = if (newDefault in known) {
+                domain.writableChild(KEY_RECORDING_DETAILS)?.writableChild(KEY_WRITING_DOWN)
             } else {
-                null
+                domain.writing()
             }
             domain.writeStyles(writing, known, hashes, newDefault)
             domain.pruneEmptyWriting()
@@ -314,3 +314,5 @@ internal object PortableStyles {
 }
 
 private fun JSONObject.child(key: String) = optJSONObject(key) ?: JSONObject().also { put(key, it) }
+
+private fun JSONObject.writableChild(key: String) = if (has(key)) optJSONObject(key) else child(key)
