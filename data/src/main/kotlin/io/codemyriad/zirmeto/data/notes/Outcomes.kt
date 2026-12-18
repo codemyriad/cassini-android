@@ -19,7 +19,7 @@ sealed interface EditOutcome {
     /** A job row exists: the document is the job's audio source and is not rewritten (architecture 3.1). */
     data object JobPending : EditOutcome
 
-    /** The note has no document, or its [state] is not OK; non-OK documents are never sealed again. */
+    /** No document or this edit cannot be written safely, even with OK [state] for an unfinished default. */
     data class NotEditable(val state: DocumentState?) : EditOutcome
 
     /** The request does not fit the document (an unknown variant or speaker, a merge of a speaker with itself). */

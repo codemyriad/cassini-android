@@ -231,7 +231,7 @@ The code has `enum class Glyph(paths, filled, viewport)` and `ZirmetoIcon(glyph,
 | Info | circle(12,12,9) + `M12 11v6M12 7.5v.5` | 24/1.7 |
 | Warn | `M12 4 3 20h18z` + `M12 10v4M12 17v.5` | 14/2 (trust chips) |
 
-The Library uses a magnifier. About and notifications use the Pinecone vector `ui_ic_stat_logo` (D-1560). The launcher icon (D-1556, the same mark as the other Zirmeto apps) is the Pinecone in birch on the warm dark `#110C08` (`ui_launcher_background`): its drawn outline is 58% of the height of the visible 72 dp, centred on its visual weight on the 108 dp canvas. The foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, made from `scripts/launcher-mark.svg` and pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the same drawing.
+The Library uses a magnifier. About and notifications use the Pinecone vector `ui_ic_stat_logo` (D-1560). The launcher icon (D-1556 / D-1625, the same mark as the other Zirmeto apps) is the Pinecone in birch on the warm dark `#110C08` (`ui_launcher_background`): its drawn outline is 66% of the height of the visible 72 dp, centred on its visual weight on the 108 dp canvas. The foreground is `mipmap-*dpi/ui_ic_launcher_foreground.png` (108 to 432 px, made from `scripts/launcher-mark.svg` and pinned by `scripts/launcher-mark.json`); the themed-icon monochrome layer is a VectorDrawable of the same drawing.
 
 ## 5. Touch targets
 
