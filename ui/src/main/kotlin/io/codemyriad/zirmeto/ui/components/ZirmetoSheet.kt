@@ -66,7 +66,6 @@ import kotlinx.coroutines.launch
 fun ZirmetoSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    followSheetOffset: Boolean = false,
     confirmDismiss: () -> Boolean = { true },
     content: @Composable ColumnScope.(SheetHider) -> Unit,
 ) {
@@ -85,20 +84,15 @@ fun ZirmetoSheet(
     }
     val pane = LocalDetailPane.current
     val shape = ZirmetoTheme.shapes.sheet
-    // Material places the surface below the outer modifier. Follow its offset at draw time
-    // so the outline moves with the handle and the full height of the progress sheet.
-    val edge = if (followSheetOffset) {
-        Modifier.drawWithContent {
-            drawContent()
-            val width = 1.dp.toPx()
-            translate(top = state.requireOffset()) {
-                inset(width / 2) {
-                    drawOutline(shape.createOutline(size, layoutDirection, this), c.overlayEdge, style = Stroke(width))
-                }
+    // Material offsets the surface inside this modifier. Move its outline with it at draw time.
+    val edge = Modifier.drawWithContent {
+        drawContent()
+        val width = 1.dp.toPx()
+        translate(top = state.requireOffset()) {
+            inset(width / 2) {
+                drawOutline(shape.createOutline(size, layoutDirection, this), c.overlayEdge, style = Stroke(width))
             }
         }
-    } else {
-        Modifier.border(1.dp, c.overlayEdge, shape)
     }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
