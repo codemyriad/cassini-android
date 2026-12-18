@@ -42,7 +42,7 @@ Disk space: on 2026-10-09, the root file system had 12 GB of free space. Each ph
 
 ## 1. Scope and constraints
 
-Zirmeto records audio and makes the transcript on the phone with Included Whistle on verified eligible devices, or optional sherpa-onnx and Parakeet Ultra INT8 (a post-train of Parakeet TDT 0.6B v3 by Moondream). It labels the speakers with Nemotron-3 Sortformer streaming diarization (diarization finds who speaks when). It recognizes named voices with CAM++ voiceprints. It saves all of this as one portable `.opus` document. The engine is good and has tests. Version 0.2 keeps the engine and replaces the app around it.
+Zirmeto records audio and makes the transcript on the phone with Included Whistle on eligible devices, Cohere Transcribe 2 Nano through zirmeto-inference, or Parakeet Ultra INT8 through sherpa-onnx. Both optional models require a separate download. It labels the speakers with Nemotron-3 Sortformer streaming diarization (diarization finds who speaks when). It recognizes named voices with CAM++ voiceprints. It saves all of this as one portable `.opus` document. The engine is good and has tests. Version 0.2 keeps the engine and replaces the app around it.
 
 These constraints are mandatory:
 
@@ -355,8 +355,8 @@ The test APK instruments itself and does not touch the data of the app. If the S
 
 | Key | Type | Meaning |
 |---|---|---|
-| `recognition.model` | String | Included or Parakeet preference. First verified Parakeet installation promotes it; a later explicit choice persists. Each queued job keeps its own pinned `speech_identity`. |
-| `recognition.parakeetActivated` | Boolean | Whether this verified Parakeet installation has been promoted; removal/invalidation resets it. |
+| `recognition.model` | String | Explicit Whistle, Parakeet or Cohere preference. Without a saved choice, D128 prefers installed Cohere, then installed Parakeet, then Whistle where available. Removing a model leaves this key unchanged. Each queued job keeps its pinned `speech_identity`. |
+| `recognition.parakeetActivated` | Boolean | Whether Parakeet was ready at the last selection check. Suppresses repeat notices until removal or invalidation. |
 | `recognition.firstWhistleNote` | String | First completed Whistle job, for the D78 post-transcription suggestion. |
 | `notices.parakeetSuggestionDismissed` | Boolean | Persistent dismissal of the Settings and post-Whistle recommendation. |
 | `notices.parakeetDefault` | Boolean | Pending one-time announcement after verified Parakeet promotion. |

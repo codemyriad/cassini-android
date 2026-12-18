@@ -298,8 +298,10 @@ class SettingsRepositoryTest {
             assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true, cohereReady = true))
             assertFalse(store.parakeetDefaultNotice.first())
             assertEquals(SpeechModel.PARAKEET, store.resolveSpeechModel(true, cohereReady = false))
+            assertEquals(SpeechModel.COHERE_NANO, store.resolveSpeechModel(true, cohereReady = true))
             assertNull(store.resolveSpeechModel(false))
         }
+        withStore { store -> assertNull(store.speechModel.first()) }
     }
 
     @Test fun anAutomaticParakeetSelectionDoesNotBecomeAStoredChoiceOnRestart() = runTest {

@@ -448,17 +448,43 @@ class SettingsViewModelTest {
         assertTrue(effects.isEmpty())
     }
 
+    @Test fun removingAutomaticCohereReturnsToParakeetUntilCohereIsReadyAgain() = runTest(dispatcher) {
+        ports.models.value = mapOf(ModelPart.SPEECH to ModelStatus.Ready)
+        ports.speech.value = SpeechChoice(SpeechModel.PARAKEET, includedAvailable = true)
+        ports.setCohereReady(true)
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(SpeechModelUi.COHERE_NANO, vm.now().speechModel)
+
+        vm.onEvent(SettingsEvent.RemoveCohereNano)
+        advanceUntilIdle()
+        assertNull(ports.savedSpeech)
+        assertEquals(SpeechModelUi.PARAKEET, vm.now().speechModel)
+        assertFalse(vm.now().cohereRemovedFallback)
+
+        ports.setCohereReady(true)
+        advanceUntilIdle()
+        assertNull(ports.savedSpeech)
+        assertEquals(SpeechModelUi.COHERE_NANO, vm.now().speechModel)
+    }
+
     @Test fun removingSelectedCohereUsesWhistleOnlyWhereAvailable() = runTest(dispatcher) {
         val vm = viewModel()
         for (included in listOf(true, false)) {
             ports.speech.value = SpeechChoice(SpeechModel.COHERE_NANO, included)
             ports.cohereNano.value = CohereNanoStatus.Ready
+            ports.chooseSpeech(SpeechModel.COHERE_NANO)
             advanceUntilIdle()
             vm.onEvent(SettingsEvent.RemoveCohereNano)
             advanceUntilIdle()
             assertEquals(ModelStatusUi.NotDownloaded, vm.now().cohereNano)
             assertEquals(if (included) SpeechModelUi.INCLUDED else SpeechModelUi.PARAKEET, vm.now().speechModel)
             assertEquals(included, vm.now().cohereRemovedFallback)
+            assertEquals(SpeechModel.COHERE_NANO, ports.savedSpeech)
+            ports.setCohereReady(true)
+            advanceUntilIdle()
+            assertEquals(SpeechModelUi.COHERE_NANO, vm.now().speechModel)
+            assertFalse(vm.now().cohereRemovedFallback)
         }
     }
 
@@ -821,7 +847,10 @@ class SettingsViewModelTest {
         override val speech = MutableStateFlow(
             SpeechChoice(SpeechModel.PARAKEET, false),
         )
+        var savedSpeech: SpeechModel? = null
+            private set
         override suspend fun chooseSpeech(model: SpeechModel) {
+            savedSpeech = model
             speech.value = speech.value.copy(selected = model)
         }
         override val models = MutableStateFlow<Map<ModelPart, ModelStatus>>(emptyMap())
@@ -842,8 +871,13 @@ class SettingsViewModelTest {
             }
         }
         override val cohereNano = MutableStateFlow<CohereNanoStatus>(CohereNanoStatus.Unavailable)
-        override suspend fun removeCohereNano() {
-            cohereNano.value = CohereNanoStatus.NotDownloaded
+        override suspend fun removeCohereNano() = setCohereReady(false)
+
+        fun setCohereReady(ready: Boolean) {
+            cohereNano.value = if (ready) CohereNanoStatus.Ready else CohereNanoStatus.NotDownloaded
+            val now = speech.value
+            val parakeetReady = models.value[ModelPart.SPEECH] == ModelStatus.Ready
+            speech.value = now.copy(selected = SpeechModel.chosen(savedSpeech, now.includedAvailable, parakeetReady, ready))
         }
         val voices = MutableStateFlow(0)
         val trash = MutableStateFlow(0)

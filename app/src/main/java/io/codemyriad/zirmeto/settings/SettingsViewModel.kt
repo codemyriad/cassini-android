@@ -251,8 +251,9 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
         if (current.modelsInUse || current.cohereNano != ModelStatusUi.Ready) return
         saveChoice("Cohere model removal") {
             ports.removeCohereNano()
+            // SpeechSelection resolves the installed fallback on refresh. Saving it here
+            // would replace both an automatic default and a user's explicit Nano choice.
             if (current.speechModel == SpeechModelUi.COHERE_NANO) {
-                ports.chooseSpeech(if (current.includedAvailable) SpeechModel.INCLUDED else SpeechModel.PARAKEET)
                 removedFallback.value = SpeechModelUi.COHERE_NANO
             }
         }
@@ -402,8 +403,8 @@ class SettingsViewModel(private val ports: SettingsPorts) : ViewModel() {
     }
 
     /**
-     * Cohere Transcribe 2 Nano (D-1341): an installed model becomes the choice for new meetings; a missing or failed one
-     * opens a separate download offer. Only a later press selects the installed model.
+     * Only a press on an installed model saves an explicit choice. A missing or failed model opens its download offer.
+     * When there is no saved choice, SpeechSelection prefers Nano as soon as the installation is ready (D128).
      */
     private fun chooseCohereNano() {
         val status = state.value.cohereNano ?: return
