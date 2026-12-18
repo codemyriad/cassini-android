@@ -1,6 +1,9 @@
 package io.codemyriad.zirmeto.flows
 
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -9,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import io.codemyriad.zirmeto.MainActivity
 import io.codemyriad.zirmeto.background.Background
@@ -96,7 +100,12 @@ class SpeakerSettingsFlowTest {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitShown(draft)
         rule.waitGone(voices)
-        rule.onNode(hasText(rule.text(UiR.string.ui_sp_save)) and hasClickAction()).performClick()
+        // The returning keyboard can move Save between touch lookup and dispatch. A stale
+        // coordinate hits the scrim and dismisses the editor without saving the name.
+        rule.onNode(hasText(rule.text(UiR.string.ui_sp_save)) and hasClickAction())
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
         rule.waitGone(draft)
         rule.waitShown(hasContentDescription("Harper", substring = true) and hasClickAction())
     }
