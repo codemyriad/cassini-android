@@ -39,7 +39,62 @@ The two newer devices reported thermal status 0 throughout. The older API
 has no thermal status. These runs measure warm inference on three phones.
 They do not measure battery use, word error rate or sustained thermal behavior.
 
-## Comparing I8MM with SDOT
+## I8MM versus SDOT
+
+At `d020960`, the app uses I8MM for eligible four-frame Q4_K and Q5_K
+matrix tiles when the CPU supports both I8MM and dot products. The
+reference retains SDOT on those tiles. Both paths use SDOT for single
+rows. We tested the app at `d9ab3c26`. Both sessions used the same
+JNI code, audio and four-thread setting. The app's native library was
+byte-identical across the portable and SDOT benchmark builds.
+
+After warming both paths on each clip, we alternated which path ran first
+across 20 pairs per clip. Each 60-pair run covered 479.58 s of audio per
+path. The percentages show the median of the time saved in each pair,
+`100 × (SDOT − I8MM) / SDOT`. The later column uses the last ten pairs of
+each input. Negative values mean I8MM took longer. Totals run from SDOT
+to I8MM.
+
+| Device | I8MM wins | Median saved | Later pairs | Total wall time | Process CPU time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Galaxy S24 Ultra (API 34) | 49/60 | 3.3% | 3.6% | 32.22 → 31.18 s | 124.52 → 120.40 s |
+| Galaxy S25 Ultra (API 35) | 56/60 | 2.7% | 3.2% | 26.82 → 26.12 s | 105.14 → 102.33 s |
+| Pixel 8 (API 35) | 31/60 | 1.0% | -0.4% | 55.08 → 55.22 s | 213.74 → 214.73 s |
+| Pixel 8 repeat (API 35) | 44/60 | 2.0% | 1.7% | 47.60 → 46.02 s | 184.62 → 178.04 s |
+
+The table below gives median wall time per input for SDOT → I8MM.
+
+| Device | 2.50 s Clean | 5.64 s Verbatim | 15.84 s Clean |
+| --- | ---: | ---: | ---: |
+| Galaxy S24 Ultra | 179 → 169 ms | 366 → 358 ms | 1,000 → 974 ms |
+| Galaxy S25 Ultra | 139 → 135 ms | 315 → 308 ms | 881 → 862 ms |
+| Pixel 8 | 266 → 263 ms | 562 → 548 ms | 1,870 → 1,931 ms |
+| Pixel 8 repeat | 268 → 265 ms | 566 → 551 ms | 1,511 → 1,477 ms |
+
+The Galaxy S24 Ultra (SM-S928U1) and Galaxy S25 Ultra (SM-S938U1)
+improved in both orders. Adding each pair to the next opposite-order
+pair gives 30 blocks per phone. I8MM was faster in 26 blocks on the S24
+and 29 on the S25. Total process CPU time fell by 3.3% and 2.7%
+respectively.
+
+The Pixel 8 varied more. Its first run was effectively tied. We repeated
+the same test once with unchanged APKs. Across those 120 pairs I8MM was
+faster 75 times. The paired median improved 1.9%. Total wall time fell
+1.4% (102.68 → 101.24 s), as did total process CPU time. The two runs
+used the same Device Farm phone profile. Individual handsets may differ.
+
+All 240 timed pairs matched words and both timestamps. All thermal
+readings were 0. Both cancellation requests per run returned native
+status 13 with no stale words. Each run samples two cancellations,
+so these checks establish behavior only. The process CPU totals include
+all app threads. They cannot establish battery savings or performance
+through an hour of continuous dictation.
+
+Use the SDOT comparison command below with `coherePairs=20`,
+`cohereThreads=4`, `cohereCancel=true` and `cohereMeasureChecks=false`
+to repeat this protocol.
+
+### Earlier Pixel 8 prototype
 
 On a Pixel 8 running Android 15, I compared the shared engine at `7c5a8f5`
 with a prototype that used Arm's I8MM instructions for the Q4_K and Q5_K
@@ -55,10 +110,8 @@ All 12 pairs returned the same words and timestamps. Thermal status was 0.
 | All | 10/12 | 3.0% |
 
 I8MM won five of six pairs in each run order. Removing the first pair for
-each clip gave a 2.6% median reduction. The prototype ran on one handset.
-Repeat the test on the target device before extrapolating the result.
-The integrated kernel checks for both dot product and I8MM support at
-runtime. Single-token operations still use SDOT on those devices.
+each clip gave a 2.6% median reduction. The longer runs above use the
+integrated kernel. The 12 prototype pairs are excluded from those totals.
 
 ## Reproduce the comparison
 
