@@ -155,7 +155,7 @@ jobs:
         env:
           ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
         run: ./scripts/setup.sh --from-source
-      - name: Exercise the Cohere C API and both arm64 CPU paths
+      - name: Exercise the Cohere C API and all three arm64 CPU paths
         timeout-minutes: 10
         env:
           ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}

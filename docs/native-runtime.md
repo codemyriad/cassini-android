@@ -118,10 +118,12 @@ Without the source, or on x86_64, Settings shows the model as unavailable.
 The shared C API owns the memory-mapped session, decoder thread pool, result
 lifetime and cancellation. The Android bridge serializes inference, passes word
 texts as UTF-8 bytes and uses up to four threads. Statuses 18 (truncation) and
-19 (repetition) carry partial results. The engine is CPU-only. Its baseline
-ARMv8-A code checks ASIMDDP before calling specialized Q4_K and Q5_K kernels.
-Older phones keep the baseline kernels. Both paths use the fused NEON first
-convolution. See the [paired phone measurements](cohere-performance.md).
+19 (repetition) carry partial results. The ARMv8-A CPU backend checks ASIMDDP
+before using specialized Q4_K and Q5_K dot products. Phones that also support
+I8MM use signed matrix multiplication for eligible four-frame tiles, while
+single-token decoding keeps the dot products. Older phones use the baseline
+kernels. All three paths use the fused NEON first convolution. See the
+[paired phone measurements](cohere-performance.md).
 
 `CohereDecoder` remains a `WordDecoder`. The app uses the D-1352
 [transcription profiles](transcription-parity.md), Silero VAD v6.3 and

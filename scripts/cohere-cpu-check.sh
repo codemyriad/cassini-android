@@ -6,10 +6,16 @@ set -euo pipefail
 heavy_lock "$0" "$@"
 cd "$(dirname "$0")/.."
 
+portable=OFF
+dotprod=OFF
 case "${1:-test}" in
-    test) targets=(check-cohere-api check-cohere-kernels); dir=.tools/cohere-kernels; reference=OFF ;;
-    benchmark) targets=(zirmeto_transcribe); dir=.tools/cohere-reference; reference=ON ;;
-    *) echo "Usage: $0 [test|benchmark]" >&2; exit 2 ;;
+    test) targets=(check-cohere-api check-cohere-kernels); dir=.tools/cohere-kernels ;;
+    benchmark|benchmark-sdot)
+        targets=(zirmeto_transcribe)
+        dir=.tools/cohere-reference
+        if [[ $1 = benchmark ]]; then portable=ON; else dotprod=ON; fi
+        ;;
+    *) echo "Usage: $0 [test|benchmark|benchmark-sdot]" >&2; exit 2 ;;
 esac
 ./scripts/fetch-transcribe-source.sh
 ndk_version=$(sed -n 's/^ndk = "\(.*\)"/\1/p' gradle/libs.versions.toml)
@@ -21,10 +27,11 @@ bin="$ANDROID_HOME/cmake/$cmake_version/bin"
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
     -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
-    -DTRANSCRIBE_SOURCE="$PWD/.tools/transcribe/source" -DZIRMETO_COHERE_REFERENCE="$reference"
+    -DTRANSCRIBE_SOURCE="$PWD/.tools/transcribe/source" \
+    -DZIRMETO_COHERE_REFERENCE="$portable" -DZI_DOTPROD_REFERENCE="$dotprod"
 "$bin/cmake" --build "$dir" --target "${targets[@]}" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
 
-if [ "$reference" = ON ]; then
+if [[ $portable = ON || $dotprod = ON ]]; then
     ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false -PcohereBenchmark :app:assembleDebug :app:assembleDebugAndroidTest
     # Independent libraries must land in the right APKs for a meaningful paired run.
     python3 -I - <<'PY'
@@ -52,12 +59,13 @@ else
         "$emulator" -cpu "$cpu" "$dir/check-cohere-api"
         result=$("$emulator" -cpu "$cpu" "$dir/check-cohere-kernels")
         printf '%s: %s\n' "$cpu" "$result"
-        # A QEMU build missing DOTPROD must not quietly test the fallback twice.
+        # Assert which kernel actually ran, even if QEMU lacks an extension.
         if [[ $result != *"with $expected dispatch" ]]; then
             echo "Expected $expected dispatch on $cpu" >&2
             return 1
         fi
     }
     check_cpu cortex-a53 baseline
-    check_cpu max ASIMDDP
+    check_cpu cortex-a76 ASIMDDP
+    check_cpu max I8MM
 fi

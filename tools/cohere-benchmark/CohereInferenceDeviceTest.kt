@@ -3,6 +3,7 @@ package io.codemyriad.zirmeto
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import io.codemyriad.zirmeto.core.asr.CohereWords
@@ -10,6 +11,7 @@ import io.codemyriad.zirmeto.core.models.ModelCatalog
 import io.codemyriad.zirmeto.core.models.ModelCheck
 import io.codemyriad.zirmeto.data.AppPaths
 import io.codemyriad.zirmeto.engine.asr.WhistleDeviceCapability
+import io.codemyriad.zirmeto.engine.cohere.COHERE_REFERENCE_BUILD
 import io.codemyriad.zirmeto.engine.cohere.ReferenceNative
 import io.codemyriad.zirmeto.engine.cohere.TranscribeNative
 import io.codemyriad.zirmeto.engine.cohere.TranscribeSession
@@ -35,8 +37,14 @@ class CohereInferenceDeviceTest {
     private val power = context.getSystemService(PowerManager::class.java)
     private val args = InstrumentationRegistry.getArguments()
 
+    private external fun hasI8mm(): Boolean
+
     @Test
     fun pairedInference() {
+        check(ReferenceNative.available && TranscribeNative.available)
+        check(ReferenceNative.version() == TranscribeNative.version())
+        val i8mm = hasI8mm()
+        check(COHERE_REFERENCE_BUILD != "dotprod" || i8mm) { "benchmark-sdot requires ASIMDDP and I8MM" }
         val path = modelPath()
         val checks = if (args.getString("cohereMeasureChecks").toBoolean()) measureModelChecks(File(path)) else JSONArray()
         val cancellation = JSONObject()
@@ -49,8 +57,6 @@ class CohereInferenceDeviceTest {
             Clip(short, true),
             Clip(long, false),
         )
-        check(ReferenceNative.available && TranscribeNative.available)
-        check(ReferenceNative.version() == TranscribeNative.version())
         val rows = JSONArray()
         ReferenceNative.open(path, threads).use { reference ->
             TranscribeNative.open(path, threads).use { candidate ->
@@ -73,6 +79,8 @@ class CohereInferenceDeviceTest {
                                 .put("referenceFirst", first)
                                 .put("referenceUs", if (first) a.us else b.us)
                                 .put("candidateUs", if (first) b.us else a.us)
+                                .put("referenceCpuMs", if (first) a.cpuMs else b.cpuMs)
+                                .put("candidateCpuMs", if (first) b.cpuMs else a.cpuMs)
                                 .put("thermal", if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else -1),
                         )
                     }
@@ -91,6 +99,8 @@ class CohereInferenceDeviceTest {
         }
         val report = JSONObject()
             .put("benchmark", "cohere-paired-v1")
+            .put("referenceBuild", COHERE_REFERENCE_BUILD)
+            .put("i8mmAvailable", i8mm)
             .put("device", Build.MODEL)
             .put("api", Build.VERSION.SDK_INT)
             .put("cpu", WhistleDeviceCapability.cpu().name)
@@ -164,7 +174,7 @@ class CohereInferenceDeviceTest {
         return path
     }
 
-    private class Result(val words: TranscribeWords, val us: Long) {
+    private class Result(val words: TranscribeWords, val us: Long, val cpuMs: Long) {
         fun checkSame(expected: TranscribeWords) {
             check(words.texts.isNotEmpty())
             check(words.texts.contentEquals(expected.texts)) { "Word mismatch" }
@@ -175,11 +185,13 @@ class CohereInferenceDeviceTest {
 
     private class Clip(val samples: FloatArray, val verbatim: Boolean) {
         fun run(session: TranscribeSession): Result {
+            val cpuStart = Process.getElapsedCpuTime()
             val start = SystemClock.elapsedRealtimeNanos()
             val status = session.run(samples, samples.size, null, verbatim)
             check(status == 0) { session.describe(status) }
             val words = session.words()
-            return Result(words, (SystemClock.elapsedRealtimeNanos() - start) / 1_000)
+            val us = (SystemClock.elapsedRealtimeNanos() - start) / 1_000
+            return Result(words, us, Process.getElapsedCpuTime() - cpuStart)
         }
     }
 

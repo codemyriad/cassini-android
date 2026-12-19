@@ -39,11 +39,86 @@ The two newer devices reported thermal status 0 throughout. The older API
 has no thermal status. These runs measure warm inference on three phones.
 They do not measure battery use, word error rate or sustained thermal behavior.
 
+## I8MM versus SDOT
+
+At `d020960`, the app uses I8MM for eligible four-frame Q4_K and Q5_K
+matrix tiles when the CPU supports both I8MM and dot products. The
+reference retains SDOT on those tiles. Both paths use SDOT for single
+rows. We tested the app at `d9ab3c26`. Both sessions used the same
+JNI code, audio and four-thread setting. The app's native library was
+byte-identical across the portable and SDOT benchmark builds.
+
+After warming both paths on each clip, we alternated which path ran first
+across 20 pairs per clip. Each 60-pair run covered 479.58 s of audio per
+path. The percentages show the median of the time saved in each pair,
+`100 × (SDOT − I8MM) / SDOT`. The later column uses the last ten pairs of
+each input. Negative values mean I8MM took longer. Totals run from SDOT
+to I8MM.
+
+| Device | I8MM wins | Median saved | Later pairs | Total wall time | Process CPU time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Galaxy S24 Ultra (API 34) | 49/60 | 3.3% | 3.6% | 32.22 → 31.18 s | 124.52 → 120.40 s |
+| Galaxy S25 Ultra (API 35) | 56/60 | 2.7% | 3.2% | 26.82 → 26.12 s | 105.14 → 102.33 s |
+| Pixel 8 (API 35) | 31/60 | 1.0% | -0.4% | 55.08 → 55.22 s | 213.74 → 214.73 s |
+| Pixel 8 repeat (API 35) | 44/60 | 2.0% | 1.7% | 47.60 → 46.02 s | 184.62 → 178.04 s |
+
+The table below gives median wall time per input for SDOT → I8MM.
+
+| Device | 2.50 s Clean | 5.64 s Verbatim | 15.84 s Clean |
+| --- | ---: | ---: | ---: |
+| Galaxy S24 Ultra | 179 → 169 ms | 366 → 358 ms | 1,000 → 974 ms |
+| Galaxy S25 Ultra | 139 → 135 ms | 315 → 308 ms | 881 → 862 ms |
+| Pixel 8 | 266 → 263 ms | 562 → 548 ms | 1,870 → 1,931 ms |
+| Pixel 8 repeat | 268 → 265 ms | 566 → 551 ms | 1,511 → 1,477 ms |
+
+The Galaxy S24 Ultra (SM-S928U1) and Galaxy S25 Ultra (SM-S938U1)
+improved in both orders. Adding each pair to the next opposite-order
+pair gives 30 blocks per phone. I8MM was faster in 26 blocks on the S24
+and 29 on the S25. Total process CPU time fell by 3.3% and 2.7%
+respectively.
+
+The Pixel 8 varied more. Its first run was effectively tied. We repeated
+the same test once with unchanged APKs. Across those 120 pairs I8MM was
+faster 75 times. The paired median improved 1.9%. Total wall time fell
+1.4% (102.68 → 101.24 s), as did total process CPU time. The two runs
+used the same Device Farm phone profile. Individual handsets may differ.
+
+All 240 timed pairs matched words and both timestamps. All thermal
+readings were 0. Both cancellation requests per run returned native
+status 13 with no stale words. Each run samples two cancellations,
+so these checks establish behavior only. The process CPU totals include
+all app threads. They cannot establish battery savings or performance
+through an hour of continuous dictation.
+
+Use the SDOT comparison command below with `coherePairs=20`,
+`cohereThreads=4`, `cohereCancel=true` and `cohereMeasureChecks=false`
+to repeat this protocol.
+
+### Earlier Pixel 8 prototype
+
+On a Pixel 8 running Android 15, I compared the shared engine at `7c5a8f5`
+with a prototype that used Arm's I8MM instructions for the Q4_K and Q5_K
+matrix tiles. The two builds used the same JNI wrapper, four threads and
+the clips above. A probe outside the timer confirmed I8MM execution.
+All 12 pairs returned the same words and timestamps. Thermal status was 0.
+
+| Clip | Faster with I8MM | Median paired time reduction |
+| --- | ---: | ---: |
+| 2.50 s Clean | 3/4 | 4.0% |
+| 5.64 s Verbatim | 3/4 | 5.1% |
+| 15.84 s Clean | 4/4 | 1.9% |
+| All | 10/12 | 3.0% |
+
+I8MM won five of six pairs in each run order. Removing the first pair for
+each clip gave a 2.6% median reduction. The longer runs above use the
+integrated kernel. The 12 prototype pairs are excluded from those totals.
+
 ## Reproduce the comparison
 
 Run `scripts/setup.sh` first. The model-free check uses the NDK and
 `qemu-aarch64` or `qemu-aarch64-static`. It runs the C adapter and compares
-the optimized CPU kernels against the baseline. Emulation checks correctness.
+the optimized CPU kernels against the baseline. It checks which kernel ran
+on emulated Cortex-A53 (NEON), Cortex-A76 (SDOT) and max (I8MM) CPUs.
 Use a real arm64 handset for timing.
 
 ```sh
@@ -94,11 +169,22 @@ ran the two paths in 12.23 ms and 4.36 ms respectively (median). This
 measures sample handling and finalization on the host. It excludes ASR.
 
 `benchmark` builds an extra portable reference into the instrumentation APK
-only. A fresh run compares the same JNI and session glue with and without the
-optimized kernels. To compare against a particular historical release as
+only. To measure just the effect of I8MM, run
+`scripts/cohere-cpu-check.sh benchmark-sdot` in place of the `benchmark`
+command above on a phone that supports both instructions. This retains
+the SDOT and convolution optimizations in the reference and omits only
+the I8MM object. The test checks both CPU features before loading the
+weights and rejects an unsupported SDOT comparison. The JSON records
+`i8mmAvailable` and the `referenceBuild` value `portable` or `dotprod`.
+To compare against a historical release as
 above, retain that revision's reference APK. Keep the fixture and native
 method signatures compatible. The candidate is always the application APK.
-The test emits `cohere-paired-v1` JSON with microsecond timings, counts and
-thermal samples between the handset qualification markers. The Device Farm
+The test emits `cohere-paired-v1` JSON with wall time in microseconds, counts
+and thermal samples between the handset qualification markers. It also
+samples [process CPU time](https://developer.android.com/reference/android/os/Process#getElapsedCpuTime())
+just outside each wall timer. The `referenceCpuMs` and `candidateCpuMs`
+fields count work on all process threads, including other app activity.
+Compare their sums over many pairs because the timer is coarse. Measuring
+battery drain requires separate instrumentation. The Device Farm
 qualification script accepts the same test class, `--skip-build`,
-`--no-whistle`, `--no-parakeet` and the two `--arg` options.
+`--no-whistle`, `--no-parakeet` and the `--arg` options.
