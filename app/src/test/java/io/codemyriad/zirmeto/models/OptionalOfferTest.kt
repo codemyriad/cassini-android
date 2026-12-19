@@ -15,6 +15,13 @@ import java.io.RandomAccessFile
 class OptionalOfferTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun titleDownloadRequiresExperimentalUnlockAndTitleMode() {
+        assertEquals(false, showTitleDownload(unlocked = false, summaryPreview = false))
+        assertEquals(true, showTitleDownload(unlocked = true, summaryPreview = false))
+        assertEquals(false, showTitleDownload(unlocked = true, summaryPreview = true))
+        assertEquals(false, showTitleDownload(unlocked = false, summaryPreview = true))
+    }
+
     private fun ready(model: ModelDescriptor) {
         val home = model.directory(folder.root).apply { mkdirs() }
         model.artifacts.forEach { file ->
